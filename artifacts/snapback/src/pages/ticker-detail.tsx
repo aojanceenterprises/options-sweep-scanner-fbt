@@ -263,7 +263,7 @@ function OptionSignalCard({ opt }: { opt: OptionSignal }) {
             </div>
             {isPolygon && (
               <div className="text-[10px] font-mono text-muted-foreground/60 mt-1">
-                15-min delayed mid + delta × stock move since snapshot
+                Black-Scholes fair value · Polygon real-time IV
               </div>
             )}
           </div>

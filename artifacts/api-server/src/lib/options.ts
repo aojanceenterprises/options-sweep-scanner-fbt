@@ -99,15 +99,20 @@ function expiryLabel(iso: string): string {
  * Builds an option recommendation with an estimated real-time price and gain %.
  *
  * Primary model (Polygon Options Starter):
- *   1. Fetch ATM call snapshot — 15-min delayed price + real-time Greeks
- *   2. Delta-adjust for stock movement since snapshot:
- *        est_now = mid_price + delta × (current_stock − snapshot_stock)
- *   3. Estimate price at TP:
- *        est_at_tp = mid_price + delta × (tp_price − snapshot_stock)
- *   4. Gain % = (est_at_tp − est_now) / est_now × 100
+ *   Fetches the ATM call snapshot to get real implied volatility (IV) from the
+ *   options market plus the current underlying stock price (both real-time from
+ *   Polygon). Then runs Black-Scholes with those two real inputs to compute:
+ *     price_now  = BS(S=current_stock, K, T, r, σ=polygon_IV)
+ *     price_at_tp = BS(S=take_profit,  K, T, r, σ=polygon_IV)
+ *     gain%      = (price_at_tp − price_now) / price_now × 100
  *
- * Fallback model (Black-Scholes, no external data):
- *   Uses per-ticker calibrated vol + delta gain − theta drag approach.
+ *   NOTE: We intentionally do NOT use day.close + delta-adjust. Polygon's
+ *   underlying_asset.price is real-time, so the delta adjustment collapses to
+ *   zero and day.close (yesterday's option close) is returned unchanged.
+ *   Using real IV + B-S is far more accurate and self-consistent.
+ *
+ * Fallback model (Black-Scholes with calibrated vol):
+ *   Uses per-ticker assumed vol when Polygon returns no IV.
  */
 export async function buildOptionRecommendation(
   symbol: string,
@@ -116,19 +121,25 @@ export async function buildOptionRecommendation(
 ): Promise<OptionSignal | null> {
   if (!currentPrice || currentPrice <= 0) return null;
 
-  // ── Primary: Polygon options snapshot ───────────────────────────────────
+  // ── Primary: Polygon real IV + Black-Scholes ─────────────────────────────
   try {
     const snap = await fetchATMOptionSnapshot(symbol, currentPrice);
 
-    if (snap && snap.midPrice > 0.01 && snap.underlyingPrice > 0) {
-      const stockMoved = currentPrice - snap.underlyingPrice;
+    if (snap && snap.impliedVolatility > 0.01 && snap.underlyingPrice > 0) {
+      const T = Math.max(
+        0.001,
+        (new Date(snap.expiry + "T12:00:00Z").getTime() - Date.now()) / (365.25 * 86400000)
+      );
 
-      // Adjust 15-min delayed option price for stock's move since snapshot
-      const estCurrentPrice = Math.max(0.01, snap.midPrice + snap.delta * stockMoved);
+      // Black-Scholes fair value at current stock price using real Polygon IV
+      const bsNow = blackScholesCall(snap.underlyingPrice, snap.strike, T, 0.045, snap.impliedVolatility);
+      // Black-Scholes fair value if stock reaches TP
+      const bsAtTP = blackScholesCall(takeProfit, snap.strike, T, 0.045, snap.impliedVolatility);
 
-      // Project option price if stock reaches TP
-      const diffToTP = takeProfit - snap.underlyingPrice;
-      const estAtTP = Math.max(0, snap.midPrice + snap.delta * diffToTP);
+      if (!bsNow || bsNow.price <= 0.01) throw new Error("B-S price at current stock is invalid");
+
+      const estCurrentPrice = bsNow.price;
+      const estAtTP = bsAtTP?.price ?? 0;
 
       const estimatedGainPct =
         estCurrentPrice > 0
@@ -138,8 +149,12 @@ export async function buildOptionRecommendation(
       const contractLabel = `${symbol} ${strikeLabel(snap.strike)} CALL (${expiryLabel(snap.expiry)})`;
 
       logger.info(
-        { symbol, snap: { mid: snap.midPrice, delta: snap.delta, underlying: snap.underlyingPrice }, estCurrentPrice, estAtTP },
-        "Option priced via Polygon snapshot + delta adjustment"
+        {
+          symbol,
+          snap: { iv: snap.impliedVolatility, underlying: snap.underlyingPrice, strike: snap.strike },
+          estCurrentPrice, estAtTP, T,
+        },
+        "Option priced via Polygon IV + Black-Scholes"
       );
 
       return {
