@@ -246,100 +246,87 @@ function OptionSignalCard({ opt }: { opt: OptionSignal }) {
         </CardTitle>
       </CardHeader>
       <CardContent className="p-4 space-y-3">
-        <div className="font-mono text-base font-bold text-foreground leading-tight">
+        {/* Contract name */}
+        <div className="font-mono text-sm font-bold text-foreground leading-tight">
           {opt.contract}
         </div>
 
-        {/* Entry → Current → TP price ladder */}
+        {/* 3-column price ladder: ENTRY | NOW | AT TP */}
         {hasPrice && (() => {
           const current = opt.estimatedCurrentPrice!;
           const entry = opt.optionEntryPrice ?? null;
           const pnlPct = entry && entry > 0 ? ((current - entry) / entry) * 100 : null;
           const isUp = pnlPct != null && pnlPct >= 0;
+          const atTpPct = opt.estimatedGainPct ?? null;
 
           return (
-            <div className="space-y-2">
-              {/* Entry row — only shown when we have an entry price */}
-              {entry != null && (
-                <div className="flex items-center justify-between bg-muted/20 rounded px-3 py-2 border border-border/40">
-                  <div>
-                    <div className="text-[10px] font-mono text-muted-foreground tracking-widest">OPTION ENTRY</div>
-                    <div className="font-mono text-base font-bold text-foreground">${entry.toFixed(2)}</div>
-                  </div>
-                  {pnlPct != null && (
-                    <div className={cn(
-                      "font-mono font-bold text-lg",
-                      isUp ? "text-green-400" : "text-red-400"
-                    )}>
-                      {isUp ? "+" : ""}{pnlPct.toFixed(1)}%
-                    </div>
-                  )}
+            <div className="grid grid-cols-3 gap-2">
+              {/* ENTRY */}
+              <div className="bg-muted/20 rounded-lg p-2.5 border border-border/40 flex flex-col gap-1">
+                <div className="text-[9px] font-mono text-muted-foreground tracking-widest">ENTRY</div>
+                <div className="font-mono text-lg font-bold text-foreground">
+                  {entry != null ? `$${entry.toFixed(2)}` : "—"}
                 </div>
-              )}
+                <div className="text-[9px] font-mono text-muted-foreground/50 mt-auto">
+                  {entry != null ? "when signal fired" : "next scan"}
+                </div>
+              </div>
 
-              {/* Current price */}
-              <div className="bg-amber-500/10 rounded-lg p-3 border border-amber-500/20">
-                <div className="text-[10px] font-mono text-amber-400/70 mb-1 tracking-widest">
-                  {entry != null ? "CURRENT PRICE" : "EST. ENTRY PRICE"}
+              {/* NOW */}
+              <div className="bg-amber-500/10 rounded-lg p-2.5 border border-amber-500/30 flex flex-col gap-1">
+                <div className="text-[9px] font-mono text-amber-400/70 tracking-widest">NOW</div>
+                <div className="font-mono text-lg font-bold text-amber-300">
+                  ~${current.toFixed(2)}
                 </div>
-                <div className="flex items-baseline gap-2">
-                  <div className="text-3xl font-mono font-bold text-amber-300">
-                    ~${current.toFixed(2)}
-                  </div>
-                  <div className="text-[10px] font-mono text-muted-foreground">per contract × 100</div>
+                <div className={cn(
+                  "text-[10px] font-mono font-bold mt-auto",
+                  pnlPct == null ? "text-muted-foreground/50" :
+                  isUp ? "text-green-400" : "text-red-400"
+                )}>
+                  {pnlPct == null ? "P&L: —" : `${isUp ? "+" : ""}${pnlPct.toFixed(1)}%`}
                 </div>
-                {isPolygon && (
-                  <div className="text-[10px] font-mono text-muted-foreground/60 mt-1">
-                    15-min delayed last trade · delta-adjusted
-                  </div>
-                )}
+              </div>
+
+              {/* AT TP */}
+              <div className="bg-green-500/5 rounded-lg p-2.5 border border-green-500/20 flex flex-col gap-1">
+                <div className="text-[9px] font-mono text-green-400/60 tracking-widest">AT TP</div>
+                <div className="font-mono text-lg font-bold text-green-400">
+                  {atTpPct != null && atTpPct > 0
+                    ? `~+${atTpPct.toFixed(1)}%`
+                    : "—"}
+                </div>
+                <div className="text-[9px] font-mono text-muted-foreground/50 mt-auto">
+                  if stock hits TP
+                </div>
               </div>
             </div>
           );
         })()}
 
-        {/* Gain at TP */}
-        {hasGain && (
-          <div className="flex items-center gap-3">
-            <div className={cn(
-              "font-mono font-bold text-xl",
-              (opt.estimatedGainPct ?? 0) > 0 ? "text-green-400" : "text-muted-foreground"
-            )}>
-              {(opt.estimatedGainPct ?? 0) > 0
-                ? `~+${opt.estimatedGainPct!.toFixed(1)}%`
-                : "NEAR TARGET"}
+        {/* Meta row: strike, expiry, cut point */}
+        <div className="grid grid-cols-3 gap-2 pt-1 border-t border-amber-500/10">
+          <div>
+            <div className="text-[9px] font-mono text-muted-foreground">STRIKE</div>
+            <div className="font-mono text-xs font-bold">${opt.strike}</div>
+          </div>
+          <div>
+            <div className="text-[9px] font-mono text-muted-foreground">EXPIRY</div>
+            <div className="font-mono text-xs font-bold">{opt.expiry}</div>
+          </div>
+          <div>
+            <div className="text-[9px] font-mono text-red-400/60">CUT IF</div>
+            <div className="font-mono text-xs font-bold text-red-400/80">
+              {opt.optionEntryPrice
+                ? `≤$${(opt.optionEntryPrice * 0.5).toFixed(2)}`
+                : "−50%"}
             </div>
-            {(opt.estimatedGainPct ?? 0) > 0 && (
-              <div className="text-[10px] font-mono text-muted-foreground">EST. GAIN IF STOCK HITS TP</div>
-            )}
-          </div>
-        )}
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <div className="text-[10px] font-mono text-muted-foreground">STRIKE</div>
-            <div className="font-mono text-sm">${opt.strike}</div>
-          </div>
-          <div>
-            <div className="text-[10px] font-mono text-muted-foreground">EXPIRY</div>
-            <div className="font-mono text-sm">{opt.expiry}</div>
           </div>
         </div>
 
-        {/* Cut point guidance */}
-        <div className="flex items-center gap-2 pt-1 border-t border-amber-500/10">
-          <div className="text-[10px] font-mono text-red-400/70">CUT OPTION IF DOWN ~50%</div>
-          {opt.optionEntryPrice && (
-            <div className="text-[10px] font-mono text-red-400/50">
-              (~${(opt.optionEntryPrice * 0.5).toFixed(2)} or below)
-            </div>
-          )}
-        </div>
-
-        <div className="text-[10px] font-mono text-muted-foreground/50">
+        <div className="text-[9px] font-mono text-muted-foreground/40">
           {isPolygon
-            ? "ATM CALL · Polygon Options Starter · 25–65 DTE"
-            : "ATM CALL · ~30 DTE · Black-Scholes model (delta − theta)"}
+            ? "ATM CALL · Polygon Options Starter · 15-min delayed · 25–65 DTE"
+            : "ATM CALL · ~30 DTE · Black-Scholes model"}
         </div>
       </CardContent>
     </Card>
