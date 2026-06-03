@@ -194,19 +194,38 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
     ? await db.select().from(signalsTable).where(and(...conditions)).orderBy(desc(signalsTable.entryTime)).limit(limit)
     : await db.select().from(signalsTable).orderBy(desc(signalsTable.entryTime)).limit(limit);
 
-  // Use the stored currentPrice from DB (updated during scans) to avoid N live Polygon calls.
+  // Live-fetch prices for any active signals so current price is never stale.
+  const activeSymbols = [...new Set(rows.filter((r) => r.status === "active").map((r) => r.symbol))];
+  const priceCache: Record<string, number> = {};
+  if (activeSymbols.length > 0) {
+    await Promise.allSettled(
+      activeSymbols.map(async (sym) => {
+        const q = await fetchLastQuote(sym);
+        if (q) priceCache[sym] = q.price;
+      })
+    );
+  }
+
   const result = rows.map((s) => {
-    const currentPrice = s.status === "active" ? (s.currentPrice ?? null) : s.exitPrice;
+    const currentPrice =
+      s.status === "active"
+        ? (priceCache[s.symbol] ?? s.currentPrice ?? null)
+        : s.exitPrice;
     const progressPercent =
       s.status === "active" && currentPrice && s.entryPrice
         ? Math.min(100, Math.max(0, ((currentPrice - s.entryPrice) / (s.takeProfit - s.entryPrice)) * 100))
         : null;
+    const pnlPercent =
+      s.status === "active" && currentPrice && s.entryPrice
+        ? ((currentPrice - s.entryPrice) / s.entryPrice) * 100
+        : s.pnlPercent ?? null;
     return {
       ...s,
       entryTime: s.entryTime.toISOString(),
       exitTime: s.exitTime?.toISOString() ?? null,
       currentPrice,
       progressPercent,
+      pnlPercent,
     };
   });
 

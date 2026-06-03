@@ -165,12 +165,24 @@ export async function fetchATMOptionSnapshot(
 
 export async function fetchLastQuote(symbol: string): Promise<{ price: number; changePercent: number } | null> {
   try {
-    const path = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/prev?adjusted=true`;
-    const json = (await polygonGet(path)) as { results?: { c: number; o: number }[] };
-    if (!json.results?.length) return null;
-    const bar = json.results[0];
-    const changePercent = ((bar.c - bar.o) / bar.o) * 100;
-    return { price: bar.c, changePercent };
+    // Snapshot endpoint: returns lastTrade (most recent trade price) + today's % change.
+    // This is current — unlike /prev which returns yesterday's close.
+    const path = `/v2/snapshot/locale/us/markets/stocks/tickers/${encodeURIComponent(symbol)}`;
+    const json = (await polygonGet(path)) as {
+      ticker?: {
+        lastTrade?: { p?: number };
+        day?: { c?: number };
+        prevDay?: { c?: number };
+        todaysChangePerc?: number;
+      };
+    };
+    const t = json.ticker;
+    if (!t) return null;
+    // Prefer last trade price, fall back to today's close, then prev day close
+    const price = t.lastTrade?.p ?? t.day?.c ?? t.prevDay?.c;
+    if (!price) return null;
+    const changePercent = t.todaysChangePerc ?? 0;
+    return { price, changePercent };
   } catch {
     return null;
   }
