@@ -66,15 +66,10 @@ export interface OptionSignal {
   expiry: string;
   optionType: OptionSignalOptionType;
   /**
-     * Last traded price of the option contract
+     * Estimated % gain at TP using delta model (no external data)
      * @nullable
      */
-  estimatedPrice?: number | null;
-  /**
-     * Estimated option value at TP hit
-     * @nullable
-     */
-  targetPrice?: number | null;
+  estimatedGainPct?: number | null;
 }
 
 export type TickerDetailSignalStatus = typeof TickerDetailSignalStatus[keyof typeof TickerDetailSignalStatus];

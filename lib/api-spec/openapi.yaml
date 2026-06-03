@@ -256,12 +256,9 @@ components:
         optionType:
           type: string
           enum: [call, put]
-        estimatedPrice:
+        estimatedGainPct:
           type: ["number", "null"]
-          description: "Last traded price of the option contract"
-        targetPrice:
-          type: ["number", "null"]
-          description: "Estimated option value at TP hit"
+          description: "Estimated % gain at TP using delta model (no external data)"
 
     TickerDetail:
       type: object

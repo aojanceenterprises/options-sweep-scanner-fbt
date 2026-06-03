@@ -5,8 +5,7 @@ export interface OptionSignal {
   strike: number;
   expiry: string;
   optionType: "call" | "put";
-  estimatedPrice: number | null;
-  targetPrice: number | null;
+  estimatedGainPct: number | null;
 }
 
 function calcATMStrike(price: number): number {
@@ -53,55 +52,35 @@ function formatExpiryISO(date: Date): string {
   return date.toISOString().split("T")[0];
 }
 
-async function fetchYahooOptionPrice(
-  symbol: string,
-  strike: number,
-  expiry: Date,
-  optionType: "call" | "put"
-): Promise<{ lastPrice: number | null; targetPrice: number | null }> {
-  try {
-    const epochSec = Math.floor(expiry.getTime() / 1000);
-    const url = `https://query1.finance.yahoo.com/v7/finance/options/${symbol}?date=${epochSec}`;
+/**
+ * Estimates the percentage gain on an ATM ~30 DTE call option if stock hits TP.
+ *
+ * No external data sources used — all derived from Polygon stock data.
+ *
+ * Model:
+ *  - ATM call delta ≈ 0.50
+ *  - ATM 30 DTE option premium estimate ≈ stock_price × 0.03 (typical 3% of spot)
+ *  - Option move to TP ≈ delta × (TP − entry_price)
+ *  - Est. gain % = option_move / estimated_premium × 100
+ */
+function estimateCallGainPct(
+  currentPrice: number,
+  takeProfit: number,
+  strike: number
+): number | null {
+  if (currentPrice <= 0) return null;
 
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        Accept: "application/json",
-      },
-    });
+  const DELTA = 0.50;
+  const PREMIUM_PCT = 0.03;
 
-    if (!res.ok) return { lastPrice: null, targetPrice: null };
+  const estimatedPremium = currentPrice * PREMIUM_PCT;
+  if (estimatedPremium <= 0) return null;
 
-    const data = (await res.json()) as {
-      optionChain?: {
-        result?: {
-          options?: {
-            calls?: { strike: number; lastPrice?: number; bid?: number }[];
-            puts?: { strike: number; lastPrice?: number; bid?: number }[];
-          }[];
-        }[];
-      };
-    };
+  const stockMoveToTP = takeProfit - currentPrice;
+  const optionGainDollars = DELTA * stockMoveToTP;
+  const gainPct = (optionGainDollars / estimatedPremium) * 100;
 
-    const chain = data.optionChain?.result?.[0];
-    const contracts =
-      optionType === "call"
-        ? chain?.options?.[0]?.calls
-        : chain?.options?.[0]?.puts;
-
-    if (!contracts?.length) return { lastPrice: null, targetPrice: null };
-
-    const sorted = [...contracts].sort(
-      (a, b) => Math.abs(a.strike - strike) - Math.abs(b.strike - strike)
-    );
-    const best = sorted[0];
-    const last = best?.lastPrice ?? best?.bid ?? null;
-    return { lastPrice: last, targetPrice: null };
-  } catch (err) {
-    logger.warn({ err, symbol }, "Yahoo Finance options fetch failed");
-    return { lastPrice: null, targetPrice: null };
-  }
+  return parseFloat(gainPct.toFixed(1));
 }
 
 export async function buildOptionRecommendation(
@@ -117,21 +96,7 @@ export async function buildOptionRecommendation(
     const expiryLabel = formatExpiryLabel(expiry);
     const expiryISO = formatExpiryISO(expiry);
 
-    const { lastPrice } = await fetchYahooOptionPrice(
-      symbol,
-      strike,
-      expiry,
-      "call"
-    );
-
-    const pctMove = (takeProfit - currentPrice) / currentPrice;
-    const intrinsicAtTP = Math.max(0, takeProfit - strike);
-    const targetPrice =
-      lastPrice != null
-        ? parseFloat((lastPrice * (1 + pctMove * 3)).toFixed(2))
-        : intrinsicAtTP > 0
-          ? parseFloat(intrinsicAtTP.toFixed(2))
-          : null;
+    const estimatedGainPct = estimateCallGainPct(currentPrice, takeProfit, strike);
 
     const strikeStr =
       strike >= 1000
@@ -143,8 +108,7 @@ export async function buildOptionRecommendation(
       strike,
       expiry: expiryISO,
       optionType: "call",
-      estimatedPrice: lastPrice,
-      targetPrice,
+      estimatedGainPct,
     };
   } catch (err) {
     logger.warn({ err, symbol }, "Option recommendation failed");
