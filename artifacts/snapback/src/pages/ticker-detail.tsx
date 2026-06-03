@@ -22,8 +22,7 @@ interface OptionSignal {
   strike: number;
   expiry: string;
   optionType: "call" | "put";
-  estimatedPrice?: number | null;
-  targetPrice?: number | null;
+  estimatedGainPct?: number | null;
 }
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatPrice, formatWinRate, cn } from "@/lib/utils";
@@ -210,10 +209,6 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit }: Candlestic
 // ─── Option Signal Card ──────────────────────────────────────────────────────
 
 function OptionSignalCard({ opt }: { opt: OptionSignal }) {
-  const gainPct = opt.estimatedPrice && opt.targetPrice
-    ? ((opt.targetPrice - opt.estimatedPrice) / opt.estimatedPrice) * 100
-    : null;
-
   return (
     <Card className="border-amber-500/30 bg-amber-500/5">
       <CardHeader className="py-3 px-4 border-b border-amber-500/20">
@@ -225,24 +220,23 @@ function OptionSignalCard({ opt }: { opt: OptionSignal }) {
         <div className="font-mono text-base font-bold text-foreground leading-tight">
           {opt.contract}
         </div>
-        {gainPct !== null && (
-          <div className="text-2xl font-mono font-bold text-green-400">
-            +{gainPct.toFixed(1)}%
+        {opt.estimatedGainPct != null && (
+          <div className="flex items-baseline gap-2">
+            {opt.estimatedGainPct > 0 ? (
+              <div className="text-2xl font-mono font-bold text-green-400">
+                ~+{opt.estimatedGainPct.toFixed(1)}%
+              </div>
+            ) : (
+              <div className="text-base font-mono font-bold text-muted-foreground">
+                NEAR TARGET · THETA &gt; DELTA
+              </div>
+            )}
+            {opt.estimatedGainPct > 0 && (
+              <div className="text-[10px] font-mono text-muted-foreground">EST. GAIN AT TP</div>
+            )}
           </div>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <div className="text-[10px] font-mono text-muted-foreground">ENTRY PRICE</div>
-            <div className="font-mono text-sm font-bold">
-              {opt.estimatedPrice != null ? `$${opt.estimatedPrice.toFixed(2)}` : "—"}
-            </div>
-          </div>
-          <div>
-            <div className="text-[10px] font-mono text-muted-foreground">TARGET AT TP</div>
-            <div className="font-mono text-sm font-bold text-green-400">
-              {opt.targetPrice != null ? `$${opt.targetPrice.toFixed(2)}` : "—"}
-            </div>
-          </div>
           <div>
             <div className="text-[10px] font-mono text-muted-foreground">STRIKE</div>
             <div className="font-mono text-sm">${opt.strike}</div>
@@ -253,7 +247,7 @@ function OptionSignalCard({ opt }: { opt: OptionSignal }) {
           </div>
         </div>
         <div className="text-[10px] font-mono text-muted-foreground/60 pt-1 border-t border-amber-500/10">
-          ATM CALL · ~30 DTE · 15-min delayed via Yahoo Finance
+          ATM CALL · ~30 DTE · Black-Scholes est. (delta − theta, 2d hold)
         </div>
       </CardContent>
     </Card>
