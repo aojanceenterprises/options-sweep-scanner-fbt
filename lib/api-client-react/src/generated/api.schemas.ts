@@ -51,6 +51,32 @@ export interface TickerStatus {
   setupWarning?: boolean;
 }
 
+export type OptionSignalOptionType = typeof OptionSignalOptionType[keyof typeof OptionSignalOptionType];
+
+
+export const OptionSignalOptionType = {
+  call: 'call',
+  put: 'put',
+} as const;
+
+export interface OptionSignal {
+  /** Human-readable e.g. 'AAPL $195 CALL (07/18/2026)' */
+  contract: string;
+  strike: number;
+  expiry: string;
+  optionType: OptionSignalOptionType;
+  /**
+     * Last traded price of the option contract
+     * @nullable
+     */
+  estimatedPrice?: number | null;
+  /**
+     * Estimated option value at TP hit
+     * @nullable
+     */
+  targetPrice?: number | null;
+}
+
 export type TickerDetailSignalStatus = typeof TickerDetailSignalStatus[keyof typeof TickerDetailSignalStatus];
 
 
@@ -125,6 +151,8 @@ export interface TickerDetail {
   /** @nullable */
   signalTime?: string | null;
   setupWarning?: boolean;
+  /** Recommended option contract for this signal (CALL for buy signals) */
+  optionSignal?: OptionSignal | null;
   config: TickerConfig;
   recentSignals: Signal[];
 }

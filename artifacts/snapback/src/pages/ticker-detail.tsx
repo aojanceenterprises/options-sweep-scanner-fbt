@@ -1,26 +1,266 @@
 import { useParams } from "wouter";
 import { useGetTickerDetail, useGetTickerCandles, useGetAiInsight, getGetTickerDetailQueryKey, getGetTickerCandlesQueryKey, getGetAiInsightQueryKey } from "@workspace/api-client-react";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+interface Candle {
+  time: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+  rsi: number;
+  isSignalBar?: boolean;
+  entryPrice?: number | null;
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+}
+
+interface OptionSignal {
+  contract: string;
+  strike: number;
+  expiry: string;
+  optionType: "call" | "put";
+  estimatedPrice?: number | null;
+  targetPrice?: number | null;
+}
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatPercent, formatPrice, formatDate, formatWinRate } from "@/lib/utils";
+import { formatPercent, formatPrice, formatWinRate, cn } from "@/lib/utils";
 import { TierBadge } from "@/components/tier-badge";
 import { StatusIndicator } from "@/components/status-indicator";
-import { BrainCircuit, Activity, ChevronLeft } from "lucide-react";
+import { BrainCircuit, Activity, ChevronLeft, TrendingUp } from "lucide-react";
 import { Link } from "wouter";
-import {
-  ComposedChart,
-  LineChart,
-  Line,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  ReferenceLine,
-  Cell
-} from "recharts";
-import { cn } from "@/lib/utils";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
+import { useRef, useEffect, useState, useCallback } from "react";
+import { format } from "date-fns";
+
+function formatDate(s: string | null | undefined) {
+  if (!s) return "—";
+  return format(new Date(s), "MMM d, HH:mm");
+}
+
+// ─── Proper SVG Candlestick Chart ───────────────────────────────────────────
+
+interface CandlestickChartProps {
+  data: Candle[];
+  entryPrice?: number | null;
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+}
+
+function CandlestickChart({ data, entryPrice, stopLoss, takeProfit }: CandlestickChartProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [dims, setDims] = useState({ w: 800, h: 300 });
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const obs = new ResizeObserver(entries => {
+      const r = entries[0]?.contentRect;
+      if (r) setDims({ w: r.width, h: r.height });
+    });
+    obs.observe(el);
+    setDims({ w: el.clientWidth, h: el.clientHeight });
+    return () => obs.disconnect();
+  }, []);
+
+  // Show last 80 candles for readability
+  const visible = data.slice(-80);
+  if (!visible.length) return (
+    <div className="w-full h-full flex items-center justify-center text-muted-foreground font-mono text-sm">
+      NO_DATA
+    </div>
+  );
+
+  const pad = { top: 16, right: 64, bottom: 26, left: 8 };
+  const chartW = Math.max(100, dims.w - pad.left - pad.right);
+  const chartH = Math.max(50, dims.h - pad.top - pad.bottom);
+
+  const prices: number[] = visible.flatMap(d => [d.high, d.low]);
+  if (entryPrice) prices.push(entryPrice);
+  if (stopLoss) prices.push(stopLoss);
+  if (takeProfit) prices.push(takeProfit);
+
+  const rawMin = Math.min(...prices);
+  const rawMax = Math.max(...prices);
+  const pad5 = (rawMax - rawMin) * 0.05;
+  const minP = rawMin - pad5;
+  const maxP = rawMax + pad5;
+  const priceRange = maxP - minP || 1;
+
+  const toY = (v: number) => pad.top + chartH - ((v - minP) / priceRange) * chartH;
+  const barSpacing = chartW / visible.length;
+  const barW = Math.max(1, barSpacing * 0.65);
+
+  // Y-axis ticks
+  const tickCount = 5;
+  const yTicks = Array.from({ length: tickCount + 1 }, (_, i) => minP + (priceRange / tickCount) * i);
+
+  // X-axis labels — every Nth candle
+  const xStep = Math.ceil(visible.length / 8);
+
+  const fmtPrice = (v: number) => {
+    if (v >= 1000) return `$${(v / 1000).toFixed(1)}k`;
+    if (v >= 100) return `$${v.toFixed(0)}`;
+    return `$${v.toFixed(2)}`;
+  };
+
+  return (
+    <div ref={containerRef} className="w-full h-full">
+      <svg width={dims.w} height={dims.h} style={{ display: "block" }}>
+        {/* Grid lines */}
+        {yTicks.map((tick, i) => (
+          <line
+            key={i}
+            x1={pad.left}
+            x2={dims.w - pad.right}
+            y1={toY(tick)}
+            y2={toY(tick)}
+            stroke="var(--color-border)"
+            strokeWidth={0.5}
+            strokeDasharray="4,4"
+          />
+        ))}
+
+        {/* Y-axis labels */}
+        {yTicks.map((tick, i) => (
+          <text
+            key={i}
+            x={dims.w - pad.right + 6}
+            y={toY(tick) + 4}
+            fill="var(--color-muted-foreground)"
+            fontSize={9}
+            fontFamily="JetBrains Mono, monospace"
+          >
+            {fmtPrice(tick)}
+          </text>
+        ))}
+
+        {/* Reference lines: TP / Entry / SL */}
+        {takeProfit && (
+          <>
+            <line x1={pad.left} x2={dims.w - pad.right} y1={toY(takeProfit)} y2={toY(takeProfit)} stroke="#22c55e" strokeWidth={1} strokeDasharray="5,3" opacity={0.9} />
+            <text x={dims.w - pad.right + 6} y={toY(takeProfit) - 3} fill="#22c55e" fontSize={8} fontFamily="monospace">TP</text>
+          </>
+        )}
+        {entryPrice && (
+          <>
+            <line x1={pad.left} x2={dims.w - pad.right} y1={toY(entryPrice)} y2={toY(entryPrice)} stroke="rgba(255,255,255,0.8)" strokeWidth={1} strokeDasharray="5,3" />
+            <text x={dims.w - pad.right + 6} y={toY(entryPrice) - 3} fill="rgba(255,255,255,0.8)" fontSize={8} fontFamily="monospace">ENTRY</text>
+          </>
+        )}
+        {stopLoss && (
+          <>
+            <line x1={pad.left} x2={dims.w - pad.right} y1={toY(stopLoss)} y2={toY(stopLoss)} stroke="#ef4444" strokeWidth={1} strokeDasharray="5,3" opacity={0.9} />
+            <text x={dims.w - pad.right + 6} y={toY(stopLoss) + 10} fill="#ef4444" fontSize={8} fontFamily="monospace">SL</text>
+          </>
+        )}
+
+        {/* Candles */}
+        {visible.map((c, i) => {
+          const cx = pad.left + i * barSpacing + barSpacing / 2;
+          const x = cx - barW / 2;
+          const isUp = c.close >= c.open;
+          const color = isUp ? "#22c55e" : "#ef4444";
+          const bodyTop = toY(Math.max(c.open, c.close));
+          const bodyBot = toY(Math.min(c.open, c.close));
+          const bodyH = Math.max(1, bodyBot - bodyTop);
+          const wickTop = toY(c.high);
+          const wickBot = toY(c.low);
+
+          return (
+            <g key={i}>
+              {/* Wick */}
+              <line x1={cx} x2={cx} y1={wickTop} y2={wickBot} stroke={color} strokeWidth={1} />
+              {/* Body */}
+              <rect
+                x={x}
+                y={bodyTop}
+                width={barW}
+                height={bodyH}
+                fill={isUp ? color : color}
+                fillOpacity={isUp ? 0.9 : 0.75}
+              />
+              {/* Signal bar highlight */}
+              {c.isSignalBar && (
+                <rect x={x - 1} y={wickTop - 2} width={barW + 2} height={wickBot - wickTop + 4}
+                  fill="hsl(var(--primary))" fillOpacity={0.12} rx={1} />
+              )}
+            </g>
+          );
+        })}
+
+        {/* X-axis labels */}
+        {visible.map((c, i) => {
+          if (i % xStep !== 0) return null;
+          const cx = pad.left + i * barSpacing + barSpacing / 2;
+          return (
+            <text key={`xl-${i}`} x={cx} y={dims.h - 5} fill="var(--color-muted-foreground)"
+              fontSize={8} fontFamily="monospace" textAnchor="middle">
+              {format(new Date(c.time), "HH:mm")}
+            </text>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+// ─── Option Signal Card ──────────────────────────────────────────────────────
+
+function OptionSignalCard({ opt }: { opt: OptionSignal }) {
+  const gainPct = opt.estimatedPrice && opt.targetPrice
+    ? ((opt.targetPrice - opt.estimatedPrice) / opt.estimatedPrice) * 100
+    : null;
+
+  return (
+    <Card className="border-amber-500/30 bg-amber-500/5">
+      <CardHeader className="py-3 px-4 border-b border-amber-500/20">
+        <CardTitle className="text-sm font-mono text-amber-400 flex items-center gap-2">
+          <TrendingUp className="w-4 h-4" /> OPTION_SIGNAL
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="p-4 space-y-3">
+        <div className="font-mono text-base font-bold text-foreground leading-tight">
+          {opt.contract}
+        </div>
+        {gainPct !== null && (
+          <div className="text-2xl font-mono font-bold text-green-400">
+            +{gainPct.toFixed(1)}%
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <div className="text-[10px] font-mono text-muted-foreground">ENTRY PRICE</div>
+            <div className="font-mono text-sm font-bold">
+              {opt.estimatedPrice != null ? `$${opt.estimatedPrice.toFixed(2)}` : "—"}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] font-mono text-muted-foreground">TARGET AT TP</div>
+            <div className="font-mono text-sm font-bold text-green-400">
+              {opt.targetPrice != null ? `$${opt.targetPrice.toFixed(2)}` : "—"}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] font-mono text-muted-foreground">STRIKE</div>
+            <div className="font-mono text-sm">${opt.strike}</div>
+          </div>
+          <div>
+            <div className="text-[10px] font-mono text-muted-foreground">EXPIRY</div>
+            <div className="font-mono text-sm">{opt.expiry}</div>
+          </div>
+        </div>
+        <div className="text-[10px] font-mono text-muted-foreground/60 pt-1 border-t border-amber-500/10">
+          ATM CALL · ~30 DTE · 15-min delayed via Yahoo Finance
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function TickerDetail() {
   const { symbol } = useParams();
@@ -34,25 +274,18 @@ export default function TickerDetail() {
     query: { enabled: !!safeSymbol, queryKey: getGetTickerCandlesQueryKey(safeSymbol) }
   });
 
-  const { data: aiInsight, isLoading: loadingAi } = useGetAiInsight(safeSymbol, {
+  const { data: aiInsight } = useGetAiInsight(safeSymbol, {
     query: { enabled: !!safeSymbol && ticker?.signalStatus === "active", queryKey: getGetAiInsightQueryKey(safeSymbol) }
   });
 
-  // Prepare chart data
-  const chartData = candles?.map(c => {
-    const isUp = c.close >= c.open;
-    return {
-      ...c,
-      barBottom: Math.min(c.open, c.close),
-      barTop: Math.max(c.open, c.close),
-      color: isUp ? "hsl(142 71% 45%)" : "hsl(0 84% 60%)",
-      timeFormatted: format(new Date(c.time), "HH:mm")
-    };
-  }) || [];
+  const rsiData = candles?.map(c => ({
+    time: format(new Date(c.time), "HH:mm"),
+    rsi: c.rsi,
+  })) ?? [];
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 pb-20">
-      <Link href="/tickers" className="text-muted-foreground hover:text-foreground font-mono text-sm flex items-center w-fit">
+      <Link href="/tickers" className="text-muted-foreground hover:text-foreground font-mono text-sm flex items-center w-fit transition-colors">
         <ChevronLeft className="w-4 h-4 mr-1" /> BACK_TO_WATCHLIST
       </Link>
 
@@ -100,46 +333,18 @@ export default function TickerDetail() {
             <CardHeader className="py-3 px-4 border-b border-border">
               <CardTitle className="text-xs font-mono text-muted-foreground">PRICE_ACTION [30M]</CardTitle>
             </CardHeader>
-            <CardContent className="p-0 pt-4 h-[400px]">
+            <CardContent className="p-0 h-[380px]">
               {loadingCandles ? (
-                <div className="w-full h-full flex items-center justify-center text-muted-foreground font-mono">LOADING_DATA...</div>
+                <div className="w-full h-full flex items-center justify-center text-muted-foreground font-mono text-sm">
+                  LOADING_DATA...
+                </div>
               ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-                    <XAxis dataKey="timeFormatted" stroke="var(--color-muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
-                    <YAxis domain={['auto', 'auto']} stroke="var(--color-muted-foreground)" fontSize={12} tickLine={false} axisLine={false} tickFormatter={val => `$${val}`} />
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: 'var(--color-card)', border: '1px solid var(--color-border)' }}
-                      itemStyle={{ fontFamily: 'monospace' }}
-                      labelStyle={{ fontFamily: 'monospace', color: 'var(--color-muted-foreground)' }}
-                    />
-                    
-                    {/* Wicks */}
-                    <Bar dataKey="high" fill="transparent">
-                      {chartData.map((entry, index) => (
-                        <Cell key={`wick-${index}`} fill="transparent" />
-                      ))}
-                    </Bar>
-                    {/* We approximate candles with error bars or stacked bars. For simplicity, just use a custom shaped bar or regular bars */}
-                    <Bar dataKey="barTop" stackId="a" fill="transparent" />
-                    <Bar dataKey="barBottom" stackId="a" fill="transparent">
-                       {chartData.map((entry, index) => (
-                        <Cell key={`body-${index}`} fill={entry.color} />
-                      ))}
-                    </Bar>
-
-                    {ticker?.signalStatus === "active" && ticker.entryPrice && (
-                      <ReferenceLine y={ticker.entryPrice} stroke="#fff" strokeDasharray="3 3" label={{ position: 'insideTopLeft', value: 'ENTRY', fill: '#fff', fontSize: 10 }} />
-                    )}
-                    {ticker?.signalStatus === "active" && ticker.stopLoss && (
-                      <ReferenceLine y={ticker.stopLoss} stroke="hsl(var(--destructive))" strokeDasharray="3 3" label={{ position: 'insideBottomLeft', value: 'SL', fill: 'hsl(var(--destructive))', fontSize: 10 }} />
-                    )}
-                    {ticker?.signalStatus === "active" && ticker.takeProfit && (
-                      <ReferenceLine y={ticker.takeProfit} stroke="hsl(142 71% 45%)" strokeDasharray="3 3" label={{ position: 'insideTopLeft', value: 'TP', fill: 'hsl(142 71% 45%)', fontSize: 10 }} />
-                    )}
-                  </ComposedChart>
-                </ResponsiveContainer>
+                <CandlestickChart
+                  data={candles ?? []}
+                  entryPrice={ticker?.signalStatus === "active" ? ticker.entryPrice : null}
+                  stopLoss={ticker?.signalStatus === "active" ? ticker.stopLoss : null}
+                  takeProfit={ticker?.signalStatus === "active" ? ticker.takeProfit : null}
+                />
               )}
             </CardContent>
           </Card>
@@ -148,24 +353,25 @@ export default function TickerDetail() {
             <CardHeader className="py-2 px-4 border-b border-border">
               <CardTitle className="text-xs font-mono text-muted-foreground flex justify-between">
                 <span>RSI_MOMENTUM</span>
-                <span className="text-primary">LVL: {ticker?.config.oversoldLevel}</span>
+                <span className="text-primary">OVERSOLD @ {ticker?.config.oversoldLevel}</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0 pt-2 h-[150px]">
-              {loadingCandles ? null : (
+              {!loadingCandles && rsiData.length > 0 && (
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <LineChart data={rsiData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-                    <XAxis dataKey="timeFormatted" hide />
+                    <XAxis dataKey="time" hide />
                     <YAxis domain={[0, 100]} stroke="var(--color-muted-foreground)" fontSize={10} tickLine={false} axisLine={false} />
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: 'var(--color-card)', border: '1px solid var(--color-border)' }}
-                      itemStyle={{ fontFamily: 'monospace' }}
-                      labelStyle={{ fontFamily: 'monospace' }}
+                    <Tooltip
+                      contentStyle={{ backgroundColor: 'var(--color-card)', border: '1px solid var(--color-border)', fontFamily: 'monospace' }}
+                      labelStyle={{ color: 'var(--color-muted-foreground)', fontFamily: 'monospace' }}
                     />
-                    <ReferenceLine y={30} stroke="var(--color-primary)" strokeDasharray="3 3" opacity={0.5} />
-                    <ReferenceLine y={70} stroke="var(--color-muted-foreground)" strokeDasharray="3 3" opacity={0.5} />
-                    <Line type="monotone" dataKey="rsi" stroke="var(--color-primary)" strokeWidth={2} dot={false} isAnimationActive={false} />
+                    {ticker?.config.oversoldLevel && (
+                      <ReferenceLine y={ticker.config.oversoldLevel} stroke="var(--color-primary)" strokeDasharray="3 3" opacity={0.6} />
+                    )}
+                    <ReferenceLine y={70} stroke="var(--color-muted-foreground)" strokeDasharray="3 3" opacity={0.4} />
+                    <Line type="monotone" dataKey="rsi" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} isAnimationActive={false} />
                   </LineChart>
                 </ResponsiveContainer>
               )}
@@ -173,13 +379,13 @@ export default function TickerDetail() {
           </Card>
         </div>
 
-        {/* Sidebar panels */}
-        <div className="space-y-6">
+        {/* Sidebar */}
+        <div className="space-y-4">
           {ticker?.signalStatus === "active" && (
             <Card className="border-primary bg-primary/5 shadow-[0_0_20px_rgba(6,182,212,0.1)]">
               <CardHeader className="py-3 px-4 border-b border-primary/20">
                 <CardTitle className="text-sm font-mono text-primary flex items-center gap-2">
-                  <Activity className="w-4 h-4" /> ACTIVE_TARGET_PARAMETERS
+                  <Activity className="w-4 h-4" /> ASSET_SIGNAL
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-4">
@@ -194,15 +400,20 @@ export default function TickerDetail() {
                   </div>
                   <div>
                     <div className="text-xs font-mono text-green-500">TAKE_PROFIT</div>
-                    <div className="font-mono text-lg">{formatPrice(ticker.takeProfit)}</div>
+                    <div className="font-mono text-lg text-green-400">{formatPrice(ticker.takeProfit)}</div>
                   </div>
                   <div>
                     <div className="text-xs font-mono text-destructive">STOP_LOSS</div>
-                    <div className="font-mono text-lg">{formatPrice(ticker.stopLoss)}</div>
+                    <div className="font-mono text-lg text-red-400">{formatPrice(ticker.stopLoss)}</div>
                   </div>
                 </div>
               </CardContent>
             </Card>
+          )}
+
+          {/* Option Signal */}
+          {ticker?.signalStatus === "active" && ticker.optionSignal && (
+            <OptionSignalCard opt={ticker.optionSignal} />
           )}
 
           {ticker?.signalStatus === "active" && aiInsight && (
@@ -230,16 +441,24 @@ export default function TickerDetail() {
                       <div className="text-muted-foreground text-xs">{formatDate(sig.entryTime)}</div>
                       <div className={cn(
                         "font-bold mt-1 uppercase",
-                        sig.status === "won" ? "text-blue-500" :
+                        sig.status === "won" ? "text-green-500" :
                         sig.status === "lost" ? "text-destructive" : "text-yellow-500"
-                      )}>{sig.status}</div>
+                      )}>
+                        {sig.status}
+                      </div>
                     </div>
                     <div className="text-right">
                       {sig.pnlPercent != null ? (
                         <div className={sig.pnlPercent > 0 ? "text-green-500" : "text-destructive"}>
-                          {formatPercent(sig.pnlPercent)}
+                          {sig.pnlPercent > 0 ? "+" : ""}{sig.pnlPercent.toFixed(2)}%
                         </div>
-                      ) : "—"}
+                      ) : (
+                        sig.status === "active" && sig.currentPrice ? (
+                          <div className="text-primary text-xs">
+                            ${sig.currentPrice.toFixed(2)}
+                          </div>
+                        ) : "—"
+                      )}
                     </div>
                   </div>
                 ))}
@@ -254,5 +473,3 @@ export default function TickerDetail() {
     </div>
   );
 }
-
-import { format } from "date-fns";

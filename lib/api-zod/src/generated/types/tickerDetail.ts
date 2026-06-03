@@ -5,6 +5,7 @@
  * Snapback System API
  * OpenAPI spec version: 0.1.0
  */
+import type { OptionSignal } from './optionSignal';
 import type { Signal } from './signal';
 import type { TickerConfig } from './tickerConfig';
 import type { TickerDetailSignalStatus } from './tickerDetailSignalStatus';
@@ -31,6 +32,8 @@ export interface TickerDetail {
   /** @nullable */
   signalTime?: Date | null;
   setupWarning?: boolean;
+  /** Recommended option contract for this signal (CALL for buy signals) */
+  optionSignal?: OptionSignal | null;
   config: TickerConfig;
   recentSignals: Signal[];
 }

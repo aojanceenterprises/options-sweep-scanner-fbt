@@ -66,6 +66,14 @@ export const GetTickerDetailResponse = zod.object({
   "takeProfit": zod.number().nullish(),
   "signalTime": zod.coerce.date().nullish(),
   "setupWarning": zod.boolean().optional(),
+  "optionSignal": zod.union([zod.object({
+  "contract": zod.string().describe('Human-readable e.g. \'AAPL $195 CALL (07\/18\/2026)\''),
+  "strike": zod.number(),
+  "expiry": zod.coerce.date(),
+  "optionType": zod.enum(['call', 'put']),
+  "estimatedPrice": zod.number().nullish().describe('Last traded price of the option contract'),
+  "targetPrice": zod.number().nullish().describe('Estimated option value at TP hit')
+}),zod.null()]).optional().describe('Recommended option contract for this signal (CALL for buy signals)'),
   "config": zod.object({
   "rsiPeriod": zod.number(),
   "oversoldLevel": zod.number(),

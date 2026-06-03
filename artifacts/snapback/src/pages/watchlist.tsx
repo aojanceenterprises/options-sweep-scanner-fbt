@@ -1,35 +1,55 @@
-import { useListTickers } from "@workspace/api-client-react";
+import { useListTickers, getListTickersQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatPrice, formatWinRate } from "@/lib/utils";
 import { TierBadge } from "@/components/tier-badge";
 import { StatusIndicator } from "@/components/status-indicator";
-import { Search } from "lucide-react";
+import { Search, Zap } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { Link } from "wouter";
+import { cn } from "@/lib/utils";
+
+type TierFilter = "all" | "signal" | "elite";
 
 export default function Watchlist() {
   const { data: tickers, isLoading } = useListTickers({
-    query: { refetchInterval: 60000 }
+    query: { refetchInterval: 60000, queryKey: getListTickersQueryKey() }
   });
   const [search, setSearch] = useState("");
+  const [tierFilter, setTierFilter] = useState<TierFilter>("all");
 
-  const filteredTickers = tickers?.filter(t => 
-    t.symbol.toLowerCase().includes(search.toLowerCase()) || 
-    t.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const filteredTickers = tickers?.filter(t => {
+    const matchesSearch =
+      t.symbol.toLowerCase().includes(search.toLowerCase()) ||
+      t.name.toLowerCase().includes(search.toLowerCase());
+    if (!matchesSearch) return false;
+    if (tierFilter === "signal") return t.signalStatus === "active" || t.signalStatus === "watching";
+    if (tierFilter === "elite") return t.tier >= 4;
+    return true;
+  });
+
+  const eliteCount = tickers?.filter(t => t.tier >= 4).length ?? 0;
+  const activeCount = tickers?.filter(t => t.signalStatus === "active").length ?? 0;
+
+  const filterBtns: { key: TierFilter; label: string; count?: number }[] = [
+    { key: "all", label: "ALL" },
+    { key: "signal", label: "ACTIVE SIGNALS", count: activeCount },
+    { key: "elite", label: "ELITE & APEX", count: eliteCount },
+  ];
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row gap-4 justify-between md:items-end">
         <div>
           <h1 className="text-3xl font-mono font-bold tracking-tighter">WATCHLIST</h1>
-          <p className="text-muted-foreground font-mono text-sm mt-1">ALL MONITORED TARGETS</p>
+          <p className="text-muted-foreground font-mono text-sm mt-1">
+            {tickers?.length ?? "—"} MONITORED TARGETS
+          </p>
         </div>
         <div className="relative w-full md:w-64">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input 
+          <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="SEARCH_SYMBOL..."
@@ -37,6 +57,39 @@ export default function Watchlist() {
           />
         </div>
       </div>
+
+      {/* Tier filter pills */}
+      <div className="flex gap-2 flex-wrap">
+        {filterBtns.map(btn => (
+          <button
+            key={btn.key}
+            onClick={() => setTierFilter(btn.key)}
+            className={cn(
+              "flex items-center gap-2 px-3 py-1.5 rounded font-mono text-xs border transition-colors",
+              tierFilter === btn.key
+                ? "bg-primary/20 border-primary text-primary"
+                : "border-border text-muted-foreground hover:border-muted-foreground/50 hover:text-foreground"
+            )}
+          >
+            {btn.key === "elite" && <Zap className="w-3 h-3" />}
+            {btn.label}
+            {btn.count !== undefined && (
+              <span className={cn(
+                "ml-1 px-1.5 py-0.5 rounded text-[10px]",
+                tierFilter === btn.key ? "bg-primary/30" : "bg-muted"
+              )}>
+                {btn.count}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {tierFilter === "elite" && eliteCount === 0 && !isLoading && (
+        <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-4 font-mono text-sm text-amber-400/80">
+          <span className="text-amber-400 font-bold">BUILDING TRACK RECORD</span> — Tickers graduate to Elite (75%+ win rate) and Apex (85%+) once they complete ≥5 trades. Run Force Scan regularly and let signals resolve to fill in the history.
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {isLoading ? (
@@ -48,7 +101,12 @@ export default function Watchlist() {
         ) : (
           filteredTickers?.map(ticker => (
             <Link key={ticker.symbol} href={`/tickers/${ticker.symbol}`}>
-              <Card className="hover:bg-accent/50 cursor-pointer transition-colors h-full flex flex-col justify-between">
+              <Card className={cn(
+                "hover:bg-accent/50 cursor-pointer transition-all h-full flex flex-col justify-between",
+                ticker.tier >= 5 && "border-amber-500/40 shadow-[0_0_12px_rgba(245,158,11,0.1)]",
+                ticker.tier === 4 && "border-primary/30",
+                ticker.signalStatus === "active" && "ring-1 ring-primary/30"
+              )}>
                 <CardContent className="p-5 space-y-4">
                   <div className="flex justify-between items-start">
                     <div>
@@ -60,7 +118,7 @@ export default function Watchlist() {
                     </div>
                     <StatusIndicator status={ticker.signalStatus} />
                   </div>
-                  
+
                   <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border">
                     <div className="flex flex-col">
                       <span className="text-[10px] text-muted-foreground font-mono uppercase">PRICE</span>
@@ -71,7 +129,7 @@ export default function Watchlist() {
                     </div>
                     <div className="flex flex-col">
                       <span className="text-[10px] text-muted-foreground font-mono uppercase">RSI</span>
-                      <span className={cn("font-mono text-sm", ticker.rsi < 30 ? "text-primary font-bold" : "")}>
+                      <span className={cn("font-mono text-sm", ticker.rsi < 35 ? "text-primary font-bold" : "")}>
                         {ticker.rsi.toFixed(1)}
                       </span>
                       {ticker.setupWarning && (
@@ -82,7 +140,7 @@ export default function Watchlist() {
                       <span className="text-[10px] text-muted-foreground font-mono uppercase">WIN RATE</span>
                       <span className="font-mono text-sm">{formatWinRate(ticker.winRate)}</span>
                       <span className="text-muted-foreground text-[10px] font-mono mt-0.5">
-                        {ticker.wins}W {ticker.losses}L
+                        {ticker.totalTrades > 0 ? `${ticker.wins}W ${ticker.losses}L` : "NO HISTORY"}
                       </span>
                     </div>
                   </div>
@@ -94,11 +152,4 @@ export default function Watchlist() {
       </div>
     </div>
   );
-}
-
-// Needed local cn since utils import missing it here
-import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
-function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
 }

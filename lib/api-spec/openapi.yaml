@@ -237,6 +237,32 @@ components:
           type: boolean
           description: "RSI approaching oversold but not yet triggered"
 
+    OptionSignal:
+      type: object
+      required:
+        - contract
+        - strike
+        - expiry
+        - optionType
+      properties:
+        contract:
+          type: string
+          description: "Human-readable e.g. 'AAPL $195 CALL (07/18/2026)'"
+        strike:
+          type: number
+        expiry:
+          type: string
+          format: date
+        optionType:
+          type: string
+          enum: [call, put]
+        estimatedPrice:
+          type: ["number", "null"]
+          description: "Last traded price of the option contract"
+        targetPrice:
+          type: ["number", "null"]
+          description: "Estimated option value at TP hit"
+
     TickerDetail:
       type: object
       required:
@@ -291,6 +317,11 @@ components:
           format: date-time
         setupWarning:
           type: boolean
+        optionSignal:
+          oneOf:
+            - $ref: "#/components/schemas/OptionSignal"
+            - type: "null"
+          description: "Recommended option contract for this signal (CALL for buy signals)"
         config:
           $ref: "#/components/schemas/TickerConfig"
         recentSignals:

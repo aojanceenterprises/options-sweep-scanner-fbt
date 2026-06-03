@@ -16,6 +16,7 @@ import {
   calculateTier,
 } from "../../lib/tickers";
 import { generateInsight } from "../../lib/gemini";
+import { buildOptionRecommendation } from "../../lib/options";
 
 const router: IRouter = Router();
 
@@ -113,8 +114,14 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
     tierName: s.tierName,
   }));
 
+  const optionSignal =
+    status.signalStatus === "active" && status.entryPrice && status.takeProfit
+      ? await buildOptionRecommendation(symbol, status.lastPrice, status.takeProfit)
+      : null;
+
   res.json({
     ...status,
+    optionSignal,
     config: {
       rsiPeriod: config.rsiPeriod,
       oversoldLevel: config.oversoldLevel,

@@ -1,4 +1,4 @@
-import { useGetDashboardSummary, useGetHotSignals } from "@workspace/api-client-react";
+import { useGetDashboardSummary, useGetHotSignals, getGetDashboardSummaryQueryKey, getGetHotSignalsQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatWinRate } from "@/lib/utils";
@@ -9,9 +9,11 @@ import { Link } from "wouter";
 
 export default function Dashboard() {
   const { data: summary, isLoading: loadingSummary } = useGetDashboardSummary({
-    query: { refetchInterval: 60000 }
+    query: { refetchInterval: 60000, queryKey: getGetDashboardSummaryQueryKey() }
   });
-  const { data: hotSignals, isLoading: loadingHot } = useGetHotSignals();
+  const { data: hotSignals, isLoading: loadingHot } = useGetHotSignals({
+    query: { refetchInterval: 30000, queryKey: getGetHotSignalsQueryKey() }
+  });
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
