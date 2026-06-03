@@ -176,17 +176,9 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
     ? await db.select().from(signalsTable).where(and(...conditions)).orderBy(desc(signalsTable.entryTime)).limit(limit)
     : await db.select().from(signalsTable).orderBy(desc(signalsTable.entryTime)).limit(limit);
 
-  const candles30mCache: Record<string, number> = {};
-  const pricePromises = [...new Set(rows.filter((r) => r.status === "active").map((r) => r.symbol))].map(
-    async (sym) => {
-      const q = await fetchLastQuote(sym);
-      if (q) candles30mCache[sym] = q.price;
-    }
-  );
-  await Promise.all(pricePromises);
-
+  // Use the stored currentPrice from DB (updated during scans) to avoid N live Polygon calls.
   const result = rows.map((s) => {
-    const currentPrice = s.status === "active" ? (candles30mCache[s.symbol] ?? null) : s.exitPrice;
+    const currentPrice = s.status === "active" ? (s.currentPrice ?? null) : s.exitPrice;
     const progressPercent =
       s.status === "active" && currentPrice && s.entryPrice
         ? Math.min(100, Math.max(0, ((currentPrice - s.entryPrice) / (s.takeProfit - s.entryPrice)) * 100))
@@ -259,6 +251,17 @@ router.post("/snapback/scan", async (req, res): Promise<void> => {
 
       if (existing.length > 0) return null;
 
+      // Also skip if we already processed this exact candle (same entryTime) regardless of outcome —
+      // prevents re-firing on the same bar after a fast TP/SL hit.
+      const lastCandle = candles[candles.length - 1];
+      const sameCandle = await db
+        .select()
+        .from(signalsTable)
+        .where(and(eq(signalsTable.symbol, symbol), eq(signalsTable.entryTime, lastCandle.time)))
+        .limit(1);
+
+      if (sameCandle.length > 0) return null;
+
       const storedSignals = await db
         .select()
         .from(signalsTable)
@@ -271,7 +274,6 @@ router.post("/snapback/scan", async (req, res): Promise<void> => {
       const { tier, tierName } = calculateTier(winRate, totalTrades);
 
       const id = `${symbol}_${Date.now()}`;
-      const lastCandle = candles[candles.length - 1];
 
       await db.insert(signalsTable).values({
         id,

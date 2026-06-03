@@ -76,10 +76,10 @@ export interface TierInfo {
 }
 
 export function calculateTier(winRate: number, totalTrades: number): TierInfo {
-  if (totalTrades < 5) return { tier: 1, tierName: "Coiled" };
+  if (totalTrades < 5) return { tier: 1, tierName: "Building" };
   if (winRate >= 85) return { tier: 5, tierName: "Apex" };
   if (winRate >= 75) return { tier: 4, tierName: "Elite" };
-  if (winRate >= 65) return { tier: 3, tierName: "Lock" };
-  if (winRate >= 50) return { tier: 2, tierName: "Snap" };
-  return { tier: 1, tierName: "Coiled" };
+  if (winRate >= 65) return { tier: 3, tierName: "Proven" };
+  if (winRate >= 50) return { tier: 2, tierName: "Rising" };
+  return { tier: 1, tierName: "Building" };
 }

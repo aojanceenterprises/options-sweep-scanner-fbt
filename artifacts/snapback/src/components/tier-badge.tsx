@@ -15,24 +15,26 @@ const TIER_STYLES: Record<number, string> = {
 }
 
 const TIER_NAMES: Record<number, string> = {
-  1: "Coiled",
-  2: "Snap",
-  3: "Lock",
+  1: "Building",
+  2: "Rising",
+  3: "Proven",
   4: "Elite",
   5: "Apex",
 }
 
 export function TierBadge({ tier, tierName, className }: TierBadgeProps) {
   const style = TIER_STYLES[tier] ?? TIER_STYLES[1]
-  const name = tierName ?? TIER_NAMES[tier] ?? "Unknown"
+  const name = TIER_NAMES[tier] ?? tierName ?? "Unknown"
 
   return (
     <span className={cn(
-      "px-2 py-0.5 rounded-sm text-xs font-mono font-medium tracking-wide uppercase",
+      "inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-xs font-mono font-medium tracking-wide uppercase",
       style,
       className
     )}>
-      T{tier} {name}
+      <span className="opacity-60">T{tier}</span>
+      <span>·</span>
+      <span>{name}</span>
     </span>
   )
 }
