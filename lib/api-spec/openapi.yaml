@@ -1,22 +1,22 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Snapback System API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: snapback
+    description: Snapback System trading signals and analytics
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +24,150 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /snapback/tickers:
+    get:
+      operationId: listTickers
+      tags: [snapback]
+      summary: List all watched tickers with tier and signal status
+      responses:
+        "200":
+          description: List of tickers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TickerStatus"
+
+  /snapback/tickers/{symbol}:
+    get:
+      operationId: getTickerDetail
+      tags: [snapback]
+      summary: Get detailed info for a single ticker
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Ticker detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TickerDetail"
+
+  /snapback/tickers/{symbol}/candles:
+    get:
+      operationId: getTickerCandles
+      tags: [snapback]
+      summary: Get 30-minute candles for a ticker with indicator overlays (last 100 bars)
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Candle data with RSI
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Candle"
+
+  /snapback/signals:
+    get:
+      operationId: listSignals
+      tags: [snapback]
+      summary: List recent signals across all tickers
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [active, won, lost, pending]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: List of signals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Signal"
+
+  /snapback/signals/hot:
+    get:
+      operationId: getHotSignals
+      tags: [snapback]
+      summary: Get the highest-tier active setups (premium picks)
+      responses:
+        "200":
+          description: Hot signals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Signal"
+
+  /snapback/scan:
+    post:
+      operationId: triggerScan
+      tags: [snapback]
+      summary: Trigger a fresh scan of all tickers for signals
+      responses:
+        "200":
+          description: Scan results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanResult"
+
+  /snapback/dashboard:
+    get:
+      operationId: getDashboardSummary
+      tags: [snapback]
+      summary: Get dashboard summary stats (win rates, active signals, top movers)
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /snapback/ai-insight/{symbol}:
+    get:
+      operationId: getAiInsight
+      tags: [snapback]
+      summary: Get AI-generated insight for a ticker signal using Gemini
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: AI insight
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiInsight"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +178,289 @@ components:
       required:
         - status
 
+    TickerStatus:
+      type: object
+      required:
+        - symbol
+        - name
+        - tier
+        - tierName
+        - winRate
+        - totalTrades
+        - wins
+        - losses
+        - signalStatus
+        - rsi
+        - lastPrice
+        - changePercent
+      properties:
+        symbol:
+          type: string
+        name:
+          type: string
+        tier:
+          type: integer
+          description: "Tier 1-5: Coiled < Snap < Lock < Elite < Apex"
+        tierName:
+          type: string
+          description: "Human readable tier label"
+        winRate:
+          type: number
+          description: Win rate percentage 0-100
+        totalTrades:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        signalStatus:
+          type: string
+          enum: [active, watching, none]
+          description: Current signal state
+        rsi:
+          type: number
+          description: Current RSI value
+        lastPrice:
+          type: number
+        changePercent:
+          type: number
+        entryPrice:
+          type: ["number", "null"]
+        stopLoss:
+          type: ["number", "null"]
+        takeProfit:
+          type: ["number", "null"]
+        signalTime:
+          type: ["string", "null"]
+          format: date-time
+        setupWarning:
+          type: boolean
+          description: "RSI approaching oversold but not yet triggered"
+
+    TickerDetail:
+      type: object
+      required:
+        - symbol
+        - name
+        - tier
+        - tierName
+        - winRate
+        - totalTrades
+        - wins
+        - losses
+        - signalStatus
+        - rsi
+        - lastPrice
+        - changePercent
+        - config
+        - recentSignals
+      properties:
+        symbol:
+          type: string
+        name:
+          type: string
+        tier:
+          type: integer
+        tierName:
+          type: string
+        winRate:
+          type: number
+        totalTrades:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        signalStatus:
+          type: string
+          enum: [active, watching, none]
+        rsi:
+          type: number
+        lastPrice:
+          type: number
+        changePercent:
+          type: number
+        entryPrice:
+          type: ["number", "null"]
+        stopLoss:
+          type: ["number", "null"]
+        takeProfit:
+          type: ["number", "null"]
+        signalTime:
+          type: ["string", "null"]
+          format: date-time
+        setupWarning:
+          type: boolean
+        config:
+          $ref: "#/components/schemas/TickerConfig"
+        recentSignals:
+          type: array
+          items:
+            $ref: "#/components/schemas/Signal"
+
+    TickerConfig:
+      type: object
+      required:
+        - rsiPeriod
+        - oversoldLevel
+        - takeProfitPct
+        - stopLossPct
+      properties:
+        rsiPeriod:
+          type: integer
+        oversoldLevel:
+          type: number
+        takeProfitPct:
+          type: number
+        stopLossPct:
+          type: number
+
+    Candle:
+      type: object
+      required:
+        - time
+        - open
+        - high
+        - low
+        - close
+        - volume
+        - rsi
+      properties:
+        time:
+          type: string
+          format: date-time
+        open:
+          type: number
+        high:
+          type: number
+        low:
+          type: number
+        close:
+          type: number
+        volume:
+          type: number
+        rsi:
+          type: number
+        isSignalBar:
+          type: boolean
+        entryPrice:
+          type: ["number", "null"]
+        stopLoss:
+          type: ["number", "null"]
+        takeProfit:
+          type: ["number", "null"]
+
+    Signal:
+      type: object
+      required:
+        - id
+        - symbol
+        - entryPrice
+        - stopLoss
+        - takeProfit
+        - entryTime
+        - status
+        - rsiAtEntry
+        - tier
+        - tierName
+      properties:
+        id:
+          type: string
+        symbol:
+          type: string
+        entryPrice:
+          type: number
+        stopLoss:
+          type: number
+        takeProfit:
+          type: number
+        entryTime:
+          type: string
+          format: date-time
+        exitTime:
+          type: ["string", "null"]
+          format: date-time
+        exitPrice:
+          type: ["number", "null"]
+        status:
+          type: string
+          enum: [active, won, lost, pending]
+        pnlPercent:
+          type: ["number", "null"]
+        rsiAtEntry:
+          type: number
+        tier:
+          type: integer
+        tierName:
+          type: string
+        currentPrice:
+          type: ["number", "null"]
+        progressPercent:
+          type: ["number", "null"]
+          description: "How far price has moved toward TP (0-100%)"
+
+    ScanResult:
+      type: object
+      required:
+        - scannedAt
+        - newSignals
+        - totalScanned
+      properties:
+        scannedAt:
+          type: string
+          format: date-time
+        newSignals:
+          type: integer
+        totalScanned:
+          type: integer
+        signals:
+          type: array
+          items:
+            $ref: "#/components/schemas/Signal"
+
+    DashboardSummary:
+      type: object
+      required:
+        - overallWinRate
+        - totalTrades
+        - activeSignals
+        - hotSetups
+        - topTickers
+        - lastScanned
+      properties:
+        overallWinRate:
+          type: number
+        totalTrades:
+          type: integer
+        activeSignals:
+          type: integer
+        hotSetups:
+          type: integer
+          description: Number of tier 4+ active signals
+        topTickers:
+          type: array
+          items:
+            $ref: "#/components/schemas/TickerStatus"
+          description: Top 5 tickers by win rate with active signals
+        recentActivity:
+          type: array
+          items:
+            $ref: "#/components/schemas/Signal"
+        lastScanned:
+          type: string
+          format: date-time
+
+    AiInsight:
+      type: object
+      required:
+        - symbol
+        - insight
+        - generatedAt
+      properties:
+        symbol:
+          type: string
+        insight:
+          type: string
+        generatedAt:
+          type: string
+          format: date-time

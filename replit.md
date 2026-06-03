@@ -1,15 +1,16 @@
-# [Project name]
+# Snapback System
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A professional trading signal dashboard that runs the Snapback strategy on 30-minute bars across a watchlist of 45+ tickers, powered by Polygon live data and Gemini AI insights.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
+- `pnpm --filter @workspace/snapback run dev` — run the frontend (port 21275)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- Required env: `DATABASE_URL`, `POLYGON_API_KEY`, `GEMINI_API_KEY`
 
 ## Stack
 
@@ -19,18 +20,33 @@ _Replace the heading above with the project's name, and this line with one sente
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (from OpenAPI spec)
 - Build: esbuild (CJS bundle)
+- Frontend: React + Vite + Tailwind + Recharts + Framer Motion
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `lib/api-spec/openapi.yaml` — API contract (source of truth)
+- `lib/db/src/schema/signals.ts` — Signals table schema
+- `artifacts/api-server/src/lib/tickers.ts` — Ticker watchlist + per-ticker config (RSI, TP, SL)
+- `artifacts/api-server/src/lib/strategy.ts` — RSI calculation + signal detection logic
+- `artifacts/api-server/src/lib/polygon.ts` — Polygon API client (30m bars)
+- `artifacts/api-server/src/lib/gemini.ts` — Gemini AI insight generation
+- `artifacts/api-server/src/routes/snapback/index.ts` — All Snapback API routes
+- `artifacts/snapback/src/` — React frontend
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Strategy is implemented server-side: RSI (Wilder's smoothing) computed on Polygon 30-min bars. Signal = RSI ≤ oversoldLevel AND close > previous candle's high, with one-at-a-time trade management.
+- Tier system (1-5: Coiled/Snap/Lock/Elite/Apex) is derived from win rate on completed signals stored in DB. Tiers require ≥5 completed trades to move above Coiled.
+- Polygon data is fetched on-demand per request (no polling). The "Force Scan" button is the trigger for new signal detection and DB persistence.
+- Per-ticker configs (RSI period, oversold level, TP%, SL%) match the original Pine Script parameters exactly.
+- API endpoints with both path AND query params cause Orval TS2308 type collisions — fix by removing query params from path-param endpoints (put defaults on backend).
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- **Dashboard** (`/`): overall win rate, active signals count, hot setups, top movers
+- **Watchlist** (`/tickers`): all 45+ tickers with tier badge, RSI, price, win rate, signal status
+- **Ticker Detail** (`/tickers/:symbol`): candlestick+RSI charts, entry/SL/TP overlays, AI insight, signal history
+- **Signals** (`/signals`): filterable signal log (all/active/won/lost/pending)
 
 ## User preferences
 
@@ -38,7 +54,10 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- After any OpenAPI spec change, re-run codegen: `pnpm --filter @workspace/api-spec run codegen`
+- After DB schema changes: `pnpm --filter @workspace/db run push`, then `pnpm run typecheck:libs`
+- Polygon free tier may rate-limit bulk ticker scans — `triggerScan` uses `Promise.allSettled` to handle partial failures gracefully
+- The "Force Scan" only adds NEW signals; it won't duplicate active ones for the same ticker
 
 ## Pointers
 
