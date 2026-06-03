@@ -59,6 +59,17 @@ export const OptionSignalOptionType = {
   put: 'put',
 } as const;
 
+/**
+ * Whether real Polygon options data or fallback Black-Scholes was used
+ */
+export type OptionSignalDataSource = typeof OptionSignalDataSource[keyof typeof OptionSignalDataSource];
+
+
+export const OptionSignalDataSource = {
+  polygon: 'polygon',
+  'black-scholes': 'black-scholes',
+} as const;
+
 export interface OptionSignal {
   /** Human-readable e.g. 'AAPL $195 CALL (07/18/2026)' */
   contract: string;
@@ -66,10 +77,17 @@ export interface OptionSignal {
   expiry: string;
   optionType: OptionSignalOptionType;
   /**
-     * Estimated % gain at TP using delta model (no external data)
+     * Estimated % gain from current price to TP using delta adjustment
      * @nullable
      */
   estimatedGainPct?: number | null;
+  /**
+     * Estimated real-time option price (15-min delayed mid + delta adjustment for stock move)
+     * @nullable
+     */
+  estimatedCurrentPrice?: number | null;
+  /** Whether real Polygon options data or fallback Black-Scholes was used */
+  dataSource?: OptionSignalDataSource;
 }
 
 export type TickerDetailSignalStatus = typeof TickerDetailSignalStatus[keyof typeof TickerDetailSignalStatus];

@@ -15,6 +15,7 @@ export * from './listSignalsStatus';
 export * from './marketRegime';
 export * from './marketRegimeRegime';
 export * from './optionSignal';
+export * from './optionSignalDataSource';
 export * from './optionSignalOptionType';
 export * from './scanResult';
 export * from './signal';

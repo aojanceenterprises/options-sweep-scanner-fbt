@@ -66,6 +66,103 @@ export async function fetch30mBars(symbol: string, limit = 150): Promise<RawCand
   }
 }
 
+export interface OptionSnapshot {
+  strike: number;
+  expiry: string;          // YYYY-MM-DD
+  midPrice: number;        // (bid + ask) / 2 — 15-min delayed
+  bid: number;
+  ask: number;
+  delta: number;           // real-time Greek
+  theta: number;           // real-time Greek (negative = decay per day)
+  impliedVolatility: number;
+  underlyingPrice: number; // stock price inside the snapshot (15-min delayed)
+  openInterest: number;
+}
+
+/**
+ * Fetch the ATM call snapshot for a ticker from Polygon's options chain.
+ * Requires Options Starter plan (15-min delayed prices + real-time Greeks).
+ * Returns the strike closest to currentPrice with 25-60 DTE.
+ */
+export async function fetchATMOptionSnapshot(
+  symbol: string,
+  currentPrice: number,
+  minDTE = 25,
+  maxDTE = 65
+): Promise<OptionSnapshot | null> {
+  const now = new Date();
+  const minDate = new Date(now.getTime() + minDTE * 86400000);
+  const maxDate = new Date(now.getTime() + maxDTE * 86400000);
+  const fromStr = minDate.toISOString().slice(0, 10);
+  const toStr = maxDate.toISOString().slice(0, 10);
+
+  const path = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=250&order=asc&sort=strike_price`;
+
+  try {
+    const json = (await polygonGet(path)) as {
+      results?: Array<{
+        details: { strike_price: number; expiration_date: string };
+        greeks?: { delta?: number; theta?: number; gamma?: number };
+        implied_volatility?: number;
+        last_quote?: { bid?: number; ask?: number; midpoint?: number };
+        day?: { close?: number };
+        open_interest?: number;
+        underlying_asset?: { price?: number };
+      }>;
+    };
+
+    if (!json.results?.length) {
+      logger.warn({ symbol }, "No option snapshots returned from Polygon");
+      return null;
+    }
+
+    // Filter: need delta, a valid underlying price, and at least one price source
+    // (last_quote bid/ask for liquid options, or day.close as fallback)
+    const eligible = json.results.filter(
+      (o) =>
+        o.greeks?.delta != null &&
+        (o.underlying_asset?.price ?? 0) > 0 &&
+        ((o.last_quote?.bid ?? 0) > 0 || (o.day?.close ?? 0) > 0)
+    );
+
+    if (!eligible.length) {
+      logger.warn({ symbol }, "No eligible option snapshots (missing price + greeks)");
+      return null;
+    }
+
+    // Find the strike closest to current price
+    const atm = eligible.reduce((best, curr) => {
+      const bd = Math.abs(best.details.strike_price - currentPrice);
+      const cd = Math.abs(curr.details.strike_price - currentPrice);
+      return cd < bd ? curr : best;
+    });
+
+    // Prefer live bid/ask mid; fall back to last_quote midpoint, then day close
+    const bid = atm.last_quote?.bid ?? 0;
+    const ask = atm.last_quote?.ask ?? 0;
+    const midPrice =
+      bid > 0 && ask > 0
+        ? (bid + ask) / 2
+        : (atm.last_quote?.midpoint ?? atm.day?.close ?? 0);
+
+    return {
+      strike: atm.details.strike_price,
+      expiry: atm.details.expiration_date,
+      midPrice,
+      bid,
+      ask,
+      delta: atm.greeks?.delta ?? 0.5,
+      theta: atm.greeks?.theta ?? 0,
+      impliedVolatility: atm.implied_volatility ?? 0,
+      underlyingPrice: atm.underlying_asset?.price ?? currentPrice,
+      openInterest: atm.open_interest ?? 0,
+    };
+  } catch (err) {
+    logger.warn({ err, symbol }, "fetchATMOptionSnapshot failed");
+    return null;
+  }
+}
+
 export async function fetchLastQuote(symbol: string): Promise<{ price: number; changePercent: number } | null> {
   try {
     const path = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/prev?adjusted=true`;

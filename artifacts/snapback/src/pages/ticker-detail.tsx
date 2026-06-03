@@ -23,6 +23,8 @@ interface OptionSignal {
   expiry: string;
   optionType: "call" | "put";
   estimatedGainPct?: number | null;
+  estimatedCurrentPrice?: number | null;
+  dataSource?: "polygon" | "black-scholes";
 }
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatPrice, formatWinRate, cn } from "@/lib/utils";
@@ -221,33 +223,69 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit }: Candlestic
 // ─── Option Signal Card ──────────────────────────────────────────────────────
 
 function OptionSignalCard({ opt }: { opt: OptionSignal }) {
+  const isPolygon = opt.dataSource === "polygon";
+  const hasPrice = opt.estimatedCurrentPrice != null && opt.estimatedCurrentPrice > 0;
+  const hasGain = opt.estimatedGainPct != null;
+
   return (
     <Card className="border-amber-500/30 bg-amber-500/5">
       <CardHeader className="py-3 px-4 border-b border-amber-500/20">
-        <CardTitle className="text-sm font-mono text-amber-400 flex items-center gap-2">
-          <TrendingUp className="w-4 h-4" /> OPTION_SIGNAL
+        <CardTitle className="text-sm font-mono text-amber-400 flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <TrendingUp className="w-4 h-4" /> OPTION_SIGNAL
+          </span>
+          <span className={cn(
+            "text-[10px] px-2 py-0.5 rounded border font-mono",
+            isPolygon
+              ? "border-green-500/40 text-green-400 bg-green-950/30"
+              : "border-muted text-muted-foreground"
+          )}>
+            {isPolygon ? "LIVE DATA" : "EST. MODEL"}
+          </span>
         </CardTitle>
       </CardHeader>
       <CardContent className="p-4 space-y-3">
         <div className="font-mono text-base font-bold text-foreground leading-tight">
           {opt.contract}
         </div>
-        {opt.estimatedGainPct != null && (
-          <div className="flex items-baseline gap-2">
-            {opt.estimatedGainPct > 0 ? (
-              <div className="text-2xl font-mono font-bold text-green-400">
-                ~+{opt.estimatedGainPct.toFixed(1)}%
+
+        {/* Estimated real-time price — the headline number */}
+        {hasPrice && (
+          <div className="bg-amber-500/10 rounded-lg p-3 border border-amber-500/20">
+            <div className="text-[10px] font-mono text-amber-400/70 mb-1 tracking-widest">
+              EST. REAL-TIME PRICE
+            </div>
+            <div className="flex items-baseline gap-2">
+              <div className="text-3xl font-mono font-bold text-amber-300">
+                ~${opt.estimatedCurrentPrice!.toFixed(2)}
               </div>
-            ) : (
-              <div className="text-base font-mono font-bold text-muted-foreground">
-                NEAR TARGET · THETA &gt; DELTA
+              <div className="text-[10px] font-mono text-muted-foreground">per contract × 100</div>
+            </div>
+            {isPolygon && (
+              <div className="text-[10px] font-mono text-muted-foreground/60 mt-1">
+                15-min delayed mid + delta × stock move since snapshot
               </div>
-            )}
-            {opt.estimatedGainPct > 0 && (
-              <div className="text-[10px] font-mono text-muted-foreground">EST. GAIN AT TP</div>
             )}
           </div>
         )}
+
+        {/* Gain at TP */}
+        {hasGain && (
+          <div className="flex items-center gap-3">
+            <div className={cn(
+              "font-mono font-bold text-xl",
+              (opt.estimatedGainPct ?? 0) > 0 ? "text-green-400" : "text-muted-foreground"
+            )}>
+              {(opt.estimatedGainPct ?? 0) > 0
+                ? `~+${opt.estimatedGainPct!.toFixed(1)}%`
+                : "NEAR TARGET"}
+            </div>
+            {(opt.estimatedGainPct ?? 0) > 0 && (
+              <div className="text-[10px] font-mono text-muted-foreground">EST. GAIN IF STOCK HITS TP</div>
+            )}
+          </div>
+        )}
+
         <div className="grid grid-cols-2 gap-3">
           <div>
             <div className="text-[10px] font-mono text-muted-foreground">STRIKE</div>
@@ -258,8 +296,11 @@ function OptionSignalCard({ opt }: { opt: OptionSignal }) {
             <div className="font-mono text-sm">{opt.expiry}</div>
           </div>
         </div>
-        <div className="text-[10px] font-mono text-muted-foreground/60 pt-1 border-t border-amber-500/10">
-          ATM CALL · ~30 DTE · Black-Scholes est. (delta − theta, 2d hold)
+
+        <div className="text-[10px] font-mono text-muted-foreground/50 pt-1 border-t border-amber-500/10">
+          {isPolygon
+            ? "ATM CALL · Polygon Options Starter · 15-min delayed pricing"
+            : "ATM CALL · ~30 DTE · Black-Scholes model (delta − theta)"}
         </div>
       </CardContent>
     </Card>

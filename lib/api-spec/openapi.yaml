@@ -271,7 +271,14 @@ components:
           enum: [call, put]
         estimatedGainPct:
           type: ["number", "null"]
-          description: "Estimated % gain at TP using delta model (no external data)"
+          description: "Estimated % gain from current price to TP using delta adjustment"
+        estimatedCurrentPrice:
+          type: ["number", "null"]
+          description: "Estimated real-time option price (15-min delayed mid + delta adjustment for stock move)"
+        dataSource:
+          type: string
+          enum: [polygon, black-scholes]
+          description: "Whether real Polygon options data or fallback Black-Scholes was used"
 
     TickerDetail:
       type: object

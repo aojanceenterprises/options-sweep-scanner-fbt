@@ -5,6 +5,7 @@
  * Snapback System API
  * OpenAPI spec version: 0.1.0
  */
+import type { OptionSignalDataSource } from './optionSignalDataSource';
 import type { OptionSignalOptionType } from './optionSignalOptionType';
 
 export interface OptionSignal {
@@ -14,8 +15,15 @@ export interface OptionSignal {
   expiry: Date;
   optionType: OptionSignalOptionType;
   /**
-     * Estimated % gain at TP using delta model (no external data)
+     * Estimated % gain from current price to TP using delta adjustment
      * @nullable
      */
   estimatedGainPct?: number | null;
+  /**
+     * Estimated real-time option price (15-min delayed mid + delta adjustment for stock move)
+     * @nullable
+     */
+  estimatedCurrentPrice?: number | null;
+  /** Whether real Polygon options data or fallback Black-Scholes was used */
+  dataSource?: OptionSignalDataSource;
 }
