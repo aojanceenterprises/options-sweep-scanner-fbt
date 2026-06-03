@@ -263,7 +263,7 @@ function OptionSignalCard({ opt }: { opt: OptionSignal }) {
             </div>
             {isPolygon && (
               <div className="text-[10px] font-mono text-muted-foreground/60 mt-1">
-                Black-Scholes fair value · Polygon real-time IV
+                Last traded price · delta-projected to TP
               </div>
             )}
           </div>

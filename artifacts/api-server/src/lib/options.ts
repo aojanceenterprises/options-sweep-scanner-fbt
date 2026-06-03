@@ -96,23 +96,26 @@ function expiryLabel(iso: string): string {
 // ---------------------------------------------------------------------------
 
 /**
- * Builds an option recommendation with an estimated real-time price and gain %.
+ * Builds an option recommendation with a real price and projected gain at TP.
  *
  * Primary model (Polygon Options Starter):
- *   Fetches the ATM call snapshot to get real implied volatility (IV) from the
- *   options market plus the current underlying stock price (both real-time from
- *   Polygon). Then runs Black-Scholes with those two real inputs to compute:
- *     price_now  = BS(S=current_stock, K, T, r, σ=polygon_IV)
- *     price_at_tp = BS(S=take_profit,  K, T, r, σ=polygon_IV)
- *     gain%      = (price_at_tp − price_now) / price_now × 100
+ *   Uses the actual last-traded price from Polygon's options chain (day.close)
+ *   as the current option price, then delta-projects what that option would be
+ *   worth if the stock reaches the take-profit level:
  *
- *   NOTE: We intentionally do NOT use day.close + delta-adjust. Polygon's
- *   underlying_asset.price is real-time, so the delta adjustment collapses to
- *   zero and day.close (yesterday's option close) is returned unchanged.
- *   Using real IV + B-S is far more accurate and self-consistent.
+ *     current = day.close          ← real last traded price from Polygon
+ *     at_TP   = day.close + delta × (TP − snap.underlyingPrice)
+ *     gain%   = (at_TP − current) / current × 100
+ *
+ *   snap.underlyingPrice = real-time stock price from Polygon's options feed.
+ *   snap.delta           = real-time Greek from Polygon.
+ *
+ *   NOTE: Polygon Starter plan does NOT provide live bid/ask (last_quote is
+ *   always null). day.close is the last intraday trade price — accurate and
+ *   real, just not a live quote.
  *
  * Fallback model (Black-Scholes with calibrated vol):
- *   Uses per-ticker assumed vol when Polygon returns no IV.
+ *   Used only when Polygon returns no day.close (e.g. no intraday trades yet).
  */
 export async function buildOptionRecommendation(
   symbol: string,
@@ -121,25 +124,16 @@ export async function buildOptionRecommendation(
 ): Promise<OptionSignal | null> {
   if (!currentPrice || currentPrice <= 0) return null;
 
-  // ── Primary: Polygon real IV + Black-Scholes ─────────────────────────────
+  // ── Primary: Polygon day.close + real-time delta projection ──────────────
   try {
     const snap = await fetchATMOptionSnapshot(symbol, currentPrice);
 
-    if (snap && snap.impliedVolatility > 0.01 && snap.underlyingPrice > 0) {
-      const T = Math.max(
-        0.001,
-        (new Date(snap.expiry + "T12:00:00Z").getTime() - Date.now()) / (365.25 * 86400000)
-      );
+    if (snap && snap.midPrice > 0.01 && snap.underlyingPrice > 0 && snap.delta > 0) {
+      // day.close (or midpoint if available) = actual last traded option price
+      const estCurrentPrice = snap.midPrice;
 
-      // Black-Scholes fair value at current stock price using real Polygon IV
-      const bsNow = blackScholesCall(snap.underlyingPrice, snap.strike, T, 0.045, snap.impliedVolatility);
-      // Black-Scholes fair value if stock reaches TP
-      const bsAtTP = blackScholesCall(takeProfit, snap.strike, T, 0.045, snap.impliedVolatility);
-
-      if (!bsNow || bsNow.price <= 0.01) throw new Error("B-S price at current stock is invalid");
-
-      const estCurrentPrice = bsNow.price;
-      const estAtTP = bsAtTP?.price ?? 0;
+      // Project to TP: how much does the option move if stock goes from now → TP?
+      const estAtTP = Math.max(0, estCurrentPrice + snap.delta * (takeProfit - snap.underlyingPrice));
 
       const estimatedGainPct =
         estCurrentPrice > 0
@@ -151,10 +145,14 @@ export async function buildOptionRecommendation(
       logger.info(
         {
           symbol,
-          snap: { iv: snap.impliedVolatility, underlying: snap.underlyingPrice, strike: snap.strike },
-          estCurrentPrice, estAtTP, T,
+          dayClose: snap.midPrice,
+          underlyingNow: snap.underlyingPrice,
+          delta: snap.delta,
+          tp: takeProfit,
+          estCurrentPrice,
+          estAtTP,
         },
-        "Option priced via Polygon IV + Black-Scholes"
+        "Option priced via Polygon day.close + delta projection"
       );
 
       return {
