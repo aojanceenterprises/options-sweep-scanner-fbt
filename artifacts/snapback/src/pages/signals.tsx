@@ -231,14 +231,18 @@ function SignalCard({ signal }: { signal: Signal }) {
 
           {/* P&L — the hero number */}
           {pnl != null && (
-            <div className={cn(
-              "font-mono font-black leading-none tracking-tighter text-right",
-              Math.abs(pnl) >= 100 ? "text-4xl sm:text-5xl"
-                : Math.abs(pnl) >= 10 ? "text-5xl sm:text-6xl"
-                : "text-5xl sm:text-6xl",
-              pnlColor
-            )}>
-              {pnl > 0 ? "+" : ""}{pnl.toFixed(2)}%
+            <div className="text-right">
+              <div className="font-mono text-[10px] text-muted-foreground tracking-widest mb-1">
+                STOCK GAIN
+              </div>
+              <div className={cn(
+                "font-mono font-black leading-none tracking-tighter",
+                Math.abs(pnl) >= 100 ? "text-4xl sm:text-5xl"
+                  : "text-5xl sm:text-6xl",
+                pnlColor
+              )}>
+                {pnl > 0 ? "+" : ""}{pnl.toFixed(2)}%
+              </div>
             </div>
           )}
 
@@ -262,28 +266,28 @@ function SignalCard({ signal }: { signal: Signal }) {
       {/* ─── Price grid ─── */}
       <div className="px-5 pb-4">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
-          <div className="bg-background/60 rounded-lg p-3">
-            <div className="text-muted-foreground text-xs mb-1 tracking-wide">ENTRY</div>
-            <div className="font-bold text-lg">${signal.entryPrice.toFixed(2)}</div>
+          <div className="bg-background/60 rounded-lg p-4">
+            <div className="text-muted-foreground text-xs mb-2 tracking-wide">ENTRY PRICE</div>
+            <div className="font-bold text-2xl">${signal.entryPrice.toFixed(2)}</div>
           </div>
-          <div className="bg-background/60 rounded-lg p-3">
-            <div className="text-muted-foreground text-xs mb-1 tracking-wide">
-              {isActive ? "CURRENT" : "EXIT"}
+          <div className="bg-background/60 rounded-lg p-4">
+            <div className="text-muted-foreground text-xs mb-2 tracking-wide">
+              {isActive ? "CURRENT PRICE" : "EXIT PRICE"}
             </div>
             <div className={cn(
-              "font-bold text-lg",
+              "font-bold text-2xl",
               isWon ? "text-green-400" : isLost ? "text-red-400" : ""
             )}>
               {currentOrExit != null ? `$${currentOrExit.toFixed(2)}` : "—"}
             </div>
           </div>
-          <div className="bg-background/60 rounded-lg p-3">
-            <div className="text-red-400/70 text-xs mb-1 tracking-wide">STOP LOSS</div>
-            <div className="text-red-400 font-bold text-lg">${signal.stopLoss.toFixed(2)}</div>
+          <div className="bg-background/60 rounded-lg p-4">
+            <div className="text-red-400/70 text-xs mb-2 tracking-wide">STOP LOSS</div>
+            <div className="text-red-400 font-bold text-2xl">${signal.stopLoss.toFixed(2)}</div>
           </div>
-          <div className="bg-background/60 rounded-lg p-3">
-            <div className="text-green-400/70 text-xs mb-1 tracking-wide">TARGET</div>
-            <div className="text-green-400 font-bold text-lg">${signal.takeProfit.toFixed(2)}</div>
+          <div className="bg-background/60 rounded-lg p-4">
+            <div className="text-green-400/70 text-xs mb-2 tracking-wide">TARGET</div>
+            <div className="text-green-400 font-bold text-2xl">${signal.takeProfit.toFixed(2)}</div>
           </div>
         </div>
       </div>
@@ -317,11 +321,12 @@ function SignalCard({ signal }: { signal: Signal }) {
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
             <span className="font-mono text-sm font-bold text-amber-200">{optEst.contract}</span>
             <span className="font-mono text-xs text-muted-foreground">
-              entry <span className="text-amber-300 font-bold text-sm">~${optEst.price.toFixed(2)}</span>
+              option cost <span className="text-amber-300 font-bold text-sm">~${optEst.price.toFixed(2)}</span>
+              <span className="text-muted-foreground/50"> per contract (×100 shares)</span>
             </span>
             {optEst.gainPct > 0 && (
               <span className="font-mono text-xs text-muted-foreground">
-                at TP <span className="text-green-400 font-bold text-sm">~+{optEst.gainPct.toFixed(1)}%</span>
+                if stock hits target <span className="text-green-400 font-bold text-sm">~+{optEst.gainPct.toFixed(1)}%</span>
               </span>
             )}
           </div>
