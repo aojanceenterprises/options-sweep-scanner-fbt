@@ -7,6 +7,97 @@ import { Trophy, AlertTriangle, Zap, Clock, Filter } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, formatDistanceStrict } from "date-fns";
 
+// ---------------------------------------------------------------------------
+// Per-ticker volatility assumptions (mirrors backend options.ts)
+// ---------------------------------------------------------------------------
+const VOL_MAP: Record<string, number> = {
+  SPY: 0.15, QQQ: 0.18, IWM: 0.20, DIA: 0.15, GLD: 0.16,
+  XLB: 0.20, XLC: 0.20, XLD: 0.20, XLE: 0.25, XLF: 0.22,
+  XLK: 0.20, XLU: 0.18, XLV: 0.20, XLY: 0.22,
+  KO: 0.20, WMT: 0.22, V: 0.22, JPM: 0.25, PGR: 0.28,
+  LLY: 0.30, COST: 0.25,
+  AAPL: 0.28, MSFT: 0.28, GOOG: 0.30, AMZN: 0.32, META: 0.35,
+  INTC: 0.40, BABA: 0.40,
+  NFLX: 0.38, CRM: 0.35, CRWD: 0.45, UBER: 0.40, SHOP: 0.45,
+  ARM: 0.55, ZM: 0.45, DDOG: 0.50,
+  NVDA: 0.50, AMD: 0.55, MU: 0.50, PLTR: 0.60, TSLA: 0.65,
+  SNOW: 0.55, SMCI: 0.70,
+  COIN: 0.80, MSTR: 0.90, HOOD: 0.75, SQ: 0.60,
+  RBLX: 0.65, SOFI: 0.70, RIVN: 0.80, MARA: 0.95, ROKU: 0.70,
+};
+
+function normCDF(x: number): number {
+  const a1=0.254829592, a2=-0.284496736, a3=1.421413741, a4=-1.453152027, a5=1.061405429, p=0.3275911;
+  const sign = x < 0 ? -1 : 1;
+  const ax = Math.abs(x) / Math.SQRT2;
+  const t = 1 / (1 + p * ax);
+  const y = 1 - (((((a5*t+a4)*t+a3)*t+a2)*t+a1)*t) * Math.exp(-ax * ax);
+  return 0.5 * (1 + sign * y);
+}
+
+function normPDF(x: number): number {
+  return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+}
+
+function calcATMStrike(price: number): number {
+  if (price < 10) return Math.round(price * 2) / 2;
+  if (price < 50) return Math.round(price);
+  if (price < 100) return Math.round(price / 2.5) * 2.5;
+  if (price < 200) return Math.round(price / 5) * 5;
+  if (price < 500) return Math.round(price / 5) * 5;
+  return Math.round(price / 10) * 10;
+}
+
+function findMonthlyExpiry(): Date {
+  const now = new Date();
+  let month = now.getMonth(), year = now.getFullYear();
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const firstDay = new Date(year, month, 1);
+    const daysToFirstFriday = (5 - firstDay.getDay() + 7) % 7;
+    const thirdFriday = new Date(year, month, 1 + daysToFirstFriday + 14);
+    const dte = Math.floor((thirdFriday.getTime() - now.getTime()) / 86400000);
+    if (dte >= 28) return thirdFriday;
+    month++; if (month > 11) { month = 0; year++; }
+  }
+  return new Date(now.getTime() + 35 * 86400000);
+}
+
+function calcOptionEstimate(symbol: string, entryPrice: number, takeProfit: number) {
+  const K = calcATMStrike(entryPrice);
+  const expiry = findMonthlyExpiry();
+  const T = (expiry.getTime() - Date.now()) / (365.25 * 24 * 60 * 60 * 1000);
+  const r = 0.045;
+  const sigma = VOL_MAP[symbol] ?? 0.35;
+
+  if (T <= 0 || entryPrice <= 0) return { estimatedOptionGainPct: null, strike: K, expiry };
+
+  const sqrtT = Math.sqrt(T);
+  const d1 = (Math.log(entryPrice / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
+  const d2 = d1 - sigma * sqrtT;
+  const Nd1 = normCDF(d1), Nd2 = normCDF(d2), nd1 = normPDF(d1);
+
+  const premium = entryPrice * Nd1 - K * Math.exp(-r * T) * Nd2;
+  const delta = Nd1;
+  const thetaPerDay = (-(entryPrice * nd1 * sigma) / (2 * sqrtT) - r * K * Math.exp(-r * T) * Nd2) / 365;
+
+  if (premium <= 0) return { estimatedOptionGainPct: null, strike: K, expiry };
+
+  const HOLD_DAYS = 2;
+  const deltaGain = delta * (takeProfit - entryPrice);
+  const thetaDrag = Math.abs(thetaPerDay) * HOLD_DAYS;
+  const estimatedOptionGainPct = parseFloat(((deltaGain - thetaDrag) / premium * 100).toFixed(1));
+
+  return { estimatedOptionGainPct, strike: K, expiry };
+}
+
+function contractLabel(symbol: string, strike: number, expiry: Date): string {
+  const label = expiry.toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" });
+  const strikeStr = strike >= 1000
+    ? `$${(strike / 1000).toFixed(1)}k`
+    : `$${strike % 1 === 0 ? strike : strike.toFixed(2)}`;
+  return `${symbol} ${strikeStr} CALL (${label})`;
+}
+
 function fmtTime(s: string) {
   return format(new Date(s), "h:mm a · d MMM");
 }
@@ -91,22 +182,11 @@ function SignalCard({ signal }: { signal: Signal }) {
   const stockPnl = signal.pnlPercent;
   const currentOrExitPrice = signal.exitPrice ?? signal.currentPrice;
 
-  // Calculate estimated option gain using same math as backend
-  const stockMove = signal.takeProfit - signal.entryPrice;
-  const estimatedPremium = signal.entryPrice * 0.03;
-  const estimatedOptionGainPct = estimatedPremium > 0
-    ? ((0.5 * stockMove) / estimatedPremium * 100)
-    : null;
-
-  const strike = (() => {
-    const p = signal.entryPrice;
-    if (p < 10) return Math.round(p * 2) / 2;
-    if (p < 50) return Math.round(p);
-    if (p < 100) return Math.round(p / 2.5) * 2.5;
-    if (p < 200) return Math.round(p / 5) * 5;
-    if (p < 500) return Math.round(p / 5) * 5;
-    return Math.round(p / 10) * 10;
-  })();
+  const { estimatedOptionGainPct, strike, expiry } = calcOptionEstimate(
+    signal.symbol,
+    signal.entryPrice,
+    signal.takeProfit
+  );
 
   const borderColor = isWon
     ? "border-l-green-500"
@@ -201,10 +281,10 @@ function SignalCard({ signal }: { signal: Signal }) {
           </div>
           <div className="bg-background/50 rounded p-2 font-mono">
             <div className="text-sm font-bold text-amber-300/90">
-              {symbol_to_contract(signal.symbol, strike)}
+              {contractLabel(signal.symbol, strike, expiry)}
             </div>
             <div className="text-[9px] text-muted-foreground/60 mt-0.5">
-              ATM CALL · ~30 DTE · est. gain via delta model
+              ATM CALL · ~30 DTE · Black-Scholes est. (delta − theta)
             </div>
           </div>
         </div>
@@ -226,28 +306,6 @@ function SignalCard({ signal }: { signal: Signal }) {
   );
 }
 
-function symbol_to_contract(symbol: string, strike: number): string {
-  // Find next monthly expiry
-  const now = new Date();
-  let month = now.getMonth();
-  let year = now.getFullYear();
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const firstDay = new Date(year, month, 1);
-    const daysToFirstFriday = (5 - firstDay.getDay() + 7) % 7;
-    const thirdFriday = new Date(year, month, 1 + daysToFirstFriday + 14);
-    const dte = Math.floor((thirdFriday.getTime() - now.getTime()) / 86400000);
-    if (dte >= 28) {
-      const label = thirdFriday.toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" });
-      const strikeStr = strike >= 1000
-        ? `$${(strike / 1000).toFixed(1)}k`
-        : `$${strike % 1 === 0 ? strike : strike.toFixed(2)}`;
-      return `${symbol} ${strikeStr} CALL (${label})`;
-    }
-    month++;
-    if (month > 11) { month = 0; year++; }
-  }
-  return `${symbol} $${strike} CALL`;
-}
 
 type FilterId = "all" | "active" | "won" | "lost";
 
