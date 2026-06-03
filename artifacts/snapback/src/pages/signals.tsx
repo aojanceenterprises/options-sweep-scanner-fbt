@@ -3,13 +3,13 @@ import { useListSignals, getListSignalsQueryKey } from "@workspace/api-client-re
 import { Skeleton } from "@/components/ui/skeleton";
 import { TierBadge } from "@/components/tier-badge";
 import { Link } from "wouter";
-import { Trophy, AlertTriangle, Zap, Clock, Filter } from "lucide-react";
+import { Trophy, AlertTriangle, Zap, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, formatDistanceStrict } from "date-fns";
 
 // ─── Logo ────────────────────────────────────────────────────────────────────
 
-function TickerLogo({ symbol, size = 52 }: { symbol: string; size?: number }) {
+function TickerLogo({ symbol, size = 56 }: { symbol: string; size?: number }) {
   const [error, setError] = useState(false);
   if (error) {
     return (
@@ -33,7 +33,7 @@ function TickerLogo({ symbol, size = 52 }: { symbol: string; size?: number }) {
   );
 }
 
-// ─── Option Price Estimation (Black-Scholes, no external calls) ───────────────
+// ─── Option Estimate (local Black-Scholes) ────────────────────────────────────
 
 const VOL_MAP: Record<string, number> = {
   SPY: 0.15, QQQ: 0.18, IWM: 0.20, DIA: 0.15,
@@ -102,7 +102,6 @@ function calcOptionEstimate(symbol: string, S: number, takeProfit: number): Opti
   const sigma = VOL_MAP[symbol] ?? 0.35;
   const r = 0.045;
   const sqrtT = Math.sqrt(T);
-
   if (K <= 0) return null;
   const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
   const d2 = d1 - sigma * sqrtT;
@@ -110,29 +109,21 @@ function calcOptionEstimate(symbol: string, S: number, takeProfit: number): Opti
   const Nd2 = normCDF(d2);
   const price = S * Nd1 - K * Math.exp(-r * T) * Nd2;
   if (price <= 0.01) return null;
-
   const deltaGain = Nd1 * (takeProfit - S);
   const gainPct = (deltaGain / price) * 100;
-
   const expiryLabel = expiry.toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" });
-  return {
-    contract: `${symbol} ${strikeLabel(K)} CALL (${expiryLabel})`,
-    price,
-    gainPct,
-  };
+  return { contract: `${symbol} ${strikeLabel(K)} CALL (${expiryLabel})`, price, gainPct };
 }
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function fmtTime(s: string) {
-  return format(new Date(s), "h:mm a · d MMM");
+  return format(new Date(s), "h:mm a · MMM d");
 }
 
 function timeInTrade(entryTime: string, exitTime?: string | null) {
   const end = exitTime ? new Date(exitTime) : new Date();
   const diffMs = end.getTime() - new Date(entryTime).getTime();
-  // Trades under 30 min happened within the same bar — the scan caught
-  // the price already past TP/SL before the bar even closed.
   if (diffMs < 30 * 60 * 1000) return "< 1 bar";
   return formatDistanceStrict(new Date(entryTime), end);
 }
@@ -157,66 +148,6 @@ interface Signal {
   tierName: string;
 }
 
-// ─── Outcome Badge ────────────────────────────────────────────────────────────
-
-function OutcomeBadge({ signal }: { signal: Signal }) {
-  if (signal.status === "won") {
-    return (
-      <div className="flex flex-col items-center gap-2 px-6 py-6 bg-green-950/40 rounded-lg border border-green-900/40 min-w-[150px]">
-        <Trophy className="w-8 h-8 text-green-400" />
-        <div className="font-mono text-sm font-bold text-green-400 tracking-wide">TARGET HIT</div>
-        <div className="text-xs font-mono text-muted-foreground">TIME IN TRADE</div>
-        <div className="font-mono text-lg font-bold text-green-300">
-          {timeInTrade(signal.entryTime, signal.exitTime)}
-        </div>
-      </div>
-    );
-  }
-  if (signal.status === "lost") {
-    return (
-      <div className="flex flex-col items-center gap-2 px-6 py-6 bg-red-950/40 rounded-lg border border-red-900/40 min-w-[150px]">
-        <AlertTriangle className="w-8 h-8 text-red-400" />
-        <div className="font-mono text-sm font-bold text-red-400 tracking-wide">STOP HIT</div>
-        <div className="text-xs font-mono text-muted-foreground">TIME IN TRADE</div>
-        <div className="font-mono text-lg font-bold text-red-300">
-          {timeInTrade(signal.entryTime, signal.exitTime)}
-        </div>
-      </div>
-    );
-  }
-  if (signal.status === "active") {
-    return (
-      <div className="flex flex-col items-center gap-2 px-5 py-6 bg-primary/10 rounded-lg border border-primary/30 min-w-[160px]">
-        <Zap className="w-8 h-8 text-primary animate-pulse" />
-        <div className="font-mono text-sm font-bold text-primary tracking-wide">ACTIVE</div>
-        {signal.progressPercent != null && (
-          <div className="w-full">
-            <div className="flex justify-between text-[10px] font-mono text-muted-foreground mb-1.5">
-              <span>ENTRY</span>
-              <span>TP</span>
-            </div>
-            <div className="w-full h-2 bg-primary/20 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-primary rounded-full"
-                style={{ width: `${signal.progressPercent}%` }}
-              />
-            </div>
-            <div className="text-center font-mono text-sm font-bold text-primary mt-2">
-              {signal.progressPercent.toFixed(0)}% TO TP
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-col items-center gap-2 px-6 py-6 bg-muted/20 rounded-lg border border-border min-w-[150px]">
-      <Clock className="w-8 h-8 text-muted-foreground" />
-      <div className="font-mono text-sm font-bold text-muted-foreground tracking-wide">PENDING</div>
-    </div>
-  );
-}
-
 // ─── Signal Card ──────────────────────────────────────────────────────────────
 
 function SignalCard({ signal }: { signal: Signal }) {
@@ -224,8 +155,15 @@ function SignalCard({ signal }: { signal: Signal }) {
   const isLost = signal.status === "lost";
   const isActive = signal.status === "active";
 
-  const stockPnl = signal.pnlPercent;
-  const currentOrExitPrice = signal.exitPrice ?? signal.currentPrice;
+  // pnlPercent is null for active signals — derive from currentPrice
+  const pnl =
+    signal.pnlPercent != null
+      ? signal.pnlPercent
+      : signal.currentPrice != null
+        ? ((signal.currentPrice - signal.entryPrice) / signal.entryPrice) * 100
+        : null;
+  const currentOrExit = signal.exitPrice ?? signal.currentPrice;
+  const optEst = calcOptionEstimate(signal.symbol, signal.entryPrice, signal.takeProfit);
 
   const borderColor = isWon
     ? "border-l-green-500"
@@ -235,119 +173,167 @@ function SignalCard({ signal }: { signal: Signal }) {
         ? "border-l-primary"
         : "border-l-muted-foreground/30";
 
-  const optEst = calcOptionEstimate(signal.symbol, signal.entryPrice, signal.takeProfit);
+  const pnlColor =
+    pnl == null ? ""
+    : pnl >= 0 ? "text-green-400"
+    : "text-red-400";
 
   return (
     <div className={cn(
-      "relative flex gap-0 rounded-lg border border-border bg-card overflow-hidden border-l-4 transition-colors hover:bg-accent/20",
+      "relative rounded-xl border border-border bg-card border-l-4 overflow-hidden transition-colors hover:bg-accent/10",
       borderColor
     )}>
-      {/* Left: Logo + Symbol + meta */}
-      <div className="flex flex-col justify-between px-6 py-6 min-w-[190px] border-r border-border/50">
-        <div>
-          <div className="flex items-center gap-2 mb-3">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded border border-green-600/50 text-green-400 bg-green-950/30">
-              BUY
-            </span>
-          </div>
-          <div className="flex items-center gap-3 mb-2">
-            <TickerLogo symbol={signal.symbol} size={48} />
-            <Link href={`/tickers/${signal.symbol}`} className="hover:text-primary transition-colors">
-              <div className="font-mono text-4xl font-bold leading-none">{signal.symbol}</div>
+
+      {/* ─── Header row ─── */}
+      <div className="flex items-start justify-between gap-3 p-5 pb-4">
+
+        {/* Left: Logo + Symbol + time + badges */}
+        <div className="flex items-center gap-4 min-w-0">
+          <TickerLogo symbol={signal.symbol} size={60} />
+          <div className="min-w-0">
+            <div className="flex items-center flex-wrap gap-2 mb-1.5">
+              <span className="font-mono text-xs font-bold px-2 py-0.5 rounded border border-green-600/50 text-green-400 bg-green-950/30">
+                BUY
+              </span>
+              <TierBadge tier={signal.tier} tierName={signal.tierName} />
+            </div>
+            <Link href={`/tickers/${signal.symbol}`} className="hover:text-primary transition-colors block">
+              <div className="font-mono font-black leading-none tracking-tighter text-5xl sm:text-6xl">
+                {signal.symbol}
+              </div>
             </Link>
-          </div>
-          <div className="text-xs text-muted-foreground font-mono mt-2">
-            {fmtTime(signal.entryTime)}
+            <div className="font-mono text-sm text-muted-foreground mt-2 tracking-wide">
+              {fmtTime(signal.entryTime)}
+            </div>
           </div>
         </div>
-        <div className="mt-5">
-          <TierBadge tier={signal.tier} tierName={signal.tierName} />
+
+        {/* Right: Status pill + P&L hero */}
+        <div className="flex flex-col items-end gap-2.5 shrink-0 pt-0.5">
+          {isActive && (
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/15 border border-primary/30">
+              <Zap className="w-3.5 h-3.5 text-primary animate-pulse" />
+              <span className="font-mono text-xs font-bold text-primary tracking-widest">ACTIVE</span>
+            </div>
+          )}
+          {isWon && (
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-950/50 border border-green-500/40">
+              <Trophy className="w-3.5 h-3.5 text-green-400" />
+              <span className="font-mono text-xs font-bold text-green-400 tracking-widest">TARGET HIT</span>
+            </div>
+          )}
+          {isLost && (
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-950/50 border border-red-500/40">
+              <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
+              <span className="font-mono text-xs font-bold text-red-400 tracking-widest">STOP HIT</span>
+            </div>
+          )}
+
+          {/* P&L — the hero number */}
+          {pnl != null && (
+            <div className={cn(
+              "font-mono font-black leading-none tracking-tighter text-right",
+              Math.abs(pnl) >= 100 ? "text-4xl sm:text-5xl"
+                : Math.abs(pnl) >= 10 ? "text-5xl sm:text-6xl"
+                : "text-5xl sm:text-6xl",
+              pnlColor
+            )}>
+              {pnl > 0 ? "+" : ""}{pnl.toFixed(2)}%
+            </div>
+          )}
+
+          {/* Time in trade for closed signals */}
+          {(isWon || isLost) && (
+            <div className="font-mono text-xs text-muted-foreground tracking-wide">
+              {timeInTrade(signal.entryTime, signal.exitTime)}
+            </div>
+          )}
+
+          {/* Pending */}
+          {signal.status === "pending" && (
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-muted/20 border border-border">
+              <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+              <span className="font-mono text-xs font-bold text-muted-foreground tracking-widest">PENDING</span>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Center: Asset Signal + Option card */}
-      <div className="flex-1 px-6 py-6 space-y-5 min-w-0">
+      {/* ─── Price grid ─── */}
+      <div className="px-5 pb-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
+          <div className="bg-background/60 rounded-lg p-3">
+            <div className="text-muted-foreground text-xs mb-1 tracking-wide">ENTRY</div>
+            <div className="font-bold text-lg">${signal.entryPrice.toFixed(2)}</div>
+          </div>
+          <div className="bg-background/60 rounded-lg p-3">
+            <div className="text-muted-foreground text-xs mb-1 tracking-wide">
+              {isActive ? "CURRENT" : "EXIT"}
+            </div>
+            <div className={cn(
+              "font-bold text-lg",
+              isWon ? "text-green-400" : isLost ? "text-red-400" : ""
+            )}>
+              {currentOrExit != null ? `$${currentOrExit.toFixed(2)}` : "—"}
+            </div>
+          </div>
+          <div className="bg-background/60 rounded-lg p-3">
+            <div className="text-red-400/70 text-xs mb-1 tracking-wide">STOP LOSS</div>
+            <div className="text-red-400 font-bold text-lg">${signal.stopLoss.toFixed(2)}</div>
+          </div>
+          <div className="bg-background/60 rounded-lg p-3">
+            <div className="text-green-400/70 text-xs mb-1 tracking-wide">TARGET</div>
+            <div className="text-green-400 font-bold text-lg">${signal.takeProfit.toFixed(2)}</div>
+          </div>
+        </div>
+      </div>
 
-        {/* Asset Signal */}
-        <div>
-          <div className="flex items-center gap-2 mb-3">
-            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-            <span className="font-mono text-xs text-muted-foreground tracking-widest">ASSET SIGNAL</span>
-            {stockPnl != null && (
-              <span className={cn(
-                "ml-auto font-mono text-2xl font-bold",
-                stockPnl > 0 ? "text-green-400" : "text-red-400"
-              )}>
-                {stockPnl > 0 ? "+" : ""}{stockPnl.toFixed(2)}%
+      {/* ─── Progress bar (active only) ─── */}
+      {isActive && signal.progressPercent != null && (
+        <div className="px-5 pb-4">
+          <div className="flex justify-between text-xs font-mono text-muted-foreground mb-2">
+            <span>ENTRY</span>
+            <span className="text-primary font-bold tracking-wide">
+              {signal.progressPercent.toFixed(0)}% TO TP
+            </span>
+            <span>TP</span>
+          </div>
+          <div className="w-full h-2.5 bg-primary/15 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-primary rounded-full transition-all duration-500"
+              style={{ width: `${Math.min(signal.progressPercent, 100)}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ─── Option strip ─── */}
+      {optEst && (
+        <div className="mx-5 mb-5 bg-amber-500/8 border border-amber-500/20 rounded-lg px-4 py-3">
+          <div className="flex items-center gap-2 mb-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+            <span className="font-mono text-[10px] text-amber-400/80 tracking-widest">OPTION SIGNAL · EST. MODEL</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+            <span className="font-mono text-sm font-bold text-amber-200">{optEst.contract}</span>
+            <span className="font-mono text-xs text-muted-foreground">
+              entry <span className="text-amber-300 font-bold text-sm">~${optEst.price.toFixed(2)}</span>
+            </span>
+            {optEst.gainPct > 0 && (
+              <span className="font-mono text-xs text-muted-foreground">
+                at TP <span className="text-green-400 font-bold text-sm">~+{optEst.gainPct.toFixed(1)}%</span>
               </span>
             )}
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 font-mono">
-            <div className="bg-background/50 rounded-lg p-3">
-              <div className="text-muted-foreground text-xs mb-1.5">ENTRY PRICE</div>
-              <div className="font-bold text-base">${signal.entryPrice.toFixed(2)}</div>
-            </div>
-            <div className="bg-background/50 rounded-lg p-3">
-              <div className="text-muted-foreground text-xs mb-1.5">
-                {isActive ? "CURRENT" : "EXIT PRICE"}
-              </div>
-              <div className={cn(
-                "font-bold text-base",
-                isWon ? "text-green-400" : isLost ? "text-red-400" : ""
-              )}>
-                {currentOrExitPrice != null ? `$${currentOrExitPrice.toFixed(2)}` : "—"}
-              </div>
-            </div>
-            <div className="bg-background/50 rounded-lg p-3">
-              <div className="text-red-400/70 text-xs mb-1.5">STOP LOSS</div>
-              <div className="text-red-400 font-bold text-base">${signal.stopLoss.toFixed(2)}</div>
-            </div>
-            <div className="bg-background/50 rounded-lg p-3">
-              <div className="text-green-400/70 text-xs mb-1.5">TARGET</div>
-              <div className="text-green-400 font-bold text-base">${signal.takeProfit.toFixed(2)}</div>
-            </div>
-          </div>
         </div>
-
-        {/* Option Signal — amber mini-card */}
-        {optEst && (
-          <div className="bg-amber-500/8 border border-amber-500/25 rounded-lg px-4 py-3">
-            <div className="flex items-center gap-2 mb-2.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-              <span className="font-mono text-[10px] text-amber-400/80 tracking-widest">OPTION SIGNAL · EST. MODEL</span>
-            </div>
-            <div className="font-mono text-sm font-bold text-amber-200 truncate mb-3">
-              {optEst.contract}
-            </div>
-            <div className="flex items-center gap-6">
-              <div>
-                <div className="text-[10px] font-mono text-muted-foreground mb-1">EST. ENTRY PRICE</div>
-                <div className="font-mono text-xl font-bold text-amber-300">~${optEst.price.toFixed(2)}</div>
-                <div className="text-[10px] font-mono text-muted-foreground/50">per contract × 100</div>
-              </div>
-              {optEst.gainPct > 0 && (
-                <div>
-                  <div className="text-[10px] font-mono text-muted-foreground mb-1">EST. GAIN AT TP</div>
-                  <div className="font-mono text-xl font-bold text-green-400">~+{optEst.gainPct.toFixed(1)}%</div>
-                  <div className="text-[10px] font-mono text-muted-foreground/50">if stock hits target</div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Right: Outcome */}
-      <div className="flex items-center px-4 py-6 shrink-0">
-        <OutcomeBadge signal={signal} />
-      </div>
+      )}
 
       {/* Corner ribbon */}
       {isWon && (
-        <div className="absolute top-0 right-0 w-0 h-0 border-t-[48px] border-r-[48px] border-t-green-500 border-r-transparent" />
+        <div className="absolute top-0 right-0 w-0 h-0 border-t-[52px] border-r-[52px] border-t-green-500 border-r-transparent" />
       )}
       {isLost && (
-        <div className="absolute top-0 right-0 w-0 h-0 border-t-[48px] border-r-[48px] border-t-red-500 border-r-transparent" />
+        <div className="absolute top-0 right-0 w-0 h-0 border-t-[52px] border-r-[52px] border-t-red-500 border-r-transparent" />
       )}
     </div>
   );
@@ -357,38 +343,38 @@ function SignalCard({ signal }: { signal: Signal }) {
 
 type FilterId = "all" | "active" | "won" | "lost";
 
+const FILTERS: { id: FilterId; label: string }[] = [
+  { id: "active", label: "ACTIVE" },
+  { id: "all", label: "ALL" },
+  { id: "won", label: "WON" },
+  { id: "lost", label: "LOST" },
+];
+
 export default function Signals() {
-  const [filter, setFilter] = useState<FilterId>("all");
+  const [filter, setFilter] = useState<FilterId>("active");
 
   const { data: signals, isLoading } = useListSignals(
     filter === "all" ? {} : { status: filter },
     { query: { queryKey: getListSignalsQueryKey(filter === "all" ? {} : { status: filter }), refetchInterval: 30000 } }
   );
 
-  const filters: { id: FilterId; label: string }[] = [
-    { id: "all", label: "ALL" },
-    { id: "active", label: "ACTIVE" },
-    { id: "won", label: "WON" },
-    { id: "lost", label: "LOST" },
-  ];
-
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       <div>
         <h1 className="text-4xl font-mono font-bold tracking-tighter">SIGNAL_LOG</h1>
         <p className="text-muted-foreground font-mono text-sm mt-1">
-          {signals?.length ?? "—"} SIGNALS · HISTORICAL & ACTIVE
+          {signals?.length ?? "—"} SIGNALS · {filter === "active" ? "LIVE TRADES" : "HISTORICAL & ACTIVE"}
         </p>
       </div>
 
+      {/* Filter tabs */}
       <div className="flex gap-2 overflow-x-auto pb-1">
-        <Filter className="w-4 h-4 text-muted-foreground my-auto mr-1 shrink-0" />
-        {filters.map(f => (
+        {FILTERS.map(f => (
           <button
             key={f.id}
             onClick={() => setFilter(f.id)}
             className={cn(
-              "px-5 py-2 rounded-sm font-mono text-sm transition-colors whitespace-nowrap border",
+              "px-5 py-2 rounded-sm font-mono text-sm transition-colors whitespace-nowrap border focus-visible:outline-none",
               filter === f.id
                 ? "bg-primary/20 border-primary text-primary font-bold"
                 : "border-border text-muted-foreground hover:border-muted-foreground/50 hover:text-foreground"
@@ -399,12 +385,15 @@ export default function Signals() {
         ))}
       </div>
 
+      {/* Cards */}
       <div className="space-y-4">
         {isLoading ? (
-          Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-52 w-full" />)
+          Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-64 w-full rounded-xl" />)
         ) : signals?.length === 0 ? (
-          <div className="py-16 text-center text-muted-foreground font-mono border border-dashed rounded-lg bg-card/50">
-            NO SIGNALS FOUND · RUN FORCE SCAN TO DETECT SETUPS
+          <div className="py-20 text-center text-muted-foreground font-mono border border-dashed rounded-xl bg-card/50">
+            {filter === "active"
+              ? "NO ACTIVE TRADES · RUN FORCE SCAN TO DETECT SETUPS"
+              : "NO SIGNALS FOUND"}
           </div>
         ) : (
           signals?.map(signal => (

@@ -60,7 +60,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <Button 
             onClick={handleScan} 
             disabled={scan.isPending}
-            className="w-full font-mono bg-primary text-primary-foreground hover:bg-primary/90"
+            className="w-full font-mono bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-0 focus-visible:outline-none"
           >
             <RefreshCw className={cn("w-4 h-4 mr-2", scan.isPending && "animate-spin")} />
             FORCE SCAN
