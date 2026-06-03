@@ -24,6 +24,11 @@ export interface OptionSignal {
      * @nullable
      */
   estimatedCurrentPrice?: number | null;
+  /**
+     * Option price recorded when the signal first fired (entry cost basis)
+     * @nullable
+     */
+  optionEntryPrice?: number | null;
   /** Whether real Polygon options data or fallback Black-Scholes was used */
   dataSource?: OptionSignalDataSource;
 }

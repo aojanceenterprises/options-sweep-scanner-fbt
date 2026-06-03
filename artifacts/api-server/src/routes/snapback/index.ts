@@ -114,10 +114,15 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
     tierName: s.tierName,
   }));
 
-  const optionSignal =
+  const activeSignal = recentSignals.find((s) => s.status === "active");
+  const builtOptionSignal =
     status.signalStatus === "active" && status.entryPrice && status.takeProfit
       ? await buildOptionRecommendation(symbol, status.lastPrice, status.takeProfit)
       : null;
+
+  const optionSignal = builtOptionSignal
+    ? { ...builtOptionSignal, optionEntryPrice: activeSignal?.optionEntryPrice ?? null }
+    : null;
 
   res.json({
     ...status,
@@ -287,6 +292,19 @@ router.post("/snapback/scan", async (req, res): Promise<void> => {
         tier,
         tierName,
       });
+
+      // Record option price at the moment the signal fires — becomes our cost basis
+      try {
+        const optRec = await buildOptionRecommendation(symbol, signal.entryPrice, signal.takeProfit);
+        if (optRec?.estimatedCurrentPrice) {
+          await db
+            .update(signalsTable)
+            .set({ optionEntryPrice: optRec.estimatedCurrentPrice })
+            .where(eq(signalsTable.id, id));
+        }
+      } catch {
+        // Non-fatal — option entry price is optional
+      }
 
       newSignals++;
       return id;

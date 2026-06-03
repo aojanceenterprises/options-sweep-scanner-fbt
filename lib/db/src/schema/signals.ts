@@ -18,6 +18,7 @@ export const signalsTable = pgTable("signals", {
   tierName: text("tier_name").notNull().default("Coiled"),
   currentPrice: real("current_price"),
   progressPercent: real("progress_percent"),
+  optionEntryPrice: real("option_entry_price"),
 });
 
 export const insertSignalSchema = createInsertSchema(signalsTable);

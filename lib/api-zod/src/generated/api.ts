@@ -73,6 +73,7 @@ export const GetTickerDetailResponse = zod.object({
   "optionType": zod.enum(['call', 'put']),
   "estimatedGainPct": zod.number().nullish().describe('Estimated % gain from current price to TP using delta adjustment'),
   "estimatedCurrentPrice": zod.number().nullish().describe('Estimated real-time option price (15-min delayed mid + delta adjustment for stock move)'),
+  "optionEntryPrice": zod.number().nullish().describe('Option price recorded when the signal first fired (entry cost basis)'),
   "dataSource": zod.enum(['polygon', 'black-scholes']).optional().describe('Whether real Polygon options data or fallback Black-Scholes was used')
 }),zod.null()]).optional().describe('Recommended option contract for this signal (CALL for buy signals)'),
   "config": zod.object({

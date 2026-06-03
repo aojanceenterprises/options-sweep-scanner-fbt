@@ -275,6 +275,9 @@ components:
         estimatedCurrentPrice:
           type: ["number", "null"]
           description: "Estimated real-time option price (15-min delayed mid + delta adjustment for stock move)"
+        optionEntryPrice:
+          type: ["number", "null"]
+          description: "Option price recorded when the signal first fired (entry cost basis)"
         dataSource:
           type: string
           enum: [polygon, black-scholes]

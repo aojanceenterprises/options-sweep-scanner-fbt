@@ -24,6 +24,7 @@ interface OptionSignal {
   optionType: "call" | "put";
   estimatedGainPct?: number | null;
   estimatedCurrentPrice?: number | null;
+  optionEntryPrice?: number | null;
   dataSource?: "polygon" | "black-scholes";
 }
 import { Skeleton } from "@/components/ui/skeleton";
@@ -249,25 +250,53 @@ function OptionSignalCard({ opt }: { opt: OptionSignal }) {
           {opt.contract}
         </div>
 
-        {/* Estimated real-time price — the headline number */}
-        {hasPrice && (
-          <div className="bg-amber-500/10 rounded-lg p-3 border border-amber-500/20">
-            <div className="text-[10px] font-mono text-amber-400/70 mb-1 tracking-widest">
-              EST. REAL-TIME PRICE
-            </div>
-            <div className="flex items-baseline gap-2">
-              <div className="text-3xl font-mono font-bold text-amber-300">
-                ~${opt.estimatedCurrentPrice!.toFixed(2)}
+        {/* Entry → Current → TP price ladder */}
+        {hasPrice && (() => {
+          const current = opt.estimatedCurrentPrice!;
+          const entry = opt.optionEntryPrice ?? null;
+          const pnlPct = entry && entry > 0 ? ((current - entry) / entry) * 100 : null;
+          const isUp = pnlPct != null && pnlPct >= 0;
+
+          return (
+            <div className="space-y-2">
+              {/* Entry row — only shown when we have an entry price */}
+              {entry != null && (
+                <div className="flex items-center justify-between bg-muted/20 rounded px-3 py-2 border border-border/40">
+                  <div>
+                    <div className="text-[10px] font-mono text-muted-foreground tracking-widest">OPTION ENTRY</div>
+                    <div className="font-mono text-base font-bold text-foreground">${entry.toFixed(2)}</div>
+                  </div>
+                  {pnlPct != null && (
+                    <div className={cn(
+                      "font-mono font-bold text-lg",
+                      isUp ? "text-green-400" : "text-red-400"
+                    )}>
+                      {isUp ? "+" : ""}{pnlPct.toFixed(1)}%
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Current price */}
+              <div className="bg-amber-500/10 rounded-lg p-3 border border-amber-500/20">
+                <div className="text-[10px] font-mono text-amber-400/70 mb-1 tracking-widest">
+                  {entry != null ? "CURRENT PRICE" : "EST. ENTRY PRICE"}
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <div className="text-3xl font-mono font-bold text-amber-300">
+                    ~${current.toFixed(2)}
+                  </div>
+                  <div className="text-[10px] font-mono text-muted-foreground">per contract × 100</div>
+                </div>
+                {isPolygon && (
+                  <div className="text-[10px] font-mono text-muted-foreground/60 mt-1">
+                    15-min delayed last trade · delta-adjusted
+                  </div>
+                )}
               </div>
-              <div className="text-[10px] font-mono text-muted-foreground">per contract × 100</div>
             </div>
-            {isPolygon && (
-              <div className="text-[10px] font-mono text-muted-foreground/60 mt-1">
-                Last traded price · delta-projected to TP
-              </div>
-            )}
-          </div>
-        )}
+          );
+        })()}
 
         {/* Gain at TP */}
         {hasGain && (
@@ -297,9 +326,19 @@ function OptionSignalCard({ opt }: { opt: OptionSignal }) {
           </div>
         </div>
 
-        <div className="text-[10px] font-mono text-muted-foreground/50 pt-1 border-t border-amber-500/10">
+        {/* Cut point guidance */}
+        <div className="flex items-center gap-2 pt-1 border-t border-amber-500/10">
+          <div className="text-[10px] font-mono text-red-400/70">CUT OPTION IF DOWN ~50%</div>
+          {opt.optionEntryPrice && (
+            <div className="text-[10px] font-mono text-red-400/50">
+              (~${(opt.optionEntryPrice * 0.5).toFixed(2)} or below)
+            </div>
+          )}
+        </div>
+
+        <div className="text-[10px] font-mono text-muted-foreground/50">
           {isPolygon
-            ? "ATM CALL · Polygon Options Starter · 15-min delayed pricing"
+            ? "ATM CALL · Polygon Options Starter · 25–65 DTE"
             : "ATM CALL · ~30 DTE · Black-Scholes model (delta − theta)"}
         </div>
       </CardContent>
