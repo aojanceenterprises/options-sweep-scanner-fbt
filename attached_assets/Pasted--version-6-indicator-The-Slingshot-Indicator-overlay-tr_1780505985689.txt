@@ -1,0 +1,133 @@
+//@version=6
+indicator("The Slingshot Indicator", overlay=true)
+
+// Define the symbol
+symbl = syminfo.ticker
+
+// Apply ticker-specific settings
+int rsiPeriod = symbl == "QQQ" ? 36 : symbl == "SPY" ? 36 : symbl == "AAPL" ? 36 : symbl == "NVDA" ? 36 : symbl == "IWM" ? 36 : symbl == "MSFT" ? 36 : symbl == "PGR" ? 36 : symbl == "LLY" ? 36 : symbl == "COST" ? 36 : symbl == "WMT" ? 36 : symbl == "XLB" ? 36 : symbl == "KO" ? 36 : symbl == "GOOG" ? 36 : symbl == "AMZN" ? 36 : symbl == "GLD" ? 36 : symbl == "XLY" ? 36 : symbl == "XLV" ? 36 : symbl == "XLC" ? 36 : symbl == "XLU" ? 36 : symbl == "XLK" ? 36 : symbl == "BTCUSD" ? 36 : 14
+
+float oversoldLevel = symbl == "QQQ" ? 45 : symbl == "SPY" ? 40 : symbl == "AAPL" ? 40 : symbl == "NVDA" ? 40 : symbl == "IWM" ? 35 : symbl == "MSFT" ? 40 : symbl == "PGR" ? 40 : symbl == "LLY" ? 35 : symbl == "COST" ? 40 : symbl == "WMT" ? 45 : symbl == "XLB" ? 40 : symbl == "KO" ? 40 : symbl == "GOOG" ? 35 : symbl == "AMZN" ? 35 : symbl == "GLD" ? 35 : symbl == "XLY" ? 35 : symbl == "XLV" ? 40 : symbl == "XLC" ? 35 : symbl == "XLU" ? 35 : symbl == "XLK" ? 35 : symbl == "BTCUSD" ? 50 : 45
+
+float exit_target_percent = symbl == "QQQ" ? 3.0 : symbl == "SPY" ? 3.5 : symbl == "AAPL" ? 4.0 : symbl == "NVDA" ? 3.0 : symbl == "IWM" ? 2.2 : symbl == "MSFT" ? 3.5 : symbl == "PGR" ? 3.5 : symbl == "LLY" ? 3.5 : symbl == "COST" ? 4.5 : symbl == "WMT" ? 4.0 : symbl == "XLB" ? 3.5 : symbl == "KO" ? 3.0 : symbl == "GOOG" ? 3.5 : symbl == "AMZN" ? 3.2 : symbl == "GLD" ? 5.0 : symbl == "XLY" ? 3.0 : symbl == "XLV" ? 3.0 : symbl == "XLC" ? 1.0 : symbl == "XLU" ? 3.0 : symbl == "XLK" ? 2.5 : symbl == "BTCUSD" ? 0.1 : 3.0
+
+float stop_loss_percent = symbl == "QQQ" ? 10.0 : symbl == "SPY" ? 10.0 : symbl == "AAPL" ? 15.0 : symbl == "NVDA" ? 12.0 : symbl == "IWM" ? 7.5 : symbl == "MSFT" ? 11.0 : symbl == "PGR" ? 12.0 : symbl == "LLY" ? 12.0 : symbl == "COST" ? 16.0 : symbl == "WMT" ? 17.0 : symbl == "XLB" ? 11.0 : symbl == "KO" ? 12.0 : symbl == "GOOG" ? 14.0 : symbl == "AMZN" ? 13.0 : symbl == "GLD" ? 17.0 : symbl == "XLY" ? 12.0 : symbl == "XLV" ? 12.0 : symbl == "XLC" ? 3.0 : symbl == "XLU" ? 11.0 : symbl == "XLK" ? 7.0 : symbl == "BTCUSD" ? 0.7 : 10.0
+
+// Risk Settings
+groupRisk = "Risk Settings"
+useCustomRisk = input.bool(false, "Use Custom SL/TP", group=groupRisk)
+tpPctInput   = input.float(3.0, "Custom Take Profit %", minval=0.1, step=0.1, group=groupRisk)
+slPctInput   = input.float(10.0, "Custom Stop Loss %",  minval=0.1, step=0.1, group=groupRisk)
+
+// Effective SL/TP that the logic will use
+tpPct = useCustomRisk ? tpPctInput : exit_target_percent
+slPct = useCustomRisk ? slPctInput : stop_loss_percent
+
+// Calculate RSI
+rsiValue = ta.rsi(close, rsiPeriod)
+
+// Get the previous candle's high
+previousHigh = high[1]
+
+// Define conditions for entry
+isOversold = rsiValue <= oversoldLevel
+candleBreakout = close > previousHigh
+
+// Define variables
+var float entry_price = na
+var float stop_loss = na
+var float exit_target = na
+var bool has_touched_target_or_stop = true
+
+// Entry condition
+entryCondition = isOversold and candleBreakout and has_touched_target_or_stop
+
+if entryCondition
+    entry_price := close
+    stop_loss := entry_price * (1 - slPct / 100)
+    exit_target := entry_price * (1 + tpPct / 100)
+    has_touched_target_or_stop := false
+
+// Check if either the target or stop loss has been hit
+if not has_touched_target_or_stop
+    if high >= exit_target or low <= stop_loss
+        has_touched_target_or_stop := true
+
+// Visuals
+bgcolor(entryCondition ? color.new(color.blue, 80) : na)
+barcolor(entryCondition ? color.new(color.blue, 0) : (isOversold ? color.yellow : na))
+
+plot(series=na, color=color.new(color.green, 0), style=plot.style_cross, linewidth=2, title="Entry Price")
+plot(series=stop_loss, color=color.new(color.red, 0), style=plot.style_line, linewidth=2, title="Stop Loss Line")
+plot(series=exit_target, color=color.new(color.blue, 0), style=plot.style_line, linewidth=2, title="Exit Target Line")
+
+// Info table
+if not na(entry_price)
+    var table tb = table.new(position.top_center, 6, 1, bgcolor=color.black, frame_color=color.white, border_color=color.white, border_width=1, frame_width=1)
+    table.cell(tb, 0, 0, text="TP", text_color=color.green)
+    table.cell(tb, 1, 0, text=str.format("{0, number, #.##}", exit_target), text_color=color.green)
+    table.cell(tb, 2, 0, text="SL", text_color=color.red)
+    table.cell(tb, 3, 0, text=str.format("{0, number, #.##}", stop_loss), text_color=color.red)
+    table.cell(tb, 4, 0, text="Using", text_color=color.silver)
+    table.cell(tb, 5, 0, text=useCustomRisk ? "Custom" : "Defaults", text_color=color.silver)
+
+// Entry arrow
+plotshape(series=entryCondition, title="Long Entry", location=location.belowbar, color=color.white, style=shape.arrowup, size=size.small)
+
+//== Alert settings =============================================================
+groupAlerts = "Alerts"
+enableEntryAlert = input.bool(true,  "Enable Entry Alert",  group=groupAlerts)
+enableSLTPAlerts = input.bool(true,  "Enable SL/TP Alerts", group=groupAlerts)
+
+//== Persistent state ===========================================================
+var string entrySide = na          // always "BUY" for this script
+var int    entryBar  = na
+var float  slPrice   = na
+var float  tpPrice   = na
+var bool   slAlerted = true
+var bool   tpAlerted = true
+
+//== On entry, capture SL/TP and reset flags ===================================
+if entryCondition and barstate.isconfirmed
+    entrySide := "BUY"
+    entryBar  := bar_index
+    slPrice   := entry_price * (1 - slPct / 100)
+    tpPrice   := entry_price * (1 + tpPct / 100)
+    slAlerted := false
+    tpAlerted := false
+
+    if enableEntryAlert
+        alert("🔔 Slingshot Entry\n\n" +
+              "Ticker: "      + syminfo.ticker + "\n" +
+              "Signal: BUY\n" +
+              "Entry Price: " + str.tostring(entry_price, format.mintick) + "\n" +
+              "Stop Loss: "   + str.tostring(slPrice, format.mintick) + "\n" +
+              "Take Profit: " + str.tostring(tpPrice, format.mintick),
+              alert.freq_once_per_bar_close)
+
+//== Global SL/TP plots ========================================================
+plot(slPrice, title="SL Level", style=plot.style_linebr, linewidth=1, color=color.red)
+plot(tpPrice, title="TP Level", style=plot.style_linebr, linewidth=1, color=color.green)
+
+//== SL/TP hit alerts ===========================================================
+// Only evaluate after the entry bar, and only on confirmed bars.
+slHit = enableSLTPAlerts and not slAlerted and not na(slPrice) and bar_index > entryBar and low  <= slPrice and barstate.isconfirmed
+tpHit = enableSLTPAlerts and not tpAlerted and not na(tpPrice) and bar_index > entryBar and high >= tpPrice and barstate.isconfirmed
+
+// Fire at most one exit alert per entry. TP takes priority if both gap-hit in same bar.
+if tpHit
+    alert("✅ Take-Profit hit on " + syminfo.ticker +
+          " at " + str.tostring(tpPrice, format.mintick),
+          alert.freq_once_per_bar_close)
+    tpAlerted := true
+    slAlerted := true
+    has_touched_target_or_stop := true
+
+else if slHit
+    alert("❌ Stop-Loss hit on " + syminfo.ticker +
+          " at " + str.tostring(slPrice, format.mintick),
+          alert.freq_once_per_bar_close)
+    slAlerted := true
+    tpAlerted := true
+    has_touched_target_or_stop := true
+
