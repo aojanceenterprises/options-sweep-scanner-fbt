@@ -90,29 +90,60 @@ function strikeLabel(strike: number): string {
 
 interface OptionEstimate {
   contract: string;
-  price: number;
-  gainPct: number;
+  entryOptionPrice: number;
+  currentOptionPrice: number | null;
+  currentGainPct: number | null;
+  targetGainPct: number;
 }
 
-function calcOptionEstimate(symbol: string, S: number, takeProfit: number): OptionEstimate | null {
-  if (S <= 0 || takeProfit <= S) return null;
-  const K = calcATMStrike(S);
+function bsCallPrice(S: number, K: number, T: number, r: number, sigma: number): number {
+  if (K <= 0 || T <= 0) return 0;
+  const sqrtT = Math.sqrt(T);
+  const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
+  const d2 = d1 - sigma * sqrtT;
+  return S * normCDF(d1) - K * Math.exp(-r * T) * normCDF(d2);
+}
+
+function calcOptionEstimate(
+  symbol: string,
+  stockEntry: number,
+  takeProfit: number,
+  stockCurrent: number | null,
+): OptionEstimate | null {
+  if (stockEntry <= 0 || takeProfit <= stockEntry) return null;
+  const K = calcATMStrike(stockEntry);
+  if (K <= 0) return null;
   const expiry = findMonthlyExpiry();
   const T = Math.max(0.001, (expiry.getTime() - Date.now()) / (365.25 * 86400000));
   const sigma = VOL_MAP[symbol] ?? 0.35;
   const r = 0.045;
+
+  const entryOptionPrice = bsCallPrice(stockEntry, K, T, r, sigma);
+  if (entryOptionPrice <= 0.01) return null;
+
+  // Current option price at the current (or exit) stock price, same strike + expiry
+  const currentOptionPrice =
+    stockCurrent != null ? bsCallPrice(stockCurrent, K, T, r, sigma) : null;
+
+  const currentGainPct =
+    currentOptionPrice != null
+      ? ((currentOptionPrice - entryOptionPrice) / entryOptionPrice) * 100
+      : null;
+
+  // Projected gain if stock reaches TP (delta approximation)
   const sqrtT = Math.sqrt(T);
-  if (K <= 0) return null;
-  const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
-  const d2 = d1 - sigma * sqrtT;
-  const Nd1 = normCDF(d1);
-  const Nd2 = normCDF(d2);
-  const price = S * Nd1 - K * Math.exp(-r * T) * Nd2;
-  if (price <= 0.01) return null;
-  const deltaGain = Nd1 * (takeProfit - S);
-  const gainPct = (deltaGain / price) * 100;
+  const d1entry = (Math.log(stockEntry / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
+  const delta = normCDF(d1entry);
+  const targetGainPct = (delta * (takeProfit - stockEntry) / entryOptionPrice) * 100;
+
   const expiryLabel = expiry.toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" });
-  return { contract: `${symbol} ${strikeLabel(K)} CALL (${expiryLabel})`, price, gainPct };
+  return {
+    contract: `${symbol} ${strikeLabel(K)} CALL (${expiryLabel})`,
+    entryOptionPrice,
+    currentOptionPrice,
+    currentGainPct,
+    targetGainPct,
+  };
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -163,7 +194,9 @@ function SignalCard({ signal }: { signal: Signal }) {
         ? ((signal.currentPrice - signal.entryPrice) / signal.entryPrice) * 100
         : null;
   const currentOrExit = signal.exitPrice ?? signal.currentPrice;
-  const optEst = calcOptionEstimate(signal.symbol, signal.entryPrice, signal.takeProfit);
+  // For active signals use currentPrice; for closed use exitPrice so we show final option value
+  const stockCurrent = signal.exitPrice ?? signal.currentPrice ?? null;
+  const optEst = calcOptionEstimate(signal.symbol, signal.entryPrice, signal.takeProfit, stockCurrent);
 
   const borderColor = isWon
     ? "border-l-green-500"
@@ -318,20 +351,63 @@ function SignalCard({ signal }: { signal: Signal }) {
             </span>
           </div>
           <div className="font-mono text-lg font-bold text-green-200 mb-4">{optEst.contract}</div>
-          <div className="grid grid-cols-2 gap-3 font-mono">
+
+          {/* 3-column: Entry | Current | Gain/Loss */}
+          <div className="grid grid-cols-3 gap-3 font-mono mb-3">
             <div className="bg-green-900/20 rounded-lg p-4">
-              <div className="text-green-400/60 text-xs mb-1 tracking-wide">WHAT YOU PAY</div>
-              <div className="text-green-300 font-black text-3xl">~${optEst.price.toFixed(2)}</div>
-              <div className="text-green-400/50 text-xs mt-1">per contract · controls 100 shares</div>
+              <div className="text-green-400/60 text-xs mb-1 tracking-wide">OPTION ENTRY</div>
+              <div className="text-green-300 font-black text-3xl">~${optEst.entryOptionPrice.toFixed(2)}</div>
+              <div className="text-green-400/50 text-xs mt-1">per contract</div>
             </div>
-            {optEst.gainPct > 0 && (
-              <div className="bg-green-900/20 rounded-lg p-4">
-                <div className="text-green-400/60 text-xs mb-1 tracking-wide">IF STOCK HITS TARGET</div>
-                <div className="text-green-400 font-black text-3xl">~+{optEst.gainPct.toFixed(1)}%</div>
-                <div className="text-green-400/50 text-xs mt-1">estimated option gain</div>
+            <div className="bg-green-900/20 rounded-lg p-4">
+              <div className="text-green-400/60 text-xs mb-1 tracking-wide">
+                {isActive ? "OPTION NOW" : "OPTION AT EXIT"}
               </div>
-            )}
+              <div className={cn(
+                "font-black text-3xl",
+                isActive ? "animate-pulse" : "",
+                optEst.currentOptionPrice != null
+                  ? optEst.currentGainPct != null && optEst.currentGainPct >= 0
+                    ? "text-green-300"
+                    : "text-red-400"
+                  : "text-muted-foreground"
+              )}>
+                {optEst.currentOptionPrice != null
+                  ? `~$${optEst.currentOptionPrice.toFixed(2)}`
+                  : "—"}
+              </div>
+              <div className="text-green-400/50 text-xs mt-1">per contract</div>
+            </div>
+            <div className={cn(
+              "rounded-lg p-4",
+              optEst.currentGainPct == null ? "bg-green-900/20" :
+              optEst.currentGainPct >= 0 ? "bg-green-900/40 border border-green-500/30" : "bg-red-900/30 border border-red-500/30"
+            )}>
+              <div className="text-green-400/60 text-xs mb-1 tracking-wide">OPTION GAIN/LOSS</div>
+              {optEst.currentGainPct != null ? (
+                <>
+                  <div className={cn(
+                    "font-black text-3xl",
+                    optEst.currentGainPct >= 0 ? "text-green-400" : "text-red-400"
+                  )}>
+                    {optEst.currentGainPct >= 0 ? "+" : ""}{optEst.currentGainPct.toFixed(1)}%
+                  </div>
+                  <div className="text-green-400/50 text-xs mt-1">on the option</div>
+                </>
+              ) : (
+                <div className="text-muted-foreground font-black text-3xl">—</div>
+              )}
+            </div>
           </div>
+
+          {/* Target projection row */}
+          {optEst.targetGainPct > 0 && (
+            <div className="bg-green-900/10 rounded-lg px-4 py-2.5 flex items-center gap-3">
+              <span className="font-mono text-xs text-green-400/60 tracking-wide">IF STOCK HITS TARGET →</span>
+              <span className="font-mono text-xl font-black text-green-400">~+{optEst.targetGainPct.toFixed(1)}%</span>
+              <span className="font-mono text-xs text-green-400/50">estimated option gain</span>
+            </div>
+          )}
         </div>
       )}
 
