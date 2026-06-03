@@ -94,6 +94,7 @@ interface OptionEstimate {
   currentOptionPrice: number | null;
   currentGainPct: number | null;
   targetGainPct: number;
+  remainingGainPct: number | null;
 }
 
 function bsCallPrice(S: number, K: number, T: number, r: number, sigma: number): number {
@@ -130,11 +131,15 @@ function calcOptionEstimate(
       ? ((currentOptionPrice - entryOptionPrice) / entryOptionPrice) * 100
       : null;
 
-  // Projected gain if stock reaches TP (delta approximation)
-  const sqrtT = Math.sqrt(T);
-  const d1entry = (Math.log(stockEntry / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
-  const delta = normCDF(d1entry);
-  const targetGainPct = (delta * (takeProfit - stockEntry) / entryOptionPrice) * 100;
+  // Option price if stock actually reaches the take profit
+  const optionAtTP = bsCallPrice(takeProfit, K, T, r, sigma);
+  // Total gain from entry to TP
+  const targetGainPct = ((optionAtTP - entryOptionPrice) / entryOptionPrice) * 100;
+  // Remaining gain from NOW to TP (the actionable number)
+  const remainingGainPct =
+    currentOptionPrice != null && currentOptionPrice > 0
+      ? ((optionAtTP - currentOptionPrice) / currentOptionPrice) * 100
+      : null;
 
   const expiryLabel = expiry.toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" });
   return {
@@ -143,6 +148,7 @@ function calcOptionEstimate(
     currentOptionPrice,
     currentGainPct,
     targetGainPct,
+    remainingGainPct,
   };
 }
 
@@ -400,14 +406,34 @@ function SignalCard({ signal }: { signal: Signal }) {
             </div>
           </div>
 
-          {/* Target projection row */}
-          {optEst.targetGainPct > 0 && (
+          {/* Target projection — remaining upside from NOW */}
+          {optEst.remainingGainPct != null ? (
+            optEst.remainingGainPct <= 5 ? (
+              <div className="bg-amber-900/30 border border-amber-500/40 rounded-lg px-4 py-3 flex items-center gap-3">
+                <span className="text-amber-400 text-lg">⚠</span>
+                <div>
+                  <div className="font-mono text-sm font-bold text-amber-300">
+                    CONSIDER TAKING PROFITS
+                  </div>
+                  <div className="font-mono text-xs text-amber-400/70 mt-0.5">
+                    Only {optEst.remainingGainPct > 0 ? `~+${optEst.remainingGainPct.toFixed(1)}%` : `~${optEst.remainingGainPct.toFixed(1)}%`} left to TP — you've captured the move. Theta decay continues.
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-green-900/10 rounded-lg px-4 py-2.5 flex items-center gap-3">
+                <span className="font-mono text-xs text-green-400/60 tracking-wide">REMAINING TO TARGET →</span>
+                <span className="font-mono text-xl font-black text-green-400">~+{optEst.remainingGainPct.toFixed(1)}%</span>
+                <span className="font-mono text-xs text-green-400/50">more on the option if stock hits target</span>
+              </div>
+            )
+          ) : optEst.targetGainPct > 0 ? (
             <div className="bg-green-900/10 rounded-lg px-4 py-2.5 flex items-center gap-3">
               <span className="font-mono text-xs text-green-400/60 tracking-wide">IF STOCK HITS TARGET →</span>
               <span className="font-mono text-xl font-black text-green-400">~+{optEst.targetGainPct.toFixed(1)}%</span>
-              <span className="font-mono text-xs text-green-400/50">estimated option gain</span>
+              <span className="font-mono text-xs text-green-400/50">total option gain from entry</span>
             </div>
-          )}
+          ) : null}
         </div>
       )}
 
