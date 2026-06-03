@@ -169,6 +169,30 @@ export interface Candle {
   takeProfit?: number | null;
 }
 
+export type MarketRegimeRegime = typeof MarketRegimeRegime[keyof typeof MarketRegimeRegime];
+
+
+export const MarketRegimeRegime = {
+  bull: 'bull',
+  bear: 'bear',
+  sideways: 'sideways',
+  unknown: 'unknown',
+} as const;
+
+export interface MarketRegime {
+  regime: MarketRegimeRegime;
+  /** 0-100, higher = more oversold = more snapback potential */
+  snapbackScore: number;
+  spyRsi: number;
+  spyChangePercent: number;
+  /** How far SPY has pulled back from recent high (%) */
+  pullbackPct: number;
+  sma20: number;
+  sma50: number;
+  currentPrice: number;
+  description: string;
+}
+
 export interface ScanResult {
   scannedAt: string;
   newSignals: number;

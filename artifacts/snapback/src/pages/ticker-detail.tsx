@@ -76,16 +76,28 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit }: Candlestic
   const chartW = Math.max(100, dims.w - pad.left - pad.right);
   const chartH = Math.max(50, dims.h - pad.top - pad.bottom);
 
-  const prices: number[] = visible.flatMap(d => [d.high, d.low]);
-  if (entryPrice) prices.push(entryPrice);
-  if (stopLoss) prices.push(stopLoss);
-  if (takeProfit) prices.push(takeProfit);
-
-  const rawMin = Math.min(...prices);
-  const rawMax = Math.max(...prices);
-  const pad5 = (rawMax - rawMin) * 0.05;
-  const minP = rawMin - pad5;
-  const maxP = rawMax + pad5;
+  // Y-axis: focus on entry→TP zone; exclude SL from range so chart zooms in
+  let minP: number, maxP: number;
+  if (entryPrice && takeProfit) {
+    const moveSize = takeProfit - entryPrice;
+    // Top: slightly above TP or recent candle highs
+    const candleMax = Math.max(...visible.map(c => c.high));
+    const focusTop = Math.max(takeProfit, candleMax) * 1.012;
+    // Bottom: show ~1.3x the move range below entry (SL might be at edge or slightly cut off)
+    const focusBot = entryPrice - moveSize * 1.3;
+    maxP = focusTop;
+    minP = focusBot;
+  } else {
+    const prices: number[] = visible.flatMap(d => [d.high, d.low]);
+    if (entryPrice) prices.push(entryPrice);
+    if (stopLoss) prices.push(stopLoss);
+    if (takeProfit) prices.push(takeProfit);
+    const rawMin = Math.min(...prices);
+    const rawMax = Math.max(...prices);
+    const pad5 = (rawMax - rawMin) * 0.05;
+    minP = rawMin - pad5;
+    maxP = rawMax + pad5;
+  }
   const priceRange = maxP - minP || 1;
 
   const toY = (v: number) => pad.top + chartH - ((v - minP) / priceRange) * chartH;

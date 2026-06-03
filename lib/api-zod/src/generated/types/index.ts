@@ -12,6 +12,8 @@ export * from './dashboardSummary';
 export * from './healthStatus';
 export * from './listSignalsParams';
 export * from './listSignalsStatus';
+export * from './marketRegime';
+export * from './marketRegimeRegime';
 export * from './optionSignal';
 export * from './optionSignalOptionType';
 export * from './scanResult';

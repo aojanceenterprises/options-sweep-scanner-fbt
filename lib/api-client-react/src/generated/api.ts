@@ -25,6 +25,7 @@ import type {
   DashboardSummary,
   HealthStatus,
   ListSignalsParams,
+  MarketRegime,
   ScanResult,
   Signal,
   TickerDetail,
@@ -581,6 +582,83 @@ export const useTriggerScan = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getTriggerScanMutationOptions(options));
     }
+
+export const getGetMarketRegimeUrl = () => {
+
+
+
+
+  return `/api/snapback/market-regime`
+}
+
+/**
+ * @summary Get overall market regime and snapback opportunity score
+ */
+export const getMarketRegime = async ( options?: RequestInit): Promise<MarketRegime> => {
+
+  return customFetch<MarketRegime>(getGetMarketRegimeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMarketRegimeQueryKey = () => {
+    return [
+    `/api/snapback/market-regime`
+    ] as const;
+    }
+
+
+export const getGetMarketRegimeQueryOptions = <TData = Awaited<ReturnType<typeof getMarketRegime>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMarketRegime>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMarketRegimeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMarketRegime>>> = ({ signal }) => getMarketRegime({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMarketRegime>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMarketRegimeQueryResult = NonNullable<Awaited<ReturnType<typeof getMarketRegime>>>
+export type GetMarketRegimeQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get overall market regime and snapback opportunity score
+ */
+
+export function useGetMarketRegime<TData = Awaited<ReturnType<typeof getMarketRegime>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMarketRegime>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMarketRegimeQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getGetDashboardSummaryUrl = () => {
 

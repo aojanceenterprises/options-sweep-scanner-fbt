@@ -7,43 +7,34 @@ import { Trophy, AlertTriangle, Zap, Clock, Filter } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, formatDistanceStrict } from "date-fns";
 
-// ---------------------------------------------------------------------------
-// Per-ticker volatility assumptions (mirrors backend options.ts)
-// ---------------------------------------------------------------------------
-const VOL_MAP: Record<string, number> = {
-  SPY: 0.15, QQQ: 0.18, IWM: 0.20, DIA: 0.15, GLD: 0.16,
-  XLB: 0.20, XLC: 0.20, XLD: 0.20, XLE: 0.25, XLF: 0.22,
-  XLK: 0.20, XLU: 0.18, XLV: 0.20, XLY: 0.22,
-  KO: 0.20, WMT: 0.22, V: 0.22, JPM: 0.25, PGR: 0.28,
-  LLY: 0.30, COST: 0.25,
-  AAPL: 0.28, MSFT: 0.28, GOOG: 0.30, AMZN: 0.32, META: 0.35,
-  INTC: 0.40, BABA: 0.40,
-  NFLX: 0.38, CRM: 0.35, CRWD: 0.45, UBER: 0.40, SHOP: 0.45,
-  ARM: 0.55, ZM: 0.45, DDOG: 0.50,
-  NVDA: 0.50, AMD: 0.55, MU: 0.50, PLTR: 0.60, TSLA: 0.65,
-  SNOW: 0.55, SMCI: 0.70,
-  COIN: 0.80, MSTR: 0.90, HOOD: 0.75, SQ: 0.60,
-  RBLX: 0.65, SOFI: 0.70, RIVN: 0.80, MARA: 0.95, ROKU: 0.70,
-};
-
-function normCDF(x: number): number {
-  const a1=0.254829592, a2=-0.284496736, a3=1.421413741, a4=-1.453152027, a5=1.061405429, p=0.3275911;
-  const sign = x < 0 ? -1 : 1;
-  const ax = Math.abs(x) / Math.SQRT2;
-  const t = 1 / (1 + p * ax);
-  const y = 1 - (((((a5*t+a4)*t+a3)*t+a2)*t+a1)*t) * Math.exp(-ax * ax);
-  return 0.5 * (1 + sign * y);
-}
-
-function normPDF(x: number): number {
-  return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+function TickerLogo({ symbol, size = 48 }: { symbol: string; size?: number }) {
+  const [error, setError] = useState(false);
+  if (error) {
+    return (
+      <div
+        className="rounded-full bg-primary/20 flex items-center justify-center font-mono font-bold text-primary shrink-0"
+        style={{ width: size, height: size, fontSize: Math.round(size * 0.28) }}
+      >
+        {symbol.slice(0, 2)}
+      </div>
+    );
+  }
+  return (
+    <img
+      src={`https://assets.parqet.com/logos/symbol/${symbol}?format=png`}
+      alt={symbol}
+      width={size}
+      height={size}
+      className="rounded-full object-contain shrink-0 bg-white/5 p-0.5"
+      onError={() => setError(true)}
+    />
+  );
 }
 
 function calcATMStrike(price: number): number {
   if (price < 10) return Math.round(price * 2) / 2;
   if (price < 50) return Math.round(price);
   if (price < 100) return Math.round(price / 2.5) * 2.5;
-  if (price < 200) return Math.round(price / 5) * 5;
   if (price < 500) return Math.round(price / 5) * 5;
   return Math.round(price / 10) * 10;
 }
@@ -62,35 +53,9 @@ function findMonthlyExpiry(): Date {
   return new Date(now.getTime() + 35 * 86400000);
 }
 
-function calcOptionEstimate(symbol: string, entryPrice: number, takeProfit: number) {
-  const K = calcATMStrike(entryPrice);
+function contractLabel(symbol: string, entryPrice: number): string {
+  const strike = calcATMStrike(entryPrice);
   const expiry = findMonthlyExpiry();
-  const T = (expiry.getTime() - Date.now()) / (365.25 * 24 * 60 * 60 * 1000);
-  const r = 0.045;
-  const sigma = VOL_MAP[symbol] ?? 0.35;
-
-  if (T <= 0 || entryPrice <= 0) return { estimatedOptionGainPct: null, strike: K, expiry };
-
-  const sqrtT = Math.sqrt(T);
-  const d1 = (Math.log(entryPrice / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
-  const d2 = d1 - sigma * sqrtT;
-  const Nd1 = normCDF(d1), Nd2 = normCDF(d2), nd1 = normPDF(d1);
-
-  const premium = entryPrice * Nd1 - K * Math.exp(-r * T) * Nd2;
-  const delta = Nd1;
-  const thetaPerDay = (-(entryPrice * nd1 * sigma) / (2 * sqrtT) - r * K * Math.exp(-r * T) * Nd2) / 365;
-
-  if (premium <= 0) return { estimatedOptionGainPct: null, strike: K, expiry };
-
-  const HOLD_DAYS = 2;
-  const deltaGain = delta * (takeProfit - entryPrice);
-  const thetaDrag = Math.abs(thetaPerDay) * HOLD_DAYS;
-  const estimatedOptionGainPct = parseFloat(((deltaGain - thetaDrag) / premium * 100).toFixed(1));
-
-  return { estimatedOptionGainPct, strike: K, expiry };
-}
-
-function contractLabel(symbol: string, strike: number, expiry: Date): string {
   const label = expiry.toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" });
   const strikeStr = strike >= 1000
     ? `$${(strike / 1000).toFixed(1)}k`
@@ -128,11 +93,11 @@ interface Signal {
 function OutcomeBadge({ signal }: { signal: Signal }) {
   if (signal.status === "won") {
     return (
-      <div className="flex flex-col items-center gap-1 px-5 py-4 bg-green-950/40 rounded-lg border border-green-900/40 min-w-[110px]">
-        <Trophy className="w-6 h-6 text-green-400" />
-        <div className="font-mono text-xs font-bold text-green-400 tracking-wide">TARGET HIT</div>
-        <div className="text-[10px] font-mono text-muted-foreground">TIME IN TRADE</div>
-        <div className="font-mono text-sm font-bold text-green-300">
+      <div className="flex flex-col items-center gap-2 px-6 py-5 bg-green-950/40 rounded-lg border border-green-900/40 min-w-[130px]">
+        <Trophy className="w-7 h-7 text-green-400" />
+        <div className="font-mono text-sm font-bold text-green-400 tracking-wide">TARGET HIT</div>
+        <div className="text-[11px] font-mono text-muted-foreground">TIME IN TRADE</div>
+        <div className="font-mono text-base font-bold text-green-300">
           {timeInTrade(signal.entryTime, signal.exitTime)}
         </div>
       </div>
@@ -140,11 +105,11 @@ function OutcomeBadge({ signal }: { signal: Signal }) {
   }
   if (signal.status === "lost") {
     return (
-      <div className="flex flex-col items-center gap-1 px-5 py-4 bg-red-950/40 rounded-lg border border-red-900/40 min-w-[110px]">
-        <AlertTriangle className="w-6 h-6 text-red-400" />
-        <div className="font-mono text-xs font-bold text-red-400 tracking-wide">STOP HIT</div>
-        <div className="text-[10px] font-mono text-muted-foreground">TIME IN TRADE</div>
-        <div className="font-mono text-sm font-bold text-red-300">
+      <div className="flex flex-col items-center gap-2 px-6 py-5 bg-red-950/40 rounded-lg border border-red-900/40 min-w-[130px]">
+        <AlertTriangle className="w-7 h-7 text-red-400" />
+        <div className="font-mono text-sm font-bold text-red-400 tracking-wide">STOP HIT</div>
+        <div className="text-[11px] font-mono text-muted-foreground">TIME IN TRADE</div>
+        <div className="font-mono text-base font-bold text-red-300">
           {timeInTrade(signal.entryTime, signal.exitTime)}
         </div>
       </div>
@@ -152,24 +117,33 @@ function OutcomeBadge({ signal }: { signal: Signal }) {
   }
   if (signal.status === "active") {
     return (
-      <div className="flex flex-col items-center gap-1 px-5 py-4 bg-primary/10 rounded-lg border border-primary/30 min-w-[110px]">
-        <Zap className="w-6 h-6 text-primary animate-pulse" />
-        <div className="font-mono text-xs font-bold text-primary tracking-wide">ACTIVE</div>
+      <div className="flex flex-col items-center gap-2 px-5 py-5 bg-primary/10 rounded-lg border border-primary/30 min-w-[140px]">
+        <Zap className="w-7 h-7 text-primary animate-pulse" />
+        <div className="font-mono text-sm font-bold text-primary tracking-wide">ACTIVE</div>
         {signal.progressPercent != null && (
-          <>
-            <div className="text-[10px] font-mono text-muted-foreground">TO TARGET</div>
-            <div className="font-mono text-sm font-bold text-primary">
-              {signal.progressPercent.toFixed(0)}%
+          <div className="w-full">
+            <div className="flex justify-between text-[10px] font-mono text-muted-foreground mb-1.5">
+              <span>ENTRY</span>
+              <span>TP</span>
             </div>
-          </>
+            <div className="w-full h-2 bg-primary/20 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-primary rounded-full"
+                style={{ width: `${signal.progressPercent}%` }}
+              />
+            </div>
+            <div className="text-center font-mono text-sm font-bold text-primary mt-1.5">
+              {signal.progressPercent.toFixed(0)}% TO TP
+            </div>
+          </div>
         )}
       </div>
     );
   }
   return (
-    <div className="flex flex-col items-center gap-1 px-5 py-4 bg-muted/20 rounded-lg border border-border min-w-[110px]">
-      <Clock className="w-6 h-6 text-muted-foreground" />
-      <div className="font-mono text-xs font-bold text-muted-foreground tracking-wide">PENDING</div>
+    <div className="flex flex-col items-center gap-2 px-6 py-5 bg-muted/20 rounded-lg border border-border min-w-[130px]">
+      <Clock className="w-7 h-7 text-muted-foreground" />
+      <div className="font-mono text-sm font-bold text-muted-foreground tracking-wide">PENDING</div>
     </div>
   );
 }
@@ -181,12 +155,6 @@ function SignalCard({ signal }: { signal: Signal }) {
 
   const stockPnl = signal.pnlPercent;
   const currentOrExitPrice = signal.exitPrice ?? signal.currentPrice;
-
-  const { estimatedOptionGainPct, strike, expiry } = calcOptionEstimate(
-    signal.symbol,
-    signal.entryPrice,
-    signal.takeProfit
-  );
 
   const borderColor = isWon
     ? "border-l-green-500"
@@ -201,111 +169,101 @@ function SignalCard({ signal }: { signal: Signal }) {
       "relative flex gap-0 rounded-lg border border-border bg-card overflow-hidden border-l-4 transition-colors hover:bg-accent/20",
       borderColor
     )}>
-      {/* Left: Symbol + meta */}
-      <div className="flex flex-col justify-between px-5 py-4 min-w-[130px] border-r border-border/50">
+      {/* Left: Logo + Symbol + meta */}
+      <div className="flex flex-col justify-between px-5 py-5 min-w-[150px] border-r border-border/50">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className={cn(
-              "font-mono text-[10px] font-bold px-1.5 py-0.5 rounded border",
-              "border-green-600/50 text-green-400 bg-green-950/30"
-            )}>BUY</span>
+          <div className="flex items-center gap-2 mb-2">
+            <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded border border-green-600/50 text-green-400 bg-green-950/30">
+              BUY
+            </span>
           </div>
-          <Link href={`/tickers/${signal.symbol}`} className="hover:text-primary transition-colors">
-            <div className="font-mono text-2xl font-bold leading-none">{signal.symbol}</div>
-          </Link>
-          <div className="text-[10px] text-muted-foreground font-mono mt-1">
+          <div className="flex items-center gap-2.5 mb-1">
+            <TickerLogo symbol={signal.symbol} size={36} />
+            <Link href={`/tickers/${signal.symbol}`} className="hover:text-primary transition-colors">
+              <div className="font-mono text-3xl font-bold leading-none">{signal.symbol}</div>
+            </Link>
+          </div>
+          <div className="text-[11px] text-muted-foreground font-mono mt-1.5">
             {fmtTime(signal.entryTime)}
           </div>
         </div>
-        <div className="mt-3">
+        <div className="mt-4">
           <TierBadge tier={signal.tier} tierName={signal.tierName} />
-          <div className="text-[10px] text-muted-foreground font-mono mt-1.5">
+          <div className="text-[11px] text-muted-foreground font-mono mt-2">
             RSI {signal.rsiAtEntry.toFixed(1)}
           </div>
         </div>
       </div>
 
-      {/* Center: Signals */}
-      <div className="flex-1 px-4 py-4 space-y-3">
+      {/* Center: Asset Signal + Option hint */}
+      <div className="flex-1 px-5 py-5 space-y-4">
         {/* Asset Signal */}
         <div>
-          <div className="flex items-center gap-1.5 mb-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-            <span className="font-mono text-[10px] text-muted-foreground tracking-widest">ASSET SIGNAL</span>
+          <div className="flex items-center gap-2 mb-3">
+            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+            <span className="font-mono text-[11px] text-muted-foreground tracking-widest">ASSET SIGNAL</span>
             {stockPnl != null && (
               <span className={cn(
-                "ml-auto font-mono text-lg font-bold",
+                "ml-auto font-mono text-xl font-bold",
                 stockPnl > 0 ? "text-green-400" : "text-red-400"
               )}>
                 {stockPnl > 0 ? "+" : ""}{stockPnl.toFixed(2)}%
               </span>
             )}
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs font-mono">
-            <div className="bg-background/50 rounded p-2">
-              <div className="text-muted-foreground text-[9px] mb-0.5">ENTRY PRICE</div>
-              <div className="font-bold">${signal.entryPrice.toFixed(2)}</div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 font-mono">
+            <div className="bg-background/50 rounded p-2.5">
+              <div className="text-muted-foreground text-[10px] mb-1">ENTRY PRICE</div>
+              <div className="font-bold text-sm">${signal.entryPrice.toFixed(2)}</div>
             </div>
-            <div className="bg-background/50 rounded p-2">
-              <div className="text-muted-foreground text-[9px] mb-0.5">
+            <div className="bg-background/50 rounded p-2.5">
+              <div className="text-muted-foreground text-[10px] mb-1">
                 {isActive ? "CURRENT" : "EXIT PRICE"}
               </div>
               <div className={cn(
-                "font-bold",
+                "font-bold text-sm",
                 isWon ? "text-green-400" : isLost ? "text-red-400" : ""
               )}>
                 {currentOrExitPrice != null ? `$${currentOrExitPrice.toFixed(2)}` : "—"}
               </div>
             </div>
-            <div className="bg-background/50 rounded p-2">
-              <div className="text-red-400/70 text-[9px] mb-0.5">STOP LOSS</div>
-              <div className="text-red-400 font-bold">${signal.stopLoss.toFixed(2)}</div>
+            <div className="bg-background/50 rounded p-2.5">
+              <div className="text-red-400/70 text-[10px] mb-1">STOP LOSS</div>
+              <div className="text-red-400 font-bold text-sm">${signal.stopLoss.toFixed(2)}</div>
             </div>
-            <div className="bg-background/50 rounded p-2">
-              <div className="text-green-400/70 text-[9px] mb-0.5">TARGET</div>
-              <div className="text-green-400 font-bold">${signal.takeProfit.toFixed(2)}</div>
+            <div className="bg-background/50 rounded p-2.5">
+              <div className="text-green-400/70 text-[10px] mb-1">TARGET</div>
+              <div className="text-green-400 font-bold text-sm">${signal.takeProfit.toFixed(2)}</div>
             </div>
           </div>
         </div>
 
-        {/* Option Signal */}
-        <div>
-          <div className="flex items-center gap-1.5 mb-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-            <span className="font-mono text-[10px] text-muted-foreground tracking-widest">OPTION SIGNAL</span>
-            {estimatedOptionGainPct != null && (
-              <span className="ml-auto font-mono text-lg font-bold text-green-400">
-                ~+{estimatedOptionGainPct.toFixed(0)}%
-              </span>
-            )}
-          </div>
-          <div className="bg-background/50 rounded p-2 font-mono">
-            <div className="text-sm font-bold text-amber-300/90">
-              {contractLabel(signal.symbol, strike, expiry)}
-            </div>
-            <div className="text-[9px] text-muted-foreground/60 mt-0.5">
-              ATM CALL · ~30 DTE · Black-Scholes est. (delta − theta)
-            </div>
-          </div>
+        {/* Option hint — compact, no gain % */}
+        <div className="flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+          <span className="font-mono text-[10px] text-muted-foreground tracking-widest shrink-0">OPTION</span>
+          <span className="font-mono text-sm text-amber-300/80 truncate">
+            {contractLabel(signal.symbol, signal.entryPrice)}
+          </span>
+          <span className="font-mono text-[10px] text-muted-foreground/50 shrink-0">ATM CALL · ~30 DTE</span>
         </div>
       </div>
 
       {/* Right: Outcome */}
-      <div className="flex items-center px-4 py-4 shrink-0">
+      <div className="flex items-center px-4 py-5 shrink-0">
         <OutcomeBadge signal={signal} />
       </div>
 
-      {/* Won corner ribbon */}
+      {/* Corner ribbon */}
       {isWon && (
-        <div className="absolute top-0 right-0 w-0 h-0 border-t-[40px] border-r-[40px] border-t-green-500 border-r-transparent" />
+        <div className="absolute top-0 right-0 w-0 h-0 border-t-[44px] border-r-[44px] border-t-green-500 border-r-transparent" />
       )}
       {isLost && (
-        <div className="absolute top-0 right-0 w-0 h-0 border-t-[40px] border-r-[40px] border-t-red-500 border-r-transparent" />
+        <div className="absolute top-0 right-0 w-0 h-0 border-t-[44px] border-r-[44px] border-t-red-500 border-r-transparent" />
       )}
     </div>
   );
 }
-
 
 type FilterId = "all" | "active" | "won" | "lost";
 
@@ -326,13 +284,11 @@ export default function Signals() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
-      <div className="flex flex-col md:flex-row gap-4 justify-between md:items-end">
-        <div>
-          <h1 className="text-3xl font-mono font-bold tracking-tighter">SIGNAL_LOG</h1>
-          <p className="text-muted-foreground font-mono text-sm mt-1">
-            {signals?.length ?? "—"} SIGNALS · HISTORICAL & ACTIVE
-          </p>
-        </div>
+      <div>
+        <h1 className="text-4xl font-mono font-bold tracking-tighter">SIGNAL_LOG</h1>
+        <p className="text-muted-foreground font-mono text-sm mt-1">
+          {signals?.length ?? "—"} SIGNALS · HISTORICAL & ACTIVE
+        </p>
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-1">
@@ -342,7 +298,7 @@ export default function Signals() {
             key={f.id}
             onClick={() => setFilter(f.id)}
             className={cn(
-              "px-4 py-1.5 rounded-sm font-mono text-sm transition-colors whitespace-nowrap border",
+              "px-5 py-2 rounded-sm font-mono text-sm transition-colors whitespace-nowrap border",
               filter === f.id
                 ? "bg-primary/20 border-primary text-primary font-bold"
                 : "border-border text-muted-foreground hover:border-muted-foreground/50 hover:text-foreground"
@@ -353,9 +309,9 @@ export default function Signals() {
         ))}
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-4">
         {isLoading ? (
-          Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-36 w-full" />)
+          Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-40 w-full" />)
         ) : signals?.length === 0 ? (
           <div className="py-16 text-center text-muted-foreground font-mono border border-dashed rounded-lg bg-card/50">
             NO SIGNALS FOUND · RUN FORCE SCAN TO DETECT SETUPS

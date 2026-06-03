@@ -136,6 +136,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/ScanResult"
 
+  /snapback/market-regime:
+    get:
+      operationId: getMarketRegime
+      tags: [snapback]
+      summary: Get overall market regime and snapback opportunity score
+      responses:
+        "200":
+          description: Market regime analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketRegime"
+
   /snapback/dashboard:
     get:
       operationId: getDashboardSummary
@@ -426,6 +439,41 @@ components:
         progressPercent:
           type: ["number", "null"]
           description: "How far price has moved toward TP (0-100%)"
+
+    MarketRegime:
+      type: object
+      required:
+        - regime
+        - snapbackScore
+        - spyRsi
+        - spyChangePercent
+        - pullbackPct
+        - sma20
+        - sma50
+        - currentPrice
+        - description
+      properties:
+        regime:
+          type: string
+          enum: [bull, bear, sideways, unknown]
+        snapbackScore:
+          type: integer
+          description: "0-100, higher = more oversold = more snapback potential"
+        spyRsi:
+          type: number
+        spyChangePercent:
+          type: number
+        pullbackPct:
+          type: number
+          description: "How far SPY has pulled back from recent high (%)"
+        sma20:
+          type: number
+        sma50:
+          type: number
+        currentPrice:
+          type: number
+        description:
+          type: string
 
     ScanResult:
       type: object
