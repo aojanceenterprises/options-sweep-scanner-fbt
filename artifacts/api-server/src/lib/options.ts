@@ -8,6 +8,7 @@ export interface OptionSignal {
   optionType: "call" | "put";
   estimatedGainPct: number | null;
   estimatedCurrentPrice: number | null;
+  optionEntryPrice: number | null;
   dataSource: "polygon" | "black-scholes";
 }
 
@@ -120,7 +121,8 @@ function expiryLabel(iso: string): string {
 export async function buildOptionRecommendation(
   symbol: string,
   currentPrice: number,
-  takeProfit: number
+  takeProfit: number,
+  stockEntryPrice?: number   // if provided, delta-backfill the entry option price
 ): Promise<OptionSignal | null> {
   if (!currentPrice || currentPrice <= 0) return null;
 
@@ -129,15 +131,22 @@ export async function buildOptionRecommendation(
     const snap = await fetchATMOptionSnapshot(symbol, currentPrice);
 
     if (snap && snap.midPrice > 0.01 && snap.underlyingPrice > 0 && snap.delta > 0) {
-      // day.close (or midpoint if available) = actual last traded option price
+      // day.close = actual last traded option price (15-min delayed)
       const estCurrentPrice = snap.midPrice;
 
-      // Project to TP: how much does the option move if stock goes from now → TP?
+      // Project to TP: option gain if stock moves from now → TP
       const estAtTP = Math.max(0, estCurrentPrice + snap.delta * (takeProfit - snap.underlyingPrice));
 
       const estimatedGainPct =
         estCurrentPrice > 0
           ? parseFloat(((estAtTP - estCurrentPrice) / estCurrentPrice * 100).toFixed(1))
+          : null;
+
+      // Delta-backfill: estimate what this option was worth when the signal fired.
+      // entry_option ≈ current_option + delta × (entry_stock − current_stock)
+      const optionEntryPrice =
+        stockEntryPrice != null && stockEntryPrice > 0
+          ? parseFloat(Math.max(0.01, estCurrentPrice + snap.delta * (stockEntryPrice - snap.underlyingPrice)).toFixed(2))
           : null;
 
       const contractLabel = `${symbol} ${strikeLabel(snap.strike)} CALL (${expiryLabel(snap.expiry)})`;
@@ -148,6 +157,8 @@ export async function buildOptionRecommendation(
           dayClose: snap.midPrice,
           underlyingNow: snap.underlyingPrice,
           delta: snap.delta,
+          stockEntryPrice,
+          optionEntryPrice,
           tp: takeProfit,
           estCurrentPrice,
           estAtTP,
@@ -162,6 +173,7 @@ export async function buildOptionRecommendation(
         optionType: "call",
         estimatedGainPct,
         estimatedCurrentPrice: parseFloat(estCurrentPrice.toFixed(2)),
+        optionEntryPrice,
         dataSource: "polygon",
       };
     }
@@ -194,6 +206,7 @@ export async function buildOptionRecommendation(
       optionType: "call",
       estimatedGainPct,
       estimatedCurrentPrice: parseFloat(bs.price.toFixed(2)),
+      optionEntryPrice: null,
       dataSource: "black-scholes",
     };
   } catch (err) {

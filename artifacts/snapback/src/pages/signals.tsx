@@ -130,6 +130,10 @@ function fmtTime(s: string) {
 
 function timeInTrade(entryTime: string, exitTime?: string | null) {
   const end = exitTime ? new Date(exitTime) : new Date();
+  const diffMs = end.getTime() - new Date(entryTime).getTime();
+  // Trades under 30 min happened within the same bar — the scan caught
+  // the price already past TP/SL before the bar even closed.
+  if (diffMs < 30 * 60 * 1000) return "< 1 bar";
   return formatDistanceStrict(new Date(entryTime), end);
 }
 

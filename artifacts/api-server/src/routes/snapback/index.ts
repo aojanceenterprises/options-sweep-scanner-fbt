@@ -115,13 +115,26 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
   }));
 
   const activeSignal = recentSignals.find((s) => s.status === "active");
+
+  // Pass the signal's stock entry price so buildOptionRecommendation can
+  // delta-backfill what the option was worth when the signal fired.
+  // Priority: DB-stored optionEntryPrice > delta backfill from DB entryPrice > live-detected entryPrice
+  const stockEntryPriceForBackfill =
+    activeSignal?.optionEntryPrice != null
+      ? undefined                                                    // DB value covers it — skip backfill
+      : (activeSignal?.entryPrice ?? status.entryPrice ?? undefined); // DB entry or live-detected entry
+
   const builtOptionSignal =
     status.signalStatus === "active" && status.entryPrice && status.takeProfit
-      ? await buildOptionRecommendation(symbol, status.lastPrice, status.takeProfit)
+      ? await buildOptionRecommendation(symbol, status.lastPrice, status.takeProfit, stockEntryPriceForBackfill)
       : null;
 
   const optionSignal = builtOptionSignal
-    ? { ...builtOptionSignal, optionEntryPrice: activeSignal?.optionEntryPrice ?? null }
+    ? {
+        ...builtOptionSignal,
+        // Prefer DB-stored entry (exact price at scan time) over delta backfill
+        optionEntryPrice: activeSignal?.optionEntryPrice ?? builtOptionSignal.optionEntryPrice ?? null,
+      }
     : null;
 
   res.json({
