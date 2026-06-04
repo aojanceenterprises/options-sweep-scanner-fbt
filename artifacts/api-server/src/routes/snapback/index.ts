@@ -336,6 +336,17 @@ router.post("/snapback/scan", async (req, res): Promise<void> => {
 
       if (sameCandle.length > 0) return null;
 
+      // Phantom-win guard: if the intraday high has already reached or exceeded
+      // the take-profit level, the move is over — skip creating the signal.
+      // Entering now would be chasing a completed move and produce an instant
+      // "won" record that was never a real trade opportunity.
+      const liveQuote = await fetchLastQuote(symbol);
+      if (liveQuote && liveQuote.dayHigh >= signal.takeProfit) {
+        req.log.info({ symbol, dayHigh: liveQuote.dayHigh, takeProfit: signal.takeProfit },
+          "Skipping stale signal — TP already hit intraday");
+        return null;
+      }
+
       const storedSignals = await db
         .select()
         .from(signalsTable)
