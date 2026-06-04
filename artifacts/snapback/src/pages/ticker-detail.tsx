@@ -31,9 +31,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatPrice, formatWinRate, cn } from "@/lib/utils";
 import { TierBadge } from "@/components/tier-badge";
 import { StatusIndicator } from "@/components/status-indicator";
-import { BrainCircuit, Activity, ChevronLeft, TrendingUp } from "lucide-react";
+import { BarChart2, Activity, ChevronLeft, TrendingUp } from "lucide-react";
 import { Link } from "wouter";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceArea } from "recharts";
 import { useRef, useEffect, useState, useCallback } from "react";
 import { format } from "date-fns";
 
@@ -201,6 +201,23 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit }: Candlestic
                 <rect x={x - 1} y={wickTop - 2} width={barW + 2} height={wickBot - wickTop + 4}
                   fill="hsl(var(--primary))" fillOpacity={0.12} rx={1} />
               )}
+              {/* BDT entry candle arrow */}
+              {c.isSignalBar && (() => {
+                const arrowTip = Math.max(pad.top + 22, wickTop - 10);
+                const arrowBase = arrowTip - 10;
+                return (
+                  <g>
+                    <polygon
+                      points={`${cx},${arrowTip} ${cx - 5},${arrowBase} ${cx + 5},${arrowBase}`}
+                      fill="hsl(var(--primary))"
+                    />
+                    <text x={cx} y={arrowBase - 3} fill="hsl(var(--primary))" fontSize={7}
+                      fontFamily="monospace" textAnchor="middle" fontWeight="bold">
+                      BDT
+                    </text>
+                  </g>
+                );
+              })()}
             </g>
           );
         })}
@@ -233,7 +250,7 @@ function OptionSignalCard({ opt }: { opt: OptionSignal }) {
       <CardHeader className="py-3 px-4 border-b border-amber-500/20">
         <CardTitle className="text-sm font-mono text-amber-400 flex items-center justify-between">
           <span className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4" /> OPTION_SIGNAL
+            <TrendingUp className="w-4 h-4" /> BDT_OPTION
           </span>
           <span className={cn(
             "text-[10px] px-2 py-0.5 rounded border font-mono",
@@ -425,8 +442,8 @@ export default function TickerDetail() {
           <Card>
             <CardHeader className="py-2 px-4 border-b border-border">
               <CardTitle className="text-xs font-mono text-muted-foreground flex justify-between">
-                <span>DIP_INDEX</span>
-                <span className="text-primary">OVERSOLD @ {ticker?.config.oversoldLevel}</span>
+                <span>BDT_SCORE</span>
+                <span className="text-primary">PRIME ZONE ≤ {ticker?.config.oversoldLevel}</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0 pt-2 h-[150px]">
@@ -439,12 +456,18 @@ export default function TickerDetail() {
                     <Tooltip
                       contentStyle={{ backgroundColor: 'var(--color-card)', border: '1px solid var(--color-border)', fontFamily: 'monospace' }}
                       labelStyle={{ color: 'var(--color-muted-foreground)', fontFamily: 'monospace' }}
+                      formatter={(value: number) => [value.toFixed(1), "BDT SCORE"]}
                     />
+                    {/* Prime zone fill — below threshold is the entry zone */}
                     {ticker?.config.oversoldLevel && (
-                      <ReferenceLine y={ticker.config.oversoldLevel} stroke="var(--color-primary)" strokeDasharray="3 3" opacity={0.6} />
+                      <ReferenceArea y1={0} y2={ticker.config.oversoldLevel} fill="hsl(var(--primary))" fillOpacity={0.07} />
                     )}
-                    <ReferenceLine y={70} stroke="var(--color-muted-foreground)" strokeDasharray="3 3" opacity={0.4} />
-                    <Line type="monotone" dataKey="rsi" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} isAnimationActive={false} />
+                    {ticker?.config.oversoldLevel && (
+                      <ReferenceLine y={ticker.config.oversoldLevel} stroke="hsl(var(--primary))" strokeDasharray="4 3" opacity={0.7}
+                        label={{ value: "PRIME", position: "insideTopRight", fontSize: 8, fill: "hsl(var(--primary))", fontFamily: "monospace" }}
+                      />
+                    )}
+                    <Line type="monotone" dataKey="rsi" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} isAnimationActive={false} name="BDT SCORE" />
                   </LineChart>
                 </ResponsiveContainer>
               )}
@@ -458,7 +481,7 @@ export default function TickerDetail() {
             <Card className="border-primary bg-primary/5 shadow-[0_0_20px_rgba(6,182,212,0.1)]">
               <CardHeader className="py-3 px-4 border-b border-primary/20">
                 <CardTitle className="text-sm font-mono text-primary flex items-center gap-2">
-                  <Activity className="w-4 h-4" /> ASSET_SIGNAL
+                  <Activity className="w-4 h-4" /> BDT_SETUP
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-4">
@@ -492,8 +515,8 @@ export default function TickerDetail() {
           {ticker?.signalStatus === "active" && aiInsight && (
             <Card className="bg-card/80 backdrop-blur">
               <CardHeader className="py-3 px-4 border-b border-border">
-                <CardTitle className="text-sm font-mono text-purple-400 flex items-center gap-2">
-                  <BrainCircuit className="w-4 h-4" /> AI_INSIGHT
+                <CardTitle className="text-sm font-mono text-muted-foreground flex items-center gap-2">
+                  <BarChart2 className="w-4 h-4" /> SETUP_OVERVIEW
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-4 text-sm font-mono leading-relaxed text-muted-foreground">
@@ -504,7 +527,7 @@ export default function TickerDetail() {
 
           <Card>
             <CardHeader className="py-3 px-4 border-b border-border">
-              <CardTitle className="text-xs font-mono text-muted-foreground">RECENT_SIGNALS</CardTitle>
+              <CardTitle className="text-xs font-mono text-muted-foreground">BDT_HISTORY</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <div className="divide-y divide-border">

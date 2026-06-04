@@ -347,6 +347,26 @@ function SignalCard({ signal }: { signal: Signal }) {
         </div>
       )}
 
+      {/* ─── Stop loss proximity warning ─── */}
+      {isActive && signal.currentPrice != null && (() => {
+        const distToSL = signal.currentPrice - signal.stopLoss;
+        const totalSLDist = signal.entryPrice - signal.stopLoss;
+        const ratio = totalSLDist > 0 ? distToSL / totalSLDist : 1;
+        if (ratio >= 0.35) return null;
+        const pctFromSL = ((signal.currentPrice - signal.stopLoss) / signal.stopLoss * 100).toFixed(1);
+        return (
+          <div className="mx-5 mb-4 flex items-start gap-3 bg-red-950/40 border border-red-500/40 rounded-xl px-4 py-3">
+            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5 animate-pulse" />
+            <div className="font-mono text-xs text-red-300 leading-relaxed">
+              <span className="font-bold text-red-400">STOP LOSS PROXIMITY</span> — only {pctFromSL}% above stop.
+              {ratio < 0.15
+                ? " Consider closing position to protect capital."
+                : " Monitor closely — stop is within striking distance."}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* ─── Option card ─── */}
       {optEst && (
         <div className="mx-5 mb-5 bg-green-950/30 border border-green-500/25 rounded-xl px-5 py-4">
@@ -470,9 +490,9 @@ export default function Signals() {
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       <div>
-        <h1 className="text-4xl font-mono font-bold tracking-tighter">SIGNAL_LOG</h1>
+        <h1 className="text-4xl font-mono font-bold tracking-tighter">BDT_SETUPS</h1>
         <p className="text-muted-foreground font-mono text-sm mt-1">
-          {signals?.length ?? "—"} SIGNALS · {filter === "active" ? "LIVE TRADES" : "HISTORICAL & ACTIVE"}
+          {signals?.length ?? "—"} SETUPS · {filter === "active" ? "LIVE" : "ALL TIME"}
         </p>
       </div>
 
@@ -501,8 +521,8 @@ export default function Signals() {
         ) : signals?.length === 0 ? (
           <div className="py-20 text-center text-muted-foreground font-mono border border-dashed rounded-xl bg-card/50">
             {filter === "active"
-              ? "NO ACTIVE TRADES · RUN FORCE SCAN TO DETECT SETUPS"
-              : "NO SIGNALS FOUND"}
+              ? "NO ACTIVE SETUPS · RUN FORCE SCAN TO DETECT"
+              : "NO SETUPS FOUND"}
           </div>
         ) : (
           signals?.map(signal => (

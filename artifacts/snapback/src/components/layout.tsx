@@ -22,7 +22,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard },
     { href: "/tickers", label: "Watchlist", icon: List },
-    { href: "/signals", label: "Signals", icon: Target },
+    { href: "/signals", label: "BDT Setups", icon: Target },
   ];
 
   return (
