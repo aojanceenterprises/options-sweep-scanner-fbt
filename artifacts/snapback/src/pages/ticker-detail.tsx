@@ -373,7 +373,7 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
               fill="rgba(245,158,11,0.12)" stroke="rgba(245,158,11,0.4)" strokeWidth={0.8} />
             <text x={pad.left + 10} y={pad.top + 15} fill="rgba(245,158,11,0.9)"
               fontSize={8.5} fontFamily="monospace" fontWeight="bold">
-              📡 DATA_LAG · ENTRY CANDLE NOT IN WINDOW
+              ⏱ ENTRY CANDLE PENDING · ~15-MIN POLYGON DELAY
             </text>
           </g>
         )}
@@ -829,7 +829,13 @@ export default function TickerDetail() {
           )}
 
           <Card>
-            <CardContent className="p-0 h-[380px]">
+            <CardHeader className="py-2 px-4 border-b border-border">
+              <CardTitle className="text-xs font-mono flex justify-between items-center">
+                <span className="text-foreground font-bold tracking-widest">30 MIN BARS</span>
+                <span className="text-[10px] text-muted-foreground/60 tracking-wide">~15-MIN DELAYED · POLYGON</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0 h-[360px]">
               {loadingCandles ? (
                 <div className="w-full h-full flex items-center justify-center text-muted-foreground font-mono text-sm">
                   LOADING_DATA...
