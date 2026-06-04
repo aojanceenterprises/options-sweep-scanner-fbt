@@ -197,21 +197,24 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
         )}
         {entryPrice && (() => {
           const ey = toY(entryPrice);
-          const labelW = 74;
-          const labelH = 14;
-          const lx = dims.w - pad.right + 4;
-          const ly = ey - labelH / 2;
+          const labelW = 88;
+          const labelH = 18;
+          // Float the label inside the chart, near the left
+          const lx = pad.left + 8;
+          const ly = ey - labelH - 4;
           return (
             <>
-              {/* Glow behind the line */}
-              <line x1={pad.left} x2={dims.w - pad.right} y1={ey} y2={ey} stroke="rgba(255,255,255,0.15)" strokeWidth={5} />
-              {/* Entry line */}
-              <line x1={pad.left} x2={dims.w - pad.right} y1={ey} y2={ey} stroke="rgba(255,255,255,0.9)" strokeWidth={1.5} strokeDasharray="6,3" />
-              {/* Price bubble on right */}
-              <rect x={lx} y={ly} width={labelW} height={labelH} rx={2} fill="rgba(255,255,255,0.9)" />
-              <text x={lx + labelW / 2} y={ey + 4} fill="#0f172a" fontSize={8} fontFamily="monospace" textAnchor="middle" fontWeight="bold">
-                ENTRY ${entryPrice.toFixed(2)}
+              {/* Wide glow behind the line */}
+              <line x1={pad.left} x2={dims.w - pad.right} y1={ey} y2={ey} stroke="rgba(255,255,255,0.18)" strokeWidth={7} />
+              {/* Entry line — bright white dashed */}
+              <line x1={pad.left} x2={dims.w - pad.right} y1={ey} y2={ey} stroke="rgba(255,255,255,0.95)" strokeWidth={2} strokeDasharray="6,3" />
+              {/* ENTRY label pill — floats above the line on the left */}
+              <rect x={lx} y={ly} width={labelW} height={labelH} rx={3} fill="rgba(255,255,255,0.95)" />
+              <text x={lx + labelW / 2} y={ly + 12} fill="#0f172a" fontSize={9} fontFamily="monospace" textAnchor="middle" fontWeight="bold">
+                ▶ ENTRY ${entryPrice.toFixed(2)}
               </text>
+              {/* Right-side stub label */}
+              <text x={dims.w - pad.right + 5} y={ey - 3} fill="rgba(255,255,255,0.8)" fontSize={8} fontFamily="monospace">ENTRY</text>
             </>
           );
         })()}
