@@ -83,6 +83,10 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
   }
   const { symbol } = params.data;
   const config = getTickerConfig(symbol);
+
+  // Auto-close this ticker's active signal if TP/SL was hit — runs on every page view.
+  await updateActiveSignals(symbol);
+
   const status = await buildTickerStatus(symbol);
 
   const recentSignals = await db
@@ -187,10 +191,12 @@ router.get("/snapback/tickers/:symbol/candles", async (req, res): Promise<void> 
     close: c.close,
     volume: c.volume,
     rsi: c.rsi,
-    isSignalBar: c.isSignalBar,
-    entryPrice: c.entryPrice,
-    stopLoss: c.stopLoss,
-    takeProfit: c.takeProfit,
+    // Strip per-candle signal annotations — 15m bars are for display only.
+    // The DB-stored active signal is the source of truth for entry/TP/SL markers.
+    isSignalBar: false,
+    entryPrice: null,
+    stopLoss: null,
+    takeProfit: null,
   }));
 
   res.json(result);
@@ -410,22 +416,30 @@ router.post("/snapback/scan", async (req, res): Promise<void> => {
   });
 });
 
-async function updateActiveSignals() {
+async function updateActiveSignals(filterSymbol?: string) {
   const activeSignals = await db
     .select()
     .from(signalsTable)
-    .where(eq(signalsTable.status, "active"));
+    .where(
+      filterSymbol
+        ? and(eq(signalsTable.status, "active"), eq(signalsTable.symbol, filterSymbol))
+        : eq(signalsTable.status, "active")
+    );
 
   await Promise.allSettled(
     activeSignals.map(async (signal) => {
       const quote = await fetchLastQuote(signal.symbol);
       if (!quote) return;
 
-      const price = quote.price;
-      const hitTP = price >= signal.takeProfit;
-      const hitSL = price <= signal.stopLoss;
+      const { price, dayHigh, dayLow } = quote;
+
+      // Use intraday high/low to detect whether TP or SL was touched at any point
+      // during today's session — not just the current (possibly pulled-back) price.
+      const hitTP = dayHigh >= signal.takeProfit;
+      const hitSL = dayLow <= signal.stopLoss;
 
       if (hitTP || hitSL) {
+        // If both triggered, TP wins (optimistic — price had to cross entry first).
         const exitPrice = hitTP ? signal.takeProfit : signal.stopLoss;
         const pnlPercent = ((exitPrice - signal.entryPrice) / signal.entryPrice) * 100;
         await db

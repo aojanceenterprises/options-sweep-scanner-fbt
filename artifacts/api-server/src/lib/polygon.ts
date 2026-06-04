@@ -236,15 +236,21 @@ export async function fetch15mBars(symbol: string, limit = 200): Promise<RawCand
   }
 }
 
-export async function fetchLastQuote(symbol: string): Promise<{ price: number; changePercent: number } | null> {
+export interface LastQuote {
+  price: number;
+  changePercent: number;
+  dayHigh: number;  // intraday high — used for TP-hit detection
+  dayLow: number;   // intraday low  — used for SL-hit detection
+}
+
+export async function fetchLastQuote(symbol: string): Promise<LastQuote | null> {
   try {
-    // Snapshot endpoint: returns lastTrade (most recent trade price) + today's % change.
-    // This is current — unlike /prev which returns yesterday's close.
+    // Snapshot endpoint: returns lastTrade (most recent trade price) + today's OHLC + % change.
     const path = `/v2/snapshot/locale/us/markets/stocks/tickers/${encodeURIComponent(symbol)}`;
     const json = (await polygonGet(path)) as {
       ticker?: {
         lastTrade?: { p?: number };
-        day?: { c?: number };
+        day?: { c?: number; h?: number; l?: number };
         prevDay?: { c?: number };
         todaysChangePerc?: number;
       };
@@ -255,7 +261,10 @@ export async function fetchLastQuote(symbol: string): Promise<{ price: number; c
     const price = t.lastTrade?.p ?? t.day?.c ?? t.prevDay?.c;
     if (!price) return null;
     const changePercent = t.todaysChangePerc ?? 0;
-    return { price, changePercent };
+    // dayHigh/dayLow: use today's OHLC if available, fall back to current price
+    const dayHigh = t.day?.h ?? price;
+    const dayLow = t.day?.l ?? price;
+    return { price, changePercent, dayHigh, dayLow };
   } catch {
     return null;
   }
