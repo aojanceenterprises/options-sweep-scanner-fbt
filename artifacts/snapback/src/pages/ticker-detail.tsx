@@ -120,19 +120,19 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
   // other candles invisible.
   let visible: Candle[];
   let activeEntryIdx = -1;
-  // Try exact methods first (timestamp + isSignalBar)
+  // Only use timestamp matching for the entry candle anchor.
+  // isSignalBar from the API is a live re-computation that may find a DIFFERENT candle
+  // than the stored DB signal (e.g. May candle while the stored entry is June) — so we
+  // never use it for entry placement.
   const exactAnchor = (() => {
-    // timestamp match
-    if (entryTime != null) {
-      const entryMs = new Date(entryTime).getTime();
-      let best = -1, bestDiff = 31 * 60 * 1000;
-      data.forEach((c, i) => { const d = Math.abs(new Date(c.time).getTime() - entryMs); if (d < bestDiff) { bestDiff = d; best = i; } });
-      if (best !== -1) return best;
-    }
-    // isSignalBar
-    let sb = -1;
-    data.forEach((c, i) => { if (c.isSignalBar) sb = i; });
-    return sb;
+    if (entryTime == null) return -1;
+    const entryMs = new Date(entryTime).getTime();
+    let best = -1, bestDiff = 31 * 60 * 1000; // within 31 minutes
+    data.forEach((c, i) => {
+      const d = Math.abs(new Date(c.time).getTime() - entryMs);
+      if (d < bestDiff) { bestDiff = d; best = i; }
+    });
+    return best;
   })();
 
   // isDataLag: entry time known but no matching candle in dataset (Polygon free-tier delay)
@@ -158,25 +158,22 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
   const chartW = Math.max(100, dims.w - pad.left - pad.right);
   const chartH = Math.max(50, dims.h - pad.top - pad.bottom);
 
-  // Y-axis: focus on entry→TP zone but ALWAYS include the actual candle range.
-  // Without candle inclusion, data-lag situations (entry at $110, candles at $70-$90) push
-  // all candles off-screen.
+  // Y-axis scale.
+  // DATA_LAG: candles are from a different price era than the entry — ignore entry/TP/SL
+  //   in the scale so the historical candles fill the chart naturally.
+  // EXACT MATCH: focus on the entry→TP zone while still including all candle lows/highs.
   let minP: number, maxP: number;
-  if (entryPrice && takeProfit) {
+  if (!isDataLag && entryPrice && takeProfit) {
     const moveSize = takeProfit - entryPrice;
     const candleMax = Math.max(...visible.map(c => c.high));
     const candleMin = Math.min(...visible.map(c => c.low));
-    // Top: slightly above TP or recent candle highs — whichever is higher
     const focusTop = Math.max(takeProfit, candleMax) * 1.012;
-    // Bottom: 1.3× move below entry BUT clamp to include candle lows (data-lag guard)
     const focusBot = Math.min(entryPrice - moveSize * 1.3, candleMin * 0.99);
     maxP = focusTop;
     minP = focusBot;
   } else {
+    // Candle-only scale — no price anchor injection
     const prices: number[] = visible.flatMap(d => [d.high, d.low]);
-    if (entryPrice) prices.push(entryPrice);
-    if (stopLoss) prices.push(stopLoss);
-    if (takeProfit) prices.push(takeProfit);
     const rawMin = Math.min(...prices);
     const rawMax = Math.max(...prices);
     const pad5 = (rawMax - rawMin) * 0.05;
@@ -233,14 +230,15 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
           </text>
         ))}
 
-        {/* Reference lines: TP / Entry / SL */}
-        {takeProfit && (
+        {/* Reference lines: TP / Entry / SL — hidden when DATA_LAG (candles are from a
+            different price era; overlaying today's entry levels on old candles is misleading) */}
+        {!isDataLag && takeProfit && (
           <>
             <line x1={pad.left} x2={dims.w - pad.right} y1={toY(takeProfit)} y2={toY(takeProfit)} stroke="#22c55e" strokeWidth={1} strokeDasharray="5,3" opacity={0.9} />
             <text x={dims.w - pad.right + 6} y={toY(takeProfit) - 3} fill="#22c55e" fontSize={8} fontFamily="monospace">TP</text>
           </>
         )}
-        {entryPrice && (() => {
+        {!isDataLag && entryPrice && (() => {
           const ey = toY(entryPrice);
           const labelW = 88;
           const labelH = 18;
@@ -263,7 +261,7 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
             </>
           );
         })()}
-        {stopLoss && (
+        {!isDataLag && stopLoss && (
           <>
             <line x1={pad.left} x2={dims.w - pad.right} y1={toY(stopLoss)} y2={toY(stopLoss)} stroke="#ef4444" strokeWidth={1} strokeDasharray="5,3" opacity={0.9} />
             <text x={dims.w - pad.right + 6} y={toY(stopLoss) + 10} fill="#ef4444" fontSize={8} fontFamily="monospace">SL</text>
