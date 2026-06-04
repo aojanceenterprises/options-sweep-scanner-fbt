@@ -387,10 +387,12 @@ export default function TickerDetail() {
     query: { enabled: !!safeSymbol && ticker?.signalStatus === "active", queryKey: getGetAiInsightQueryKey(safeSymbol) }
   });
 
-  const rsiData = candles?.map(c => ({
+  // Trim the RSI warm-up period (first N bars are filled with 50 as a default — not real values)
+  const rsiPeriod = ticker?.config.rsiPeriod ?? 14;
+  const rsiData = (candles?.slice(rsiPeriod) ?? []).map(c => ({
     time: format(new Date(c.time), "HH:mm"),
     rsi: c.rsi,
-  })) ?? [];
+  }));
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 pb-20">
