@@ -134,7 +134,7 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
   const exactAnchor = (() => {
     if (entryTime == null) return -1;
     const entryMs = new Date(entryTime).getTime();
-    let best = -1, bestDiff = 31 * 60 * 1000; // within 31 minutes
+    let best = -1, bestDiff = 16 * 60 * 1000; // within 16 minutes (one 15m bar)
     data.forEach((c, i) => {
       const d = Math.abs(new Date(c.time).getTime() - entryMs);
       if (d < bestDiff) { bestDiff = d; best = i; }
@@ -947,7 +947,7 @@ export default function TickerDetail() {
           <Card>
             <CardHeader className="py-2 px-4 border-b border-border">
               <CardTitle className="text-xs font-mono flex justify-between items-center">
-                <span className="text-foreground font-bold tracking-widest">30 MIN BARS</span>
+                <span className="text-foreground font-bold tracking-widest">15 MIN BARS</span>
                 <span className="text-[10px] text-muted-foreground/60 tracking-wide">~15-MIN DELAYED · POLYGON</span>
               </CardTitle>
             </CardHeader>

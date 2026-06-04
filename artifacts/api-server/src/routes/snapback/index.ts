@@ -8,7 +8,7 @@ import {
   GetAiInsightParams,
   ListSignalsQueryParams,
 } from "@workspace/api-zod";
-import { fetch30mBars, fetchLastQuote } from "../../lib/polygon";
+import { fetch30mBars, fetch15mBars, fetchLastQuote } from "../../lib/polygon";
 import { computeIndicators, detectCurrentSignal, runBacktest } from "../../lib/strategy";
 import {
   WATCHLIST,
@@ -171,48 +171,13 @@ router.get("/snapback/tickers/:symbol/candles", async (req, res): Promise<void> 
   const { symbol } = params.data;
   const config = getTickerConfig(symbol);
 
-  // Fetch fresh bars from Polygon first.
-  const polygonCandles = await fetch30mBars(symbol, 300);
+  // Use 15m bars for chart display — more granular and better for entry candle visibility.
+  // Strategy RSI still uses 30m bars on the backend; this is display-only.
+  const candles = await fetch15mBars(symbol, 200);
 
-  // Check whether the active signal's entry candle is present in the Polygon data.
-  // If not (data-lag situation), merge the stored snapshot so the entry candle is
-  // always visible in the chart.
-  const activeSignalRow = await db
-    .select({ entryTime: signalsTable.entryTime, candleSnapshot: signalsTable.candleSnapshot })
-    .from(signalsTable)
-    .where(and(eq(signalsTable.symbol, symbol), eq(signalsTable.status, "active")))
-    .orderBy(desc(signalsTable.entryTime))
-    .limit(1);
-
-  let candles = polygonCandles;
-
-  if (activeSignalRow.length > 0 && activeSignalRow[0].candleSnapshot) {
-    const entryMs = activeSignalRow[0].entryTime.getTime();
-    const entryInPolygon = polygonCandles.some(
-      (c) => Math.abs(c.time.getTime() - entryMs) < 31 * 60 * 1000
-    );
-
-    if (!entryInPolygon) {
-      // Polygon doesn't have the entry candle — use the stored snapshot instead.
-      // The snapshot was captured at scan time when data was live.
-      try {
-        type SnapBar = { t: string; o: number; h: number; l: number; c: number; v: number };
-        const snap: SnapBar[] = JSON.parse(activeSignalRow[0].candleSnapshot);
-        candles = snap.map((b) => ({
-          time: new Date(b.t),
-          open: b.o,
-          high: b.h,
-          low: b.l,
-          close: b.c,
-          volume: b.v,
-        }));
-      } catch {
-        // Malformed snapshot — fall back to Polygon data silently
-      }
-    }
-  }
-
-  const computed = computeIndicators(candles, config);
+  // Double the RSI period so 15m bars cover an equivalent time window to the 30m strategy RSI.
+  const chartConfig = { ...config, rsiPeriod: config.rsiPeriod * 2 };
+  const computed = computeIndicators(candles, chartConfig);
 
   const result = computed.map((c) => ({
     time: c.time.toISOString(),

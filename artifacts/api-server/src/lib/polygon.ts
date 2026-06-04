@@ -206,6 +206,36 @@ export async function fetchATMOptionSnapshot(
   }
 }
 
+export async function fetch15mBars(symbol: string, limit = 200): Promise<RawCandle[]> {
+  const to = new Date();
+  // 15-min bars: a regular session has ~26 bars/day. Fetch ~4× the needed calendar range
+  // to account for weekends/holidays when filtering to regular hours.
+  const from = new Date(to.getTime() - 1000 * 60 * 15 * limit * 4);
+  const fromStr = from.toISOString().slice(0, 10);
+  const toStr = to.toISOString().slice(0, 10);
+  const path = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/15/minute/${fromStr}/${toStr}?adjusted=true&sort=asc&limit=5000`;
+
+  try {
+    const json = (await polygonGet(path)) as { results?: PolygonBar[] };
+    if (!json.results?.length) {
+      logger.warn({ symbol }, "No Polygon 15m bars returned");
+      return [];
+    }
+    const regularBars = json.results.filter((bar) => isRegularHours(bar.t));
+    return regularBars.slice(-limit).map((bar) => ({
+      time: new Date(bar.t),
+      open: bar.o,
+      high: bar.h,
+      low: bar.l,
+      close: bar.c,
+      volume: bar.v,
+    }));
+  } catch (err) {
+    logger.error({ err, symbol }, "Failed to fetch 15m bars from Polygon");
+    return [];
+  }
+}
+
 export async function fetchLastQuote(symbol: string): Promise<{ price: number; changePercent: number } | null> {
   try {
     // Snapshot endpoint: returns lastTrade (most recent trade price) + today's % change.
