@@ -116,6 +116,14 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
 
   const activeSignal = recentSignals.find((s) => s.status === "active");
 
+  // DB is the source of truth for active trades. The live re-computation (status.*) only knows
+  // about signals it can re-detect from current candles — if the trade was entered earlier and
+  // the stock has since moved, the algorithm won't re-fire it. Always prefer the DB record.
+  const effectiveSignalStatus = activeSignal ? "active" : status.signalStatus;
+  const effectiveEntryPrice = activeSignal?.entryPrice ?? status.entryPrice;
+  const effectiveStopLoss = activeSignal?.stopLoss ?? status.stopLoss;
+  const effectiveTakeProfit = activeSignal?.takeProfit ?? status.takeProfit;
+
   // Pass the signal's stock entry price so buildOptionRecommendation can
   // delta-backfill what the option was worth when the signal fired.
   // Priority: DB-stored optionEntryPrice > delta backfill from DB entryPrice > live-detected entryPrice
@@ -125,8 +133,8 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
       : (activeSignal?.entryPrice ?? status.entryPrice ?? undefined); // DB entry or live-detected entry
 
   const builtOptionSignal =
-    status.signalStatus === "active" && status.entryPrice && status.takeProfit
-      ? await buildOptionRecommendation(symbol, status.lastPrice, status.takeProfit, stockEntryPriceForBackfill)
+    effectiveSignalStatus === "active" && effectiveEntryPrice && effectiveTakeProfit
+      ? await buildOptionRecommendation(symbol, status.lastPrice, effectiveTakeProfit, stockEntryPriceForBackfill)
       : null;
 
   const optionSignal = builtOptionSignal
@@ -139,6 +147,10 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
 
   res.json({
     ...status,
+    signalStatus: effectiveSignalStatus,
+    entryPrice: effectiveEntryPrice,
+    stopLoss: effectiveStopLoss,
+    takeProfit: effectiveTakeProfit,
     optionSignal,
     config: {
       rsiPeriod: config.rsiPeriod,

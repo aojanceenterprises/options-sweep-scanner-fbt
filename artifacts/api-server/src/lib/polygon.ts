@@ -32,9 +32,33 @@ async function polygonGet(path: string): Promise<unknown> {
   return res.json();
 }
 
+// Returns true if a UTC timestamp falls within regular US market hours (9:30–16:00 ET).
+// ET = UTC-5 (EST) or UTC-4 (EDT). We use a simple minute-of-day check after converting.
+function isRegularHours(ts: number): boolean {
+  // Determine ET offset: EDT (UTC-4) Mar 2nd Sun – Nov 1st Sun, otherwise EST (UTC-5)
+  const d = new Date(ts);
+  const year = d.getUTCFullYear();
+  // Second Sunday of March
+  const march = new Date(Date.UTC(year, 2, 1));
+  const marchOffset = (7 - march.getUTCDay()) % 7;
+  const dstStart = new Date(Date.UTC(year, 2, 1 + marchOffset + 7, 7, 0, 0)); // 2am ET = 7am UTC
+  // First Sunday of November
+  const nov = new Date(Date.UTC(year, 10, 1));
+  const novOffset = (7 - nov.getUTCDay()) % 7;
+  const dstEnd = new Date(Date.UTC(year, 10, 1 + novOffset, 6, 0, 0)); // 2am ET = 6am UTC
+  const isDST = ts >= dstStart.getTime() && ts < dstEnd.getTime();
+  const etOffsetMs = isDST ? -4 * 60 * 60 * 1000 : -5 * 60 * 60 * 1000;
+  const etTime = new Date(ts + etOffsetMs);
+  const minuteOfDay = etTime.getUTCHours() * 60 + etTime.getUTCMinutes();
+  // 9:30 = 570 min, 16:00 = 960 min (bar opens AT 9:30, last 30m bar opens at 15:30)
+  return minuteOfDay >= 570 && minuteOfDay < 960;
+}
+
 export async function fetch30mBars(symbol: string, limit = 150): Promise<RawCandle[]> {
   const to = new Date();
-  const from = new Date(to.getTime() - 1000 * 60 * 30 * limit * 2.5);
+  // Fetch a wider date range to account for filtering out non-market hours bars.
+  // A trading day has ~13 regular-hours 30m bars, so multiply limit by ~2.5 calendar days factor.
+  const from = new Date(to.getTime() - 1000 * 60 * 30 * limit * 4);
 
   const fromStr = from.toISOString().slice(0, 10);
   const toStr = to.toISOString().slice(0, 10);
@@ -50,7 +74,10 @@ export async function fetch30mBars(symbol: string, limit = 150): Promise<RawCand
       return [];
     }
 
-    const bars = json.results.slice(-limit).map((bar) => ({
+    // Filter to regular market hours only (9:30–16:00 ET) — options trades require this window.
+    const regularBars = json.results.filter((bar) => isRegularHours(bar.t));
+
+    const bars = regularBars.slice(-limit).map((bar) => ({
       time: new Date(bar.t),
       open: bar.o,
       high: bar.h,
