@@ -1,5 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { runScan } from "./lib/scanner";
+import cron from "node-cron";
 
 const rawPort = process.env["PORT"];
 
@@ -22,4 +24,44 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+
+  // Auto-scan every 30 minutes during US market hours (9:30 AM – 4:00 PM ET, Mon–Fri).
+  // Runs at :00 and :30 of every hour; the market-hours guard skips off-hours ticks.
+  cron.schedule("0,30 * * * 1-5", async () => {
+    const now = new Date();
+    // Convert to ET offset: UTC-5 (EST) or UTC-4 (EDT)
+    const etOffset = isDaylightSavingTime(now) ? -4 : -5;
+    const etHour = (now.getUTCHours() + etOffset + 24) % 24;
+    const etMinute = now.getUTCMinutes();
+    const etDecimal = etHour + etMinute / 60;
+
+    // Market hours: 9:30 AM (9.5) to 4:00 PM (16.0) ET
+    if (etDecimal < 9.5 || etDecimal >= 16.0) {
+      logger.info({ etHour, etMinute }, "Auto-scan skipped — outside market hours");
+      return;
+    }
+
+    try {
+      await runScan(logger);
+    } catch (err) {
+      logger.error({ err }, "Auto-scan failed");
+    }
+  }, { timezone: "UTC" });
+
+  logger.info("Auto-scan scheduler started — runs every 30 min during market hours (9:30–16:00 ET, Mon–Fri)");
 });
+
+// Rough DST check: second Sunday in March → first Sunday in November
+function isDaylightSavingTime(date: Date): boolean {
+  const year = date.getUTCFullYear();
+  const march = nthSundayOfMonth(year, 2, 2); // 2nd Sunday of March
+  const november = nthSundayOfMonth(year, 10, 1); // 1st Sunday of November
+  return date >= march && date < november;
+}
+
+function nthSundayOfMonth(year: number, month: number, n: number): Date {
+  const first = new Date(Date.UTC(year, month, 1));
+  const dayOfWeek = first.getUTCDay(); // 0 = Sunday
+  const firstSunday = dayOfWeek === 0 ? 1 : 8 - dayOfWeek;
+  return new Date(Date.UTC(year, month, firstSunday + (n - 1) * 7, 7, 0, 0)); // 2 AM ET = 7 AM UTC (EST)
+}

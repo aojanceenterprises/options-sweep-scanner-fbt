@@ -17,6 +17,7 @@ import {
 } from "../../lib/tickers";
 import { generateInsight } from "../../lib/gemini";
 import { buildOptionRecommendation } from "../../lib/options";
+import { runScan, updateActiveSignals } from "../../lib/scanner";
 
 const router: IRouter = Router();
 
@@ -85,7 +86,7 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
   const config = getTickerConfig(symbol);
 
   // Auto-close this ticker's active signal if TP/SL was hit — runs on every page view.
-  await updateActiveSignals(symbol);
+  await updateActiveSignals(req.log, symbol);
 
   const status = await buildTickerStatus(symbol);
 
@@ -294,117 +295,8 @@ router.get("/snapback/signals/hot", async (req, res): Promise<void> => {
 router.post("/snapback/scan", async (req, res): Promise<void> => {
   req.log.info("Running Snapback scan");
   const scannedAt = new Date();
-  let newSignals = 0;
 
-  const results = await Promise.allSettled(
-    WATCHLIST.map(async (symbol) => {
-      const config = getTickerConfig(symbol);
-      const candles = await fetch30mBars(symbol, 150);
-      if (candles.length < config.rsiPeriod + 2) return null;
-
-      const signal = detectCurrentSignal(candles, config);
-      if (!signal.isSignal) return null;
-
-      const existing = await db
-        .select()
-        .from(signalsTable)
-        .where(and(eq(signalsTable.symbol, symbol), eq(signalsTable.status, "active")))
-        .limit(1);
-
-      if (existing.length > 0) {
-        // Backfill the candle snapshot if the existing active signal doesn't have one yet.
-        // This handles signals stored before the candleSnapshot column was added.
-        if (!existing[0].candleSnapshot) {
-          const snapPayload = candles.map((c) => ({
-            t: c.time.toISOString(), o: c.open, h: c.high, l: c.low, c: c.close, v: c.volume,
-          }));
-          await db.update(signalsTable)
-            .set({ candleSnapshot: JSON.stringify(snapPayload) })
-            .where(eq(signalsTable.id, existing[0].id));
-        }
-        return null;
-      }
-
-      // Also skip if we already processed this exact candle (same entryTime) regardless of outcome —
-      // prevents re-firing on the same bar after a fast TP/SL hit.
-      const lastCandle = candles[candles.length - 1];
-      const sameCandle = await db
-        .select()
-        .from(signalsTable)
-        .where(and(eq(signalsTable.symbol, symbol), eq(signalsTable.entryTime, lastCandle.time)))
-        .limit(1);
-
-      if (sameCandle.length > 0) return null;
-
-      // Phantom-win guard: if the intraday high has already reached or exceeded
-      // the take-profit level, the move is over — skip creating the signal.
-      // Entering now would be chasing a completed move and produce an instant
-      // "won" record that was never a real trade opportunity.
-      const liveQuote = await fetchLastQuote(symbol);
-      if (liveQuote && liveQuote.dayHigh >= signal.takeProfit) {
-        req.log.info({ symbol, dayHigh: liveQuote.dayHigh, takeProfit: signal.takeProfit },
-          "Skipping stale signal — TP already hit intraday");
-        return null;
-      }
-
-      const storedSignals = await db
-        .select()
-        .from(signalsTable)
-        .where(eq(signalsTable.symbol, symbol));
-
-      const completed = storedSignals.filter((s) => s.status === "won" || s.status === "lost");
-      const wins = completed.filter((s) => s.status === "won").length;
-      const totalTrades = completed.length;
-      const winRate = totalTrades > 0 ? (wins / totalTrades) * 100 : 0;
-      const { tier, tierName } = calculateTier(winRate, totalTrades);
-
-      const id = `${symbol}_${Date.now()}`;
-
-      // Serialize candle snapshot at scan time — Polygon may not return these
-      // bars later (free/starter plan data lag), so we preserve them in the DB
-      // so the chart can always display the entry candle correctly.
-      const snapshotPayload = candles.map((c) => ({
-        t: c.time.toISOString(),
-        o: c.open,
-        h: c.high,
-        l: c.low,
-        c: c.close,
-        v: c.volume,
-      }));
-
-      await db.insert(signalsTable).values({
-        id,
-        symbol,
-        entryPrice: signal.entryPrice,
-        stopLoss: signal.stopLoss,
-        takeProfit: signal.takeProfit,
-        entryTime: lastCandle.time,
-        status: "active",
-        rsiAtEntry: signal.rsiAtEntry,
-        tier,
-        tierName,
-        candleSnapshot: JSON.stringify(snapshotPayload),
-      });
-
-      // Record option price at the moment the signal fires — becomes our cost basis
-      try {
-        const optRec = await buildOptionRecommendation(symbol, signal.entryPrice, signal.takeProfit);
-        if (optRec?.estimatedCurrentPrice) {
-          await db
-            .update(signalsTable)
-            .set({ optionEntryPrice: optRec.estimatedCurrentPrice })
-            .where(eq(signalsTable.id, id));
-        }
-      } catch {
-        // Non-fatal — option entry price is optional
-      }
-
-      newSignals++;
-      return id;
-    })
-  );
-
-  await updateActiveSignals();
+  const { newSignals, totalScanned } = await runScan(req.log);
 
   const newSignalRows = await db
     .select()
@@ -416,7 +308,7 @@ router.post("/snapback/scan", async (req, res): Promise<void> => {
   res.json({
     scannedAt: scannedAt.toISOString(),
     newSignals,
-    totalScanned: WATCHLIST.length,
+    totalScanned,
     signals: newSignalRows.map((s) => ({
       ...s,
       entryTime: s.entryTime.toISOString(),
@@ -427,50 +319,6 @@ router.post("/snapback/scan", async (req, res): Promise<void> => {
   });
 });
 
-async function updateActiveSignals(filterSymbol?: string) {
-  const activeSignals = await db
-    .select()
-    .from(signalsTable)
-    .where(
-      filterSymbol
-        ? and(eq(signalsTable.status, "active"), eq(signalsTable.symbol, filterSymbol))
-        : eq(signalsTable.status, "active")
-    );
-
-  await Promise.allSettled(
-    activeSignals.map(async (signal) => {
-      const quote = await fetchLastQuote(signal.symbol);
-      if (!quote) return;
-
-      const { price, dayHigh, dayLow } = quote;
-
-      // Use intraday high/low to detect whether TP or SL was touched at any point
-      // during today's session — not just the current (possibly pulled-back) price.
-      const hitTP = dayHigh >= signal.takeProfit;
-      const hitSL = dayLow <= signal.stopLoss;
-
-      if (hitTP || hitSL) {
-        // If both triggered, TP wins (optimistic — price had to cross entry first).
-        const exitPrice = hitTP ? signal.takeProfit : signal.stopLoss;
-        const pnlPercent = ((exitPrice - signal.entryPrice) / signal.entryPrice) * 100;
-        await db
-          .update(signalsTable)
-          .set({
-            status: hitTP ? "won" : "lost",
-            exitTime: new Date(),
-            exitPrice,
-            pnlPercent,
-          })
-          .where(eq(signalsTable.id, signal.id));
-      } else {
-        await db
-          .update(signalsTable)
-          .set({ currentPrice: price })
-          .where(eq(signalsTable.id, signal.id));
-      }
-    })
-  );
-}
 
 router.get("/snapback/dashboard", async (req, res): Promise<void> => {
   const allSignals = await db.select().from(signalsTable).orderBy(desc(signalsTable.entryTime));
