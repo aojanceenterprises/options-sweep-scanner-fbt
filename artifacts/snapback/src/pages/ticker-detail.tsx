@@ -81,26 +81,44 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
     return () => obs.disconnect();
   }, []);
 
-  // Match entry candle by timestamp — exact or closest within 30 minutes.
-  // Timestamp matching is reliable; price matching fails when candle data drifts.
-  const findEntryInData = (arr: Candle[]) => {
-    if (entryTime == null) return -1;
-    const entryMs = new Date(entryTime).getTime();
-    let bestIdx = -1;
-    let bestDiff = 31 * 60 * 1000; // 31 min cap — must be within one bar
-    arr.forEach((c, i) => {
-      const diff = Math.abs(new Date(c.time).getTime() - entryMs);
-      if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
-    });
-    return bestIdx;
+  // Find entry candle — three-tier fallback:
+  // 1. Timestamp match (exact, when Polygon returns current data)
+  // 2. Last isSignalBar candle (when algo detects a signal in the available window)
+  // 3. Minimum RSI candle (deepest dip = strongest proxy for entry trigger when data lags)
+  const findEntryInData = (arr: Candle[]): number => {
+    // 1. Timestamp match within one bar
+    if (entryTime != null) {
+      const entryMs = new Date(entryTime).getTime();
+      let bestIdx = -1;
+      let bestDiff = 31 * 60 * 1000;
+      arr.forEach((c, i) => {
+        const diff = Math.abs(new Date(c.time).getTime() - entryMs);
+        if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
+      });
+      if (bestIdx !== -1) return bestIdx;
+    }
+    // 2. Last isSignalBar candle
+    let sigBar = -1;
+    arr.forEach((c, i) => { if (c.isSignalBar) sigBar = i; });
+    if (sigBar !== -1) return sigBar;
+    // 3. Minimum RSI candle (Polygon data lag — entry candle is outside the current window)
+    if (entryTime != null || entryPrice != null) {
+      let minRsiIdx = -1;
+      let minRsi = Infinity;
+      arr.forEach((c, i) => {
+        if (c.rsi != null && c.rsi < minRsi) { minRsi = c.rsi; minRsiIdx = i; }
+      });
+      return minRsiIdx;
+    }
+    return -1;
   };
 
   // Anchor window: 15 bars before entry candle → present, max 200 bars. Otherwise last 80.
   let visible: Candle[];
   let activeEntryIdx = -1;
-  const entryInFull = findEntryInData(data);
-  if (entryInFull !== -1) {
-    const start = Math.max(0, entryInFull - 15);
+  const anchorIdx = findEntryInData(data);
+  if (anchorIdx !== -1) {
+    const start = Math.max(0, anchorIdx - 15);
     visible = data.slice(start).slice(-200);
     activeEntryIdx = findEntryInData(visible);
   } else {
@@ -255,27 +273,45 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
                 <rect x={x - 1} y={wickTop - 2} width={barW + 2} height={wickBot - wickTop + 4}
                   fill="hsl(var(--primary))" fillOpacity={0.12} rx={1} />
               )}
-              {/* BDT entry candle — glowing column highlight + arrow pointing to it */}
+              {/* BDT entry candle — always-visible glow + pulsing ring + bold arrow */}
               {i === activeEntryIdx && (() => {
-                const tipY = Math.min(dims.h - pad.bottom - 18, wickBot + 6);
-                const arrowH = 14;
-                const arrowW = 9;
-                const labelY = tipY + arrowH + 11;
+                const glowPad = 5;
+                const gx = x - glowPad;
+                const gy = pad.top;
+                const gw = barW + glowPad * 2;
+                const gh = dims.h - pad.top - pad.bottom;
+                const tipY = Math.min(dims.h - pad.bottom - 24, wickBot + 6);
+                const arrowH = 16;
+                const arrowW = 12;
+                const labelY = tipY + arrowH + 14;
                 return (
                   <g>
-                    {/* Subtle glow column behind the candle */}
-                    <rect
-                      x={x - 3} y={pad.top}
-                      width={barW + 6} height={dims.h - pad.top - pad.bottom}
-                      fill="hsl(var(--primary))" fillOpacity={0.08} rx={2}
-                    />
-                    {/* Upward arrow below candle */}
+                    {/* Always-visible background fill — cyan tinted column */}
+                    <rect x={gx} y={gy} width={gw} height={gh} rx={2}
+                      fill="hsl(var(--primary))" fillOpacity={0.18} />
+                    {/* Pulsing wide outer glow — goes on top */}
+                    <rect x={gx - 6} y={gy} width={gw + 12} height={gh} rx={4}
+                      fill="hsl(var(--primary))" fillOpacity={0.14}>
+                      <animate attributeName="fillOpacity" values="0.14;0.02;0.14" dur="1.8s" repeatCount="indefinite" />
+                    </rect>
+                    {/* Solid cyan left + right border strokes */}
+                    <line x1={gx} y1={gy} x2={gx} y2={gy + gh} stroke="hsl(var(--primary))" strokeWidth={2} opacity={0.9} />
+                    <line x1={gx + gw} y1={gy} x2={gx + gw} y2={gy + gh} stroke="hsl(var(--primary))" strokeWidth={2} opacity={0.9} />
+                    {/* Bold arrow pointing up from below */}
                     <polygon
                       points={`${cx},${tipY} ${cx - arrowW},${tipY + arrowH} ${cx + arrowW},${tipY + arrowH}`}
-                      fill="hsl(var(--primary))"
-                      opacity={0.95}
+                      fill="hsl(var(--primary))" opacity={0.98}
                     />
-                    <text x={cx} y={labelY} fill="hsl(var(--primary))" fontSize={8}
+                    {/* Glow behind arrow */}
+                    <polygon
+                      points={`${cx},${tipY - 2} ${cx - arrowW - 3},${tipY + arrowH + 2} ${cx + arrowW + 3},${tipY + arrowH + 2}`}
+                      fill="hsl(var(--primary))" opacity={0.25}>
+                      <animate attributeName="opacity" values="0.25;0.05;0.25" dur="1.8s" repeatCount="indefinite" />
+                    </polygon>
+                    {/* Solid "BDT ENTRY" pill label */}
+                    <rect x={cx - 32} y={labelY} width={64} height={14} rx={3}
+                      fill="hsl(var(--primary))" opacity={0.9} />
+                    <text x={cx} y={labelY + 10} fill="#000" fontSize={8}
                       fontFamily="monospace" textAnchor="middle" fontWeight="bold">
                       BDT ENTRY
                     </text>
