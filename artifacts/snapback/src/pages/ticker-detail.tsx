@@ -31,6 +31,8 @@ interface OptionSignal {
   ask?: number | null;
   spreadPct?: number | null;
   spreadQuality?: SpreadQuality;
+  openInterest?: number | null;
+  dayVolume?: number | null;
 }
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatPrice, formatWinRate, cn } from "@/lib/utils";
@@ -429,7 +431,7 @@ function OptionSignalCard({ opt }: { opt: OptionSignal }) {
         )}>
           <span className={cn("font-bold tracking-widest", spreadCfg.color)}>
             {isExtremeSpread ? "⚠ " : ""}
-            {sq !== "unavailable" ? spreadCfg.label : "SPREAD"}
+            {spreadCfg.label}
             {opt.spreadPct != null ? ` · ${opt.spreadPct.toFixed(1)}%` : ""}
           </span>
           {opt.bid != null && opt.ask != null ? (
@@ -437,7 +439,12 @@ function OptionSignalCard({ opt }: { opt: OptionSignal }) {
               bid ${opt.bid.toFixed(2)} / ask ${opt.ask.toFixed(2)}
             </span>
           ) : (
-            <span className="text-muted-foreground/50 italic">bid/ask requires plan upgrade</span>
+            <span className="text-muted-foreground/60">
+              {opt.openInterest != null ? `OI ${opt.openInterest.toLocaleString()}` : ""}
+              {opt.openInterest != null && opt.dayVolume != null ? " · " : ""}
+              {opt.dayVolume != null ? `vol ${opt.dayVolume.toLocaleString()}` : ""}
+              {opt.openInterest == null && opt.dayVolume == null ? "live quote N/A" : ""}
+            </span>
           )}
         </div>
 

@@ -96,20 +96,22 @@ export async function fetch30mBars(symbol: string, limit = 150): Promise<RawCand
 export interface OptionSnapshot {
   strike: number;
   expiry: string;          // YYYY-MM-DD
-  midPrice: number;        // (bid + ask) / 2 — 15-min delayed
-  bid: number;
-  ask: number;
-  delta: number;           // real-time Greek
-  theta: number;           // real-time Greek (negative = decay per day)
+  midPrice: number;        // best available price: (bid+ask)/2 or day.close
+  bid: number;             // 0 if unavailable (after hours / insufficient plan)
+  ask: number;             // 0 if unavailable
+  delta: number;
+  theta: number;
   impliedVolatility: number;
-  underlyingPrice: number; // stock price inside the snapshot (15-min delayed)
+  underlyingPrice: number; // real-time from underlying_asset.price
   openInterest: number;
+  dayVolume: number;       // day.volume for liquidity context
 }
 
 /**
  * Fetch the ATM call snapshot for a ticker from Polygon's options chain.
- * Requires Options Starter plan (15-min delayed prices + real-time Greeks).
- * Returns the strike closest to currentPrice with 25-60 DTE.
+ * The snapshot gives greeks, IV, day OHLCV, and OI.
+ * bid/ask come from a secondary /v3/quotes call on the specific contract ticker
+ * (the snapshot itself does not include last_quote on the current plan).
  */
 export async function fetchATMOptionSnapshot(
   symbol: string,
@@ -128,11 +130,10 @@ export async function fetchATMOptionSnapshot(
   try {
     const json = (await polygonGet(path)) as {
       results?: Array<{
-        details: { strike_price: number; expiration_date: string };
-        greeks?: { delta?: number; theta?: number; gamma?: number };
+        details: { ticker: string; strike_price: number; expiration_date: string };
+        greeks?: { delta?: number; theta?: number };
         implied_volatility?: number;
-        last_quote?: { bid?: number; ask?: number; midpoint?: number };
-        day?: { close?: number };
+        day?: { close?: number; volume?: number; vwap?: number };
         open_interest?: number;
         underlying_asset?: { price?: number };
       }>;
@@ -143,13 +144,12 @@ export async function fetchATMOptionSnapshot(
       return null;
     }
 
-    // Filter: need delta, a valid underlying price, and at least one price source
-    // (last_quote bid/ask for liquid options, or day.close as fallback)
+    // Filter: need delta, a valid underlying price, and day.close for pricing
     const eligible = json.results.filter(
       (o) =>
         o.greeks?.delta != null &&
         (o.underlying_asset?.price ?? 0) > 0 &&
-        ((o.last_quote?.bid ?? 0) > 0 || (o.day?.close ?? 0) > 0)
+        (o.day?.close ?? 0) > 0
     );
 
     if (!eligible.length) {
@@ -164,13 +164,28 @@ export async function fetchATMOptionSnapshot(
       return cd < bd ? curr : best;
     });
 
-    // Prefer live bid/ask mid; fall back to last_quote midpoint, then day close
-    const bid = atm.last_quote?.bid ?? 0;
-    const ask = atm.last_quote?.ask ?? 0;
+    // Try fetching live bid/ask from the dedicated quotes endpoint
+    // This is the correct source — the snapshot itself doesn't carry last_quote
+    let bid = 0;
+    let ask = 0;
+    try {
+      const quotePath = `/v3/quotes/${encodeURIComponent(atm.details.ticker)}?limit=1&sort=timestamp&order=desc`;
+      const quoteJson = (await polygonGet(quotePath)) as {
+        results?: Array<{ ask_price?: number; bid_price?: number }>;
+      };
+      const q = quoteJson.results?.[0];
+      bid = q?.bid_price ?? 0;
+      ask = q?.ask_price ?? 0;
+      logger.info({ symbol, contract: atm.details.ticker, bid, ask }, "Option quote fetched");
+    } catch (qErr) {
+      logger.warn({ qErr, symbol }, "Option quotes endpoint unavailable, falling back to day data");
+    }
+
+    // Price: prefer bid/ask mid → day.vwap → day.close
     const midPrice =
       bid > 0 && ask > 0
         ? (bid + ask) / 2
-        : (atm.last_quote?.midpoint ?? atm.day?.close ?? 0);
+        : (atm.day?.vwap ?? atm.day?.close ?? 0);
 
     return {
       strike: atm.details.strike_price,
@@ -183,6 +198,7 @@ export async function fetchATMOptionSnapshot(
       impliedVolatility: atm.implied_volatility ?? 0,
       underlyingPrice: atm.underlying_asset?.price ?? currentPrice,
       openInterest: atm.open_interest ?? 0,
+      dayVolume: atm.day?.volume ?? 0,
     };
   } catch (err) {
     logger.warn({ err, symbol }, "fetchATMOptionSnapshot failed");

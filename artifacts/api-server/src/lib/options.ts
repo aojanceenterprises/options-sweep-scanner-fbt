@@ -12,19 +12,34 @@ export interface OptionSignal {
   estimatedCurrentPrice: number | null;
   optionEntryPrice: number | null;
   dataSource: "polygon" | "black-scholes";
-  // Spread data — populated when Polygon returns live bid/ask
+  // Spread data
   bid: number | null;
   ask: number | null;
-  spreadPct: number | null;          // (ask - bid) / mid × 100
+  spreadPct: number | null;          // (ask - bid) / mid × 100 when bid/ask available
   spreadQuality: SpreadQuality;      // classification for UI
+  // Liquidity context (from day data — always available)
+  openInterest: number | null;
+  dayVolume: number | null;
 }
 
-function classifySpread(bid: number, ask: number, mid: number): SpreadQuality {
-  if (bid <= 0 || ask <= 0) return "unavailable";
-  const pct = ((ask - bid) / mid) * 100;
-  if (pct < 8) return "tight";
-  if (pct < 20) return "normal";
-  if (pct < 35) return "wide";
+function classifySpread(bid: number, ask: number, mid: number, oi?: number, vol?: number): SpreadQuality {
+  // If we have bid/ask use them directly
+  if (bid > 0 && ask > 0) {
+    const pct = ((ask - bid) / mid) * 100;
+    if (pct < 8) return "tight";
+    if (pct < 20) return "normal";
+    if (pct < 35) return "wide";
+    return "extreme";
+  }
+  // Fallback: estimate liquidity from OI + day volume
+  // Low liquidity → likely wide spread; high → likely tighter
+  const oiScore  = (oi  ?? 0) >= 500  ? 2 : (oi  ?? 0) >= 100 ? 1 : 0;
+  const volScore = (vol ?? 0) >= 50   ? 2 : (vol ?? 0) >= 10  ? 1 : 0;
+  const score = oiScore + volScore;
+  if (score >= 4) return "tight";
+  if (score >= 3) return "normal";
+  if (score >= 2) return "wide";
+  if (score >= 1) return "wide";
   return "extreme";
 }
 
@@ -182,10 +197,10 @@ export async function buildOptionRecommendation(
         "Option priced via Polygon day.close + delta projection"
       );
 
-      const spreadPct =
-        snap.bid > 0 && snap.ask > 0
-          ? parseFloat((((snap.ask - snap.bid) / estCurrentPrice) * 100).toFixed(1))
-          : null;
+      const hasBidAsk = snap.bid > 0 && snap.ask > 0;
+      const spreadPct = hasBidAsk
+        ? parseFloat((((snap.ask - snap.bid) / estCurrentPrice) * 100).toFixed(1))
+        : null;
 
       return {
         contract: contractLabel,
@@ -196,10 +211,12 @@ export async function buildOptionRecommendation(
         estimatedCurrentPrice: parseFloat(estCurrentPrice.toFixed(2)),
         optionEntryPrice,
         dataSource: "polygon",
-        bid: snap.bid > 0 ? parseFloat(snap.bid.toFixed(2)) : null,
-        ask: snap.ask > 0 ? parseFloat(snap.ask.toFixed(2)) : null,
+        bid: hasBidAsk ? parseFloat(snap.bid.toFixed(2)) : null,
+        ask: hasBidAsk ? parseFloat(snap.ask.toFixed(2)) : null,
         spreadPct,
-        spreadQuality: classifySpread(snap.bid, snap.ask, estCurrentPrice),
+        spreadQuality: classifySpread(snap.bid, snap.ask, estCurrentPrice, snap.openInterest, snap.dayVolume),
+        openInterest: snap.openInterest,
+        dayVolume: snap.dayVolume,
       };
     }
   } catch (err) {
@@ -237,6 +254,8 @@ export async function buildOptionRecommendation(
       ask: null,
       spreadPct: null,
       spreadQuality: "unavailable" as SpreadQuality,
+      openInterest: null,
+      dayVolume: null,
     };
   } catch (err) {
     logger.warn({ err, symbol }, "Option recommendation failed");
