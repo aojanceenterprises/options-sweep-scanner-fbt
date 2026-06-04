@@ -87,7 +87,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard title="WIN_RATE" value={summary ? formatWinRate(summary.overallWinRate) : null} icon={Trophy} loading={loadingSummary} />
         <StatCard title="ACTIVE_SIGNALS" value={summary?.activeSignals} icon={Activity} loading={loadingSummary} />
-        <StatCard title="HOT_SETUPS" value={summary?.hotSetups} icon={Zap} loading={loadingSummary} className="border-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.1)]" />
+        <StatCard title="TODAY'S_SIGNALS" value={summary?.hotSetups} icon={Zap} loading={loadingSummary} className="border-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.1)]" />
         <StatCard title="TOTAL_TRADES" value={summary?.totalTrades} icon={Target} loading={loadingSummary} />
       </div>
 
@@ -172,7 +172,7 @@ export default function Dashboard() {
         <div className="col-span-1 lg:col-span-2 space-y-4">
           <h2 className="text-xl font-mono font-bold flex items-center gap-2">
             <Zap className="w-5 h-5 text-amber-500" />
-            HOT_SETUPS
+            TODAY'S_SIGNALS
           </h2>
           <div className="grid gap-3">
             {loadingHot ? (
@@ -181,7 +181,7 @@ export default function Dashboard() {
               <Card className="bg-card/50 border-dashed">
                 <CardContent className="flex flex-col items-center justify-center h-32 text-muted-foreground font-mono">
                   <Target className="w-8 h-8 mb-2 opacity-50" />
-                  NO HOT SETUPS FOUND
+                  NO SIGNALS FIRED TODAY
                 </CardContent>
               </Card>
             ) : (

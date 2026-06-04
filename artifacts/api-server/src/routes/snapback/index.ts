@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { randomUUID } from "crypto";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, gte } from "drizzle-orm";
 import { db, signalsTable } from "@workspace/db";
 import {
   GetTickerDetailParams,
@@ -245,10 +245,11 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
 });
 
 router.get("/snapback/signals/hot", async (req, res): Promise<void> => {
+  const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const rows = await db
     .select()
     .from(signalsTable)
-    .where(and(eq(signalsTable.status, "active")))
+    .where(and(eq(signalsTable.status, "active"), gte(signalsTable.entryTime, since24h)))
     .orderBy(desc(signalsTable.tier))
     .limit(10);
 
@@ -421,7 +422,10 @@ router.get("/snapback/dashboard", async (req, res): Promise<void> => {
   const wins = completed.filter((s) => s.status === "won").length;
   const overallWinRate = completed.length > 0 ? (wins / completed.length) * 100 : 0;
   const activeSignals = allSignals.filter((s) => s.status === "active").length;
-  const hotSetups = allSignals.filter((s) => s.status === "active" && s.tier >= 4).length;
+  const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const hotSetups = allSignals.filter(
+    (s) => s.status === "active" && s.entryTime >= since24h
+  ).length;
   const recentActivity = allSignals.slice(0, 10);
 
   const topTickerSymbols = [...new Set(
