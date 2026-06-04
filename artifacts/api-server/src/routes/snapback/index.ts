@@ -170,7 +170,48 @@ router.get("/snapback/tickers/:symbol/candles", async (req, res): Promise<void> 
   }
   const { symbol } = params.data;
   const config = getTickerConfig(symbol);
-  const candles = await fetch30mBars(symbol, 300);
+
+  // Fetch fresh bars from Polygon first.
+  const polygonCandles = await fetch30mBars(symbol, 300);
+
+  // Check whether the active signal's entry candle is present in the Polygon data.
+  // If not (data-lag situation), merge the stored snapshot so the entry candle is
+  // always visible in the chart.
+  const activeSignalRow = await db
+    .select({ entryTime: signalsTable.entryTime, candleSnapshot: signalsTable.candleSnapshot })
+    .from(signalsTable)
+    .where(and(eq(signalsTable.symbol, symbol), eq(signalsTable.status, "active")))
+    .orderBy(desc(signalsTable.entryTime))
+    .limit(1);
+
+  let candles = polygonCandles;
+
+  if (activeSignalRow.length > 0 && activeSignalRow[0].candleSnapshot) {
+    const entryMs = activeSignalRow[0].entryTime.getTime();
+    const entryInPolygon = polygonCandles.some(
+      (c) => Math.abs(c.time.getTime() - entryMs) < 31 * 60 * 1000
+    );
+
+    if (!entryInPolygon) {
+      // Polygon doesn't have the entry candle — use the stored snapshot instead.
+      // The snapshot was captured at scan time when data was live.
+      try {
+        type SnapBar = { t: string; o: number; h: number; l: number; c: number; v: number };
+        const snap: SnapBar[] = JSON.parse(activeSignalRow[0].candleSnapshot);
+        candles = snap.map((b) => ({
+          time: new Date(b.t),
+          open: b.o,
+          high: b.h,
+          low: b.l,
+          close: b.c,
+          volume: b.v,
+        }));
+      } catch {
+        // Malformed snapshot — fall back to Polygon data silently
+      }
+    }
+  }
+
   const computed = computeIndicators(candles, config);
 
   const result = computed.map((c) => ({
@@ -299,7 +340,19 @@ router.post("/snapback/scan", async (req, res): Promise<void> => {
         .where(and(eq(signalsTable.symbol, symbol), eq(signalsTable.status, "active")))
         .limit(1);
 
-      if (existing.length > 0) return null;
+      if (existing.length > 0) {
+        // Backfill the candle snapshot if the existing active signal doesn't have one yet.
+        // This handles signals stored before the candleSnapshot column was added.
+        if (!existing[0].candleSnapshot) {
+          const snapPayload = candles.map((c) => ({
+            t: c.time.toISOString(), o: c.open, h: c.high, l: c.low, c: c.close, v: c.volume,
+          }));
+          await db.update(signalsTable)
+            .set({ candleSnapshot: JSON.stringify(snapPayload) })
+            .where(eq(signalsTable.id, existing[0].id));
+        }
+        return null;
+      }
 
       // Also skip if we already processed this exact candle (same entryTime) regardless of outcome —
       // prevents re-firing on the same bar after a fast TP/SL hit.
@@ -325,6 +378,18 @@ router.post("/snapback/scan", async (req, res): Promise<void> => {
 
       const id = `${symbol}_${Date.now()}`;
 
+      // Serialize candle snapshot at scan time — Polygon may not return these
+      // bars later (free/starter plan data lag), so we preserve them in the DB
+      // so the chart can always display the entry candle correctly.
+      const snapshotPayload = candles.map((c) => ({
+        t: c.time.toISOString(),
+        o: c.open,
+        h: c.high,
+        l: c.low,
+        c: c.close,
+        v: c.volume,
+      }));
+
       await db.insert(signalsTable).values({
         id,
         symbol,
@@ -336,6 +401,7 @@ router.post("/snapback/scan", async (req, res): Promise<void> => {
         rsiAtEntry: signal.rsiAtEntry,
         tier,
         tierName,
+        candleSnapshot: JSON.stringify(snapshotPayload),
       });
 
       // Record option price at the moment the signal fires — becomes our cost basis

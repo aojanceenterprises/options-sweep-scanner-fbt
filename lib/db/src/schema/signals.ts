@@ -1,4 +1,4 @@
-import { pgTable, text, real, timestamp, integer, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, real, timestamp, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -19,6 +19,9 @@ export const signalsTable = pgTable("signals", {
   currentPrice: real("current_price"),
   progressPercent: real("progress_percent"),
   optionEntryPrice: real("option_entry_price"),
+  // Candle snapshot captured at scan time — used by the chart when Polygon
+  // no longer returns the same-day bars (free/starter plan data lag).
+  candleSnapshot: text("candle_snapshot"),
 });
 
 export const insertSignalSchema = createInsertSchema(signalsTable);
