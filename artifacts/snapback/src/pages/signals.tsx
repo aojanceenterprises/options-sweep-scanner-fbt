@@ -235,6 +235,14 @@ function SignalCard({ signal }: { signal: Signal }) {
                 BUY
               </span>
               <TierBadge tier={signal.tier} tierName={signal.tierName} />
+              <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded border border-primary/30 text-primary/80 bg-primary/5 tracking-wide">
+                SHARES
+              </span>
+              {optEst && (
+                <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded border border-amber-500/30 text-amber-400/80 bg-amber-500/5 tracking-wide">
+                  ~ CALL OPTION
+                </span>
+              )}
             </div>
             <Link href={`/tickers/${signal.symbol}`} className="hover:text-primary transition-colors block">
               <div className="font-mono font-black leading-none tracking-tighter text-5xl sm:text-6xl">

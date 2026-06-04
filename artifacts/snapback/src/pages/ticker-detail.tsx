@@ -38,7 +38,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatPrice, formatWinRate, cn } from "@/lib/utils";
 import { TierBadge } from "@/components/tier-badge";
 import { StatusIndicator } from "@/components/status-indicator";
-import { BarChart2, Activity, ChevronLeft, TrendingUp } from "lucide-react";
+import { BarChart2, Activity, ChevronLeft, TrendingUp, ChevronDown, Zap } from "lucide-react";
 import { Link } from "wouter";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceArea, BarChart, Bar, Cell } from "recharts";
 import { useRef, useEffect, useState, useCallback } from "react";
@@ -382,6 +382,164 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
   );
 }
 
+// ─── Sprint Play ──────────────────────────────────────────────────────────────
+
+const SPRINT_VOL: Record<string, number> = {
+  SPY:0.15, QQQ:0.18, IWM:0.20, GLD:0.16, DIA:0.15,
+  AAPL:0.28, MSFT:0.28, GOOG:0.30, AMZN:0.32, META:0.35,
+  NVDA:0.50, AMD:0.55, TSLA:0.65, PLTR:0.60, ARM:0.55,
+  INTC:0.40, BABA:0.40, NFLX:0.38, CRM:0.35, CRWD:0.45, UBER:0.40,
+  SHOP:0.45, DDOG:0.50, SNOW:0.55, SMCI:0.70,
+  COIN:0.80, MSTR:0.90, HOOD:0.75, SQ:0.60,
+  RBLX:0.65, SOFI:0.70, RIVN:0.80, MARA:0.95, ROKU:0.70,
+  RKLB:0.70, ASTS:0.80,
+};
+
+function sprintNormCDF(x: number): number {
+  const a = [0.254829592, -0.284496736, 1.421413741, -1.453152027, 1.061405429];
+  const s = x < 0 ? -1 : 1;
+  const t = 1 / (1 + 0.3275911 * Math.abs(x) / Math.SQRT2);
+  return 0.5 * (1 + s * (1 - (((((a[4]*t+a[3])*t+a[2])*t+a[1])*t+a[0])*t) * Math.exp(-(x*x)/2)));
+}
+
+function sprintBS(S: number, K: number, T: number, sigma: number): number {
+  if (S <= 0 || K <= 0 || T <= 0 || sigma <= 0) return 0;
+  const sqT = Math.sqrt(T), r = 0.045;
+  const d1 = (Math.log(S/K) + (r + 0.5*sigma*sigma)*T) / (sigma*sqT);
+  const d2 = d1 - sigma*sqT;
+  return Math.max(0, S*sprintNormCDF(d1) - K*Math.exp(-r*T)*sprintNormCDF(d2));
+}
+
+function sprintStrike(price: number): number {
+  if (price < 10)  return Math.round(price * 2) / 2;
+  if (price < 50)  return Math.round(price);
+  if (price < 100) return Math.round(price / 2.5) * 2.5;
+  if (price < 500) return Math.round(price / 5) * 5;
+  return Math.round(price / 10) * 10;
+}
+
+function nextSprintExpiry(minDTE = 3): Date {
+  const d = new Date();
+  const daysToFri = ((5 - d.getDay() + 7) % 7) || 7;
+  d.setDate(d.getDate() + daysToFri);
+  const dte = Math.floor((d.getTime() - Date.now()) / 86400000);
+  if (dte < minDTE) d.setDate(d.getDate() + 7);
+  return d;
+}
+
+interface SprintData {
+  contract: string;
+  strike: number;
+  dte: number;
+  entryPrice: number;
+  currentPrice: number | null;
+  gainPct: number | null;
+  cutAt: number;
+  isCut: boolean;
+  isExpired: boolean;
+}
+
+function calcSprint(symbol: string, stockEntry: number, stockNow: number | null): SprintData | null {
+  const expiry = nextSprintExpiry(3);
+  const dte = Math.max(0, Math.floor((expiry.getTime() - Date.now()) / 86400000));
+  const T = Math.max(0.001, dte / 365.25);
+  const K = sprintStrike(stockEntry);
+  const sigma = SPRINT_VOL[symbol] ?? 0.45;
+  const entryPrice = sprintBS(stockEntry, K, T, sigma);
+  if (entryPrice < 0.05) return null;
+  const currentPrice = stockNow != null ? sprintBS(stockNow, K, T, sigma) : null;
+  const gainPct = currentPrice != null ? ((currentPrice - entryPrice) / entryPrice) * 100 : null;
+  const cutAt = parseFloat((entryPrice * 0.5).toFixed(2));
+  const isCut = currentPrice != null && currentPrice < cutAt;
+  const isExpired = dte <= 0;
+  const expiryStr = expiry.toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" });
+  const strikeStr = K >= 1000 ? `$${(K/1000).toFixed(1)}k` : `$${K % 1 === 0 ? K : K.toFixed(2)}`;
+  return {
+    contract: `${symbol} ${strikeStr} CALL (${expiryStr})`,
+    strike: K, dte,
+    entryPrice: parseFloat(entryPrice.toFixed(2)),
+    currentPrice: currentPrice != null ? parseFloat(currentPrice.toFixed(2)) : null,
+    gainPct: gainPct != null ? parseFloat(gainPct.toFixed(1)) : null,
+    cutAt, isCut, isExpired,
+  };
+}
+
+function SprintPlaySection({ symbol, stockEntry, stockNow }: {
+  symbol: string; stockEntry: number; stockNow: number | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const sprint = calcSprint(symbol, stockEntry, stockNow);
+  if (!sprint) return null;
+  const gainColor = sprint.gainPct == null ? "" : sprint.gainPct >= 0 ? "text-green-400" : "text-red-400";
+  const isClosed = sprint.isExpired || sprint.isCut;
+
+  return (
+    <div className="border-t border-border/40 pt-2 mt-1">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between text-[10px] font-mono text-amber-400/70 hover:text-amber-400 transition-colors py-1"
+      >
+        <span className="flex items-center gap-1.5">
+          <Zap className="w-3 h-3" />
+          SPRINT PLAY · {sprint.dte} DTE · HIGH RISK
+          {isClosed && <span className="ml-1 text-red-400/70">{sprint.isExpired ? "· EXPIRED" : "· CUT"}</span>}
+        </span>
+        <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", open && "rotate-180")} />
+      </button>
+
+      {open && (
+        <div className="mt-2 space-y-2">
+          {isClosed ? (
+            <div className="rounded border border-red-500/30 bg-red-950/20 px-3 py-2.5 font-mono">
+              <div className="text-[10px] font-bold text-red-400 tracking-widest mb-1">
+                {sprint.isExpired ? "SPRINT EXPIRED · 0 DTE" : "SPRINT CUT · −50% TRIGGERED"}
+              </div>
+              <div className="text-[9px] text-muted-foreground leading-relaxed">
+                {sprint.isExpired
+                  ? "This short-dated option has expired. The underlying stock trade via BDT_SETUP is still active."
+                  : `Option fell below the $${sprint.cutAt} cut threshold. Exit to protect remaining capital. Stock trade still active.`}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="font-mono text-[10px] font-bold text-foreground/70 leading-snug">{sprint.contract}</div>
+              <div className="grid grid-cols-3 gap-1.5">
+                <div className="bg-muted/20 rounded-md p-2 border border-border/40">
+                  <div className="text-[8px] font-mono text-muted-foreground tracking-widest">ENTRY ~</div>
+                  <div className="font-mono text-base font-bold">${sprint.entryPrice.toFixed(2)}</div>
+                </div>
+                <div className="bg-amber-500/10 rounded-md p-2 border border-amber-500/20">
+                  <div className="text-[8px] font-mono text-amber-400/60 tracking-widest">NOW ~</div>
+                  <div className={cn("font-mono text-base font-bold", sprint.currentPrice != null ? gainColor : "text-muted-foreground")}>
+                    {sprint.currentPrice != null ? `$${sprint.currentPrice.toFixed(2)}` : "—"}
+                  </div>
+                </div>
+                <div className={cn("rounded-md p-2 border",
+                  sprint.gainPct == null ? "bg-muted/20 border-border/40"
+                  : sprint.gainPct >= 0 ? "bg-green-500/5 border-green-500/20"
+                  : "bg-red-500/5 border-red-500/20"
+                )}>
+                  <div className="text-[8px] font-mono text-muted-foreground tracking-widest">P&L ~</div>
+                  <div className={cn("font-mono text-base font-bold", gainColor)}>
+                    {sprint.gainPct != null ? `${sprint.gainPct >= 0 ? "+" : ""}${sprint.gainPct.toFixed(1)}%` : "—"}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between text-[9px] font-mono">
+                <span className="text-red-400/60">Cut if ≤${sprint.cutAt} (−50% of entry)</span>
+                <span className="text-amber-400/60">{sprint.dte} day{sprint.dte !== 1 ? "s" : ""} left</span>
+              </div>
+            </>
+          )}
+          <div className="text-[9px] font-mono text-muted-foreground/30 leading-relaxed">
+            High risk · Short-dated · BS estimated · For fast-moving setups only
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Option Signal Card ──────────────────────────────────────────────────────
 
 const SPREAD_CONFIG: Record<NonNullable<SpreadQuality>, { label: string; color: string; border: string; bg: string }> = {
@@ -392,7 +550,12 @@ const SPREAD_CONFIG: Record<NonNullable<SpreadQuality>, { label: string; color: 
   unavailable: { label: "SPREAD N/A",     color: "text-muted-foreground", border: "border-border", bg: "" },
 };
 
-function OptionSignalCard({ opt }: { opt: OptionSignal }) {
+function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
+  opt: OptionSignal;
+  symbol: string;
+  stockEntry: number;
+  stockNow: number | null;
+}) {
   const isPolygon = opt.dataSource === "polygon";
   const hasPrice = opt.estimatedCurrentPrice != null && opt.estimatedCurrentPrice > 0;
   const sq: NonNullable<SpreadQuality> = opt.spreadQuality ?? "unavailable";
@@ -544,6 +707,8 @@ function OptionSignalCard({ opt }: { opt: OptionSignal }) {
             ? "ATM CALL · Polygon Options Starter · 15-min delayed · 25–65 DTE"
             : "ATM CALL · ~30 DTE · Black-Scholes model"}
         </div>
+
+        <SprintPlaySection symbol={symbol} stockEntry={stockEntry} stockNow={stockNow} />
       </CardContent>
     </Card>
   );
@@ -802,7 +967,12 @@ export default function TickerDetail() {
 
           {/* Option Signal */}
           {ticker?.signalStatus === "active" && ticker.optionSignal && (
-            <OptionSignalCard opt={ticker.optionSignal} />
+            <OptionSignalCard
+              opt={ticker.optionSignal}
+              symbol={safeSymbol}
+              stockEntry={ticker.entryPrice ?? ticker.lastPrice ?? 0}
+              stockNow={ticker.lastPrice ?? null}
+            />
           )}
 
           {ticker?.signalStatus === "active" && aiInsight && (
