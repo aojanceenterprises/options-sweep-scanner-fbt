@@ -440,8 +440,8 @@ function SignalCard({ signal }: { signal: Signal }) {
             </div>
           </div>
 
-          {/* Target projection — remaining upside from NOW */}
-          {optEst.remainingGainPct != null ? (
+          {/* Target projection — remaining upside from NOW (active trades only) */}
+          {isActive && (optEst.remainingGainPct != null ? (
             optEst.remainingGainPct <= 5 ? (
               <div className="bg-amber-900/30 border border-amber-500/40 rounded-lg px-4 py-3 flex items-center gap-3">
                 <span className="text-amber-400 text-lg">⚠</span>
@@ -467,7 +467,7 @@ function SignalCard({ signal }: { signal: Signal }) {
               <span className="font-mono text-xl font-black text-green-400">~+{optEst.targetGainPct.toFixed(1)}%</span>
               <span className="font-mono text-xs text-green-400/50">total option gain from entry</span>
             </div>
-          ) : null}
+          ) : null)}
         </div>
       )}
 
