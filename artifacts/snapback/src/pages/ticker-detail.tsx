@@ -382,6 +382,67 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
   );
 }
 
+// ─── Company Info ─────────────────────────────────────────────────────────────
+
+const COMPANY_INFO: Record<string, { sector: string; about: string }> = {
+  QQQ:  { sector: "Index ETF", about: "Tracks the Nasdaq-100 — the 100 largest non-financial Nasdaq companies. Heavy on mega-cap tech: Apple, Microsoft, NVIDIA, Amazon, Meta." },
+  SPY:  { sector: "Index ETF", about: "Tracks the S&P 500, the 500 largest U.S. companies by market cap. The most widely followed benchmark for U.S. equity performance." },
+  IWM:  { sector: "Index ETF", about: "Tracks the Russell 2000 index of small-cap U.S. stocks. Often used as a gauge of domestic economic health and risk appetite." },
+  GLD:  { sector: "Commodities ETF", about: "Tracks the price of physical gold. Used as a store of value and inflation hedge. Typically moves inverse to the U.S. dollar in risk-off environments." },
+  XLK:  { sector: "Sector ETF · Technology", about: "Technology Select Sector SPDR — benchmark for U.S. tech. Top holdings: Microsoft, Apple, NVIDIA. Moves with rate expectations and AI sentiment." },
+  XLB:  { sector: "Sector ETF · Materials", about: "Materials Select Sector SPDR covering chemicals, metals, and packaging companies. Sensitive to global economic growth cycles and commodity prices." },
+  XLC:  { sector: "Sector ETF · Comm. Services", about: "Communication Services SPDR covering media, telecom, and internet giants (Meta, Alphabet, Netflix, Disney). Mix of growth and legacy media." },
+  XLU:  { sector: "Sector ETF · Utilities", about: "Utilities Select Sector SPDR — electric, gas, and water companies. Defensive, high-dividend sector; tends to rally when interest rates fall." },
+  XLV:  { sector: "Sector ETF · Health Care", about: "Health Care Select Sector SPDR covering pharma, biotech, and medical devices. Defensive long-term growth sector insulated from most economic cycles." },
+  XLY:  { sector: "Sector ETF · Consumer Disc.", about: "Consumer Discretionary SPDR covering retail, autos, and leisure. Dominated by Amazon and Tesla — highly sensitive to consumer spending trends." },
+  AAPL: { sector: "Technology", about: "Apple designs the iPhone, Mac, iPad, AirPods, and Apple Watch, plus a growing services business (App Store, Apple Music, iCloud). One of the most profitable companies ever built." },
+  MSFT: { sector: "Technology", about: "Microsoft makes Windows, Office 365, Azure cloud, and owns LinkedIn and Activision Blizzard. Azure is its fastest-growing segment, competing directly with AWS for AI workloads." },
+  GOOG: { sector: "Communication Services", about: "Alphabet dominates online search (Google) and digital advertising. Also runs YouTube, Google Cloud, and Waymo autonomous vehicles." },
+  AMZN: { sector: "Consumer Disc. / Cloud", about: "Amazon is the world's largest e-commerce retailer and cloud computing platform (AWS). AWS generates the bulk of Amazon's profits despite being a fraction of its revenue." },
+  META: { sector: "Communication Services", about: "Meta owns Facebook, Instagram, and WhatsApp, reaching over 3 billion daily users. Revenue is almost entirely digital advertising — the #2 ad platform behind Google." },
+  NVDA: { sector: "Technology · Semiconductors", about: "NVIDIA makes the GPUs that power AI training and inference. Its H100/B200 chips are the gold standard for large model training — demand far outstrips supply." },
+  AMD:  { sector: "Technology · Semiconductors", about: "Advanced Micro Devices makes CPUs (Ryzen, EPYC) and GPUs (Radeon, Instinct MI300). A direct NVIDIA competitor in the AI chip market and Intel rival in data center CPUs." },
+  INTC: { sector: "Technology · Semiconductors", about: "Intel is the largest legacy chipmaker for PCs and servers. Betting heavily on its own foundry (Intel Foundry Services) to compete with TSMC and regain manufacturing leadership." },
+  ARM:  { sector: "Technology · Semiconductors", about: "Arm Holdings designs the CPU architecture used in virtually every smartphone (iPhone, Android) and increasingly in AI servers, data centers, and automotive chips." },
+  MU:   { sector: "Technology · Semiconductors", about: "Micron makes DRAM and NAND flash memory for servers, PCs, and mobile devices. A key AI infrastructure beneficiary — HBM (High Bandwidth Memory) demand is surging alongside NVIDIA GPUs." },
+  SMCI: { sector: "Technology · AI Infrastructure", about: "Super Micro Computer builds high-density server systems optimized for AI and GPU workloads. A direct-play on hyperscaler data center expansion — ships servers loaded with NVIDIA chips." },
+  PLTR: { sector: "Technology · AI / Analytics", about: "Palantir builds AI-powered data platforms for government intelligence agencies and large enterprises. AIP (AI Platform) is driving rapid commercial growth alongside its legacy government contracts." },
+  CRWD: { sector: "Technology · Cybersecurity", about: "CrowdStrike makes cloud-native endpoint security software (Falcon). One of the fastest-growing cybersecurity companies with dominant market share in endpoint detection and response." },
+  CRM:  { sector: "Technology · Software", about: "Salesforce is the world's #1 CRM platform used by sales, marketing, and service teams globally. Also owns Slack and Tableau — expanding aggressively into AI agents (Agentforce)." },
+  DDOG: { sector: "Technology · Cloud Monitoring", about: "Datadog provides cloud observability, monitoring, and security tools for DevOps and engineering teams. Every cloud deployment needs monitoring — Datadog grows directly with cloud adoption." },
+  SNOW: { sector: "Technology · Cloud Data", about: "Snowflake is a cloud data warehouse allowing enterprises to store and analyze massive datasets across clouds. Consumption-based pricing grows alongside enterprise AI and data demand." },
+  ZM:   { sector: "Technology · Software", about: "Zoom became the household name for video conferencing during COVID and is now expanding into enterprise phone systems, AI-assisted meetings, and team collaboration tools." },
+  SHOP: { sector: "Technology · E-Commerce", about: "Shopify powers the e-commerce operations of over 2 million merchants worldwide, from indie brands to enterprise. Expanding into payments, logistics, and B2B commerce." },
+  JPM:  { sector: "Financials · Banking", about: "JPMorgan Chase is the largest U.S. bank by assets. Revenue comes from investment banking, consumer lending, wealth management, credit cards, and trading operations." },
+  V:    { sector: "Financials · Payments", about: "Visa operates the world's largest payment network. It doesn't lend money — it earns fees on every transaction processed globally, making it highly profitable and capital-light." },
+  PGR:  { sector: "Financials · Insurance", about: "Progressive is a leading U.S. auto insurer known for data-driven underwriting via its Snapshot telematics program. Consistently gains market share with disciplined pricing and digital distribution." },
+  SQ:   { sector: "Financials · Fintech", about: "Block (Square) provides payment hardware and software for small businesses and financial services for consumers (Cash App). Also holds a significant Bitcoin treasury." },
+  SOFI: { sector: "Financials · Fintech", about: "SoFi is a digital bank offering student loan refinancing, personal loans, investing, and banking accounts. One of the few fintechs with a full banking charter." },
+  HOOD: { sector: "Financials · Fintech", about: "Robinhood popularized commission-free stock and crypto trading for retail investors. Earns through payment for order flow, Gold subscriptions, and its expanding crypto exchange." },
+  COIN: { sector: "Financials · Crypto", about: "Coinbase is the largest regulated U.S. crypto exchange for retail and institutional users. Revenue swings dramatically with crypto trading volume — a direct Bitcoin/Ethereum sentiment proxy." },
+  MSTR: { sector: "Technology · Bitcoin Treasury", about: "MicroStrategy (now 'Strategy') holds over 500,000 Bitcoin — the largest corporate Bitcoin holder on the planet. The stock effectively trades as a leveraged Bitcoin proxy." },
+  WMT:  { sector: "Consumer Staples", about: "Walmart is the world's largest retailer by revenue with massive grocery, pharmacy, and e-commerce operations. Also growing rapidly in advertising (Walmart Connect) and fintech services." },
+  COST: { sector: "Consumer Staples", about: "Costco runs membership-based warehouse clubs with legendary customer loyalty. It sells everything in bulk at near-cost prices — membership fees drive most of its profit." },
+  KO:   { sector: "Consumer Staples", about: "Coca-Cola is the world's most recognized beverage brand selling in 200+ countries. A classic defensive stock with reliable dividends, strong pricing power, and an unmatched distribution network." },
+  BABA: { sector: "Consumer Disc. · China Tech", about: "Alibaba is China's largest e-commerce and cloud company (Taobao, Tmall, Alibaba Cloud). Regulatory pressure from Beijing and U.S.-China trade tensions create ongoing geopolitical risk." },
+  LLY:  { sector: "Health Care · Pharma", about: "Eli Lilly makes Mounjaro/Zepbound (GLP-1 weight-loss drugs) and Alzheimer's treatment Kisunla. At the center of the obesity drug revolution — one of the biggest pharmaceutical themes in decades." },
+  TSLA: { sector: "Consumer Disc. · EV / Tech", about: "Tesla makes EVs (Model 3/Y/S/X/Cybertruck), home energy storage, and solar. Also sells Full Self-Driving software and is developing the Optimus humanoid robot. Elon Musk's flagship company." },
+  RIVN: { sector: "Consumer Disc. · EV", about: "Rivian makes the R1T electric pickup and R1S SUV, plus electric delivery vans for Amazon. Still in early production ramp — losing money per vehicle but growing delivery volumes." },
+  NFLX: { sector: "Communication Services", about: "Netflix is the world's largest streaming service with 300M+ paid subscribers. Growing into ad-supported tiers, live sports, and gaming to sustain revenue growth post-password-sharing crackdown." },
+  RBLX: { sector: "Communication Services · Gaming", about: "Roblox is a user-generated gaming and social platform used by 80M+ daily active users, primarily children. Independent developers build the games; Roblox takes a cut of in-game purchases." },
+  ROKU: { sector: "Communication Services · Streaming", about: "Roku makes streaming devices and a smart TV OS used by 90M+ active accounts. Revenue comes from advertising on The Roku Channel and platform fees from streaming apps like Netflix." },
+  UBER: { sector: "Technology · Mobility", about: "Uber operates ridesharing and food delivery (Uber Eats) in 70+ countries. Now profitable and partnering with autonomous vehicle companies (Waymo, Cruise) to add robotaxi capacity." },
+  MARA: { sector: "Technology · Bitcoin Mining", about: "Marathon Digital is one of the largest Bitcoin miners in North America. Revenue and stock price move directly with Bitcoin's price, mining difficulty, and energy costs." },
+  ASTS: { sector: "Space Technology", about: "AST SpaceMobile is building the world's first space-based broadband cellular network. Its BlueBird satellites connect directly to standard smartphones — no special hardware required — aiming to eliminate dead zones globally." },
+  RKLB: { sector: "Space Technology", about: "Rocket Lab is a commercial launch company (Electron rocket) expanding into medium-lift (Neutron) and spacecraft manufacturing. One of the few pure-play commercial space stocks with real launch revenue." },
+  LUNR: { sector: "Space Technology", about: "Intuitive Machines builds lunar landers and provides space infrastructure services including navigation and communication systems on the Moon. NASA's primary commercial partner for lunar surface operations." },
+  RDW:  { sector: "Space Technology", about: "Redwire designs and manufactures space hardware — solar arrays, deployable structures, and in-space manufacturing platforms. Supplies components to NASA programs, commercial satellites, and the ISS." },
+  KTOS: { sector: "Defense & Aerospace", about: "Kratos Defense makes unmanned aerial systems (combat drones), space propulsion, satellite electronics, and microwave systems for the U.S. military. A leading small-drone and hypersonic test-range supplier." },
+  MNTS: { sector: "Space Technology", about: "Momentus provides in-space transportation, moving satellites from their launch orbit to their final operational destination using its Vigoride water plasma propulsion system." },
+  LMT:  { sector: "Defense & Aerospace", about: "Lockheed Martin is the world's largest defense contractor — maker of the F-35 fighter jet, Aegis missile defense, Sikorsky helicopters, and major space systems. 70%+ of revenue from the U.S. government." },
+  NOC:  { sector: "Defense & Aerospace", about: "Northrop Grumman makes the B-21 Raider stealth bomber, the Sentinel ICBM, and advanced space and cybersecurity systems for the U.S. military and intelligence community." },
+};
+
 // ─── Sprint Play ──────────────────────────────────────────────────────────────
 
 const SPRINT_VOL: Record<string, number> = {
@@ -714,6 +775,36 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
   );
 }
 
+// ─── Company Info Toggle ──────────────────────────────────────────────────────
+
+function CompanyInfoToggle({ symbol }: { symbol: string }) {
+  const [open, setOpen] = useState(false);
+  const info = COMPANY_INFO[symbol];
+  if (!info) return null;
+
+  return (
+    <div className="mt-2">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground/60 hover:text-muted-foreground transition-colors"
+      >
+        <ChevronDown className={cn("w-3 h-3 transition-transform", open && "rotate-180")} />
+        ABOUT THIS COMPANY
+      </button>
+      {open && (
+        <div className="mt-2 max-w-sm space-y-1.5">
+          <span className="inline-block text-[9px] font-mono font-bold px-2 py-0.5 rounded border border-primary/30 text-primary/70 bg-primary/5 tracking-widest">
+            {info.sector}
+          </span>
+          <p className="text-xs font-mono text-muted-foreground leading-relaxed">
+            {info.about}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function TickerDetail() {
@@ -754,6 +845,7 @@ export default function TickerDetail() {
         <Skeleton className="h-32 w-full" />
       ) : (
         <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 border-b border-border pb-6">
+          {/* Left: symbol + name + company info toggle */}
           <div>
             <div className="flex items-center gap-4 mb-2">
               <h1 className="text-4xl font-mono font-bold tracking-tighter">{ticker.symbol}</h1>
@@ -761,32 +853,56 @@ export default function TickerDetail() {
               <StatusIndicator status={ticker.signalStatus} />
             </div>
             <p className="text-muted-foreground font-mono">{ticker.name}</p>
+            <CompanyInfoToggle symbol={ticker.symbol} />
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-right">
-            <div>
-              <div className="text-xs font-mono text-muted-foreground flex items-center gap-1.5">
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                LAST_PRICE
+
+          {/* Right: stats */}
+          {(() => {
+            const isActive = ticker.signalStatus === "active";
+            const tradeGain = isActive && ticker.entryPrice && ticker.lastPrice
+              ? ((ticker.lastPrice - ticker.entryPrice) / ticker.entryPrice) * 100
+              : null;
+            return (
+              <div className={cn(
+                "grid gap-6 text-right",
+                isActive ? "grid-cols-2 md:grid-cols-5" : "grid-cols-2 md:grid-cols-4"
+              )}>
+                <div>
+                  <div className="text-xs font-mono text-muted-foreground flex items-center justify-end gap-1.5">
+                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+                    LAST_PRICE
+                  </div>
+                  <div className="text-4xl font-mono font-black text-primary tracking-tighter">{formatPrice(ticker.lastPrice)}</div>
+                </div>
+                {isActive && tradeGain != null && (
+                  <div>
+                    <div className="text-xs font-mono text-muted-foreground">TRADE_GAIN</div>
+                    <div className={cn("text-xl font-mono font-black", tradeGain >= 0 ? "text-green-400" : "text-red-400")}>
+                      {tradeGain >= 0 ? "+" : ""}{tradeGain.toFixed(2)}%
+                    </div>
+                    <div className="text-[9px] font-mono text-muted-foreground/50">from entry</div>
+                  </div>
+                )}
+                <div>
+                  <div className="text-xs font-mono text-muted-foreground">DAY_CHANGE</div>
+                  <div className={cn("text-xl font-mono font-bold", ticker.changePercent >= 0 ? "text-green-500" : "text-destructive")}>
+                    {formatPercent(ticker.changePercent)}
+                  </div>
+                  <div className="text-[9px] font-mono text-muted-foreground/50">vs prior close</div>
+                </div>
+                <div>
+                  <div className="text-xs font-mono text-muted-foreground">DIP</div>
+                  <div className={cn("text-xl font-mono font-bold", ticker.rsi < ticker.config.oversoldLevel ? "text-primary" : "")}>
+                    {ticker.rsi.toFixed(1)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs font-mono text-muted-foreground">WIN_RATE</div>
+                  <div className="text-xl font-mono font-bold">{formatWinRate(ticker.winRate)}</div>
+                </div>
               </div>
-              <div className="text-4xl font-mono font-black text-primary tracking-tighter">{formatPrice(ticker.lastPrice)}</div>
-            </div>
-            <div>
-              <div className="text-xs font-mono text-muted-foreground">CHANGE</div>
-              <div className={cn("text-xl font-mono font-bold", ticker.changePercent >= 0 ? "text-green-500" : "text-destructive")}>
-                {formatPercent(ticker.changePercent)}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs font-mono text-muted-foreground">DIP</div>
-              <div className={cn("text-xl font-mono font-bold", ticker.rsi < ticker.config.oversoldLevel ? "text-primary" : "")}>
-                {ticker.rsi.toFixed(1)}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs font-mono text-muted-foreground">WIN_RATE</div>
-              <div className="text-xl font-mono font-bold">{formatWinRate(ticker.winRate)}</div>
-            </div>
-          </div>
+            );
+          })()}
         </div>
       )}
 
