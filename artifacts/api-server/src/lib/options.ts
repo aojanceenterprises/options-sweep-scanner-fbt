@@ -1,6 +1,8 @@
 import { logger } from "./logger";
 import { fetchATMOptionSnapshot } from "./polygon";
 
+export type SpreadQuality = "tight" | "normal" | "wide" | "extreme" | "unavailable";
+
 export interface OptionSignal {
   contract: string;
   strike: number;
@@ -10,6 +12,20 @@ export interface OptionSignal {
   estimatedCurrentPrice: number | null;
   optionEntryPrice: number | null;
   dataSource: "polygon" | "black-scholes";
+  // Spread data — populated when Polygon returns live bid/ask
+  bid: number | null;
+  ask: number | null;
+  spreadPct: number | null;          // (ask - bid) / mid × 100
+  spreadQuality: SpreadQuality;      // classification for UI
+}
+
+function classifySpread(bid: number, ask: number, mid: number): SpreadQuality {
+  if (bid <= 0 || ask <= 0) return "unavailable";
+  const pct = ((ask - bid) / mid) * 100;
+  if (pct < 8) return "tight";
+  if (pct < 20) return "normal";
+  if (pct < 35) return "wide";
+  return "extreme";
 }
 
 // ---------------------------------------------------------------------------
@@ -166,6 +182,11 @@ export async function buildOptionRecommendation(
         "Option priced via Polygon day.close + delta projection"
       );
 
+      const spreadPct =
+        snap.bid > 0 && snap.ask > 0
+          ? parseFloat((((snap.ask - snap.bid) / estCurrentPrice) * 100).toFixed(1))
+          : null;
+
       return {
         contract: contractLabel,
         strike: snap.strike,
@@ -175,6 +196,10 @@ export async function buildOptionRecommendation(
         estimatedCurrentPrice: parseFloat(estCurrentPrice.toFixed(2)),
         optionEntryPrice,
         dataSource: "polygon",
+        bid: snap.bid > 0 ? parseFloat(snap.bid.toFixed(2)) : null,
+        ask: snap.ask > 0 ? parseFloat(snap.ask.toFixed(2)) : null,
+        spreadPct,
+        spreadQuality: classifySpread(snap.bid, snap.ask, estCurrentPrice),
       };
     }
   } catch (err) {
@@ -208,6 +233,10 @@ export async function buildOptionRecommendation(
       estimatedCurrentPrice: parseFloat(bs.price.toFixed(2)),
       optionEntryPrice: null,
       dataSource: "black-scholes",
+      bid: null,
+      ask: null,
+      spreadPct: null,
+      spreadQuality: "unavailable" as SpreadQuality,
     };
   } catch (err) {
     logger.warn({ err, symbol }, "Option recommendation failed");

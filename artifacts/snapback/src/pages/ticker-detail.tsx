@@ -17,6 +17,7 @@ interface Candle {
   takeProfit?: number | null;
 }
 
+type SpreadQuality = "tight" | "normal" | "wide" | "extreme" | "unavailable";
 interface OptionSignal {
   contract: string;
   strike: number;
@@ -26,6 +27,10 @@ interface OptionSignal {
   estimatedCurrentPrice?: number | null;
   optionEntryPrice?: number | null;
   dataSource?: "polygon" | "black-scholes";
+  bid?: number | null;
+  ask?: number | null;
+  spreadPct?: number | null;
+  spreadQuality?: SpreadQuality;
 }
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatPrice, formatWinRate, cn } from "@/lib/utils";
@@ -377,13 +382,24 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
 
 // ─── Option Signal Card ──────────────────────────────────────────────────────
 
+const SPREAD_CONFIG: Record<SpreadQuality, { label: string; color: string; border: string; bg: string }> = {
+  tight:       { label: "TIGHT SPREAD",   color: "text-green-400",  border: "border-green-500/30", bg: "bg-green-500/5" },
+  normal:      { label: "NORMAL SPREAD",  color: "text-blue-400",   border: "border-blue-500/30",  bg: "bg-blue-500/5" },
+  wide:        { label: "WIDE SPREAD",    color: "text-orange-400", border: "border-orange-500/40",bg: "bg-orange-500/8" },
+  extreme:     { label: "EXTREME SPREAD", color: "text-red-400",    border: "border-red-500/40",   bg: "bg-red-500/8" },
+  unavailable: { label: "SPREAD N/A",     color: "text-muted-foreground", border: "border-border", bg: "" },
+};
+
 function OptionSignalCard({ opt }: { opt: OptionSignal }) {
   const isPolygon = opt.dataSource === "polygon";
   const hasPrice = opt.estimatedCurrentPrice != null && opt.estimatedCurrentPrice > 0;
-  const hasGain = opt.estimatedGainPct != null;
+  const sq: SpreadQuality = opt.spreadQuality ?? "unavailable";
+  const spreadCfg = SPREAD_CONFIG[sq];
+  const isExtremeSpread = sq === "extreme";
+  const isWideOrWorse = sq === "wide" || sq === "extreme";
 
   return (
-    <Card className="border-amber-500/30 bg-amber-500/5">
+    <Card className={cn("border-amber-500/30 bg-amber-500/5", isExtremeSpread && "border-red-500/30 bg-red-500/5")}>
       <CardHeader className="py-3 px-4 border-b border-amber-500/20">
         <CardTitle className="text-sm font-mono text-amber-400 flex items-center justify-between">
           <span className="flex items-center gap-2">
@@ -405,6 +421,38 @@ function OptionSignalCard({ opt }: { opt: OptionSignal }) {
           {opt.contract}
         </div>
 
+        {/* Spread quality banner — always shown */}
+        <div className={cn(
+          "flex items-center justify-between rounded px-2.5 py-1.5 border text-[10px] font-mono",
+          spreadCfg.border,
+          sq !== "unavailable" ? spreadCfg.bg : "bg-muted/10"
+        )}>
+          <span className={cn("font-bold tracking-widest", spreadCfg.color)}>
+            {isExtremeSpread ? "⚠ " : ""}
+            {sq !== "unavailable" ? spreadCfg.label : "SPREAD"}
+            {opt.spreadPct != null ? ` · ${opt.spreadPct.toFixed(1)}%` : ""}
+          </span>
+          {opt.bid != null && opt.ask != null ? (
+            <span className="text-muted-foreground">
+              bid ${opt.bid.toFixed(2)} / ask ${opt.ask.toFixed(2)}
+            </span>
+          ) : (
+            <span className="text-muted-foreground/50 italic">bid/ask requires plan upgrade</span>
+          )}
+        </div>
+
+        {/* EXTREME SPREAD: recommend taking the stock trade instead */}
+        {isExtremeSpread && (
+          <div className="rounded border border-red-500/30 bg-red-950/20 p-3 space-y-1">
+            <div className="text-[10px] font-mono font-bold text-red-400 tracking-widest">OPT NOT RECOMMENDED</div>
+            <div className="text-[10px] font-mono text-muted-foreground leading-relaxed">
+              Spread is too wide to enter at a fair price. Slippage would eat into any gain.
+              Consider taking the <span className="text-primary font-bold">stock setup</span> instead
+              using the BDT_SETUP levels on the right.
+            </div>
+          </div>
+        )}
+
         {/* 3-column price ladder: ENTRY | NOW | AT TP */}
         {hasPrice && (() => {
           const current = opt.estimatedCurrentPrice!;
@@ -414,7 +462,7 @@ function OptionSignalCard({ opt }: { opt: OptionSignal }) {
           const atTpPct = opt.estimatedGainPct ?? null;
 
           return (
-            <div className="grid grid-cols-3 gap-2">
+            <div className={cn("grid grid-cols-3 gap-2", isExtremeSpread && "opacity-50")}>
               {/* ENTRY */}
               <div className="bg-muted/20 rounded-lg p-2.5 border border-border/40 flex flex-col gap-1">
                 <div className="text-[9px] font-mono text-muted-foreground tracking-widest">ENTRY</div>
@@ -476,6 +524,13 @@ function OptionSignalCard({ opt }: { opt: OptionSignal }) {
             </div>
           </div>
         </div>
+
+        {/* Wide spread warning in meta footer */}
+        {isWideOrWorse && !isExtremeSpread && (
+          <div className="text-[9px] font-mono text-orange-400/70 leading-relaxed">
+            ⚠ Wide spread — use limit orders at the mid-price. Avoid market orders.
+          </div>
+        )}
 
         <div className="text-[9px] font-mono text-muted-foreground/40">
           {isPolygon
