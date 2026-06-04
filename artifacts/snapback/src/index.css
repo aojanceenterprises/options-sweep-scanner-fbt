@@ -155,8 +155,14 @@
     @apply border-border;
   }
 
+  /* Base color on html so the fixed StarfieldBg (z-index:-1) shows through the body */
+  html {
+    background: hsl(var(--background));
+  }
+
   body {
-    @apply font-sans antialiased bg-background text-foreground;
+    @apply font-sans antialiased text-foreground;
+    background: transparent;
   }
 }
 

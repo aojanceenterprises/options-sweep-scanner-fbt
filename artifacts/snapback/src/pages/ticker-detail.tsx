@@ -113,16 +113,36 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
     return -1;
   };
 
-  // Anchor window: 15 bars before entry candle → present, max 200 bars. Otherwise last 80.
+  // Anchor window: 15 bars before entry candle → present, max 200 bars.
+  // For min-RSI fallback: always use the LAST 80 bars as the window (most recent price
+  // context), then find the min-RSI marker within that window. Anchoring on an early
+  // min-RSI candle from a different price regime creates a huge Y range that makes all
+  // other candles invisible.
   let visible: Candle[];
   let activeEntryIdx = -1;
-  const anchorIdx = findEntryInData(data);
-  if (anchorIdx !== -1) {
-    const start = Math.max(0, anchorIdx - 15);
+  // Try exact methods first (timestamp + isSignalBar)
+  const exactAnchor = (() => {
+    // timestamp match
+    if (entryTime != null) {
+      const entryMs = new Date(entryTime).getTime();
+      let best = -1, bestDiff = 31 * 60 * 1000;
+      data.forEach((c, i) => { const d = Math.abs(new Date(c.time).getTime() - entryMs); if (d < bestDiff) { bestDiff = d; best = i; } });
+      if (best !== -1) return best;
+    }
+    // isSignalBar
+    let sb = -1;
+    data.forEach((c, i) => { if (c.isSignalBar) sb = i; });
+    return sb;
+  })();
+
+  if (exactAnchor !== -1) {
+    const start = Math.max(0, exactAnchor - 15);
     visible = data.slice(start).slice(-200);
     activeEntryIdx = findEntryInData(visible);
   } else {
+    // Fallback: last 80 bars (correct price regime), mark deepest RSI dip within
     visible = data.slice(-80);
+    activeEntryIdx = findEntryInData(visible);
   }
   if (!visible.length) return (
     <div className="w-full h-full flex items-center justify-center text-muted-foreground font-mono text-sm">
@@ -134,15 +154,18 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
   const chartW = Math.max(100, dims.w - pad.left - pad.right);
   const chartH = Math.max(50, dims.h - pad.top - pad.bottom);
 
-  // Y-axis: focus on entry→TP zone; exclude SL from range so chart zooms in
+  // Y-axis: focus on entry→TP zone but ALWAYS include the actual candle range.
+  // Without candle inclusion, data-lag situations (entry at $110, candles at $70-$90) push
+  // all candles off-screen.
   let minP: number, maxP: number;
   if (entryPrice && takeProfit) {
     const moveSize = takeProfit - entryPrice;
-    // Top: slightly above TP or recent candle highs
     const candleMax = Math.max(...visible.map(c => c.high));
+    const candleMin = Math.min(...visible.map(c => c.low));
+    // Top: slightly above TP or recent candle highs — whichever is higher
     const focusTop = Math.max(takeProfit, candleMax) * 1.012;
-    // Bottom: show ~1.3x the move range below entry (SL might be at edge or slightly cut off)
-    const focusBot = entryPrice - moveSize * 1.3;
+    // Bottom: 1.3× move below entry BUT clamp to include candle lows (data-lag guard)
+    const focusBot = Math.min(entryPrice - moveSize * 1.3, candleMin * 0.99);
     maxP = focusTop;
     minP = focusBot;
   } else {
