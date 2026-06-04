@@ -35,11 +35,24 @@ import { BarChart2, Activity, ChevronLeft, TrendingUp } from "lucide-react";
 import { Link } from "wouter";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceArea, BarChart, Bar, Cell } from "recharts";
 import { useRef, useEffect, useState, useCallback } from "react";
-import { format } from "date-fns";
+// Format timestamp in Eastern Time with 12-hour AM/PM
+function formatET(d: Date | string | null | undefined, includeDate = true): string {
+  if (!d) return "—";
+  const opts: Intl.DateTimeFormatOptions = {
+    timeZone: "America/New_York",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  };
+  if (includeDate) {
+    opts.month = "short";
+    opts.day = "numeric";
+  }
+  return new Intl.DateTimeFormat("en-US", opts).format(new Date(d));
+}
 
-function formatDate(s: string | null | undefined) {
-  if (!s) return "—";
-  return format(new Date(s), "MMM d, HH:mm");
+function formatDateET(s: string | null | undefined) {
+  return formatET(s, true);
 }
 
 // ─── Proper SVG Candlestick Chart ───────────────────────────────────────────
@@ -248,7 +261,7 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit }: Candlestic
           return (
             <text key={`xl-${i}`} x={cx} y={dims.h - 5} fill="var(--color-muted-foreground)"
               fontSize={8} fontFamily="monospace" textAnchor="middle">
-              {format(new Date(c.time), "HH:mm")}
+              {formatET(c.time, false)}
             </text>
           );
         })}
@@ -390,9 +403,14 @@ export default function TickerDetail() {
   // Trim the RSI warm-up period (first N bars are filled with 50 as a default — not real values)
   const rsiPeriod = ticker?.config.rsiPeriod ?? 14;
   const rsiData = (candles?.slice(rsiPeriod) ?? []).map(c => ({
-    time: format(new Date(c.time), "HH:mm"),
+    time: formatET(c.time, false),
     rsi: c.rsi,
   }));
+
+  // Active signal record from DB (source of truth for entry time, isPrime, etc.)
+  const activeSignalRecord = ticker?.recentSignals?.find(s => s.status === "active");
+  const isPrime = activeSignalRecord?.rsiAtEntry != null && ticker?.config.oversoldLevel != null
+    && activeSignalRecord.rsiAtEntry <= (ticker.config.oversoldLevel - 5);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 pb-20">
@@ -440,10 +458,42 @@ export default function TickerDetail() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Charts */}
         <div className="lg:col-span-2 space-y-4">
+
+          {/* ── TRADE ENTERED BANNER ─────────────────────────── */}
+          {ticker?.signalStatus === "active" && activeSignalRecord && (
+            <div className={cn(
+              "rounded-xl border px-5 py-4 flex items-center justify-between gap-4",
+              isPrime
+                ? "border-amber-500/50 bg-amber-500/5 shadow-[0_0_24px_rgba(245,158,11,0.12)]"
+                : "border-primary/40 bg-primary/5 shadow-[0_0_20px_rgba(6,182,212,0.08)]"
+            )}>
+              <div>
+                <div className={cn(
+                  "font-mono text-[10px] tracking-[0.2em] mb-1 uppercase",
+                  isPrime ? "text-amber-400/70" : "text-primary/70"
+                )}>
+                  {isPrime ? "🔥 BDT PRIME — TRADE ENTERED" : "⚡ TRADE ENTERED"}
+                </div>
+                <div className="font-mono font-black text-2xl text-foreground tracking-tight">
+                  {formatDateET(activeSignalRecord.entryTime)} ET
+                </div>
+                <div className="font-mono text-xs text-muted-foreground mt-1">
+                  Entry <span className="text-foreground font-bold">{formatPrice(ticker.entryPrice)}</span>
+                  &nbsp;·&nbsp;TP <span className="text-green-400 font-bold">{formatPrice(ticker.takeProfit)}</span>
+                  &nbsp;·&nbsp;SL <span className="text-red-400 font-bold">{formatPrice(ticker.stopLoss)}</span>
+                </div>
+              </div>
+              {isPrime && (
+                <div className="flex flex-col items-center justify-center px-5 py-3 rounded-lg bg-amber-500/15 border border-amber-500/40 shrink-0 text-center">
+                  <span className="text-2xl mb-0.5">🔥</span>
+                  <div className="font-mono font-black text-amber-400 text-sm tracking-widest">BDT PRIME</div>
+                  <div className="font-mono text-amber-400/60 text-[9px] tracking-wider">HIGH QUALITY</div>
+                </div>
+              )}
+            </div>
+          )}
+
           <Card>
-            <CardHeader className="py-3 px-4 border-b border-border">
-              <CardTitle className="text-xs font-mono text-muted-foreground">PRICE_ACTION [30M]</CardTitle>
-            </CardHeader>
             <CardContent className="p-0 h-[380px]">
               {loadingCandles ? (
                 <div className="w-full h-full flex items-center justify-center text-muted-foreground font-mono text-sm">
@@ -469,30 +519,55 @@ export default function TickerDetail() {
                 </span>
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-0 pt-1 h-[150px]">
+            <CardContent className="p-0 h-[160px]">
               {!loadingCandles && rsiData.length > 0 && (() => {
                 const threshold = ticker?.config.oversoldLevel ?? 40;
-                const approach = threshold + 20;
+                const primeThreshold = threshold - 5;
+                const approach = threshold + 15;
                 return (
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={rsiData} margin={{ top: 6, right: 10, left: -20, bottom: 0 }} barCategoryGap={1}>
-                      <YAxis domain={[0, 100]} stroke="var(--color-muted-foreground)" fontSize={9} tickLine={false} axisLine={false} />
-                      <Tooltip
-                        cursor={{ fill: 'rgba(255,255,255,0.04)' }}
-                        contentStyle={{ backgroundColor: 'var(--color-card)', border: '1px solid var(--color-border)', fontFamily: 'monospace', fontSize: 11 }}
-                        labelStyle={{ display: 'none' }}
-                        formatter={(value: number) => [value.toFixed(1), "BDT SCORE"]}
+                    <BarChart data={rsiData} margin={{ top: 8, right: 8, left: -28, bottom: 4 }} barCategoryGap="8%">
+                      <YAxis
+                        domain={[0, 100]}
+                        ticks={[0, 25, 50, 75, 100]}
+                        stroke="transparent"
+                        tick={{ fill: "hsl(215 20% 40%)", fontSize: 9, fontFamily: "monospace" }}
+                        tickLine={false}
+                        axisLine={false}
                       />
-                      <ReferenceLine y={threshold} stroke="hsl(var(--primary))" strokeDasharray="4 3" strokeWidth={1.5} opacity={0.8} />
-                      <Bar dataKey="rsi" isAnimationActive={false} radius={[1, 1, 0, 0]}>
+                      <Tooltip
+                        cursor={{ fill: 'rgba(255,255,255,0.05)', rx: 2 }}
+                        contentStyle={{
+                          backgroundColor: '#0f172a',
+                          border: '1px solid hsl(215 20% 25%)',
+                          borderRadius: 6,
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                          padding: '6px 10px',
+                          boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+                        }}
+                        itemStyle={{ color: '#e2e8f0' }}
+                        labelStyle={{ color: 'hsl(215 20% 55%)', fontSize: 10, marginBottom: 2 }}
+                        formatter={(value: number, _: string, props: { payload?: { time?: string } }) => [
+                          <span style={{ color: '#06b6d4', fontWeight: 'bold' }}>{value.toFixed(1)}</span>,
+                          "BDT SCORE"
+                        ]}
+                        labelFormatter={(label: string) => label}
+                      />
+                      {/* Prime threshold line */}
+                      <ReferenceLine y={primeThreshold} stroke="#f59e0b" strokeDasharray="3 4" strokeWidth={1} opacity={0.5} />
+                      {/* Standard zone threshold */}
+                      <ReferenceLine y={threshold} stroke="hsl(var(--primary))" strokeDasharray="4 3" strokeWidth={1.5} opacity={0.9} />
+                      <Bar dataKey="rsi" isAnimationActive={false} radius={[2, 2, 0, 0]}>
                         {rsiData.map((entry, idx) => {
+                          const isPrimeBar = entry.rsi <= primeThreshold;
                           const inZone = entry.rsi <= threshold;
                           const approaching = !inZone && entry.rsi <= approach;
                           return (
                             <Cell
                               key={idx}
-                              fill={inZone ? "hsl(var(--primary))" : approaching ? "#f59e0b" : "hsl(220 13% 28%)"}
-                              fillOpacity={inZone ? 0.95 : approaching ? 0.6 : 0.35}
+                              fill={isPrimeBar ? "#f59e0b" : inZone ? "hsl(var(--primary))" : approaching ? "hsl(215 20% 38%)" : "hsl(215 20% 22%)"}
+                              fillOpacity={isPrimeBar ? 1 : inZone ? 1 : approaching ? 0.7 : 0.5}
                             />
                           );
                         })}
@@ -522,7 +597,7 @@ export default function TickerDetail() {
                   </div>
                   <div>
                     <div className="text-xs font-mono text-muted-foreground">TRIGGER_TIME</div>
-                    <div className="font-mono text-sm">{formatDate(ticker.signalTime)}</div>
+                    <div className="font-mono text-sm">{formatDateET(ticker.signalTime)}</div>
                   </div>
                   <div>
                     <div className="text-xs font-mono text-green-500">TAKE_PROFIT</div>
@@ -564,7 +639,7 @@ export default function TickerDetail() {
                 {ticker?.recentSignals.map(sig => (
                   <div key={sig.id} className="p-3 flex justify-between items-center text-sm font-mono">
                     <div>
-                      <div className="text-muted-foreground text-xs">{formatDate(sig.entryTime)}</div>
+                      <div className="text-muted-foreground text-xs">{formatDateET(sig.entryTime)}</div>
                       <div className={cn(
                         "font-bold mt-1 uppercase",
                         sig.status === "won" ? "text-green-500" :
