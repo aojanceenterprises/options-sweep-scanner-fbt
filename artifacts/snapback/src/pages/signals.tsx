@@ -244,11 +244,17 @@ function SignalCard({ signal }: { signal: Signal }) {
                 </span>
               )}
             </div>
-            <Link href={`/tickers/${signal.symbol}`} className="hover:text-primary transition-colors block">
+            {isActive ? (
+              <Link href={`/tickers/${signal.symbol}`} className="hover:text-primary transition-colors block">
+                <div className="font-mono font-black leading-none tracking-tighter text-5xl sm:text-6xl">
+                  {signal.symbol}
+                </div>
+              </Link>
+            ) : (
               <div className="font-mono font-black leading-none tracking-tighter text-5xl sm:text-6xl">
                 {signal.symbol}
               </div>
-            </Link>
+            )}
             <div className="font-mono text-sm text-muted-foreground mt-2 tracking-wide">
               {fmtTime(signal.entryTime)}
             </div>
@@ -463,6 +469,21 @@ function SignalCard({ signal }: { signal: Signal }) {
             </div>
           ) : null}
         </div>
+      )}
+
+      {/* SEE CURRENT CHART footer — completed signals only */}
+      {(isWon || isLost) && (
+        <Link
+          href={`/tickers/${signal.symbol}`}
+          className="flex items-center justify-between px-5 py-3 border-t border-border bg-background/40 hover:bg-accent/10 transition-colors group"
+        >
+          <span className="font-mono text-xs text-muted-foreground tracking-widest uppercase">
+            This was a prior trade — click to see current chart
+          </span>
+          <span className="font-mono text-xs font-bold text-primary tracking-widest group-hover:translate-x-0.5 transition-transform">
+            SEE CURRENT CHART →
+          </span>
+        </Link>
       )}
 
       {/* Corner ribbon */}
