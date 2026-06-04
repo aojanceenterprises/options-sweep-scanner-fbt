@@ -17,6 +17,7 @@ export * from './marketRegimeRegime';
 export * from './optionSignal';
 export * from './optionSignalDataSource';
 export * from './optionSignalOptionType';
+export * from './optionSignalSpreadQuality';
 export * from './scanResult';
 export * from './signal';
 export * from './signalStatus';

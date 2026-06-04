@@ -7,6 +7,7 @@
  */
 import type { OptionSignalDataSource } from './optionSignalDataSource';
 import type { OptionSignalOptionType } from './optionSignalOptionType';
+import type { OptionSignalSpreadQuality } from './optionSignalSpreadQuality';
 
 export interface OptionSignal {
   /** Human-readable e.g. 'AAPL $195 CALL (07/18/2026)' */
@@ -31,4 +32,34 @@ export interface OptionSignal {
   optionEntryPrice?: number | null;
   /** Whether real Polygon options data or fallback Black-Scholes was used */
   dataSource?: OptionSignalDataSource;
+  /**
+     * Live bid price (from /v3/quotes, null if unavailable or after hours)
+     * @nullable
+     */
+  bid?: number | null;
+  /**
+     * Live ask price (from /v3/quotes, null if unavailable or after hours)
+     * @nullable
+     */
+  ask?: number | null;
+  /**
+     * (ask - bid) / mid × 100 — only when bid/ask are available
+     * @nullable
+     */
+  spreadPct?: number | null;
+  /**
+     * Spread classification: exact when bid/ask available, liquidity-based otherwise
+     * @nullable
+     */
+  spreadQuality?: OptionSignalSpreadQuality;
+  /**
+     * Open interest from the day snapshot
+     * @nullable
+     */
+  openInterest?: number | null;
+  /**
+     * Option day volume from the snapshot
+     * @nullable
+     */
+  dayVolume?: number | null;
 }

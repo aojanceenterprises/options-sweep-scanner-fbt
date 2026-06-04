@@ -17,7 +17,7 @@ interface Candle {
   takeProfit?: number | null;
 }
 
-type SpreadQuality = "tight" | "normal" | "wide" | "extreme" | "unavailable";
+type SpreadQuality = "tight" | "normal" | "wide" | "extreme" | "unavailable" | null;
 interface OptionSignal {
   contract: string;
   strike: number;
@@ -384,7 +384,7 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
 
 // ─── Option Signal Card ──────────────────────────────────────────────────────
 
-const SPREAD_CONFIG: Record<SpreadQuality, { label: string; color: string; border: string; bg: string }> = {
+const SPREAD_CONFIG: Record<NonNullable<SpreadQuality>, { label: string; color: string; border: string; bg: string }> = {
   tight:       { label: "TIGHT SPREAD",   color: "text-green-400",  border: "border-green-500/30", bg: "bg-green-500/5" },
   normal:      { label: "NORMAL SPREAD",  color: "text-blue-400",   border: "border-blue-500/30",  bg: "bg-blue-500/5" },
   wide:        { label: "WIDE SPREAD",    color: "text-orange-400", border: "border-orange-500/40",bg: "bg-orange-500/8" },
@@ -395,7 +395,7 @@ const SPREAD_CONFIG: Record<SpreadQuality, { label: string; color: string; borde
 function OptionSignalCard({ opt }: { opt: OptionSignal }) {
   const isPolygon = opt.dataSource === "polygon";
   const hasPrice = opt.estimatedCurrentPrice != null && opt.estimatedCurrentPrice > 0;
-  const sq: SpreadQuality = opt.spreadQuality ?? "unavailable";
+  const sq: NonNullable<SpreadQuality> = opt.spreadQuality ?? "unavailable";
   const spreadCfg = SPREAD_CONFIG[sq];
   const isExtremeSpread = sq === "extreme";
   const isWideOrWorse = sq === "wide" || sq === "extreme";
@@ -753,14 +753,27 @@ export default function TickerDetail() {
 
         {/* Sidebar */}
         <div className="space-y-4">
-          {ticker?.signalStatus === "active" && (
-            <Card className="border-primary bg-primary/5 shadow-[0_0_20px_rgba(6,182,212,0.1)]">
+          {ticker?.signalStatus === "active" && (() => {
+            const optSpreadQ = ticker.optionSignal?.spreadQuality;
+            const preferStock = optSpreadQ === "extreme" || optSpreadQ === "wide";
+            return (
+            <Card className={cn(
+              "border-primary bg-primary/5 shadow-[0_0_20px_rgba(6,182,212,0.1)]",
+              preferStock && "ring-1 ring-green-500/30"
+            )}>
               <CardHeader className="py-3 px-4 border-b border-primary/20">
                 <CardTitle className="text-sm font-mono text-primary flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
                     <Activity className="w-4 h-4" /> BDT_SETUP
                   </span>
-                  <span className="text-[10px] font-mono text-muted-foreground border border-border px-1.5 py-0.5 rounded tracking-widest">SHARES</span>
+                  <div className="flex items-center gap-1.5">
+                    {preferStock && (
+                      <span className="text-[9px] font-mono font-bold text-green-400 border border-green-500/40 bg-green-500/10 px-1.5 py-0.5 rounded tracking-widest">
+                        ★ PREFERRED PLAY
+                      </span>
+                    )}
+                    <span className="text-[10px] font-mono text-muted-foreground border border-border px-1.5 py-0.5 rounded tracking-widest">SHARES</span>
+                  </div>
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-4">
@@ -784,7 +797,8 @@ export default function TickerDetail() {
                 </div>
               </CardContent>
             </Card>
-          )}
+            );
+          })()}
 
           {/* Option Signal */}
           {ticker?.signalStatus === "active" && ticker.optionSignal && (

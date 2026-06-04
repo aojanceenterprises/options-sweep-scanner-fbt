@@ -74,7 +74,13 @@ export const GetTickerDetailResponse = zod.object({
   "estimatedGainPct": zod.number().nullish().describe('Estimated % gain from current price to TP using delta adjustment'),
   "estimatedCurrentPrice": zod.number().nullish().describe('Estimated real-time option price (15-min delayed mid + delta adjustment for stock move)'),
   "optionEntryPrice": zod.number().nullish().describe('Option price recorded when the signal first fired (entry cost basis)'),
-  "dataSource": zod.enum(['polygon', 'black-scholes']).optional().describe('Whether real Polygon options data or fallback Black-Scholes was used')
+  "dataSource": zod.enum(['polygon', 'black-scholes']).optional().describe('Whether real Polygon options data or fallback Black-Scholes was used'),
+  "bid": zod.number().nullish().describe('Live bid price (from \/v3\/quotes, null if unavailable or after hours)'),
+  "ask": zod.number().nullish().describe('Live ask price (from \/v3\/quotes, null if unavailable or after hours)'),
+  "spreadPct": zod.number().nullish().describe('(ask - bid) \/ mid × 100 — only when bid\/ask are available'),
+  "spreadQuality": zod.union([zod.literal('tight'),zod.literal('normal'),zod.literal('wide'),zod.literal('extreme'),zod.literal('unavailable'),zod.literal(null)]).nullish().describe('Spread classification: exact when bid\/ask available, liquidity-based otherwise'),
+  "openInterest": zod.number().nullish().describe('Open interest from the day snapshot'),
+  "dayVolume": zod.number().nullish().describe('Option day volume from the snapshot')
 }),zod.null()]).optional().describe('Recommended option contract for this signal (CALL for buy signals)'),
   "config": zod.object({
   "rsiPeriod": zod.number(),

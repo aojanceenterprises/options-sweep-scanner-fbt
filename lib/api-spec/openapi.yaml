@@ -282,6 +282,25 @@ components:
           type: string
           enum: [polygon, black-scholes]
           description: "Whether real Polygon options data or fallback Black-Scholes was used"
+        bid:
+          type: ["number", "null"]
+          description: "Live bid price (from /v3/quotes, null if unavailable or after hours)"
+        ask:
+          type: ["number", "null"]
+          description: "Live ask price (from /v3/quotes, null if unavailable or after hours)"
+        spreadPct:
+          type: ["number", "null"]
+          description: "(ask - bid) / mid × 100 — only when bid/ask are available"
+        spreadQuality:
+          type: ["string", "null"]
+          enum: [tight, normal, wide, extreme, unavailable, null]
+          description: "Spread classification: exact when bid/ask available, liquidity-based otherwise"
+        openInterest:
+          type: ["number", "null"]
+          description: "Open interest from the day snapshot"
+        dayVolume:
+          type: ["number", "null"]
+          description: "Option day volume from the snapshot"
 
     TickerDetail:
       type: object

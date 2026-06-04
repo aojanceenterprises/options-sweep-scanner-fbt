@@ -70,6 +70,21 @@ export const OptionSignalDataSource = {
   'black-scholes': 'black-scholes',
 } as const;
 
+/**
+ * Spread classification: exact when bid/ask available, liquidity-based otherwise
+ * @nullable
+ */
+export type OptionSignalSpreadQuality = typeof OptionSignalSpreadQuality[keyof typeof OptionSignalSpreadQuality] | null;
+
+
+export const OptionSignalSpreadQuality = {
+  tight: 'tight',
+  normal: 'normal',
+  wide: 'wide',
+  extreme: 'extreme',
+  unavailable: 'unavailable',
+} as const;
+
 export interface OptionSignal {
   /** Human-readable e.g. 'AAPL $195 CALL (07/18/2026)' */
   contract: string;
@@ -93,6 +108,36 @@ export interface OptionSignal {
   optionEntryPrice?: number | null;
   /** Whether real Polygon options data or fallback Black-Scholes was used */
   dataSource?: OptionSignalDataSource;
+  /**
+     * Live bid price (from /v3/quotes, null if unavailable or after hours)
+     * @nullable
+     */
+  bid?: number | null;
+  /**
+     * Live ask price (from /v3/quotes, null if unavailable or after hours)
+     * @nullable
+     */
+  ask?: number | null;
+  /**
+     * (ask - bid) / mid × 100 — only when bid/ask are available
+     * @nullable
+     */
+  spreadPct?: number | null;
+  /**
+     * Spread classification: exact when bid/ask available, liquidity-based otherwise
+     * @nullable
+     */
+  spreadQuality?: OptionSignalSpreadQuality;
+  /**
+     * Open interest from the day snapshot
+     * @nullable
+     */
+  openInterest?: number | null;
+  /**
+     * Option day volume from the snapshot
+     * @nullable
+     */
+  dayVolume?: number | null;
 }
 
 export type TickerDetailSignalStatus = typeof TickerDetailSignalStatus[keyof typeof TickerDetailSignalStatus];
