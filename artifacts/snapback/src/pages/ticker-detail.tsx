@@ -62,9 +62,10 @@ interface CandlestickChartProps {
   entryPrice?: number | null;
   stopLoss?: number | null;
   takeProfit?: number | null;
+  entryTime?: string | null;
 }
 
-function CandlestickChart({ data, entryPrice, stopLoss, takeProfit }: CandlestickChartProps) {
+function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }: CandlestickChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [dims, setDims] = useState({ w: 800, h: 300 });
 
@@ -80,15 +81,19 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit }: Candlestic
     return () => obs.disconnect();
   }, []);
 
-  // Match entry candle by close ≈ DB entryPrice (within $0.50).
-  // isSignalBar from computeIndicators can differ from DB when candle data changed since last scan.
-  const findEntryInData = (arr: Candle[]) =>
-    entryPrice != null
-      ? arr.reduce((best, c, i) => {
-          const diff = Math.abs(c.close - entryPrice);
-          return diff < best.diff ? { idx: i, diff } : best;
-        }, { idx: -1, diff: 0.5 }).idx
-      : -1;
+  // Match entry candle by timestamp — exact or closest within 30 minutes.
+  // Timestamp matching is reliable; price matching fails when candle data drifts.
+  const findEntryInData = (arr: Candle[]) => {
+    if (entryTime == null) return -1;
+    const entryMs = new Date(entryTime).getTime();
+    let bestIdx = -1;
+    let bestDiff = 31 * 60 * 1000; // 31 min cap — must be within one bar
+    arr.forEach((c, i) => {
+      const diff = Math.abs(new Date(c.time).getTime() - entryMs);
+      if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
+    });
+    return bestIdx;
+  };
 
   // Anchor window: 15 bars before entry candle → present, max 200 bars. Otherwise last 80.
   let visible: Candle[];
@@ -190,12 +195,26 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit }: Candlestic
             <text x={dims.w - pad.right + 6} y={toY(takeProfit) - 3} fill="#22c55e" fontSize={8} fontFamily="monospace">TP</text>
           </>
         )}
-        {entryPrice && (
-          <>
-            <line x1={pad.left} x2={dims.w - pad.right} y1={toY(entryPrice)} y2={toY(entryPrice)} stroke="rgba(255,255,255,0.8)" strokeWidth={1} strokeDasharray="5,3" />
-            <text x={dims.w - pad.right + 6} y={toY(entryPrice) - 3} fill="rgba(255,255,255,0.8)" fontSize={8} fontFamily="monospace">ENTRY</text>
-          </>
-        )}
+        {entryPrice && (() => {
+          const ey = toY(entryPrice);
+          const labelW = 74;
+          const labelH = 14;
+          const lx = dims.w - pad.right + 4;
+          const ly = ey - labelH / 2;
+          return (
+            <>
+              {/* Glow behind the line */}
+              <line x1={pad.left} x2={dims.w - pad.right} y1={ey} y2={ey} stroke="rgba(255,255,255,0.15)" strokeWidth={5} />
+              {/* Entry line */}
+              <line x1={pad.left} x2={dims.w - pad.right} y1={ey} y2={ey} stroke="rgba(255,255,255,0.9)" strokeWidth={1.5} strokeDasharray="6,3" />
+              {/* Price bubble on right */}
+              <rect x={lx} y={ly} width={labelW} height={labelH} rx={2} fill="rgba(255,255,255,0.9)" />
+              <text x={lx + labelW / 2} y={ey + 4} fill="#0f172a" fontSize={8} fontFamily="monospace" textAnchor="middle" fontWeight="bold">
+                ENTRY ${entryPrice.toFixed(2)}
+              </text>
+            </>
+          );
+        })()}
         {stopLoss && (
           <>
             <line x1={pad.left} x2={dims.w - pad.right} y1={toY(stopLoss)} y2={toY(stopLoss)} stroke="#ef4444" strokeWidth={1} strokeDasharray="5,3" opacity={0.9} />
@@ -233,19 +252,29 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit }: Candlestic
                 <rect x={x - 1} y={wickTop - 2} width={barW + 2} height={wickBot - wickTop + 4}
                   fill="hsl(var(--primary))" fillOpacity={0.12} rx={1} />
               )}
-              {/* BDT entry candle arrow — upward from below, pinned to active signal's entry candle */}
+              {/* BDT entry candle — glowing column highlight + arrow pointing to it */}
               {i === activeEntryIdx && (() => {
-                const tipY = Math.min(dims.h - pad.bottom - 6, wickBot + 12);
-                const baseY = tipY + 10;
+                const tipY = Math.min(dims.h - pad.bottom - 18, wickBot + 6);
+                const arrowH = 14;
+                const arrowW = 9;
+                const labelY = tipY + arrowH + 11;
                 return (
                   <g>
-                    <polygon
-                      points={`${cx},${tipY} ${cx - 5},${baseY} ${cx + 5},${baseY}`}
-                      fill="hsl(var(--primary))"
+                    {/* Subtle glow column behind the candle */}
+                    <rect
+                      x={x - 3} y={pad.top}
+                      width={barW + 6} height={dims.h - pad.top - pad.bottom}
+                      fill="hsl(var(--primary))" fillOpacity={0.08} rx={2}
                     />
-                    <text x={cx} y={baseY + 9} fill="hsl(var(--primary))" fontSize={7}
+                    {/* Upward arrow below candle */}
+                    <polygon
+                      points={`${cx},${tipY} ${cx - arrowW},${tipY + arrowH} ${cx + arrowW},${tipY + arrowH}`}
+                      fill="hsl(var(--primary))"
+                      opacity={0.95}
+                    />
+                    <text x={cx} y={labelY} fill="hsl(var(--primary))" fontSize={8}
                       fontFamily="monospace" textAnchor="middle" fontWeight="bold">
-                      BDT
+                      BDT ENTRY
                     </text>
                   </g>
                 );
@@ -505,6 +534,7 @@ export default function TickerDetail() {
                   entryPrice={ticker?.signalStatus === "active" ? ticker.entryPrice : null}
                   stopLoss={ticker?.signalStatus === "active" ? ticker.stopLoss : null}
                   takeProfit={ticker?.signalStatus === "active" ? ticker.takeProfit : null}
+                  entryTime={ticker?.signalStatus === "active" ? (activeSignalRecord?.entryTime ?? null) : null}
                 />
               )}
             </CardContent>
