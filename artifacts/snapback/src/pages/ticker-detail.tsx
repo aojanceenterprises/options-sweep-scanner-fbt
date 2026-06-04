@@ -70,9 +70,10 @@ interface CandlestickChartProps {
   stopLoss?: number | null;
   takeProfit?: number | null;
   entryTime?: string | null;
+  signalResult?: "won" | "lost" | null;
 }
 
-function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }: CandlestickChartProps) {
+function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime, signalResult }: CandlestickChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [dims, setDims] = useState({ w: 800, h: 300 });
 
@@ -155,6 +156,19 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
     visible = data.slice(-80);
     activeEntryIdx = -1;
   }
+  // Exit candle: first bar after entry where price actually touched TP (won) or SL (lost).
+  // Using price condition so we find the exact candle, not just when the scan ran.
+  const exitAnchor = (() => {
+    if (activeEntryIdx === -1 || !signalResult) return -1;
+    const triggerPrice = signalResult === "won" ? takeProfit : stopLoss;
+    if (!triggerPrice) return -1;
+    for (let i = activeEntryIdx + 1; i < visible.length; i++) {
+      if (signalResult === "won" && visible[i].high >= triggerPrice) return i;
+      if (signalResult === "lost" && visible[i].low <= triggerPrice) return i;
+    }
+    return -1;
+  })();
+
   if (!visible.length) return (
     <div className="w-full h-full flex items-center justify-center text-muted-foreground font-mono text-sm">
       NO_DATA
@@ -346,6 +360,30 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
                     <text x={cx} y={labelY + 10} fill="#000" fontSize={8}
                       fontFamily="monospace" textAnchor="middle" fontWeight="bold">
                       BDT ENTRY
+                    </text>
+                  </g>
+                );
+              })()}
+
+              {/* Exit candle — TP HIT (gold) or STOPPED (red) — static, no animation */}
+              {i === exitAnchor && (() => {
+                const isWon = signalResult === "won";
+                const col = isWon ? "#f59e0b" : "#ef4444";
+                const glowPad = 5;
+                const gx = x - glowPad;
+                const gy = pad.top;
+                const gw = barW + glowPad * 2;
+                const gh = dims.h - pad.top - pad.bottom;
+                const labelY = gy + 6;
+                return (
+                  <g>
+                    <rect x={gx} y={gy} width={gw} height={gh} rx={2} fill={col} fillOpacity={0.17} />
+                    <line x1={gx} y1={gy} x2={gx} y2={gy + gh} stroke={col} strokeWidth={2} opacity={0.85} />
+                    <line x1={gx + gw} y1={gy} x2={gx + gw} y2={gy + gh} stroke={col} strokeWidth={2} opacity={0.85} />
+                    <rect x={cx - 30} y={labelY} width={60} height={14} rx={3} fill={col} opacity={0.9} />
+                    <text x={cx} y={labelY + 10} fill="#000" fontSize={8}
+                      fontFamily="monospace" textAnchor="middle" fontWeight="bold">
+                      {isWon ? "✓ TP HIT" : "✗ STOPPED"}
                     </text>
                   </g>
                 );
@@ -834,6 +872,10 @@ export default function TickerDetail() {
   const activeSignalRecord = ticker?.recentSignals?.find(s => s.status === "active");
   const isPrime = activeSignalRecord?.rsiAtEntry != null && ticker?.config.oversoldLevel != null
     && activeSignalRecord.rsiAtEntry <= (ticker.config.oversoldLevel - 5);
+  // Most recent completed signal — shown on the chart when no active trade
+  const completedSignal = ticker?.signalStatus !== "active"
+    ? (ticker?.recentSignals?.find(s => s.status === "won" || s.status === "lost") ?? null)
+    : null;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 pb-20">
@@ -959,10 +1001,11 @@ export default function TickerDetail() {
               ) : (
                 <CandlestickChart
                   data={candles ?? []}
-                  entryPrice={ticker?.signalStatus === "active" ? ticker.entryPrice : null}
-                  stopLoss={ticker?.signalStatus === "active" ? ticker.stopLoss : null}
-                  takeProfit={ticker?.signalStatus === "active" ? ticker.takeProfit : null}
-                  entryTime={ticker?.signalStatus === "active" ? (activeSignalRecord?.entryTime ?? null) : null}
+                  entryPrice={ticker?.signalStatus === "active" ? ticker.entryPrice : (completedSignal?.entryPrice ?? null)}
+                  stopLoss={ticker?.signalStatus === "active" ? ticker.stopLoss : (completedSignal?.stopLoss ?? null)}
+                  takeProfit={ticker?.signalStatus === "active" ? ticker.takeProfit : (completedSignal?.takeProfit ?? null)}
+                  entryTime={ticker?.signalStatus === "active" ? (activeSignalRecord?.entryTime ?? null) : (completedSignal?.entryTime ?? null)}
+                  signalResult={completedSignal ? (completedSignal.status as "won" | "lost") : null}
                 />
               )}
             </CardContent>
