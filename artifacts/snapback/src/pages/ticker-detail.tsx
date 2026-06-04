@@ -67,10 +67,27 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit }: Candlestic
     return () => obs.disconnect();
   }, []);
 
-  // Show last 80 candles for readability
-  const visible = data.slice(-80);
-  // Only mark the MOST RECENT signal bar so historical completed trades don't show ghost arrows
-  const lastSignalIdx = visible.reduce((last, c, i) => (c.isSignalBar ? i : last), -1);
+  // Match entry candle by close ≈ DB entryPrice (within $0.50).
+  // isSignalBar from computeIndicators can differ from DB when candle data changed since last scan.
+  const findEntryInData = (arr: Candle[]) =>
+    entryPrice != null
+      ? arr.reduce((best, c, i) => {
+          const diff = Math.abs(c.close - entryPrice);
+          return diff < best.diff ? { idx: i, diff } : best;
+        }, { idx: -1, diff: 0.5 }).idx
+      : -1;
+
+  // Anchor window: 15 bars before entry candle → present, max 200 bars. Otherwise last 80.
+  let visible: Candle[];
+  let activeEntryIdx = -1;
+  const entryInFull = findEntryInData(data);
+  if (entryInFull !== -1) {
+    const start = Math.max(0, entryInFull - 15);
+    visible = data.slice(start).slice(-200);
+    activeEntryIdx = findEntryInData(visible);
+  } else {
+    visible = data.slice(-80);
+  }
   if (!visible.length) return (
     <div className="w-full h-full flex items-center justify-center text-muted-foreground font-mono text-sm">
       NO_DATA
@@ -203,8 +220,8 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit }: Candlestic
                 <rect x={x - 1} y={wickTop - 2} width={barW + 2} height={wickBot - wickTop + 4}
                   fill="hsl(var(--primary))" fillOpacity={0.12} rx={1} />
               )}
-              {/* BDT entry candle arrow — upward from below, only most recent signal */}
-              {c.isSignalBar && i === lastSignalIdx && (() => {
+              {/* BDT entry candle arrow — upward from below, pinned to active signal's entry candle */}
+              {i === activeEntryIdx && (() => {
                 const tipY = Math.min(dims.h - pad.bottom - 6, wickBot + 12);
                 const baseY = tipY + 10;
                 return (

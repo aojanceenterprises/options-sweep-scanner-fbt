@@ -158,7 +158,7 @@ router.get("/snapback/tickers/:symbol/candles", async (req, res): Promise<void> 
   }
   const { symbol } = params.data;
   const config = getTickerConfig(symbol);
-  const candles = await fetch30mBars(symbol, 100);
+  const candles = await fetch30mBars(symbol, 300);
   const computed = computeIndicators(candles, config);
 
   const result = computed.map((c) => ({
