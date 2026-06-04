@@ -465,7 +465,7 @@ components:
       properties:
         regime:
           type: string
-          enum: [bull, bear, sideways, unknown]
+          enum: [extended, prime, deep, downtrend, unknown]
         snapbackScore:
           type: integer
           description: "0-100, higher = more oversold = more snapback potential"

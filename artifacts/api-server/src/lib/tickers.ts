@@ -62,6 +62,15 @@ export const TICKER_CONFIGS: Record<string, TickerConfig> = {
   SOFI: { ...DEFAULT_CONFIG, takeProfitPct: 5.0, stopLossPct: 15.0, name: "SoFi Technologies" },
   RIVN: { ...DEFAULT_CONFIG, takeProfitPct: 6.0, stopLossPct: 18.0, name: "Rivian Automotive" },
   MARA: { ...DEFAULT_CONFIG, takeProfitPct: 8.0, stopLossPct: 20.0, name: "Marathon Digital Holdings" },
+  // Space sector
+  ASTS: { ...DEFAULT_CONFIG, takeProfitPct: 8.0, stopLossPct: 20.0, name: "AST SpaceMobile" },
+  RKLB: { ...DEFAULT_CONFIG, takeProfitPct: 7.0, stopLossPct: 18.0, name: "Rocket Lab USA" },
+  LUNR: { ...DEFAULT_CONFIG, takeProfitPct: 8.0, stopLossPct: 22.0, name: "Intuitive Machines" },
+  RDW:  { ...DEFAULT_CONFIG, takeProfitPct: 7.0, stopLossPct: 20.0, name: "Redwire Corp." },
+  KTOS: { ...DEFAULT_CONFIG, takeProfitPct: 5.0, stopLossPct: 15.0, name: "Kratos Defense & Security" },
+  MNTS: { ...DEFAULT_CONFIG, takeProfitPct: 9.0, stopLossPct: 25.0, name: "Momentus Inc." },
+  LMT:  { ...DEFAULT_CONFIG, takeProfitPct: 3.0, stopLossPct: 10.0, name: "Lockheed Martin Corp." },
+  NOC:  { ...DEFAULT_CONFIG, takeProfitPct: 3.0, stopLossPct: 10.0, name: "Northrop Grumman Corp." },
 };
 
 export const WATCHLIST = Object.keys(TICKER_CONFIGS);

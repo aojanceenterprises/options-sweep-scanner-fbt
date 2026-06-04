@@ -41,15 +41,18 @@ function TickerLogo({ symbol, size = 36 }: { symbol: string; size?: number }) {
 }
 
 function RegimeIcon({ regime }: { regime: string }) {
-  if (regime === "bull") return <TrendingUp className="w-8 h-8 text-green-400" />;
-  if (regime === "bear") return <TrendingDown className="w-8 h-8 text-red-400" />;
+  if (regime === "prime")     return <TrendingUp className="w-8 h-8 text-green-400" />;
+  if (regime === "extended")  return <TrendingUp className="w-8 h-8 text-cyan-400" />;
+  if (regime === "deep")      return <TrendingDown className="w-8 h-8 text-orange-400" />;
+  if (regime === "downtrend") return <TrendingDown className="w-8 h-8 text-red-400" />;
   return <Minus className="w-8 h-8 text-yellow-400" />;
 }
 
 function regimeLabel(regime: string) {
-  if (regime === "bull") return { label: "BULL MARKET", color: "text-green-400", border: "border-green-500/30", bg: "bg-green-950/20" };
-  if (regime === "bear") return { label: "BEAR MARKET", color: "text-red-400", border: "border-red-500/30", bg: "bg-red-950/20" };
-  if (regime === "sideways") return { label: "SIDEWAYS", color: "text-yellow-400", border: "border-yellow-500/30", bg: "bg-yellow-950/20" };
+  if (regime === "prime")     return { label: "PRIME ZONE 🔥",  color: "text-green-400",  border: "border-green-500/40",  bg: "bg-green-950/25" };
+  if (regime === "extended")  return { label: "EXTENDED",       color: "text-cyan-400",   border: "border-cyan-500/30",   bg: "bg-cyan-950/20" };
+  if (regime === "deep")      return { label: "DEEP PULLBACK",  color: "text-orange-400", border: "border-orange-500/30", bg: "bg-orange-950/20" };
+  if (regime === "downtrend") return { label: "DOWNTREND",      color: "text-red-400",    border: "border-red-500/30",    bg: "bg-red-950/20" };
   return { label: "ANALYZING...", color: "text-muted-foreground", border: "border-border", bg: "bg-card" };
 }
 

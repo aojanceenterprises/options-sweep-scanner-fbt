@@ -209,7 +209,7 @@ export const TriggerScanResponse = zod.object({
  * @summary Get overall market regime and snapback opportunity score
  */
 export const GetMarketRegimeResponse = zod.object({
-  "regime": zod.enum(['bull', 'bear', 'sideways', 'unknown']),
+  "regime": zod.enum(['extended', 'prime', 'deep', 'downtrend', 'unknown']),
   "snapbackScore": zod.number().describe('0-100, higher = more oversold = more snapback potential'),
   "spyRsi": zod.number(),
   "spyChangePercent": zod.number(),

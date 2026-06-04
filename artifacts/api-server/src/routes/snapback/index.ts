@@ -436,7 +436,8 @@ router.get("/snapback/dashboard", async (req, res): Promise<void> => {
 });
 
 router.get("/snapback/market-regime", async (req, res): Promise<void> => {
-  const candles = await fetch30mBars("SPY", 150);
+  // 500 bars ≈ 38 trading days of 30-min data — enough for meaningful trend context
+  const candles = await fetch30mBars("SPY", 500);
   const config = getTickerConfig("SPY");
   const computed = computeIndicators(candles, config);
 
@@ -457,44 +458,56 @@ router.get("/snapback/market-regime", async (req, res): Promise<void> => {
 
   const closes = computed.map((c) => c.close);
   const current = closes[closes.length - 1];
-  const sma20 = closes.slice(-20).reduce((a, b) => a + b, 0) / 20;
-  const sma50 = closes.slice(-50).reduce((a, b) => a + b, 0) / 50;
 
-  const recentHigh = Math.max(...closes.slice(-50));
+  // 20-day equivalent SMA: 20 days × 13 bars/day ≈ 260 bars
+  const bars20d = Math.min(260, closes.length);
+  const sma20 = closes.slice(-bars20d).reduce((a, b) => a + b, 0) / bars20d;
+  // 50-day equivalent: use all available bars up to 500 as a proxy
+  const bars50d = Math.min(500, closes.length);
+  const sma50 = closes.slice(-bars50d).reduce((a, b) => a + b, 0) / bars50d;
+
+  // Pullback from 38-day high — primary regime driver
+  const recentHigh = Math.max(...closes);
   const pullbackPct = ((recentHigh - current) / recentHigh) * 100;
 
   const currentRsi = computed[computed.length - 1].rsi;
 
-  let regime: "bull" | "bear" | "sideways";
-  if (current > sma20 && sma20 > sma50) {
-    regime = "bull";
-  } else if (current < sma20 && sma20 < sma50) {
-    regime = "bear";
+  // Regime based on pullback from multi-week high, not intraday SMA noise
+  // "prime" = healthy dip in an uptrend — the sweet spot for this strategy
+  let regime: "extended" | "prime" | "deep" | "downtrend";
+  if (pullbackPct < 2) {
+    regime = "extended";   // Near highs, few setups
+  } else if (pullbackPct < 8) {
+    regime = "prime";      // Healthy pullback — ideal conditions
+  } else if (pullbackPct < 18) {
+    regime = "deep";       // Significant drawdown, elevated risk
   } else {
-    regime = "sideways";
+    regime = "downtrend";  // True bear territory (18%+ off highs)
   }
 
-  // Higher score = more oversold = more snapback potential
+  // Higher score = more oversold = more prime setup potential
   const rsiScore = Math.max(0, Math.min(100, (65 - currentRsi) * 2.0));
-  const pullbackScore = Math.min(50, pullbackPct * 8);
+  const pullbackScore = Math.min(50, pullbackPct * 5);
   const snapbackScore = Math.round(Math.min(100, Math.max(0, rsiScore * 0.65 + pullbackScore * 0.35)));
 
   const refIdx = Math.max(0, closes.length - 14);
   const spyChangePercent = ((current - closes[refIdx]) / closes[refIdx]) * 100;
 
   let description: string;
-  if (regime === "bull" && snapbackScore < 25) {
-    description = "Market at full strength — limited pullback setups.";
-  } else if (regime === "bull" && snapbackScore >= 25) {
-    description = "Uptrend with healthy pullback — prime snapback conditions.";
-  } else if (regime === "sideways" && snapbackScore >= 40) {
-    description = "Choppy market with oversold readings — selective setups viable.";
-  } else if (regime === "sideways") {
-    description = "Sideways chop — wait for clearer direction.";
-  } else if (regime === "bear" && snapbackScore >= 50) {
-    description = "Downtrend but deeply oversold — short-term bounces possible.";
+  if (regime === "extended" && snapbackScore < 25) {
+    description = "SPY near all-time highs — wait for a pullback before loading setups.";
+  } else if (regime === "extended") {
+    description = "Market extended but RSI cooling — early pullback possible, watch closely.";
+  } else if (regime === "prime" && snapbackScore >= 60) {
+    description = "Prime conditions — healthy dip with oversold readings. High-conviction setups.";
+  } else if (regime === "prime") {
+    description = "Uptrend pullback in progress — prime zone for dip entries across the watchlist.";
+  } else if (regime === "deep" && snapbackScore >= 65) {
+    description = "Deep pullback, deeply oversold — aggressive entries possible for high-conviction names.";
+  } else if (regime === "deep") {
+    description = "Significant drawdown — be selective, focus on strongest tickers only.";
   } else {
-    description = "Downtrend active — trade setups with caution.";
+    description = "Major downtrend — reduce size, only trade the highest-tier setups.";
   }
 
   res.json({

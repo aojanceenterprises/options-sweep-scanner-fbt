@@ -10,8 +10,9 @@ export type MarketRegimeRegime = typeof MarketRegimeRegime[keyof typeof MarketRe
 
 
 export const MarketRegimeRegime = {
-  bull: 'bull',
-  bear: 'bear',
-  sideways: 'sideways',
+  extended: 'extended',
+  prime: 'prime',
+  deep: 'deep',
+  downtrend: 'downtrend',
   unknown: 'unknown',
 } as const;
