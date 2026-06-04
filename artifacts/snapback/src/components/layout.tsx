@@ -32,7 +32,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="p-6">
           <Link href="/" className="flex items-center gap-3 text-primary">
             <Activity className="w-8 h-8" />
-            <span className="font-mono font-bold text-xl tracking-tighter">SNAPBACK</span>
+            <span className="font-mono font-bold text-xl tracking-tighter">B.D.T</span>
           </Link>
         </div>
         

@@ -12,16 +12,15 @@ export async function generateInsight(
   config: { oversoldLevel: number; takeProfitPct: number; stopLossPct: number },
   signalStatus: string
 ): Promise<string> {
-  const prompt = `You are a concise trading analyst for the Snapback System, a momentum trading strategy on 30-minute bars.
+  const prompt = `You are a concise trading analyst for B.D.T (Big Dipper Trades), a proprietary dip-entry signal system operating on 30-minute bars.
 
 Ticker: ${symbol}
-Current RSI: ${currentRsi.toFixed(1)}
-RSI Oversold Threshold: ${config.oversoldLevel}
+Dip Index: ${currentRsi.toFixed(1)} (entry threshold: ${config.oversoldLevel})
 Tier: ${tierName} (${totalTrades} trades, ${winRate.toFixed(1)}% win rate)
 Target: +${config.takeProfitPct}% | Stop: -${config.stopLossPct}%
 Signal Status: ${signalStatus}
 
-Write a sharp, professional 2-3 sentence insight about this ticker's Snapback setup potential. Focus on the RSI position relative to the threshold, the tier quality, and what traders should watch for. Be direct and technical. No emojis. No generic advice.`;
+Write a sharp, professional 2-3 sentence insight about this ticker's BDT setup potential. Focus on the Dip Index position relative to the threshold, the tier quality, and what traders should watch for. Be direct and technical. Do not mention RSI. No emojis. No generic advice.`;
 
   try {
     const res = await fetch(GEMINI_URL, {
@@ -52,10 +51,10 @@ Write a sharp, professional 2-3 sentence insight about this ticker's Snapback se
 
 function fallbackInsight(symbol: string, winRate: number, tierName: string, signalStatus: string): string {
   if (signalStatus === "active") {
-    return `${symbol} has an active Snapback signal. With a ${winRate.toFixed(1)}% historical win rate at ${tierName} tier, this setup meets all entry criteria. Monitor entry, stop loss, and take profit levels closely.`;
+    return `${symbol} has an active BDT signal. With a ${winRate.toFixed(1)}% historical win rate at ${tierName} tier, this setup meets all entry criteria. Monitor entry, stop loss, and take profit levels closely.`;
   }
   if (signalStatus === "watching") {
-    return `${symbol} RSI is approaching the oversold threshold — a Snapback setup may be imminent. The ${tierName} tier rating reflects ${winRate.toFixed(1)}% historical accuracy on this strategy.`;
+    return `${symbol} Dip Index is approaching the entry threshold — a BDT setup may be imminent. The ${tierName} tier rating reflects ${winRate.toFixed(1)}% historical accuracy on this strategy.`;
   }
-  return `${symbol} is in a waiting phase with no active signal. At ${tierName} tier, this ticker has shown ${winRate.toFixed(1)}% accuracy when Snapback conditions are met on the 30-minute timeframe.`;
+  return `${symbol} is in a waiting phase with no active signal. At ${tierName} tier, this ticker has shown ${winRate.toFixed(1)}% accuracy when BDT conditions are met on the 30-minute timeframe.`;
 }

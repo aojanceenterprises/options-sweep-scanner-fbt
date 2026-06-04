@@ -57,9 +57,9 @@ function regimeLabel(regime: string) {
 }
 
 function snapbackLabel(score: number) {
-  if (score >= 65) return { text: "HIGH OPPORTUNITY", color: "text-green-400" };
-  if (score >= 35) return { text: "MODERATE", color: "text-yellow-400" };
-  return { text: "LOW — MARKET EXTENDED", color: "text-red-400" };
+  if (score >= 65) return { text: "PRIME CONDITIONS", color: "text-green-400" };
+  if (score >= 35) return { text: "BUILDING SETUP", color: "text-yellow-400" };
+  return { text: "WAITING FOR DIP", color: "text-red-400" };
 }
 
 export default function Dashboard() {
@@ -116,7 +116,7 @@ export default function Dashboard() {
             <div className="h-px md:h-10 md:w-px bg-border" />
 
             <div>
-              <div className="text-xs font-mono text-muted-foreground tracking-widest mb-0.5">SNAPBACK POTENTIAL</div>
+              <div className="text-xs font-mono text-muted-foreground tracking-widest mb-0.5">BDT SCORE</div>
               {loadingRegime ? (
                 <Skeleton className="h-6 w-40" />
               ) : (
@@ -139,7 +139,7 @@ export default function Dashboard() {
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 flex-1">
               <div>
-                <div className="text-[10px] font-mono text-muted-foreground">SPY RSI</div>
+                <div className="text-[10px] font-mono text-muted-foreground">SPY DIP</div>
                 <div className="font-mono font-bold text-lg">{loadingRegime ? "—" : regime?.spyRsi.toFixed(1)}</div>
               </div>
               <div>

@@ -497,7 +497,7 @@ router.get("/snapback/market-regime", async (req, res): Promise<void> => {
   if (regime === "extended" && snapbackScore < 25) {
     description = "SPY near all-time highs — wait for a pullback before loading setups.";
   } else if (regime === "extended") {
-    description = "Market extended but RSI cooling — early pullback possible, watch closely.";
+    description = "Market extended but Dip Index cooling — early pullback possible, watch closely.";
   } else if (regime === "prime" && snapbackScore >= 60) {
     description = "Prime conditions — healthy dip with oversold readings. High-conviction setups.";
   } else if (regime === "prime") {

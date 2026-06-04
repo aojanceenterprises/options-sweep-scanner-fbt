@@ -155,7 +155,7 @@ export default function Watchlist() {
                       </span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-[10px] text-muted-foreground font-mono uppercase">RSI</span>
+                      <span className="text-[10px] text-muted-foreground font-mono uppercase">DIP</span>
                       <span className={cn("font-mono text-base font-semibold", ticker.rsi < 35 ? "text-primary font-bold" : "")}>
                         {ticker.rsi.toFixed(1)}
                       </span>

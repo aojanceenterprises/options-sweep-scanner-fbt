@@ -386,7 +386,7 @@ export default function TickerDetail() {
               </div>
             </div>
             <div>
-              <div className="text-xs font-mono text-muted-foreground">RSI</div>
+              <div className="text-xs font-mono text-muted-foreground">DIP</div>
               <div className={cn("text-xl font-mono font-bold", ticker.rsi < ticker.config.oversoldLevel ? "text-primary" : "")}>
                 {ticker.rsi.toFixed(1)}
               </div>
@@ -425,7 +425,7 @@ export default function TickerDetail() {
           <Card>
             <CardHeader className="py-2 px-4 border-b border-border">
               <CardTitle className="text-xs font-mono text-muted-foreground flex justify-between">
-                <span>RSI_MOMENTUM</span>
+                <span>DIP_INDEX</span>
                 <span className="text-primary">OVERSOLD @ {ticker?.config.oversoldLevel}</span>
               </CardTitle>
             </CardHeader>
