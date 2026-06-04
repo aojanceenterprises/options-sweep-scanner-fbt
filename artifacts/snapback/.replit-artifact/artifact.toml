@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "Snapback System"
+title = "BDT Dashboard"
 version = "1.0.0"
 id = "artifacts/snapback"
 router = "path"

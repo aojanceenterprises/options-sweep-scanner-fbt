@@ -1,4 +1,4 @@
-# Snapback System
+# BDT Dashboard
 
 A professional trading signal dashboard that runs the Snapback strategy on 30-minute bars across a watchlist of 45+ tickers, powered by Polygon live data and Gemini AI insights.
 
