@@ -7,6 +7,7 @@ export interface CandleWithIndicators extends RawCandle {
   entryPrice: number | null;
   stopLoss: number | null;
   takeProfit: number | null;
+  signalBarTime: Date | null; // timestamp of the candle that actually triggered the signal
 }
 
 export interface SignalDetection {
@@ -17,6 +18,7 @@ export interface SignalDetection {
   rsiAtEntry: number;
   isSetupWarning: boolean;
   currentRsi: number;
+  entryTime: Date; // the candle that actually triggered the entry (not the scan time)
 }
 
 export interface BacktestSignal {
@@ -82,6 +84,7 @@ export function computeIndicators(
   let entryPrice: number | null = null;
   let stopLoss: number | null = null;
   let takeProfit: number | null = null;
+  let signalBarTime: Date | null = null;
 
   for (let i = 0; i < candles.length; i++) {
     const candle = candles[i];
@@ -97,6 +100,7 @@ export function computeIndicators(
         entryPrice = candle.close;
         stopLoss = entryPrice * (1 - config.stopLossPct / 100);
         takeProfit = entryPrice * (1 + config.takeProfitPct / 100);
+        signalBarTime = candle.time;
         inTrade = true;
         result.push({
           ...candle,
@@ -105,9 +109,10 @@ export function computeIndicators(
           entryPrice,
           stopLoss,
           takeProfit,
+          signalBarTime,
         });
       } else {
-        result.push({ ...candle, rsi, isSignalBar: false, entryPrice: null, stopLoss: null, takeProfit: null });
+        result.push({ ...candle, rsi, isSignalBar: false, entryPrice: null, stopLoss: null, takeProfit: null, signalBarTime: null });
       }
     } else {
       if (candle.high >= takeProfit! || candle.low <= stopLoss!) {
@@ -115,8 +120,9 @@ export function computeIndicators(
         entryPrice = null;
         stopLoss = null;
         takeProfit = null;
+        signalBarTime = null;
       }
-      result.push({ ...candle, rsi, isSignalBar: false, entryPrice, stopLoss, takeProfit });
+      result.push({ ...candle, rsi, isSignalBar: false, entryPrice, stopLoss, takeProfit, signalBarTime });
     }
   }
 
@@ -137,6 +143,7 @@ export function detectCurrentSignal(
       rsiAtEntry: 50,
       isSetupWarning: false,
       currentRsi: 50,
+      entryTime: new Date(0),
     };
   }
 
@@ -155,6 +162,9 @@ export function detectCurrentSignal(
       rsiAtEntry: currentRsi,
       isSetupWarning: false,
       currentRsi,
+      // Use the actual signal bar time, not the current/last candle time.
+      // last.signalBarTime is always set when entryPrice is non-null.
+      entryTime: last.signalBarTime!,
     };
   }
 
@@ -166,6 +176,7 @@ export function detectCurrentSignal(
     rsiAtEntry: 0,
     isSetupWarning,
     currentRsi,
+    entryTime: last.time,
   };
 }
 
