@@ -33,7 +33,7 @@ import { TierBadge } from "@/components/tier-badge";
 import { StatusIndicator } from "@/components/status-indicator";
 import { BarChart2, Activity, ChevronLeft, TrendingUp } from "lucide-react";
 import { Link } from "wouter";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceArea } from "recharts";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceArea, BarChart, Bar, Cell } from "recharts";
 import { useRef, useEffect, useState, useCallback } from "react";
 import { format } from "date-fns";
 
@@ -69,6 +69,8 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit }: Candlestic
 
   // Show last 80 candles for readability
   const visible = data.slice(-80);
+  // Only mark the MOST RECENT signal bar so historical completed trades don't show ghost arrows
+  const lastSignalIdx = visible.reduce((last, c, i) => (c.isSignalBar ? i : last), -1);
   if (!visible.length) return (
     <div className="w-full h-full flex items-center justify-center text-muted-foreground font-mono text-sm">
       NO_DATA
@@ -201,17 +203,17 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit }: Candlestic
                 <rect x={x - 1} y={wickTop - 2} width={barW + 2} height={wickBot - wickTop + 4}
                   fill="hsl(var(--primary))" fillOpacity={0.12} rx={1} />
               )}
-              {/* BDT entry candle arrow */}
-              {c.isSignalBar && (() => {
-                const arrowTip = Math.max(pad.top + 22, wickTop - 10);
-                const arrowBase = arrowTip - 10;
+              {/* BDT entry candle arrow — upward from below, only most recent signal */}
+              {c.isSignalBar && i === lastSignalIdx && (() => {
+                const tipY = Math.min(dims.h - pad.bottom - 6, wickBot + 12);
+                const baseY = tipY + 10;
                 return (
                   <g>
                     <polygon
-                      points={`${cx},${arrowTip} ${cx - 5},${arrowBase} ${cx + 5},${arrowBase}`}
+                      points={`${cx},${tipY} ${cx - 5},${baseY} ${cx + 5},${baseY}`}
                       fill="hsl(var(--primary))"
                     />
-                    <text x={cx} y={arrowBase - 3} fill="hsl(var(--primary))" fontSize={7}
+                    <text x={cx} y={baseY + 9} fill="hsl(var(--primary))" fontSize={7}
                       fontFamily="monospace" textAnchor="middle" fontWeight="bold">
                       BDT
                     </text>
@@ -441,36 +443,45 @@ export default function TickerDetail() {
 
           <Card>
             <CardHeader className="py-2 px-4 border-b border-border">
-              <CardTitle className="text-xs font-mono text-muted-foreground flex justify-between">
-                <span>BDT_SCORE</span>
-                <span className="text-primary">PRIME ZONE ≤ {ticker?.config.oversoldLevel}</span>
+              <CardTitle className="text-xs font-mono text-muted-foreground flex justify-between items-center">
+                <span className="text-primary font-bold tracking-widest">BDT SCORE</span>
+                <span className="text-[10px] px-2 py-0.5 rounded border border-primary/40 text-primary bg-primary/10">
+                  BDT ZONE ≤ {ticker?.config.oversoldLevel}
+                </span>
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-0 pt-2 h-[150px]">
-              {!loadingCandles && rsiData.length > 0 && (
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={rsiData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-                    <XAxis dataKey="time" hide />
-                    <YAxis domain={[0, 100]} stroke="var(--color-muted-foreground)" fontSize={10} tickLine={false} axisLine={false} />
-                    <Tooltip
-                      contentStyle={{ backgroundColor: 'var(--color-card)', border: '1px solid var(--color-border)', fontFamily: 'monospace' }}
-                      labelStyle={{ color: 'var(--color-muted-foreground)', fontFamily: 'monospace' }}
-                      formatter={(value: number) => [value.toFixed(1), "BDT SCORE"]}
-                    />
-                    {/* Prime zone fill — below threshold is the entry zone */}
-                    {ticker?.config.oversoldLevel && (
-                      <ReferenceArea y1={0} y2={ticker.config.oversoldLevel} fill="hsl(var(--primary))" fillOpacity={0.07} />
-                    )}
-                    {ticker?.config.oversoldLevel && (
-                      <ReferenceLine y={ticker.config.oversoldLevel} stroke="hsl(var(--primary))" strokeDasharray="4 3" opacity={0.7}
-                        label={{ value: "PRIME", position: "insideTopRight", fontSize: 8, fill: "hsl(var(--primary))", fontFamily: "monospace" }}
+            <CardContent className="p-0 pt-1 h-[150px]">
+              {!loadingCandles && rsiData.length > 0 && (() => {
+                const threshold = ticker?.config.oversoldLevel ?? 40;
+                const approach = threshold + 20;
+                return (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={rsiData} margin={{ top: 6, right: 10, left: -20, bottom: 0 }} barCategoryGap={1}>
+                      <YAxis domain={[0, 100]} stroke="var(--color-muted-foreground)" fontSize={9} tickLine={false} axisLine={false} />
+                      <Tooltip
+                        cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                        contentStyle={{ backgroundColor: 'var(--color-card)', border: '1px solid var(--color-border)', fontFamily: 'monospace', fontSize: 11 }}
+                        labelStyle={{ display: 'none' }}
+                        formatter={(value: number) => [value.toFixed(1), "BDT SCORE"]}
                       />
-                    )}
-                    <Line type="monotone" dataKey="rsi" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} isAnimationActive={false} name="BDT SCORE" />
-                  </LineChart>
-                </ResponsiveContainer>
-              )}
+                      <ReferenceLine y={threshold} stroke="hsl(var(--primary))" strokeDasharray="4 3" strokeWidth={1.5} opacity={0.8} />
+                      <Bar dataKey="rsi" isAnimationActive={false} radius={[1, 1, 0, 0]}>
+                        {rsiData.map((entry, idx) => {
+                          const inZone = entry.rsi <= threshold;
+                          const approaching = !inZone && entry.rsi <= approach;
+                          return (
+                            <Cell
+                              key={idx}
+                              fill={inZone ? "hsl(var(--primary))" : approaching ? "#f59e0b" : "hsl(220 13% 28%)"}
+                              fillOpacity={inZone ? 0.95 : approaching ? 0.6 : 0.35}
+                            />
+                          );
+                        })}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                );
+              })()}
             </CardContent>
           </Card>
         </div>
