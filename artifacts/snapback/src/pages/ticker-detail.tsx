@@ -135,14 +135,18 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
     return sb;
   })();
 
+  // isDataLag: entry time known but no matching candle in dataset (Polygon free-tier delay)
+  const isDataLag = exactAnchor === -1 && !!entryTime;
+
   if (exactAnchor !== -1) {
     const start = Math.max(0, exactAnchor - 15);
     visible = data.slice(start).slice(-200);
     activeEntryIdx = findEntryInData(visible);
   } else {
-    // Fallback: last 80 bars (correct price regime), mark deepest RSI dip within
+    // No exact match — show the most recent bars at the correct price level.
+    // Do NOT mark any candle as entry: the entry candle doesn't exist in the data window.
     visible = data.slice(-80);
-    activeEntryIdx = findEntryInData(visible);
+    activeEntryIdx = -1;
   }
   if (!visible.length) return (
     <div className="w-full h-full flex items-center justify-center text-muted-foreground font-mono text-sm">
@@ -356,6 +360,18 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime }:
             </text>
           );
         })}
+
+        {/* DATA_LAG badge — shown when entry candle falls outside the available data window */}
+        {isDataLag && (
+          <g>
+            <rect x={pad.left + 4} y={pad.top + 4} width={190} height={18} rx={3}
+              fill="rgba(245,158,11,0.12)" stroke="rgba(245,158,11,0.4)" strokeWidth={0.8} />
+            <text x={pad.left + 10} y={pad.top + 15} fill="rgba(245,158,11,0.9)"
+              fontSize={8.5} fontFamily="monospace" fontWeight="bold">
+              📡 DATA_LAG · ENTRY CANDLE NOT IN WINDOW
+            </text>
+          </g>
+        )}
       </svg>
     </div>
   );
@@ -523,8 +539,11 @@ export default function TickerDetail() {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-right">
             <div>
-              <div className="text-xs font-mono text-muted-foreground">LAST_PRICE</div>
-              <div className="text-xl font-mono font-bold">{formatPrice(ticker.lastPrice)}</div>
+              <div className="text-xs font-mono text-muted-foreground flex items-center gap-1.5">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+                LAST_PRICE
+              </div>
+              <div className="text-4xl font-mono font-black text-primary tracking-tighter">{formatPrice(ticker.lastPrice)}</div>
             </div>
             <div>
               <div className="text-xs font-mono text-muted-foreground">CHANGE</div>
@@ -677,8 +696,11 @@ export default function TickerDetail() {
           {ticker?.signalStatus === "active" && (
             <Card className="border-primary bg-primary/5 shadow-[0_0_20px_rgba(6,182,212,0.1)]">
               <CardHeader className="py-3 px-4 border-b border-primary/20">
-                <CardTitle className="text-sm font-mono text-primary flex items-center gap-2">
-                  <Activity className="w-4 h-4" /> BDT_SETUP
+                <CardTitle className="text-sm font-mono text-primary flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">
+                    <Activity className="w-4 h-4" /> BDT_SETUP
+                  </span>
+                  <span className="text-[10px] font-mono text-muted-foreground border border-border px-1.5 py-0.5 rounded tracking-widest">SHARES</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-4">
@@ -688,8 +710,8 @@ export default function TickerDetail() {
                     <div className="font-mono text-lg">{formatPrice(ticker.entryPrice)}</div>
                   </div>
                   <div>
-                    <div className="text-xs font-mono text-muted-foreground">TRIGGER_TIME</div>
-                    <div className="font-mono text-sm">{formatDateET(ticker.signalTime)}</div>
+                    <div className="text-xs font-mono text-muted-foreground">TRIGGERED</div>
+                    <div className="font-mono text-sm">{formatDateET(activeSignalRecord?.entryTime)}</div>
                   </div>
                   <div>
                     <div className="text-xs font-mono text-green-500">TAKE_PROFIT</div>
