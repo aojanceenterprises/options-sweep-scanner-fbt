@@ -463,6 +463,7 @@ router.get("/snapback/market-regime", async (req, res): Promise<void> => {
       sma20: 0,
       sma50: 0,
       currentPrice: 0,
+      recentBreadth: 0,
       description: "Insufficient data for regime analysis",
     });
     return;
@@ -476,44 +477,69 @@ router.get("/snapback/market-regime", async (req, res): Promise<void> => {
   const bars50d = Math.min(500, closes.length);
   const sma50 = closes.slice(-bars50d).reduce((a, b) => a + b, 0) / bars50d;
 
-  const recentHigh = Math.max(...closes);
-  const pullbackPct = ((recentHigh - current) / recentHigh) * 100;
+  // ── Short-term pullback: 1-week (40-bar) high ──────────────────────────────
+  // Reacts to daily moves rather than multi-month highs
+  const weekBars = Math.min(40, closes.length);
+  const weekHigh = Math.max(...closes.slice(-weekBars));
+  const pullbackPct = ((weekHigh - current) / weekHigh) * 100;
+
+  // Long-range for regime label only
+  const allTimeHigh = Math.max(...closes);
+  const longPullbackPct = ((allTimeHigh - current) / allTimeHigh) * 100;
 
   const currentRsi = computed[computed.length - 1].rsi;
 
   let regime: "extended" | "prime" | "deep" | "downtrend";
-  if (pullbackPct < 2) {
+  if (longPullbackPct < 2) {
     regime = "extended";
-  } else if (pullbackPct < 8) {
+  } else if (longPullbackPct < 8) {
     regime = "prime";
-  } else if (pullbackPct < 18) {
+  } else if (longPullbackPct < 18) {
     regime = "deep";
   } else {
     regime = "downtrend";
   }
 
-  const rsiScore = Math.max(0, Math.min(100, (65 - currentRsi) * 2.0));
-  const pullbackScore = Math.min(50, pullbackPct * 5);
-  const snapbackScore = Math.round(Math.min(100, Math.max(0, rsiScore * 0.65 + pullbackScore * 0.35)));
+  // ── Watchlist breadth: distinct tickers with live scan signals last 3 days ─
+  // Unique BDT data — how many of our tickers are actually setting up right now
+  const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+  const recentRows = await db
+    .select({ symbol: signalsTable.symbol })
+    .from(signalsTable)
+    .where(
+      and(
+        gte(signalsTable.entryTime, threeDaysAgo),
+        ne(signalsTable.source, "backtest"),
+      ),
+    );
+  const recentBreadth = new Set(recentRows.map((r) => r.symbol)).size;
+  const breadthScore = Math.min(100, recentBreadth * 14);   // 7 tickers ≈ 100
+
+  // ── Component scores ───────────────────────────────────────────────────────
+  // RSI: below 60 starts scoring; below 40 = near max
+  const rsiScore  = Math.max(0, Math.min(100, (60 - currentRsi) * 3.5));
+  // Pullback: 1-week high; 1%→12, 5%→60, 8%→96
+  const pullScore = Math.min(100, pullbackPct * 12);
+  // Weights: pullback 40%, RSI 35%, breadth 25%
+  const snapbackScore = Math.round(
+    Math.min(100, Math.max(0, pullScore * 0.40 + rsiScore * 0.35 + breadthScore * 0.25)),
+  );
 
   const refIdx = Math.max(0, closes.length - 14);
   const spyChangePercent = ((current - closes[refIdx]) / closes[refIdx]) * 100;
 
+  // ── Action description ─────────────────────────────────────────────────────
   let description: string;
-  if (regime === "extended" && snapbackScore < 25) {
-    description = "SPY near all-time highs — wait for a pullback before loading setups.";
-  } else if (regime === "extended") {
-    description = "Market extended but Dip Index cooling — early pullback possible, watch closely.";
-  } else if (regime === "prime" && snapbackScore >= 60) {
-    description = "Prime conditions — healthy dip with oversold readings. High-conviction setups.";
-  } else if (regime === "prime") {
-    description = "Uptrend pullback in progress — prime zone for dip entries across the watchlist.";
-  } else if (regime === "deep" && snapbackScore >= 65) {
-    description = "Deep pullback, deeply oversold — aggressive entries possible for high-conviction names.";
-  } else if (regime === "deep") {
-    description = "Significant drawdown — be selective, focus on strongest tickers only.";
+  if (snapbackScore >= 80) {
+    description = `Deep dip confirmed — ${recentBreadth} watchlist tickers setting up. Load full positions on confirmed signals.`;
+  } else if (snapbackScore >= 60) {
+    description = `Healthy pullback with ${recentBreadth} active tickers. Take all active signals at standard size.`;
+  } else if (snapbackScore >= 40) {
+    description = `Mixed conditions — stick to T4/T5 (Prime & Apex) setups only. Reduce position size.`;
+  } else if (snapbackScore >= 20) {
+    description = `Market running extended — no new positions. Let active trades run, wait for real pullback.`;
   } else {
-    description = "Major downtrend — reduce size, only trade the highest-tier setups.";
+    description = `SPY near highs with RSI ${currentRsi.toFixed(0)} — stand aside. Conditions not ready for new entries.`;
   }
 
   res.json({
@@ -525,6 +551,7 @@ router.get("/snapback/market-regime", async (req, res): Promise<void> => {
     sma20: parseFloat(sma20.toFixed(2)),
     sma50: parseFloat(sma50.toFixed(2)),
     currentPrice: parseFloat(current.toFixed(2)),
+    recentBreadth,
     description,
   });
 });

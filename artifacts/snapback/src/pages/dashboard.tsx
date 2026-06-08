@@ -76,6 +76,7 @@ export default function Dashboard() {
             spyChangePercent={regime?.spyChangePercent}
             pullbackPct={regime?.pullbackPct}
             currentPrice={regime?.currentPrice}
+            recentBreadth={(regime as any)?.recentBreadth}
             description={regime?.description}
             loading={loadingRegime}
           />
