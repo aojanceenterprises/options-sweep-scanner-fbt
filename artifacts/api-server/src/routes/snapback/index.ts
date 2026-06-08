@@ -104,12 +104,48 @@ async function buildTickerStatus(symbol: string) {
   };
 }
 
+// ─── Ticker cache (avoids Polygon rate-limit timeouts on 63-ticker parallel fetch) ─
+
+type TickerStatus = Awaited<ReturnType<typeof buildTickerStatus>>;
+
+let _tickerCache: TickerStatus[] = [];
+let _tickerCacheMs = 0;
+let _tickerCachePromise: Promise<void> | null = null;
+const TICKER_CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes
+const TICKER_BATCH_SIZE = 12;
+
+async function _refreshTickerCache(): Promise<void> {
+  if (_tickerCachePromise) return _tickerCachePromise;
+  _tickerCachePromise = (async () => {
+    const results: TickerStatus[] = [];
+    for (let i = 0; i < WATCHLIST.length; i += TICKER_BATCH_SIZE) {
+      const batch = WATCHLIST.slice(i, i + TICKER_BATCH_SIZE);
+      const settled = await Promise.allSettled(batch.map(buildTickerStatus));
+      for (const r of settled) {
+        if (r.status === "fulfilled") results.push(r.value);
+      }
+    }
+    _tickerCache = results;
+    _tickerCacheMs = Date.now();
+  })().finally(() => { _tickerCachePromise = null; });
+  return _tickerCachePromise;
+}
+
+// Warm the cache immediately on startup (runs in background)
+_refreshTickerCache().catch(() => {});
+
 // ─── Routes ───────────────────────────────────────────────────────────────────
 
 router.get("/snapback/tickers", async (req, res): Promise<void> => {
   req.log.info("Listing all tickers");
-  const results = await Promise.all(WATCHLIST.map(buildTickerStatus));
-  res.json(results);
+  if (_tickerCache.length === 0) {
+    // Cold start — must wait for first fetch
+    await _refreshTickerCache();
+  } else if (Date.now() - _tickerCacheMs > TICKER_CACHE_TTL_MS) {
+    // Stale — serve cached immediately, refresh in background
+    _refreshTickerCache().catch(() => {});
+  }
+  res.json(_tickerCache);
 });
 
 router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
