@@ -12,7 +12,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatWinRate } from "@/lib/utils";
 import { TierBadge } from "@/components/tier-badge";
 import { StatusIndicator } from "@/components/status-indicator";
-import { Activity, Target, Zap, Trophy, ArrowRight, TrendingDown, TrendingUp, Minus } from "lucide-react";
+import { BigDipperGauge } from "@/components/big-dipper-gauge";
+import { Activity, Target, Zap, Trophy, ArrowRight } from "lucide-react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 
@@ -40,28 +41,6 @@ function TickerLogo({ symbol, size = 36 }: { symbol: string; size?: number }) {
   );
 }
 
-function RegimeIcon({ regime }: { regime: string }) {
-  if (regime === "prime")     return <TrendingUp className="w-8 h-8 text-green-400" />;
-  if (regime === "extended")  return <TrendingUp className="w-8 h-8 text-cyan-400" />;
-  if (regime === "deep")      return <TrendingDown className="w-8 h-8 text-orange-400" />;
-  if (regime === "downtrend") return <TrendingDown className="w-8 h-8 text-red-400" />;
-  return <Minus className="w-8 h-8 text-yellow-400" />;
-}
-
-function regimeLabel(regime: string) {
-  if (regime === "prime")     return { label: "PRIME ZONE 🔥",  color: "text-green-400",  border: "border-green-500/40",  bg: "bg-green-950/25" };
-  if (regime === "extended")  return { label: "EXTENDED",       color: "text-cyan-400",   border: "border-cyan-500/30",   bg: "bg-cyan-950/20" };
-  if (regime === "deep")      return { label: "DEEP PULLBACK",  color: "text-orange-400", border: "border-orange-500/30", bg: "bg-orange-950/20" };
-  if (regime === "downtrend") return { label: "DOWNTREND",      color: "text-red-400",    border: "border-red-500/30",    bg: "bg-red-950/20" };
-  return { label: "ANALYZING...", color: "text-muted-foreground", border: "border-border", bg: "bg-card" };
-}
-
-function snapbackLabel(score: number) {
-  if (score >= 65) return { text: "PRIME CONDITIONS", color: "text-green-400" };
-  if (score >= 35) return { text: "BUILDING SETUP", color: "text-yellow-400" };
-  return { text: "WAITING FOR DIP", color: "text-red-400" };
-}
-
 export default function Dashboard() {
   const { data: summary, isLoading: loadingSummary } = useGetDashboardSummary({
     query: { refetchInterval: 60000, queryKey: getGetDashboardSummaryQueryKey() }
@@ -72,9 +51,6 @@ export default function Dashboard() {
   const { data: regime, isLoading: loadingRegime } = useGetMarketRegime({
     query: { refetchInterval: 120000, queryKey: getGetMarketRegimeQueryKey() }
   });
-
-  const regimeStyle = regime ? regimeLabel(regime.regime) : regimeLabel("unknown");
-  const snapback = regime ? snapbackLabel(regime.snapbackScore) : { text: "—", color: "text-muted-foreground" };
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
@@ -91,79 +67,18 @@ export default function Dashboard() {
         <StatCard title="TOTAL_TRADES" value={summary?.totalTrades} icon={Target} loading={loadingSummary} />
       </div>
 
-      {/* Market Regime Banner */}
-      <Card className={cn("border", regimeStyle.border, regimeStyle.bg)}>
+      {/* Big Dipper Index Gauge */}
+      <Card className="border border-primary/20 bg-card/80">
         <CardContent className="p-5">
-          <div className="flex flex-col md:flex-row md:items-center gap-4 md:gap-8">
-            <div className="flex items-center gap-4">
-              {loadingRegime ? (
-                <Skeleton className="w-8 h-8 rounded-full" />
-              ) : (
-                <RegimeIcon regime={regime?.regime ?? "unknown"} />
-              )}
-              <div>
-                <div className="text-xs font-mono text-muted-foreground tracking-widest mb-0.5">MARKET REGIME · SPY</div>
-                {loadingRegime ? (
-                  <Skeleton className="h-7 w-36" />
-                ) : (
-                  <div className={cn("text-2xl font-mono font-bold", regimeStyle.color)}>
-                    {regimeStyle.label}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="h-px md:h-10 md:w-px bg-border" />
-
-            <div>
-              <div className="text-xs font-mono text-muted-foreground tracking-widest mb-0.5">BDT SCORE</div>
-              {loadingRegime ? (
-                <Skeleton className="h-6 w-40" />
-              ) : (
-                <>
-                  <div className={cn("font-mono font-bold text-base", snapback.color)}>{snapback.text}</div>
-                  <div className="flex items-center gap-2 mt-1">
-                    <div className="w-32 h-2 bg-muted/40 rounded-full overflow-hidden">
-                      <div
-                        className={cn("h-full rounded-full", regime && regime.snapbackScore >= 65 ? "bg-green-400" : regime && regime.snapbackScore >= 35 ? "bg-yellow-400" : "bg-red-400")}
-                        style={{ width: `${regime?.snapbackScore ?? 0}%` }}
-                      />
-                    </div>
-                    <span className="font-mono text-sm text-muted-foreground">{regime?.snapbackScore ?? 0}/100</span>
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div className="h-px md:h-10 md:w-px bg-border" />
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 flex-1">
-              <div>
-                <div className="text-[10px] font-mono text-muted-foreground">SPY DIP</div>
-                <div className="font-mono font-bold text-lg">{loadingRegime ? "—" : regime?.spyRsi.toFixed(1)}</div>
-              </div>
-              <div>
-                <div className="text-[10px] font-mono text-muted-foreground">7D CHANGE</div>
-                <div className={cn("font-mono font-bold text-lg", regime && regime.spyChangePercent >= 0 ? "text-green-400" : "text-red-400")}>
-                  {loadingRegime ? "—" : `${regime && regime.spyChangePercent >= 0 ? "+" : ""}${regime?.spyChangePercent.toFixed(2)}%`}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] font-mono text-muted-foreground">FROM HIGH</div>
-                <div className="font-mono font-bold text-lg">{loadingRegime ? "—" : `-${regime?.pullbackPct.toFixed(1)}%`}</div>
-              </div>
-              <div>
-                <div className="text-[10px] font-mono text-muted-foreground">SPY PRICE</div>
-                <div className="font-mono font-bold text-lg">{loadingRegime ? "—" : `$${regime?.currentPrice.toFixed(2)}`}</div>
-              </div>
-            </div>
-          </div>
-
-          {regime?.description && (
-            <div className="mt-4 pt-4 border-t border-border/50">
-              <p className="font-mono text-sm text-muted-foreground">{regime.description}</p>
-            </div>
-          )}
+          <BigDipperGauge
+            score={regime?.snapbackScore ?? 0}
+            spyRsi={regime?.spyRsi}
+            spyChangePercent={regime?.spyChangePercent}
+            pullbackPct={regime?.pullbackPct}
+            currentPrice={regime?.currentPrice}
+            description={regime?.description}
+            loading={loadingRegime}
+          />
         </CardContent>
       </Card>
 
