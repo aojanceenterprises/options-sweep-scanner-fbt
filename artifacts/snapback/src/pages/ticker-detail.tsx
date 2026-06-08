@@ -1083,6 +1083,104 @@ export default function TickerDetail() {
 
         {/* Sidebar */}
         <div className="space-y-4">
+
+          {/* BD Confirmation Engine — always visible */}
+          {(() => {
+            const lastCandle  = candles?.[candles.length - 1];
+            const prevCandle  = candles?.[candles.length - 2];
+            const oversold    = ticker?.config.oversoldLevel ?? 47;
+            const curRsi      = lastCandle?.rsi ?? 100;
+            const prevRsi     = prevCandle?.rsi ?? 100;
+            const prevHigh    = prevCandle?.high ?? Infinity;
+
+            const inZone    = curRsi <= oversold;
+            const breakout  = lastCandle ? lastCandle.close > prevHigh : false;
+            const upturn    = curRsi > prevRsi;
+            const candleRange = lastCandle ? lastCandle.high - lastCandle.low : 0;
+            const strongBar = candleRange > 0.001
+              ? (lastCandle!.close - lastCandle!.low) / candleRange >= 0.50
+              : false;
+
+            const confirmed = [inZone, breakout, upturn, strongBar].filter(Boolean).length;
+            const allGreen  = confirmed === 4;
+            const signal    = ticker?.signalStatus === "active";
+
+            const rows: { label: string; ok: boolean; desc: string }[] = [
+              { label: "IN ZONE",    ok: inZone,   desc: `BD Score ≤ ${oversold}` },
+              { label: "BREAKOUT",   ok: breakout,  desc: "Close > prev high" },
+              { label: "UPTURN",     ok: upturn,    desc: "Score momentum rising" },
+              { label: "STRONG BAR", ok: strongBar, desc: "Close in upper range" },
+            ];
+
+            return (
+              <Card className={cn(
+                "border transition-colors",
+                signal || allGreen
+                  ? "border-primary bg-primary/5 shadow-[0_0_16px_rgba(6,182,212,0.12)]"
+                  : confirmed >= 2
+                    ? "border-yellow-500/40 bg-yellow-500/5"
+                    : "border-border bg-card/50"
+              )}>
+                <CardHeader className="py-2.5 px-4 border-b border-white/5">
+                  <CardTitle className="text-[11px] font-mono tracking-widest flex items-center justify-between">
+                    <span className={cn(
+                      "flex items-center gap-1.5",
+                      signal || allGreen ? "text-primary" : confirmed >= 2 ? "text-yellow-400" : "text-muted-foreground"
+                    )}>
+                      <span className="text-base leading-none">{signal || allGreen ? "🚀" : confirmed >= 2 ? "⚡" : "🔍"}</span>
+                      BD ENGINE
+                    </span>
+                    <span className={cn(
+                      "text-[10px] font-bold px-2 py-0.5 rounded border font-mono tracking-wider",
+                      signal || allGreen
+                        ? "text-primary border-primary/50 bg-primary/10"
+                        : confirmed >= 2
+                          ? "text-yellow-400 border-yellow-500/40 bg-yellow-500/10"
+                          : "text-muted-foreground border-border bg-muted/20"
+                    )}>
+                      {confirmed}/4
+                    </span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-3 space-y-1.5">
+                  {rows.map(({ label, ok, desc }) => (
+                    <div key={label} className="flex items-center gap-2.5">
+                      <span className={cn(
+                        "text-[13px] leading-none w-4 text-center shrink-0",
+                        ok ? "text-primary" : "text-muted-foreground/40"
+                      )}>
+                        {ok ? "✓" : "○"}
+                      </span>
+                      <div className="min-w-0">
+                        <span className={cn(
+                          "text-[10px] font-mono font-bold tracking-wider",
+                          ok ? "text-foreground" : "text-muted-foreground/60"
+                        )}>
+                          {label}
+                        </span>
+                        <span className="text-[9px] font-mono text-muted-foreground/50 ml-1.5">{desc}</span>
+                      </div>
+                    </div>
+                  ))}
+                  <div className={cn(
+                    "mt-2 pt-2 border-t text-center text-[9px] font-mono font-bold tracking-widest uppercase",
+                    signal || allGreen
+                      ? "border-primary/20 text-primary"
+                      : confirmed >= 2
+                        ? "border-yellow-500/20 text-yellow-400/70"
+                        : "border-white/5 text-muted-foreground/30"
+                  )}>
+                    {signal || allGreen
+                      ? "ALL CONFIRMED — SIGNAL ACTIVE"
+                      : confirmed >= 2
+                        ? `${confirmed}/4 — APPROACHING SETUP`
+                        : "MONITORING"}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })()}
+
           {ticker?.signalStatus === "active" && (() => {
             const optSpreadQ = ticker.optionSignal?.spreadQuality;
             const preferStock = optSpreadQ === "extreme" || optSpreadQ === "wide";

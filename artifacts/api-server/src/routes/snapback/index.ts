@@ -53,7 +53,7 @@ async function buildTickerStatus(symbol: string) {
   const signal = detectCurrentSignal(candles, config);
   const signalStatus = getSignalStatus(signal.isSignal, signal.isSetupWarning);
 
-  // Only count live signals for win rate / tier — backtest signals are kept separate
+  // Live signals first — backtest supplements tier/WR when live history is thin
   const storedSignals = await db
     .select()
     .from(signalsTable)
@@ -62,9 +62,24 @@ async function buildTickerStatus(symbol: string) {
     .limit(100);
 
   const completedSignals = storedSignals.filter((s) => s.status === "won" || s.status === "lost");
-  const wins = completedSignals.filter((s) => s.status === "won").length;
-  const losses = completedSignals.filter((s) => s.status === "lost").length;
-  const totalTrades = wins + losses;
+  let wins = completedSignals.filter((s) => s.status === "won").length;
+  let losses = completedSignals.filter((s) => s.status === "lost").length;
+  let totalTrades = wins + losses;
+
+  // If live history is thin (< 3 completed), use backtest data for tier calculation
+  if (totalTrades < 3) {
+    const btSignals = await db
+      .select()
+      .from(signalsTable)
+      .where(and(eq(signalsTable.symbol, symbol), eq(signalsTable.source, "backtest")));
+    const btCompleted = btSignals.filter((s) => s.status === "won" || s.status === "lost");
+    if (btCompleted.length >= 3) {
+      wins = btCompleted.filter((s) => s.status === "won").length;
+      losses = btCompleted.filter((s) => s.status === "lost").length;
+      totalTrades = wins + losses;
+    }
+  }
+
   const winRate = totalTrades > 0 ? (wins / totalTrades) * 100 : 0;
   const { tier, tierName } = calculateTier(winRate, totalTrades);
 
@@ -354,9 +369,29 @@ router.get("/snapback/dashboard", async (req, res): Promise<void> => {
   ).length;
   const recentActivity = allSignals.slice(0, 10);
 
-  const topTickerSymbols = [...new Set(
+  // Top performers: prefer live tier-3+ active signals; fall back to backtest leaders
+  let topTickerSymbols = [...new Set(
     allSignals.filter((s) => s.status === "active" && s.tier >= 3).map((s) => s.symbol)
   )].slice(0, 5);
+
+  if (topTickerSymbols.length < 3) {
+    const btSignals = await db.select().from(signalsTable).where(eq(signalsTable.source, "backtest"));
+    const btMap = new Map<string, { wins: number; total: number }>();
+    for (const s of btSignals) {
+      if (s.status !== "won" && s.status !== "lost") continue;
+      if (!btMap.has(s.symbol)) btMap.set(s.symbol, { wins: 0, total: 0 });
+      const entry = btMap.get(s.symbol)!;
+      entry.total++;
+      if (s.status === "won") entry.wins++;
+    }
+    const btTop = [...btMap.entries()]
+      .filter(([, v]) => v.total >= 3)
+      .map(([symbol, v]) => ({ symbol, wr: (v.wins / v.total) * 100 }))
+      .sort((a, b) => b.wr - a.wr || 0)
+      .slice(0, 5)
+      .map((x) => x.symbol);
+    topTickerSymbols = [...new Set([...topTickerSymbols, ...btTop])].slice(0, 5);
+  }
 
   const topTickers = await Promise.all(topTickerSymbols.map(buildTickerStatus));
 
