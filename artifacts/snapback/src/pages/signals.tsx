@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useListSignals, getListSignalsQueryKey } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TierBadge } from "@/components/tier-badge";
@@ -499,30 +499,66 @@ function SignalCard({ signal }: { signal: Signal }) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-type FilterId = "all" | "active" | "won" | "lost";
+const BEST_PICKS_LIMIT = 5;
 
-const FILTERS: { id: FilterId; label: string }[] = [
-  { id: "active", label: "ACTIVE" },
-  { id: "all", label: "ALL" },
-  { id: "won", label: "WON" },
-  { id: "lost", label: "LOST" },
+type FilterId = "best" | "active" | "won" | "lost" | "all";
+
+const FILTERS: { id: FilterId; label: string; icon?: string }[] = [
+  { id: "best",   label: "BEST PICKS",  icon: "★" },
+  { id: "active", label: "ALL ACTIVE" },
+  { id: "won",    label: "WON" },
+  { id: "lost",   label: "LOST" },
+  { id: "all",    label: "FULL LOG" },
 ];
 
-export default function Signals() {
-  const [filter, setFilter] = useState<FilterId>("active");
+function smartCascade(signals: Signal[], limit: number): Signal[] {
+  const byTier = [5, 4, 3, 2, 1];
+  const result: Signal[] = [];
+  for (const tier of byTier) {
+    if (result.length >= limit) break;
+    const bucket = signals
+      .filter(s => s.tier === tier)
+      .sort((a, b) => new Date(b.entryTime).getTime() - new Date(a.entryTime).getTime());
+    result.push(...bucket.slice(0, limit - result.length));
+  }
+  return result;
+}
 
-  const { data: signals, isLoading } = useListSignals(
-    filter === "all" ? {} : { status: filter },
-    { query: { queryKey: getListSignalsQueryKey(filter === "all" ? {} : { status: filter }), refetchInterval: 30000 } }
+export default function Signals() {
+  const [filter, setFilter] = useState<FilterId>("best");
+
+  // "best" and "active" both pull active signals; history tabs pull their own status
+  const apiStatus = filter === "best" || filter === "active" ? "active"
+    : filter === "all" ? undefined
+    : filter;
+
+  const { data: rawSignals, isLoading } = useListSignals(
+    apiStatus ? { status: apiStatus } : {},
+    { query: { queryKey: getListSignalsQueryKey(apiStatus ? { status: apiStatus } : {}), refetchInterval: 30000 } }
   );
+
+  // Sort all views by tier DESC by default; "best" further cascades to top-N
+  const signals = useMemo(() => {
+    if (!rawSignals) return [];
+    const sorted = [...rawSignals].sort(
+      (a, b) => b.tier - a.tier || new Date(b.entryTime).getTime() - new Date(a.entryTime).getTime()
+    );
+    if (filter === "best") return smartCascade(sorted, BEST_PICKS_LIMIT);
+    return sorted;
+  }, [rawSignals, filter]);
+
+  const subtitle =
+    filter === "best"   ? `TOP ${BEST_PICKS_LIMIT} · APEX FIRST · HIGHEST TIER CONFIRMED SETUPS`
+    : filter === "active" ? `${signals.length} LIVE · SORTED BY TIER`
+    : filter === "won"    ? `${signals.length} WINNERS`
+    : filter === "lost"   ? `${signals.length} LOSSES`
+    : `${signals.length} TOTAL`;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       <div>
         <h1 className="text-4xl font-mono font-bold tracking-tighter">BDT_SETUPS</h1>
-        <p className="text-muted-foreground font-mono text-sm mt-1">
-          {signals?.length ?? "—"} SETUPS · {filter === "active" ? "LIVE" : "ALL TIME"}
-        </p>
+        <p className="text-muted-foreground font-mono text-sm mt-1">{subtitle}</p>
       </div>
 
       {/* Filter tabs */}
@@ -532,29 +568,42 @@ export default function Signals() {
             key={f.id}
             onClick={() => setFilter(f.id)}
             className={cn(
-              "px-5 py-2 rounded-sm font-mono text-sm transition-colors whitespace-nowrap border focus-visible:outline-none",
+              "flex items-center gap-1.5 px-5 py-2 rounded-sm font-mono text-sm transition-colors whitespace-nowrap border focus-visible:outline-none",
               filter === f.id
                 ? "bg-primary/20 border-primary text-primary font-bold"
                 : "border-border text-muted-foreground hover:border-muted-foreground/50 hover:text-foreground"
             )}
           >
+            {f.icon && <span className="text-amber-400">{f.icon}</span>}
             {f.label}
           </button>
         ))}
       </div>
 
+      {/* Best Picks banner */}
+      {filter === "best" && !isLoading && signals.length > 0 && (
+        <div className="flex items-center gap-3 rounded-lg border border-amber-500/25 bg-amber-500/5 px-5 py-3">
+          <span className="text-amber-400 text-lg">★</span>
+          <div className="font-mono text-xs text-amber-300/80 leading-relaxed">
+            <span className="font-bold text-amber-300">BEST PICKS</span> — Showing your highest-tier confirmed setups.
+            APEX (T5) first, cascading down only if needed to reach {BEST_PICKS_LIMIT}.
+            Switch to <span className="text-primary cursor-pointer" onClick={() => setFilter("active")}>ALL ACTIVE</span> to see everything.
+          </div>
+        </div>
+      )}
+
       {/* Cards */}
       <div className="space-y-4">
         {isLoading ? (
           Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-64 w-full rounded-xl" />)
-        ) : signals?.length === 0 ? (
+        ) : signals.length === 0 ? (
           <div className="py-20 text-center text-muted-foreground font-mono border border-dashed rounded-xl bg-card/50">
-            {filter === "active"
+            {filter === "best" || filter === "active"
               ? "NO ACTIVE SETUPS · RUN FORCE SCAN TO DETECT"
               : "NO SETUPS FOUND"}
           </div>
         ) : (
-          signals?.map(signal => (
+          signals.map(signal => (
             <SignalCard key={signal.id} signal={signal as Signal} />
           ))
         )}
