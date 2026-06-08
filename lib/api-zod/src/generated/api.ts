@@ -289,3 +289,96 @@ export const GetAiInsightResponse = zod.object({
 })
 
 
+/**
+ * @summary Simulate Snapback strategy with custom parameters (no DB write)
+ */
+export const simulateBacktestBodyRsiPeriodMin = 2;
+export const simulateBacktestBodyRsiPeriodMax = 200;
+
+export const simulateBacktestBodyOversoldLevelMin = 10;
+export const simulateBacktestBodyOversoldLevelMax = 80;
+
+export const simulateBacktestBodyTakeProfitPctMin = 0.5;
+export const simulateBacktestBodyTakeProfitPctMax = 50;
+
+export const simulateBacktestBodyStopLossPctMin = 0.5;
+export const simulateBacktestBodyStopLossPctMax = 50;
+
+export const simulateBacktestBodyMonthsMax = 24;
+
+
+
+export const SimulateBacktestBody = zod.object({
+  "symbol": zod.string(),
+  "rsiPeriod": zod.number().min(simulateBacktestBodyRsiPeriodMin).max(simulateBacktestBodyRsiPeriodMax),
+  "oversoldLevel": zod.number().min(simulateBacktestBodyOversoldLevelMin).max(simulateBacktestBodyOversoldLevelMax),
+  "takeProfitPct": zod.number().min(simulateBacktestBodyTakeProfitPctMin).max(simulateBacktestBodyTakeProfitPctMax),
+  "stopLossPct": zod.number().min(simulateBacktestBodyStopLossPctMin).max(simulateBacktestBodyStopLossPctMax),
+  "months": zod.number().min(1).max(simulateBacktestBodyMonthsMax)
+})
+
+export const SimulateBacktestResponse = zod.object({
+  "symbol": zod.string(),
+  "config": zod.object({
+  "rsiPeriod": zod.number(),
+  "oversoldLevel": zod.number(),
+  "takeProfitPct": zod.number(),
+  "stopLossPct": zod.number()
+}),
+  "trades": zod.array(zod.object({
+  "entryTime": zod.coerce.date(),
+  "exitTime": zod.coerce.date().nullish(),
+  "entryPrice": zod.number(),
+  "exitPrice": zod.number().nullish(),
+  "stopLoss": zod.number(),
+  "takeProfit": zod.number(),
+  "status": zod.enum(['won', 'lost', 'pending']),
+  "pnlPercent": zod.number().nullish(),
+  "rsiAtEntry": zod.number()
+})),
+  "stats": zod.object({
+  "winRate": zod.number(),
+  "totalTrades": zod.number(),
+  "wins": zod.number(),
+  "losses": zod.number(),
+  "pending": zod.number(),
+  "avgWinPct": zod.number(),
+  "avgLossPct": zod.number(),
+  "profitFactor": zod.number(),
+  "maxDrawdownPct": zod.number()
+})
+})
+
+
+/**
+ * @summary Seed DB with 6 months of historical backtest signals for all tickers
+ */
+export const RunHistoricalBacktestResponse = zod.object({
+  "seededCount": zod.number(),
+  "tickers": zod.array(zod.object({
+  "symbol": zod.string(),
+  "name": zod.string(),
+  "trades": zod.number(),
+  "wins": zod.number(),
+  "losses": zod.number(),
+  "winRate": zod.number(),
+  "avgPnlPct": zod.number()
+}))
+})
+
+
+/**
+ * @summary Get summary of seeded historical backtest signals grouped by ticker
+ */
+export const GetBacktestResultsResponseItem = zod.object({
+  "symbol": zod.string(),
+  "name": zod.string(),
+  "trades": zod.number(),
+  "wins": zod.number(),
+  "losses": zod.number(),
+  "winRate": zod.number(),
+  "avgPnlPct": zod.number()
+})
+export const GetBacktestResultsResponse = zod.array(GetBacktestResultsResponseItem)
+
+

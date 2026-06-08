@@ -181,6 +181,53 @@ paths:
               schema:
                 $ref: "#/components/schemas/AiInsight"
 
+  /snapback/backtest/simulate:
+    post:
+      operationId: simulateBacktest
+      tags: [snapback]
+      summary: Simulate Snapback strategy with custom parameters (no DB write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BacktestSimulateRequest"
+      responses:
+        "200":
+          description: Simulation result with trade list and statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BacktestSimulateResult"
+
+  /snapback/backtest/run:
+    post:
+      operationId: runHistoricalBacktest
+      tags: [snapback]
+      summary: Seed DB with 6 months of historical backtest signals for all tickers
+      responses:
+        "200":
+          description: Seeder summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BacktestRunResult"
+
+  /snapback/backtest/results:
+    get:
+      operationId: getBacktestResults
+      tags: [snapback]
+      summary: Get summary of seeded historical backtest signals grouped by ticker
+      responses:
+        "200":
+          description: Per-ticker backtest summary
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BacktestTickerSummary"
+
 components:
   schemas:
     HealthStatus:
@@ -569,3 +616,158 @@ components:
         generatedAt:
           type: string
           format: date-time
+
+    BacktestSimulateRequest:
+      type: object
+      required:
+        - symbol
+        - rsiPeriod
+        - oversoldLevel
+        - takeProfitPct
+        - stopLossPct
+        - months
+      properties:
+        symbol:
+          type: string
+        rsiPeriod:
+          type: integer
+          minimum: 2
+          maximum: 200
+        oversoldLevel:
+          type: number
+          minimum: 10
+          maximum: 80
+        takeProfitPct:
+          type: number
+          minimum: 0.5
+          maximum: 50
+        stopLossPct:
+          type: number
+          minimum: 0.5
+          maximum: 50
+        months:
+          type: integer
+          minimum: 1
+          maximum: 24
+
+    BacktestTrade:
+      type: object
+      required:
+        - entryTime
+        - entryPrice
+        - stopLoss
+        - takeProfit
+        - status
+        - rsiAtEntry
+      properties:
+        entryTime:
+          type: string
+          format: date-time
+        exitTime:
+          type: ["string", "null"]
+          format: date-time
+        entryPrice:
+          type: number
+        exitPrice:
+          type: ["number", "null"]
+        stopLoss:
+          type: number
+        takeProfit:
+          type: number
+        status:
+          type: string
+          enum: [won, lost, pending]
+        pnlPercent:
+          type: ["number", "null"]
+        rsiAtEntry:
+          type: number
+
+    BacktestStats:
+      type: object
+      required:
+        - winRate
+        - totalTrades
+        - wins
+        - losses
+        - pending
+        - avgWinPct
+        - avgLossPct
+        - profitFactor
+        - maxDrawdownPct
+      properties:
+        winRate:
+          type: number
+        totalTrades:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        pending:
+          type: integer
+        avgWinPct:
+          type: number
+        avgLossPct:
+          type: number
+        profitFactor:
+          type: number
+        maxDrawdownPct:
+          type: number
+
+    BacktestSimulateResult:
+      type: object
+      required:
+        - symbol
+        - config
+        - trades
+        - stats
+      properties:
+        symbol:
+          type: string
+        config:
+          $ref: "#/components/schemas/TickerConfig"
+        trades:
+          type: array
+          items:
+            $ref: "#/components/schemas/BacktestTrade"
+        stats:
+          $ref: "#/components/schemas/BacktestStats"
+
+    BacktestTickerSummary:
+      type: object
+      required:
+        - symbol
+        - name
+        - trades
+        - wins
+        - losses
+        - winRate
+        - avgPnlPct
+      properties:
+        symbol:
+          type: string
+        name:
+          type: string
+        trades:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        winRate:
+          type: number
+        avgPnlPct:
+          type: number
+
+    BacktestRunResult:
+      type: object
+      required:
+        - seededCount
+        - tickers
+      properties:
+        seededCount:
+          type: integer
+        tickers:
+          type: array
+          items:
+            $ref: "#/components/schemas/BacktestTickerSummary"

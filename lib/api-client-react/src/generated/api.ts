@@ -21,6 +21,10 @@ import type {
 
 import type {
   AiInsight,
+  BacktestRunResult,
+  BacktestSimulateRequest,
+  BacktestSimulateResult,
+  BacktestTickerSummary,
   Candle,
   DashboardSummary,
   HealthStatus,
@@ -33,7 +37,7 @@ import type {
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
-import type { ErrorType } from '../custom-fetch';
+import type { ErrorType , BodyType } from '../custom-fetch';
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -802,6 +806,224 @@ export function useGetAiInsight<TData = Awaited<ReturnType<typeof getAiInsight>>
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetAiInsightQueryOptions(symbol,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSimulateBacktestUrl = () => {
+
+
+
+
+  return `/api/snapback/backtest/simulate`
+}
+
+/**
+ * @summary Simulate Snapback strategy with custom parameters (no DB write)
+ */
+export const simulateBacktest = async (backtestSimulateRequest: BacktestSimulateRequest, options?: RequestInit): Promise<BacktestSimulateResult> => {
+
+  return customFetch<BacktestSimulateResult>(getSimulateBacktestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      backtestSimulateRequest,)
+  }
+);}
+
+
+
+
+export const getSimulateBacktestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof simulateBacktest>>, TError,{data: BodyType<BacktestSimulateRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof simulateBacktest>>, TError,{data: BodyType<BacktestSimulateRequest>}, TContext> => {
+
+const mutationKey = ['simulateBacktest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof simulateBacktest>>, {data: BodyType<BacktestSimulateRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  simulateBacktest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SimulateBacktestMutationResult = NonNullable<Awaited<ReturnType<typeof simulateBacktest>>>
+    export type SimulateBacktestMutationBody = BodyType<BacktestSimulateRequest>
+    export type SimulateBacktestMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Simulate Snapback strategy with custom parameters (no DB write)
+ */
+export const useSimulateBacktest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof simulateBacktest>>, TError,{data: BodyType<BacktestSimulateRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof simulateBacktest>>,
+        TError,
+        {data: BodyType<BacktestSimulateRequest>},
+        TContext
+      > => {
+      return useMutation(getSimulateBacktestMutationOptions(options));
+    }
+
+export const getRunHistoricalBacktestUrl = () => {
+
+
+
+
+  return `/api/snapback/backtest/run`
+}
+
+/**
+ * @summary Seed DB with 6 months of historical backtest signals for all tickers
+ */
+export const runHistoricalBacktest = async ( options?: RequestInit): Promise<BacktestRunResult> => {
+
+  return customFetch<BacktestRunResult>(getRunHistoricalBacktestUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRunHistoricalBacktestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runHistoricalBacktest>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runHistoricalBacktest>>, TError,void, TContext> => {
+
+const mutationKey = ['runHistoricalBacktest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runHistoricalBacktest>>, void> = () => {
+
+
+          return  runHistoricalBacktest(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunHistoricalBacktestMutationResult = NonNullable<Awaited<ReturnType<typeof runHistoricalBacktest>>>
+
+    export type RunHistoricalBacktestMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Seed DB with 6 months of historical backtest signals for all tickers
+ */
+export const useRunHistoricalBacktest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runHistoricalBacktest>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runHistoricalBacktest>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunHistoricalBacktestMutationOptions(options));
+    }
+
+export const getGetBacktestResultsUrl = () => {
+
+
+
+
+  return `/api/snapback/backtest/results`
+}
+
+/**
+ * @summary Get summary of seeded historical backtest signals grouped by ticker
+ */
+export const getBacktestResults = async ( options?: RequestInit): Promise<BacktestTickerSummary[]> => {
+
+  return customFetch<BacktestTickerSummary[]>(getGetBacktestResultsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBacktestResultsQueryKey = () => {
+    return [
+    `/api/snapback/backtest/results`
+    ] as const;
+    }
+
+
+export const getGetBacktestResultsQueryOptions = <TData = Awaited<ReturnType<typeof getBacktestResults>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBacktestResults>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBacktestResultsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBacktestResults>>> = ({ signal }) => getBacktestResults({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBacktestResults>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetBacktestResultsQueryResult = NonNullable<Awaited<ReturnType<typeof getBacktestResults>>>
+export type GetBacktestResultsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get summary of seeded historical backtest signals grouped by ticker
+ */
+
+export function useGetBacktestResults<TData = Awaited<ReturnType<typeof getBacktestResults>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBacktestResults>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetBacktestResultsQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

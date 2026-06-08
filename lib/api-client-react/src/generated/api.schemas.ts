@@ -287,6 +287,93 @@ export interface AiInsight {
   generatedAt: string;
 }
 
+export interface BacktestSimulateRequest {
+  symbol: string;
+  /**
+     * @minimum 2
+     * @maximum 200
+     */
+  rsiPeriod: number;
+  /**
+     * @minimum 10
+     * @maximum 80
+     */
+  oversoldLevel: number;
+  /**
+     * @minimum 0.5
+     * @maximum 50
+     */
+  takeProfitPct: number;
+  /**
+     * @minimum 0.5
+     * @maximum 50
+     */
+  stopLossPct: number;
+  /**
+     * @minimum 1
+     * @maximum 24
+     */
+  months: number;
+}
+
+export type BacktestTradeStatus = typeof BacktestTradeStatus[keyof typeof BacktestTradeStatus];
+
+
+export const BacktestTradeStatus = {
+  won: 'won',
+  lost: 'lost',
+  pending: 'pending',
+} as const;
+
+export interface BacktestTrade {
+  entryTime: string;
+  /** @nullable */
+  exitTime?: string | null;
+  entryPrice: number;
+  /** @nullable */
+  exitPrice?: number | null;
+  stopLoss: number;
+  takeProfit: number;
+  status: BacktestTradeStatus;
+  /** @nullable */
+  pnlPercent?: number | null;
+  rsiAtEntry: number;
+}
+
+export interface BacktestStats {
+  winRate: number;
+  totalTrades: number;
+  wins: number;
+  losses: number;
+  pending: number;
+  avgWinPct: number;
+  avgLossPct: number;
+  profitFactor: number;
+  maxDrawdownPct: number;
+}
+
+export interface BacktestSimulateResult {
+  symbol: string;
+  config: TickerConfig;
+  trades: BacktestTrade[];
+  stats: BacktestStats;
+}
+
+export interface BacktestTickerSummary {
+  symbol: string;
+  name: string;
+  trades: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+  avgPnlPct: number;
+}
+
+export interface BacktestRunResult {
+  seededCount: number;
+  tickers: BacktestTickerSummary[];
+}
+
 export type ListSignalsParams = {
 status?: ListSignalsStatus;
 limit?: number;

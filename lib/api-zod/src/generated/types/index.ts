@@ -7,6 +7,13 @@
  */
 
 export * from './aiInsight';
+export * from './backtestRunResult';
+export * from './backtestSimulateRequest';
+export * from './backtestSimulateResult';
+export * from './backtestStats';
+export * from './backtestTickerSummary';
+export * from './backtestTrade';
+export * from './backtestTradeStatus';
 export * from './candle';
 export * from './dashboardSummary';
 export * from './healthStatus';

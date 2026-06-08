@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Activity, LayoutDashboard, List, Target, RefreshCw } from "lucide-react";
+import { Activity, LayoutDashboard, List, Target, RefreshCw, FlaskConical } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTriggerScan, useGetDashboardSummary } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/", label: "Dashboard", icon: LayoutDashboard },
     { href: "/tickers", label: "Watchlist", icon: List },
     { href: "/signals", label: "BDT Setups", icon: Target },
+    { href: "/lab", label: "Lab", icon: FlaskConical },
   ];
 
   const isActive = (href: string) =>

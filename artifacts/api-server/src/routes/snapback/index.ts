@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { randomUUID } from "crypto";
-import { eq, desc, and, gte } from "drizzle-orm";
+import { eq, desc, and, gte, ne } from "drizzle-orm";
 import { db, signalsTable } from "@workspace/db";
 import {
   GetTickerDetailParams,
@@ -8,7 +8,8 @@ import {
   GetAiInsightParams,
   ListSignalsQueryParams,
 } from "@workspace/api-zod";
-import { fetch30mBars, fetch15mBars, fetchLastQuote } from "../../lib/polygon";
+import { z } from "zod";
+import { fetch30mBars, fetch15mBars, fetchLastQuote, fetch30mBarsRange } from "../../lib/polygon";
 import { computeIndicators, detectCurrentSignal, runBacktest } from "../../lib/strategy";
 import {
   WATCHLIST,
@@ -20,6 +21,23 @@ import { buildOptionRecommendation } from "../../lib/options";
 import { runScan, updateActiveSignals } from "../../lib/scanner";
 
 const router: IRouter = Router();
+
+// ─── Validators for new POST body endpoints ───────────────────────────────────
+
+const BacktestSimulateBody = z.object({
+  symbol: z.string(),
+  rsiPeriod: z.number().int().min(2).max(200),
+  oversoldLevel: z.number().min(10).max(80),
+  takeProfitPct: z.number().min(0.5).max(50),
+  stopLossPct: z.number().min(0.5).max(50),
+  months: z.number().int().min(1).max(24),
+});
+
+const BacktestRunBody = z.object({
+  months: z.number().int().min(1).max(24).default(6),
+});
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function getSignalStatus(isSignal: boolean, isSetupWarning: boolean): "active" | "watching" | "none" {
   if (isSignal) return "active";
@@ -35,10 +53,11 @@ async function buildTickerStatus(symbol: string) {
   const signal = detectCurrentSignal(candles, config);
   const signalStatus = getSignalStatus(signal.isSignal, signal.isSetupWarning);
 
+  // Only count live signals for win rate / tier — backtest signals are kept separate
   const storedSignals = await db
     .select()
     .from(signalsTable)
-    .where(and(eq(signalsTable.symbol, symbol)))
+    .where(and(eq(signalsTable.symbol, symbol), ne(signalsTable.source, "backtest")))
     .orderBy(desc(signalsTable.entryTime))
     .limit(100);
 
@@ -70,6 +89,8 @@ async function buildTickerStatus(symbol: string) {
   };
 }
 
+// ─── Routes ───────────────────────────────────────────────────────────────────
+
 router.get("/snapback/tickers", async (req, res): Promise<void> => {
   req.log.info("Listing all tickers");
   const results = await Promise.all(WATCHLIST.map(buildTickerStatus));
@@ -93,7 +114,7 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
   const recentSignals = await db
     .select()
     .from(signalsTable)
-    .where(eq(signalsTable.symbol, symbol))
+    .where(and(eq(signalsTable.symbol, symbol), ne(signalsTable.source, "backtest")))
     .orderBy(desc(signalsTable.entryTime))
     .limit(20);
 
@@ -121,21 +142,15 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
 
   const activeSignal = recentSignals.find((s) => s.status === "active");
 
-  // DB is the source of truth for active trades. The live re-computation (status.*) only knows
-  // about signals it can re-detect from current candles — if the trade was entered earlier and
-  // the stock has since moved, the algorithm won't re-fire it. Always prefer the DB record.
   const effectiveSignalStatus = activeSignal ? "active" : status.signalStatus;
   const effectiveEntryPrice = activeSignal?.entryPrice ?? status.entryPrice;
   const effectiveStopLoss = activeSignal?.stopLoss ?? status.stopLoss;
   const effectiveTakeProfit = activeSignal?.takeProfit ?? status.takeProfit;
 
-  // Pass the signal's stock entry price so buildOptionRecommendation can
-  // delta-backfill what the option was worth when the signal fired.
-  // Priority: DB-stored optionEntryPrice > delta backfill from DB entryPrice > live-detected entryPrice
   const stockEntryPriceForBackfill =
     activeSignal?.optionEntryPrice != null
-      ? undefined                                                    // DB value covers it — skip backfill
-      : (activeSignal?.entryPrice ?? status.entryPrice ?? undefined); // DB entry or live-detected entry
+      ? undefined
+      : (activeSignal?.entryPrice ?? status.entryPrice ?? undefined);
 
   const builtOptionSignal =
     effectiveSignalStatus === "active" && effectiveEntryPrice && effectiveTakeProfit
@@ -145,7 +160,6 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
   const optionSignal = builtOptionSignal
     ? {
         ...builtOptionSignal,
-        // Prefer DB-stored entry (exact price at scan time) over delta backfill
         optionEntryPrice: activeSignal?.optionEntryPrice ?? builtOptionSignal.optionEntryPrice ?? null,
       }
     : null;
@@ -176,11 +190,7 @@ router.get("/snapback/tickers/:symbol/candles", async (req, res): Promise<void> 
   const { symbol } = params.data;
   const config = getTickerConfig(symbol);
 
-  // Use 15m bars for chart display — more granular and better for entry candle visibility.
-  // Strategy RSI still uses 30m bars on the backend; this is display-only.
   const candles = await fetch15mBars(symbol, 200);
-
-  // Double the RSI period so 15m bars cover an equivalent time window to the 30m strategy RSI.
   const chartConfig = { ...config, rsiPeriod: config.rsiPeriod * 2 };
   const computed = computeIndicators(candles, chartConfig);
 
@@ -192,8 +202,6 @@ router.get("/snapback/tickers/:symbol/candles", async (req, res): Promise<void> 
     close: c.close,
     volume: c.volume,
     rsi: c.rsi,
-    // Strip per-candle signal annotations — 15m bars are for display only.
-    // The DB-stored active signal is the source of truth for entry/TP/SL markers.
     isSignalBar: false,
     entryPrice: null,
     stopLoss: null,
@@ -212,14 +220,17 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
 
   const { status, limit = 50 } = query.data;
 
-  const conditions = [];
+  // Always exclude backtest signals from the live feed
+  const conditions: ReturnType<typeof eq>[] = [ne(signalsTable.source, "backtest")];
   if (status) conditions.push(eq(signalsTable.status, status));
 
-  const rows = conditions.length > 0
-    ? await db.select().from(signalsTable).where(and(...conditions)).orderBy(desc(signalsTable.entryTime)).limit(limit)
-    : await db.select().from(signalsTable).orderBy(desc(signalsTable.entryTime)).limit(limit);
+  const rows = await db
+    .select()
+    .from(signalsTable)
+    .where(and(...conditions))
+    .orderBy(desc(signalsTable.entryTime))
+    .limit(limit);
 
-  // Live-fetch prices for any active signals so current price is never stale.
   const activeSymbols = [...new Set(rows.filter((r) => r.status === "active").map((r) => r.symbol))];
   const priceCache: Record<string, number> = {};
   if (activeSymbols.length > 0) {
@@ -262,7 +273,13 @@ router.get("/snapback/signals/hot", async (req, res): Promise<void> => {
   const rows = await db
     .select()
     .from(signalsTable)
-    .where(and(eq(signalsTable.status, "active"), gte(signalsTable.entryTime, since24h)))
+    .where(
+      and(
+        eq(signalsTable.status, "active"),
+        gte(signalsTable.entryTime, since24h),
+        ne(signalsTable.source, "backtest")
+      )
+    )
     .orderBy(desc(signalsTable.tier))
     .limit(10);
 
@@ -301,7 +318,7 @@ router.post("/snapback/scan", async (req, res): Promise<void> => {
   const newSignalRows = await db
     .select()
     .from(signalsTable)
-    .where(eq(signalsTable.status, "active"))
+    .where(and(eq(signalsTable.status, "active"), ne(signalsTable.source, "backtest")))
     .orderBy(desc(signalsTable.entryTime))
     .limit(20);
 
@@ -319,9 +336,14 @@ router.post("/snapback/scan", async (req, res): Promise<void> => {
   });
 });
 
-
 router.get("/snapback/dashboard", async (req, res): Promise<void> => {
-  const allSignals = await db.select().from(signalsTable).orderBy(desc(signalsTable.entryTime));
+  // Only live signals for all dashboard stats
+  const allSignals = await db
+    .select()
+    .from(signalsTable)
+    .where(ne(signalsTable.source, "backtest"))
+    .orderBy(desc(signalsTable.entryTime));
+
   const completed = allSignals.filter((s) => s.status === "won" || s.status === "lost");
   const wins = completed.filter((s) => s.status === "won").length;
   const overallWinRate = completed.length > 0 ? (wins / completed.length) * 100 : 0;
@@ -356,7 +378,6 @@ router.get("/snapback/dashboard", async (req, res): Promise<void> => {
 });
 
 router.get("/snapback/market-regime", async (req, res): Promise<void> => {
-  // 500 bars ≈ 38 trading days of 30-min data — enough for meaningful trend context
   const candles = await fetch30mBars("SPY", 500);
   const config = getTickerConfig("SPY");
   const computed = computeIndicators(candles, config);
@@ -379,33 +400,27 @@ router.get("/snapback/market-regime", async (req, res): Promise<void> => {
   const closes = computed.map((c) => c.close);
   const current = closes[closes.length - 1];
 
-  // 20-day equivalent SMA: 20 days × 13 bars/day ≈ 260 bars
   const bars20d = Math.min(260, closes.length);
   const sma20 = closes.slice(-bars20d).reduce((a, b) => a + b, 0) / bars20d;
-  // 50-day equivalent: use all available bars up to 500 as a proxy
   const bars50d = Math.min(500, closes.length);
   const sma50 = closes.slice(-bars50d).reduce((a, b) => a + b, 0) / bars50d;
 
-  // Pullback from 38-day high — primary regime driver
   const recentHigh = Math.max(...closes);
   const pullbackPct = ((recentHigh - current) / recentHigh) * 100;
 
   const currentRsi = computed[computed.length - 1].rsi;
 
-  // Regime based on pullback from multi-week high, not intraday SMA noise
-  // "prime" = healthy dip in an uptrend — the sweet spot for this strategy
   let regime: "extended" | "prime" | "deep" | "downtrend";
   if (pullbackPct < 2) {
-    regime = "extended";   // Near highs, few setups
+    regime = "extended";
   } else if (pullbackPct < 8) {
-    regime = "prime";      // Healthy pullback — ideal conditions
+    regime = "prime";
   } else if (pullbackPct < 18) {
-    regime = "deep";       // Significant drawdown, elevated risk
+    regime = "deep";
   } else {
-    regime = "downtrend";  // True bear territory (18%+ off highs)
+    regime = "downtrend";
   }
 
-  // Higher score = more oversold = more prime setup potential
   const rsiScore = Math.max(0, Math.min(100, (65 - currentRsi) * 2.0));
   const pullbackScore = Math.min(50, pullbackPct * 5);
   const snapbackScore = Math.round(Math.min(100, Math.max(0, rsiScore * 0.65 + pullbackScore * 0.35)));
@@ -454,7 +469,12 @@ router.get("/snapback/ai-insight/:symbol", async (req, res): Promise<void> => {
   const candles = await fetch30mBars(symbol, 80);
   const signal = detectCurrentSignal(candles, config);
 
-  const storedSignals = await db.select().from(signalsTable).where(eq(signalsTable.symbol, symbol));
+  // Only count live signals for AI insight context
+  const storedSignals = await db
+    .select()
+    .from(signalsTable)
+    .where(and(eq(signalsTable.symbol, symbol), ne(signalsTable.source, "backtest")));
+
   const completed = storedSignals.filter((s) => s.status === "won" || s.status === "lost");
   const wins = completed.filter((s) => s.status === "won").length;
   const winRate = completed.length > 0 ? (wins / completed.length) * 100 : 0;
@@ -477,6 +497,220 @@ router.get("/snapback/ai-insight/:symbol", async (req, res): Promise<void> => {
     insight,
     generatedAt: new Date().toISOString(),
   });
+});
+
+// ─── Backtest: Interactive Simulator (no DB write) ────────────────────────────
+
+router.post("/snapback/backtest/simulate", async (req, res): Promise<void> => {
+  const body = BacktestSimulateBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+
+  const { symbol, rsiPeriod, oversoldLevel, takeProfitPct, stopLossPct, months } = body.data;
+
+  const to = new Date();
+  const from = new Date(to.getTime() - months * 30 * 24 * 60 * 60 * 1000);
+  const fromStr = from.toISOString().slice(0, 10);
+  const toStr = to.toISOString().slice(0, 10);
+
+  const candles = await fetch30mBarsRange(symbol, fromStr, toStr);
+  const config = { rsiPeriod, oversoldLevel, takeProfitPct, stopLossPct, name: symbol };
+  const signals = runBacktest(candles, config);
+
+  const completed = signals.filter((s) => s.status !== "pending");
+  const wonTrades = completed.filter((s) => s.status === "won");
+  const lostTrades = completed.filter((s) => s.status === "lost");
+  const winRate = completed.length > 0 ? (wonTrades.length / completed.length) * 100 : 0;
+  const avgWinPct =
+    wonTrades.length > 0
+      ? wonTrades.reduce((sum, s) => sum + (s.pnlPercent ?? 0), 0) / wonTrades.length
+      : 0;
+  const avgLossPct =
+    lostTrades.length > 0
+      ? lostTrades.reduce((sum, s) => sum + (s.pnlPercent ?? 0), 0) / lostTrades.length
+      : 0;
+  const totalWinPnl = wonTrades.reduce((sum, s) => sum + (s.pnlPercent ?? 0), 0);
+  const totalLossPnl = Math.abs(lostTrades.reduce((sum, s) => sum + (s.pnlPercent ?? 0), 0));
+  const profitFactor =
+    totalLossPnl > 0 ? totalWinPnl / totalLossPnl : totalWinPnl > 0 ? 99 : 0;
+
+  // Max drawdown from cumulative equity curve
+  let peak = 0, equity = 0, maxDrawdown = 0;
+  for (const t of completed) {
+    equity += t.pnlPercent ?? 0;
+    if (equity > peak) peak = equity;
+    const dd = peak - equity;
+    if (dd > maxDrawdown) maxDrawdown = dd;
+  }
+
+  req.log.info({ symbol, trades: signals.length, winRate: winRate.toFixed(1) }, "Backtest simulate complete");
+
+  res.json({
+    symbol,
+    config: { rsiPeriod, oversoldLevel, takeProfitPct, stopLossPct },
+    trades: signals.map((s) => ({
+      entryTime: s.entryTime.toISOString(),
+      exitTime: s.exitTime?.toISOString() ?? null,
+      entryPrice: s.entryPrice,
+      exitPrice: s.exitPrice,
+      stopLoss: s.stopLoss,
+      takeProfit: s.takeProfit,
+      status: s.status,
+      pnlPercent: s.pnlPercent,
+      rsiAtEntry: s.rsiAtEntry,
+    })),
+    stats: {
+      winRate: parseFloat(winRate.toFixed(1)),
+      totalTrades: completed.length,
+      wins: wonTrades.length,
+      losses: lostTrades.length,
+      pending: signals.length - completed.length,
+      avgWinPct: parseFloat(avgWinPct.toFixed(2)),
+      avgLossPct: parseFloat(avgLossPct.toFixed(2)),
+      profitFactor: parseFloat(profitFactor.toFixed(2)),
+      maxDrawdownPct: parseFloat(maxDrawdown.toFixed(2)),
+    },
+  });
+});
+
+// ─── Backtest: Historical Seeder ──────────────────────────────────────────────
+
+router.post("/snapback/backtest/run", async (req, res): Promise<void> => {
+  const body = BacktestRunBody.safeParse(req.body ?? {});
+  const months = body.success ? body.data.months : 6;
+
+  const to = new Date();
+  const from = new Date(to.getTime() - months * 30 * 24 * 60 * 60 * 1000);
+  const fromStr = from.toISOString().slice(0, 10);
+  const toStr = to.toISOString().slice(0, 10);
+
+  req.log.info({ months, fromStr, toStr, tickers: WATCHLIST.length }, "Starting historical backtest seed");
+
+  // Clear previous backtest signals before re-seeding
+  await db.delete(signalsTable).where(eq(signalsTable.source, "backtest"));
+
+  const summaries: Array<{
+    symbol: string;
+    name: string;
+    trades: number;
+    wins: number;
+    losses: number;
+    winRate: number;
+    avgPnlPct: number;
+  }> = [];
+
+  // Process in batches of 8 to avoid hammering Polygon
+  for (let i = 0; i < WATCHLIST.length; i += 8) {
+    const batch = WATCHLIST.slice(i, i + 8);
+
+    const batchResults = await Promise.allSettled(
+      batch.map(async (symbol) => {
+        const config = getTickerConfig(symbol);
+        const candles = await fetch30mBarsRange(symbol, fromStr, toStr);
+
+        if (candles.length < config.rsiPeriod + 2) {
+          return { symbol, name: config.name, trades: 0, wins: 0, losses: 0, winRate: 0, avgPnlPct: 0 };
+        }
+
+        const signals = runBacktest(candles, config);
+        const completed = signals.filter((s) => s.status !== "pending");
+
+        // Bulk insert completed signals tagged as backtest
+        for (const signal of completed) {
+          await db.insert(signalsTable).values({
+            id: randomUUID(),
+            symbol,
+            entryPrice: signal.entryPrice,
+            stopLoss: signal.stopLoss,
+            takeProfit: signal.takeProfit,
+            entryTime: signal.entryTime,
+            exitTime: signal.exitTime ?? undefined,
+            exitPrice: signal.exitPrice ?? undefined,
+            status: signal.status,
+            pnlPercent: signal.pnlPercent ?? undefined,
+            rsiAtEntry: signal.rsiAtEntry,
+            tier: 1,
+            tierName: "Building",
+            source: "backtest",
+          });
+        }
+
+        const wonCount = completed.filter((s) => s.status === "won").length;
+        const winRate = completed.length > 0 ? (wonCount / completed.length) * 100 : 0;
+        const avgPnlPct =
+          completed.length > 0
+            ? completed.reduce((sum, s) => sum + (s.pnlPercent ?? 0), 0) / completed.length
+            : 0;
+
+        return {
+          symbol,
+          name: config.name,
+          trades: completed.length,
+          wins: wonCount,
+          losses: completed.length - wonCount,
+          winRate: parseFloat(winRate.toFixed(1)),
+          avgPnlPct: parseFloat(avgPnlPct.toFixed(2)),
+        };
+      })
+    );
+
+    for (const r of batchResults) {
+      if (r.status === "fulfilled") summaries.push(r.value);
+    }
+
+    // Brief pause between batches
+    if (i + 8 < WATCHLIST.length) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+
+  const seededCount = summaries.reduce((sum, r) => sum + r.trades, 0);
+  req.log.info({ seededCount, tickers: summaries.length }, "Historical backtest seed complete");
+
+  res.json({ seededCount, tickers: summaries });
+});
+
+// ─── Backtest: Results Summary ────────────────────────────────────────────────
+
+router.get("/snapback/backtest/results", async (req, res): Promise<void> => {
+  const rows = await db
+    .select()
+    .from(signalsTable)
+    .where(eq(signalsTable.source, "backtest"))
+    .orderBy(desc(signalsTable.entryTime));
+
+  // Group by symbol
+  const bySymbol = new Map<string, typeof rows>();
+  for (const row of rows) {
+    if (!bySymbol.has(row.symbol)) bySymbol.set(row.symbol, []);
+    bySymbol.get(row.symbol)!.push(row);
+  }
+
+  const summaries = [];
+  for (const [symbol, signals] of bySymbol) {
+    const completed = signals.filter((s) => s.status === "won" || s.status === "lost");
+    const wins = completed.filter((s) => s.status === "won").length;
+    const winRate = completed.length > 0 ? (wins / completed.length) * 100 : 0;
+    const avgPnlPct =
+      completed.length > 0
+        ? completed.reduce((sum, s) => sum + (s.pnlPercent ?? 0), 0) / completed.length
+        : 0;
+    const config = getTickerConfig(symbol);
+    summaries.push({
+      symbol,
+      name: config.name,
+      trades: completed.length,
+      wins,
+      losses: completed.length - wins,
+      winRate: parseFloat(winRate.toFixed(1)),
+      avgPnlPct: parseFloat(avgPnlPct.toFixed(2)),
+    });
+  }
+
+  summaries.sort((a, b) => b.winRate - a.winRate || b.trades - a.trades);
+  res.json(summaries);
 });
 
 export default router;

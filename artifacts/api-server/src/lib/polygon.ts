@@ -206,6 +206,38 @@ export async function fetchATMOptionSnapshot(
   }
 }
 
+/**
+ * Fetch all 30-min bars for a symbol within an explicit date range.
+ * Used by the historical backtest seeder — no bar count limit, fetches full history.
+ */
+export async function fetch30mBarsRange(
+  symbol: string,
+  fromDate: string, // YYYY-MM-DD
+  toDate: string,   // YYYY-MM-DD
+): Promise<RawCandle[]> {
+  const path = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/30/minute/${fromDate}/${toDate}?adjusted=true&sort=asc&limit=50000`;
+  try {
+    const json = (await polygonGet(path)) as { results?: PolygonBar[]; status?: string };
+    if (!json.results?.length) {
+      logger.warn({ symbol, fromDate, toDate }, "No Polygon bars returned for range");
+      return [];
+    }
+    return json.results
+      .filter((bar) => isRegularHours(bar.t))
+      .map((bar) => ({
+        time: new Date(bar.t),
+        open: bar.o,
+        high: bar.h,
+        low: bar.l,
+        close: bar.c,
+        volume: bar.v,
+      }));
+  } catch (err) {
+    logger.error({ err, symbol, fromDate, toDate }, "Failed to fetch ranged bars from Polygon");
+    return [];
+  }
+}
+
 export async function fetch15mBars(symbol: string, limit = 200): Promise<RawCandle[]> {
   const to = new Date();
   // 15-min bars: a regular session has ~26 bars/day. Fetch ~4× the needed calendar range
