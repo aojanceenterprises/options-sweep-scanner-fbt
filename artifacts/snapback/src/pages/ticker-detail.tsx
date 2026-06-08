@@ -1105,11 +1105,17 @@ export default function TickerDetail() {
             const allGreen  = confirmed === 4;
             const signal    = ticker?.signalStatus === "active";
 
+            // When a trade is already active, all 4 conditions fired at entry.
+            // Freeze the panel to show "4/4 — LOCKED AT ENTRY" so it's not
+            // confusing when current-candle conditions differ from the entry candle.
+            const displayOk = (ok: boolean) => signal ? true : ok;
+            const displayCount = signal ? 4 : confirmed;
+
             const rows: { label: string; ok: boolean; desc: string }[] = [
-              { label: "IN ZONE",    ok: inZone,   desc: `BD Score ≤ ${oversold}` },
-              { label: "BREAKOUT",   ok: breakout,  desc: "Close > prev high" },
-              { label: "UPTURN",     ok: upturn,    desc: "Score momentum rising" },
-              { label: "STRONG BAR", ok: strongBar, desc: "Close in upper range" },
+              { label: "IN ZONE",    ok: displayOk(inZone),    desc: `BD Score ≤ ${oversold}` },
+              { label: "BREAKOUT",   ok: displayOk(breakout),  desc: "Close > prev high" },
+              { label: "UPTURN",     ok: displayOk(upturn),    desc: "Score momentum rising" },
+              { label: "STRONG BAR", ok: displayOk(strongBar), desc: "Close in upper range" },
             ];
 
             return (
@@ -1138,7 +1144,7 @@ export default function TickerDetail() {
                           ? "text-yellow-400 border-yellow-500/40 bg-yellow-500/10"
                           : "text-muted-foreground border-border bg-muted/20"
                     )}>
-                      {confirmed}/4
+                      {displayCount}/4
                     </span>
                   </CardTitle>
                 </CardHeader>
@@ -1163,18 +1169,27 @@ export default function TickerDetail() {
                     </div>
                   ))}
                   <div className={cn(
-                    "mt-2 pt-2 border-t text-center text-[9px] font-mono font-bold tracking-widest uppercase",
+                    "mt-2 pt-2 border-t text-center font-mono font-bold tracking-widest uppercase",
                     signal || allGreen
                       ? "border-primary/20 text-primary"
                       : confirmed >= 2
                         ? "border-yellow-500/20 text-yellow-400/70"
                         : "border-white/5 text-muted-foreground/30"
                   )}>
-                    {signal || allGreen
-                      ? "ALL CONFIRMED — SIGNAL ACTIVE"
-                      : confirmed >= 2
-                        ? `${confirmed}/4 — APPROACHING SETUP`
-                        : "MONITORING"}
+                    <div className="text-[9px]">
+                      {signal
+                        ? "ALL CONFIRMED — SIGNAL ACTIVE"
+                        : allGreen
+                          ? "ALL CONFIRMED — SIGNAL ACTIVE"
+                          : confirmed >= 2
+                            ? `${displayCount}/4 — APPROACHING SETUP`
+                            : "MONITORING"}
+                    </div>
+                    {signal && (
+                      <div className="text-[8px] font-mono font-normal text-muted-foreground/40 tracking-wider mt-0.5 normal-case">
+                        All 4 conditions met at entry · trade locked in
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
