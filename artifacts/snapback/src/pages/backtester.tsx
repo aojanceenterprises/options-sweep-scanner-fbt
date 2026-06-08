@@ -22,21 +22,33 @@ import { format } from "date-fns";
 // ─── Static ticker config for slider defaults ─────────────────────────────────
 
 const TICKER_DEFAULTS: Record<string, { rsiPeriod: number; oversoldLevel: number; takeProfitPct: number; stopLossPct: number }> = {
-  QQQ: { rsiPeriod: 36, oversoldLevel: 45, takeProfitPct: 3.0, stopLossPct: 10.0 },
-  SPY: { rsiPeriod: 36, oversoldLevel: 40, takeProfitPct: 3.5, stopLossPct: 10.0 },
-  AAPL: { rsiPeriod: 36, oversoldLevel: 40, takeProfitPct: 4.0, stopLossPct: 15.0 },
-  NVDA: { rsiPeriod: 36, oversoldLevel: 40, takeProfitPct: 3.0, stopLossPct: 12.0 },
-  IWM: { rsiPeriod: 36, oversoldLevel: 35, takeProfitPct: 2.2, stopLossPct: 7.5 },
-  MSFT: { rsiPeriod: 36, oversoldLevel: 40, takeProfitPct: 3.5, stopLossPct: 11.0 },
-  TSLA: { rsiPeriod: 14, oversoldLevel: 45, takeProfitPct: 5.0, stopLossPct: 15.0 },
-  META: { rsiPeriod: 14, oversoldLevel: 45, takeProfitPct: 4.0, stopLossPct: 12.0 },
-  AMZN: { rsiPeriod: 36, oversoldLevel: 35, takeProfitPct: 3.2, stopLossPct: 13.0 },
-  GOOG: { rsiPeriod: 36, oversoldLevel: 35, takeProfitPct: 3.5, stopLossPct: 14.0 },
-  AMD:  { rsiPeriod: 14, oversoldLevel: 45, takeProfitPct: 5.0, stopLossPct: 15.0 },
-  PLTR: { rsiPeriod: 14, oversoldLevel: 45, takeProfitPct: 5.0, stopLossPct: 15.0 },
-  COIN: { rsiPeriod: 14, oversoldLevel: 45, takeProfitPct: 6.0, stopLossPct: 18.0 },
-  MSTR: { rsiPeriod: 14, oversoldLevel: 45, takeProfitPct: 8.0, stopLossPct: 20.0 },
-  MARA: { rsiPeriod: 14, oversoldLevel: 45, takeProfitPct: 8.0, stopLossPct: 20.0 },
+  // ETFs
+  SPY:  { rsiPeriod: 14, oversoldLevel: 42, takeProfitPct: 3.5,  stopLossPct: 10.0 },
+  QQQ:  { rsiPeriod: 14, oversoldLevel: 43, takeProfitPct: 3.0,  stopLossPct: 10.0 },
+  IWM:  { rsiPeriod: 14, oversoldLevel: 42, takeProfitPct: 2.2,  stopLossPct: 7.5  },
+  GLD:  { rsiPeriod: 14, oversoldLevel: 42, takeProfitPct: 5.0,  stopLossPct: 17.0 },
+  XLB:  { rsiPeriod: 14, oversoldLevel: 42, takeProfitPct: 3.5,  stopLossPct: 11.0 },
+  XLY:  { rsiPeriod: 14, oversoldLevel: 42, takeProfitPct: 3.0,  stopLossPct: 12.0 },
+  XLV:  { rsiPeriod: 14, oversoldLevel: 42, takeProfitPct: 3.0,  stopLossPct: 12.0 },
+  XLC:  { rsiPeriod: 14, oversoldLevel: 42, takeProfitPct: 3.0,  stopLossPct: 10.0 },
+  XLU:  { rsiPeriod: 14, oversoldLevel: 42, takeProfitPct: 3.0,  stopLossPct: 11.0 },
+  XLK:  { rsiPeriod: 14, oversoldLevel: 42, takeProfitPct: 3.0,  stopLossPct: 11.0 },
+  // Mega-cap
+  AAPL: { rsiPeriod: 14, oversoldLevel: 43, takeProfitPct: 4.0,  stopLossPct: 15.0 },
+  MSFT: { rsiPeriod: 14, oversoldLevel: 43, takeProfitPct: 3.5,  stopLossPct: 11.0 },
+  GOOG: { rsiPeriod: 14, oversoldLevel: 43, takeProfitPct: 3.5,  stopLossPct: 14.0 },
+  AMZN: { rsiPeriod: 14, oversoldLevel: 43, takeProfitPct: 3.2,  stopLossPct: 13.0 },
+  META: { rsiPeriod: 14, oversoldLevel: 45, takeProfitPct: 4.0,  stopLossPct: 12.0 },
+  NVDA: { rsiPeriod: 14, oversoldLevel: 45, takeProfitPct: 3.0,  stopLossPct: 12.0 },
+  V:    { rsiPeriod: 14, oversoldLevel: 43, takeProfitPct: 3.0,  stopLossPct: 10.0 },
+  JPM:  { rsiPeriod: 14, oversoldLevel: 43, takeProfitPct: 3.0,  stopLossPct: 10.0 },
+  // Growth
+  TSLA: { rsiPeriod: 14, oversoldLevel: 45, takeProfitPct: 5.0,  stopLossPct: 15.0 },
+  AMD:  { rsiPeriod: 14, oversoldLevel: 45, takeProfitPct: 5.0,  stopLossPct: 15.0 },
+  PLTR: { rsiPeriod: 14, oversoldLevel: 45, takeProfitPct: 5.0,  stopLossPct: 15.0 },
+  COIN: { rsiPeriod: 14, oversoldLevel: 48, takeProfitPct: 6.0,  stopLossPct: 18.0 },
+  MSTR: { rsiPeriod: 14, oversoldLevel: 48, takeProfitPct: 8.0,  stopLossPct: 20.0 },
+  MARA: { rsiPeriod: 14, oversoldLevel: 50, takeProfitPct: 8.0,  stopLossPct: 20.0 },
 };
 const DEFAULT_CONFIG = { rsiPeriod: 14, oversoldLevel: 45, takeProfitPct: 3.0, stopLossPct: 10.0 };
 
@@ -137,10 +149,10 @@ export default function Backtester() {
 
   // Simulator state
   const [symbol, setSymbol] = useState("NVDA");
-  const [rsiPeriod, setRsiPeriod] = useState(36);
-  const [oversoldLevel, setOversoldLevel] = useState(40);
+  const [rsiPeriod, setRsiPeriod] = useState(14);
+  const [oversoldLevel, setOversoldLevel] = useState(45);
   const [takeProfitPct, setTakeProfitPct] = useState(3.0);
-  const [stopLossPct, setStopLossPct] = useState(10.0);
+  const [stopLossPct, setStopLossPct] = useState(12.0);
   const [months, setMonths] = useState(6);
   const [result, setResult] = useState<BacktestSimulateResult | null>(null);
 
@@ -278,7 +290,7 @@ export default function Backtester() {
                 </div>
 
                 <ParamSlider
-                  label="RSI PERIOD"
+                  label="SIGNAL PERIOD"
                   value={rsiPeriod}
                   min={7}
                   max={100}
@@ -286,7 +298,7 @@ export default function Backtester() {
                   onChange={setRsiPeriod}
                 />
                 <ParamSlider
-                  label="OVERSOLD LEVEL"
+                  label="ENTRY ZONE"
                   value={oversoldLevel}
                   min={15}
                   max={65}
@@ -492,7 +504,7 @@ export default function Backtester() {
                             <th className="text-left pb-2 pr-3">ENTRY DATE</th>
                             <th className="text-right pb-2 pr-3">ENTRY $</th>
                             <th className="text-right pb-2 pr-3">EXIT $</th>
-                            <th className="text-right pb-2 pr-3">RSI</th>
+                            <th className="text-right pb-2 pr-3">BD SCORE</th>
                             <th className="text-right pb-2 pr-3">PnL%</th>
                             <th className="text-right pb-2">STATUS</th>
                           </tr>

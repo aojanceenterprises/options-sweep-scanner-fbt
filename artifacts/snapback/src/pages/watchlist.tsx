@@ -160,7 +160,7 @@ export default function Watchlist() {
                         {ticker.rsi.toFixed(1)}
                       </span>
                       {ticker.setupWarning && (
-                        <span className="text-yellow-500 text-[10px] font-mono mt-0.5 animate-pulse">OVERSOLD</span>
+                        <span className="text-yellow-500 text-[10px] font-mono mt-0.5 animate-pulse">IN ZONE</span>
                       )}
                     </div>
                     <div className="flex flex-col text-right">
