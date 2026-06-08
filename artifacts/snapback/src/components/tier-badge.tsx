@@ -15,10 +15,10 @@ const TIER_STYLES: Record<number, string> = {
 }
 
 const TIER_NAMES: Record<number, string> = {
-  1: "Building",
-  2: "Rising",
-  3: "Proven",
-  4: "Elite",
+  1: "Coiled",
+  2: "Snap",
+  3: "Lock",
+  4: "Prime",
   5: "Apex",
 }
 

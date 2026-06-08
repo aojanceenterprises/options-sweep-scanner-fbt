@@ -59,7 +59,7 @@ export default function Watchlist() {
   const filterBtns: { key: TierFilter; label: string; count?: number }[] = [
     { key: "all", label: "ALL" },
     { key: "signal", label: "ACTIVE SIGNALS", count: activeCount },
-    { key: "elite", label: "ELITE & APEX", count: eliteCount },
+    { key: "elite", label: "PRIME & APEX", count: eliteCount },
   ];
 
   return (
@@ -110,8 +110,8 @@ export default function Watchlist() {
       </div>
 
       {tierFilter === "elite" && eliteCount === 0 && !isLoading && (
-        <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-4 font-mono text-sm text-amber-400/80">
-          <span className="text-amber-400 font-bold">BUILDING TRACK RECORD</span> — Tickers graduate to Elite (75%+ win rate) and Apex (85%+) once they complete ≥5 trades. Run Force Scan regularly and let signals resolve to fill in the history.
+        <div className="col-span-full py-12 text-center text-muted-foreground font-mono border border-dashed rounded-lg bg-card/50">
+          NO PRIME OR APEX TARGETS FOUND
         </div>
       )}
 

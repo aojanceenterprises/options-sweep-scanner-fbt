@@ -21,7 +21,11 @@ export const TICKER_CONFIGS: Record<string, TickerConfig> = {
   QQQ:  { rsiPeriod: 14, oversoldLevel: 48, takeProfitPct: 3.0,  stopLossPct: 10.0, name: "Invesco QQQ Trust" },
   IWM:  { rsiPeriod: 14, oversoldLevel: 46, takeProfitPct: 2.5,  stopLossPct: 8.0,  name: "iShares Russell 2000 ETF" },
   TLT:  { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 3.5,  stopLossPct: 11.0, name: "iShares 20+ Year Treasury Bond ETF" },
+
+  // ── Precious Metals ETFs ──────────────────────────────────────────────────────
   GLD:  { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 5.0,  stopLossPct: 17.0, name: "SPDR Gold Shares" },
+  SLV:  { rsiPeriod: 14, oversoldLevel: 48, takeProfitPct: 6.0,  stopLossPct: 18.0, name: "iShares Silver Trust" },
+  GDX:  { rsiPeriod: 14, oversoldLevel: 48, takeProfitPct: 6.0,  stopLossPct: 20.0, name: "VanEck Gold Miners ETF" },
 
   // ── Sector ETFs ──────────────────────────────────────────────────────────────
   XLF:  { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 3.0,  stopLossPct: 10.0, name: "Financials Select Sector SPDR" },
@@ -110,10 +114,10 @@ export interface TierInfo {
 }
 
 export function calculateTier(winRate: number, totalTrades: number): TierInfo {
-  if (totalTrades < 5) return { tier: 1, tierName: "Building" };
+  if (totalTrades < 5) return { tier: 1, tierName: "Coiled" };
   if (winRate >= 85) return { tier: 5, tierName: "Apex" };
-  if (winRate >= 75) return { tier: 4, tierName: "Elite" };
-  if (winRate >= 65) return { tier: 3, tierName: "Proven" };
-  if (winRate >= 50) return { tier: 2, tierName: "Rising" };
-  return { tier: 1, tierName: "Building" };
+  if (winRate >= 75) return { tier: 4, tierName: "Prime" };
+  if (winRate >= 65) return { tier: 3, tierName: "Lock" };
+  if (winRate >= 50) return { tier: 2, tierName: "Snap" };
+  return { tier: 1, tierName: "Coiled" };
 }
