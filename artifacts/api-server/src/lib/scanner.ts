@@ -1,6 +1,6 @@
 import { eq, desc, and, isNull } from "drizzle-orm";
 import { db, signalsTable } from "@workspace/db";
-import { fetch30mBars, fetchLastQuote } from "./polygon";
+import { fetch30mBars, fetch30mBarsRange, fetchLastQuote } from "./polygon";
 import { detectCurrentSignal } from "./strategy";
 import { WATCHLIST, getTickerConfig, calculateTier } from "./tickers";
 import { buildOptionRecommendation } from "./options";
@@ -18,37 +18,79 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
 
   await Promise.allSettled(
     activeSignals.map(async (signal) => {
-      const quote = await fetchLastQuote(signal.symbol);
-      if (!quote) return;
+      // ── 1. Walk every 30m bar from entry date → today ───────────────────────
+      // The old approach (dayHigh/dayLow from fetchLastQuote) only covered the
+      // CURRENT trading day. Any TP/SL hit on a prior day since entry was silently
+      // missed, leaving winning trades stuck as "active" and understating win rate.
+      const entryDate = new Date(signal.entryTime);
+      const fromDate  = entryDate.toISOString().slice(0, 10);
+      const toDate    = new Date().toISOString().slice(0, 10);
+      const bars      = await fetch30mBarsRange(signal.symbol, fromDate, toDate);
 
-      const { dayHigh, dayLow } = quote;
-      const tpHit = dayHigh >= signal.takeProfit;
-      const slHit = dayLow <= signal.stopLoss;
+      // Only check bars that opened AFTER the signal bar closed.
+      const postEntryBars = bars.filter((b) => b.time > entryDate);
 
-      if (tpHit || slHit) {
-        const exitPrice = tpHit ? signal.takeProfit : signal.stopLoss;
-        const pnlPercent = ((exitPrice - signal.entryPrice) / signal.entryPrice) * 100;
+      let hitTP    = false;
+      let hitSL    = false;
+      let exitTime: Date | null = null;
 
-        await db
-          .update(signalsTable)
-          .set({
-            status: tpHit ? "won" : "lost",
-            exitPrice,
-            exitTime: new Date(),
-            pnlPercent,
-          })
-          .where(eq(signalsTable.id, signal.id));
-
-        log.info(
-          { symbol: signal.symbol, status: tpHit ? "won" : "lost", pnlPercent },
-          "Signal auto-closed"
-        );
-      } else {
-        await db
-          .update(signalsTable)
-          .set({ currentPrice: quote.price })
-          .where(eq(signalsTable.id, signal.id));
+      for (const bar of postEntryBars) {
+        // Gap-down open below SL → stop hit before any recovery
+        if (bar.open <= signal.stopLoss) {
+          hitSL    = true;
+          exitTime = bar.time;
+          break;
+        }
+        if (bar.high >= signal.takeProfit) {
+          hitTP    = true;
+          exitTime = bar.time;
+          break;
+        }
+        if (bar.low <= signal.stopLoss) {
+          hitSL    = true;
+          exitTime = bar.time;
+          break;
+        }
       }
+
+      // ── 2. Intraday safety net: today's real-time high/low ──────────────────
+      // Catches a hit in a currently-open 30m bar that hasn't been finalized yet.
+      if (!hitTP && !hitSL) {
+        const quote = await fetchLastQuote(signal.symbol);
+        if (!quote) return;
+
+        if (quote.dayHigh >= signal.takeProfit) {
+          hitTP    = true;
+          exitTime = new Date();
+        } else if (quote.dayLow <= signal.stopLoss) {
+          hitSL    = true;
+          exitTime = new Date();
+        } else {
+          await db
+            .update(signalsTable)
+            .set({ currentPrice: quote.price })
+            .where(eq(signalsTable.id, signal.id));
+          return;
+        }
+      }
+
+      const exitPrice  = hitTP ? signal.takeProfit : signal.stopLoss;
+      const pnlPercent = ((exitPrice - signal.entryPrice) / signal.entryPrice) * 100;
+
+      await db
+        .update(signalsTable)
+        .set({
+          status:    hitTP ? "won" : "lost",
+          exitPrice,
+          exitTime:  exitTime ?? new Date(),
+          pnlPercent,
+        })
+        .where(eq(signalsTable.id, signal.id));
+
+      log.info(
+        { symbol: signal.symbol, status: hitTP ? "won" : "lost", pnlPercent, exitTime },
+        "Signal auto-closed"
+      );
     })
   );
 }
