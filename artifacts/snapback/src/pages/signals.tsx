@@ -224,13 +224,13 @@ function SignalCard({ signal }: { signal: Signal }) {
     )}>
 
       {/* ─── Header row ─── */}
-      <div className="flex items-start justify-between gap-3 p-5 pb-4">
+      <div className="flex items-start justify-between gap-3 p-4 sm:p-5 pb-4">
 
         {/* Left: Logo + Symbol + time + badges */}
-        <div className="flex items-center gap-4 min-w-0">
-          <TickerLogo symbol={signal.symbol} size={60} />
+        <div className="flex items-center gap-3 min-w-0">
+          <TickerLogo symbol={signal.symbol} size={48} />
           <div className="min-w-0">
-            <div className="flex items-center flex-wrap gap-2 mb-1.5">
+            <div className="flex items-center flex-wrap gap-1.5 mb-1.5">
               <span className="font-mono text-xs font-bold px-2 py-0.5 rounded border border-green-600/50 text-green-400 bg-green-950/30">
                 BUY
               </span>
@@ -240,33 +240,33 @@ function SignalCard({ signal }: { signal: Signal }) {
               </span>
               {optEst && (
                 <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded border border-amber-500/30 text-amber-400/80 bg-amber-500/5 tracking-wide">
-                  ~ CALL OPTION
+                  ~ CALL OPT
                 </span>
               )}
             </div>
             {isActive ? (
               <Link href={`/tickers/${signal.symbol}`} className="hover:text-primary transition-colors block">
-                <div className="font-mono font-black leading-none tracking-tighter text-5xl sm:text-6xl">
+                <div className="font-mono font-black leading-none tracking-tighter text-4xl sm:text-6xl">
                   {signal.symbol}
                 </div>
               </Link>
             ) : (
-              <div className="font-mono font-black leading-none tracking-tighter text-5xl sm:text-6xl">
+              <div className="font-mono font-black leading-none tracking-tighter text-4xl sm:text-6xl">
                 {signal.symbol}
               </div>
             )}
-            <div className="font-mono text-sm text-muted-foreground mt-2 tracking-wide">
+            <div className="font-mono text-xs sm:text-sm text-muted-foreground mt-1.5 tracking-wide">
               {fmtTime(signal.entryTime)}
             </div>
           </div>
         </div>
 
         {/* Right: Status pill + P&L hero */}
-        <div className="flex flex-col items-end gap-2.5 shrink-0 pt-0.5">
+        <div className="flex flex-col items-end gap-2 shrink-0 pt-0.5">
           {isActive && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/15 border border-primary/30">
-              <Zap className="w-4 h-4 text-primary animate-pulse" />
-              <span className="font-mono text-sm font-bold text-primary tracking-widest">LIVE TRADE</span>
+            <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-primary/15 border border-primary/30">
+              <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary animate-pulse" />
+              <span className="font-mono text-xs sm:text-sm font-bold text-primary tracking-widest">LIVE</span>
             </div>
           )}
           {isWon && (
@@ -290,8 +290,8 @@ function SignalCard({ signal }: { signal: Signal }) {
               </div>
               <div className={cn(
                 "font-mono font-black leading-none tracking-tighter",
-                Math.abs(pnl) >= 100 ? "text-4xl sm:text-5xl"
-                  : "text-5xl sm:text-6xl",
+                Math.abs(pnl) >= 100 ? "text-3xl sm:text-5xl"
+                  : "text-4xl sm:text-6xl",
                 pnlColor
               )}>
                 {pnl > 0 ? "+" : ""}{pnl.toFixed(2)}%
@@ -392,19 +392,19 @@ function SignalCard({ signal }: { signal: Signal }) {
           </div>
           <div className="font-mono text-lg font-bold text-green-200 mb-4">{optEst.contract}</div>
 
-          {/* 3-column: Entry | Current | Gain/Loss */}
-          <div className="grid grid-cols-3 gap-3 font-mono mb-3">
-            <div className="bg-green-900/20 rounded-lg p-4">
-              <div className="text-green-400/60 text-xs mb-1 tracking-wide">OPTION ENTRY</div>
-              <div className="text-green-300 font-black text-3xl">~${optEst.entryOptionPrice.toFixed(2)}</div>
-              <div className="text-green-400/50 text-xs mt-1">per contract</div>
+          {/* 2-col on mobile, 3-col on sm+: Entry | Current | Gain/Loss (full-width on mobile) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 font-mono mb-3">
+            <div className="bg-green-900/20 rounded-lg p-3 sm:p-4">
+              <div className="text-green-400/60 text-[10px] sm:text-xs mb-1 tracking-wide">OPTION ENTRY</div>
+              <div className="text-green-300 font-black text-2xl sm:text-3xl">~${optEst.entryOptionPrice.toFixed(2)}</div>
+              <div className="text-green-400/50 text-[10px] sm:text-xs mt-1">per contract</div>
             </div>
-            <div className="bg-green-900/20 rounded-lg p-4">
-              <div className="text-green-400/60 text-xs mb-1 tracking-wide">
-                {isActive ? "OPTION NOW" : "OPTION AT EXIT"}
+            <div className="bg-green-900/20 rounded-lg p-3 sm:p-4">
+              <div className="text-green-400/60 text-[10px] sm:text-xs mb-1 tracking-wide">
+                {isActive ? "OPTION NOW" : "AT EXIT"}
               </div>
               <div className={cn(
-                "font-black text-3xl",
+                "font-black text-2xl sm:text-3xl",
                 isActive ? "animate-pulse" : "",
                 optEst.currentOptionPrice != null
                   ? optEst.currentGainPct != null && optEst.currentGainPct >= 0
@@ -416,26 +416,26 @@ function SignalCard({ signal }: { signal: Signal }) {
                   ? `~$${optEst.currentOptionPrice.toFixed(2)}`
                   : "—"}
               </div>
-              <div className="text-green-400/50 text-xs mt-1">per contract</div>
+              <div className="text-green-400/50 text-[10px] sm:text-xs mt-1">per contract</div>
             </div>
             <div className={cn(
-              "rounded-lg p-4",
+              "rounded-lg p-3 sm:p-4 col-span-2 sm:col-span-1",
               optEst.currentGainPct == null ? "bg-green-900/20" :
               optEst.currentGainPct >= 0 ? "bg-green-900/40 border border-green-500/30" : "bg-red-900/30 border border-red-500/30"
             )}>
-              <div className="text-green-400/60 text-xs mb-1 tracking-wide">OPTION GAIN/LOSS</div>
+              <div className="text-green-400/60 text-[10px] sm:text-xs mb-1 tracking-wide">OPTION GAIN/LOSS</div>
               {optEst.currentGainPct != null ? (
-                <>
+                <div className="flex items-baseline gap-3 sm:block">
                   <div className={cn(
-                    "font-black text-3xl",
+                    "font-black text-2xl sm:text-3xl",
                     optEst.currentGainPct >= 0 ? "text-green-400" : "text-red-400"
                   )}>
                     {optEst.currentGainPct >= 0 ? "+" : ""}{optEst.currentGainPct.toFixed(1)}%
                   </div>
-                  <div className="text-green-400/50 text-xs mt-1">on the option</div>
-                </>
+                  <div className="text-green-400/50 text-[10px] sm:text-xs sm:mt-1">on the option</div>
+                </div>
               ) : (
-                <div className="text-muted-foreground font-black text-3xl">—</div>
+                <div className="text-muted-foreground font-black text-2xl sm:text-3xl">—</div>
               )}
             </div>
           </div>
@@ -443,8 +443,8 @@ function SignalCard({ signal }: { signal: Signal }) {
           {/* Target projection — remaining upside from NOW (active trades only) */}
           {isActive && (optEst.remainingGainPct != null ? (
             optEst.remainingGainPct <= 5 ? (
-              <div className="bg-amber-900/30 border border-amber-500/40 rounded-lg px-4 py-3 flex items-center gap-3">
-                <span className="text-amber-400 text-lg">⚠</span>
+              <div className="bg-amber-900/30 border border-amber-500/40 rounded-lg px-4 py-3 flex items-start gap-3">
+                <span className="text-amber-400 text-lg shrink-0">⚠</span>
                 <div>
                   <div className="font-mono text-sm font-bold text-amber-300">
                     CONSIDER TAKING PROFITS
@@ -455,17 +455,21 @@ function SignalCard({ signal }: { signal: Signal }) {
                 </div>
               </div>
             ) : (
-              <div className="bg-green-900/10 rounded-lg px-4 py-2.5 flex items-center gap-3">
-                <span className="font-mono text-xs text-green-400/60 tracking-wide">REMAINING TO TARGET →</span>
-                <span className="font-mono text-xl font-black text-green-400">~+{optEst.remainingGainPct.toFixed(1)}%</span>
-                <span className="font-mono text-xs text-green-400/50">more on the option if stock hits target</span>
+              <div className="bg-green-900/10 rounded-lg px-4 py-3">
+                <div className="font-mono text-[10px] text-green-400/60 tracking-wide mb-1">REMAINING TO TARGET</div>
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span className="font-mono text-2xl sm:text-3xl font-black text-green-400">~+{optEst.remainingGainPct.toFixed(1)}%</span>
+                  <span className="font-mono text-xs text-green-400/50">more on the option if stock hits target</span>
+                </div>
               </div>
             )
           ) : optEst.targetGainPct > 0 ? (
-            <div className="bg-green-900/10 rounded-lg px-4 py-2.5 flex items-center gap-3">
-              <span className="font-mono text-xs text-green-400/60 tracking-wide">IF STOCK HITS TARGET →</span>
-              <span className="font-mono text-xl font-black text-green-400">~+{optEst.targetGainPct.toFixed(1)}%</span>
-              <span className="font-mono text-xs text-green-400/50">total option gain from entry</span>
+            <div className="bg-green-900/10 rounded-lg px-4 py-3">
+              <div className="font-mono text-[10px] text-green-400/60 tracking-wide mb-1">IF STOCK HITS TARGET</div>
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <span className="font-mono text-2xl sm:text-3xl font-black text-green-400">~+{optEst.targetGainPct.toFixed(1)}%</span>
+                <span className="font-mono text-xs text-green-400/50">total option gain from entry</span>
+              </div>
             </div>
           ) : null)}
         </div>
