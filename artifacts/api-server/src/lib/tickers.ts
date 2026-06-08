@@ -41,9 +41,10 @@ export const TICKER_CONFIGS: Record<string, TickerConfig> = {
   GOOG: { rsiPeriod: 14, oversoldLevel: 48, takeProfitPct: 3.5,  stopLossPct: 14.0, name: "Alphabet Inc." },
   AMZN: { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 3.2,  stopLossPct: 13.0, name: "Amazon.com Inc." },
   META: { rsiPeriod: 14, oversoldLevel: 48, takeProfitPct: 4.0,  stopLossPct: 12.0, name: "Meta Platforms Inc." },
-  // NVDA removed: 50% WR / -3.5% avg over 24 months even after aggressive config tuning.
-  // The BD Confirmation Engine doesn't fit NVDA's gap-heavy price action.
-  // Re-add manually if future data shows improvement.
+  // NVDA: oversoldLevel 52 matches the original Slingshot's dip entries in 2025/2026 price range.
+  // Lower thresholds (44-48) only fire during deep 2024 corrections; correct range is 50-52.
+  // 3% TP is critical — do NOT raise it; all 7 Slingshot wins were exactly +3%.
+  NVDA: { rsiPeriod: 14, oversoldLevel: 52, takeProfitPct: 3.0,  stopLossPct: 12.0, name: "NVIDIA Corp." },
   TSLA: { rsiPeriod: 14, oversoldLevel: 48, takeProfitPct: 5.0,  stopLossPct: 15.0, name: "Tesla Inc." },
   AVGO: { rsiPeriod: 14, oversoldLevel: 48, takeProfitPct: 4.0,  stopLossPct: 13.0, name: "Broadcom Inc." },
 
