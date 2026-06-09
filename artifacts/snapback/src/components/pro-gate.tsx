@@ -45,8 +45,6 @@ export function ProBlur({
 // ─── Full-page Pro paywall ─────────────────────────────────────────────────────
 
 export function ProPaywall({ feature }: { feature: string }) {
-  const { setIsPro } = useProTier();
-
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] px-6 py-16 text-center space-y-8 animate-in fade-in duration-500">
       {/* Icon */}
@@ -61,7 +59,7 @@ export function ProPaywall({ feature }: { feature: string }) {
 
       {/* Headline */}
       <div className="space-y-2">
-        <div className="font-mono text-xs text-amber-400 tracking-widest">BIG DIPPER PRO</div>
+        <div className="font-mono text-xs text-amber-400 tracking-widest">BIG DIPPER PRO VIP</div>
         <h2 className="font-mono font-black text-3xl tracking-tighter">
           {feature} IS A <span className="text-amber-400">PRO</span> FEATURE
         </h2>
@@ -84,13 +82,13 @@ export function ProPaywall({ feature }: { feature: string }) {
       <div className="space-y-3 w-full max-w-sm">
         <Button
           className="w-full font-mono font-bold bg-amber-500 hover:bg-amber-400 text-black h-12 text-sm tracking-wide"
-          onClick={() => setIsPro(true)}
+          onClick={() => window.open("https://bigdippertrades.com", "_blank")}
         >
           <Zap className="w-4 h-4 mr-2" />
-          UPGRADE TO PRO
+          UPGRADE TO PRO VIP
         </Button>
         <p className="font-mono text-[10px] text-muted-foreground/50">
-          Demo mode — click to unlock Pro features instantly
+          One-time purchase — access granted to your email instantly
         </p>
       </div>
     </div>

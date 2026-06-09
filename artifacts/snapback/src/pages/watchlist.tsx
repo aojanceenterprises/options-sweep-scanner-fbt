@@ -1,5 +1,5 @@
 import { useListTickers, getListTickersQueryKey } from "@workspace/api-client-react";
-import type { ListTickers200Item } from "@workspace/api-client-react";
+import type { TickerStatus } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatPrice, formatWinRate } from "@/lib/utils";
@@ -81,7 +81,7 @@ function LockedTickerCard({ symbol }: { symbol: string }) {
   );
 }
 
-function TickerCard({ ticker }: { ticker: ListTickers200Item }) {
+function TickerCard({ ticker }: { ticker: TickerStatus }) {
   return (
     <Link href={`/tickers/${ticker.symbol}`}>
       <Card className={cn(

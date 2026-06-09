@@ -1,17 +1,18 @@
 import { Link, useLocation } from "wouter";
-import { Activity, LayoutDashboard, List, Target, RefreshCw, FlaskConical, Zap, Lock } from "lucide-react";
+import { Activity, LayoutDashboard, List, Target, RefreshCw, FlaskConical, Zap, Lock, LogOut } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTriggerScan, useGetDashboardSummary } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { cn, formatDate } from "@/lib/utils";
-import { useProTier } from "@/lib/pro-tier";
+import { useAuth, useIsPro } from "@/lib/auth";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const queryClient = useQueryClient();
   const scan = useTriggerScan();
   const { data: summary } = useGetDashboardSummary();
-  const { isPro, setIsPro } = useProTier();
+  const { user, logout } = useAuth();
+  const isPro = useIsPro();
 
   const handleScan = () => {
     scan.mutate(undefined, {
@@ -62,23 +63,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="p-4 border-t border-sidebar-border space-y-3">
-          {/* Pro tier toggle */}
-          <button
-            onClick={() => setIsPro(!isPro)}
-            className={cn(
-              "w-full flex items-center gap-2 px-3 py-2 rounded-md font-mono text-xs border transition-all",
+          {/* User tier indicator */}
+          {user && (
+            <div className={cn(
+              "flex items-center gap-2 px-3 py-2 rounded-md border font-mono text-xs",
               isPro
                 ? "bg-amber-500/10 border-amber-500/40 text-amber-400"
-                : "border-border text-muted-foreground hover:border-amber-500/30 hover:text-amber-400/70"
-            )}
-          >
-            <Zap className="w-3.5 h-3.5" />
-            <span className="flex-1 text-left">{isPro ? "PRO ACTIVE" : "UPGRADE TO PRO"}</span>
-            <span className={cn(
-              "w-2 h-2 rounded-full",
-              isPro ? "bg-amber-400" : "bg-muted-foreground/30"
-            )} />
-          </button>
+                : "bg-primary/5 border-primary/20 text-primary/70"
+            )}>
+              <Zap className="w-3.5 h-3.5 shrink-0" />
+              <div className="flex-1 min-w-0">
+                <div className="font-bold truncate">{isPro ? "PRO VIP" : "BIG DIPPER SIGNALS"}</div>
+                <div className="text-[10px] opacity-60 truncate">{user.email}</div>
+              </div>
+              <span className={cn(
+                "w-2 h-2 rounded-full shrink-0",
+                isPro ? "bg-amber-400" : "bg-primary/50"
+              )} />
+            </div>
+          )}
 
           <div className="text-xs font-mono text-muted-foreground flex flex-col gap-1">
             <span>SYS.STATUS: <span className="text-green-500">ONLINE</span></span>
@@ -92,6 +95,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <RefreshCw className={cn("w-4 h-4 mr-2", scan.isPending && "animate-spin")} />
             FORCE SCAN
           </Button>
+
+          {/* Logout */}
+          {user && (
+            <button
+              onClick={logout}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-md font-mono text-xs border border-border text-muted-foreground hover:border-destructive/40 hover:text-destructive transition-colors"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>LOG OUT</span>
+            </button>
+          )}
         </div>
       </aside>
 

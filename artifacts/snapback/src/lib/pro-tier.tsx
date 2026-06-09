@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { useAuth } from "@/lib/auth";
 
 // ─── Free tier ticker list (10 core tickers) ─────────────────────────────────
 export const FREE_TICKERS = [
@@ -10,42 +10,26 @@ export function isFreeTicker(symbol: string): boolean {
   return FREE_TICKERS.includes(symbol);
 }
 
-// ─── Pro context ──────────────────────────────────────────────────────────────
+// ─── Pro tier hook (backed by real auth) ─────────────────────────────────────
 
 interface ProTierContextValue {
   isPro: boolean;
   setIsPro: (v: boolean) => void;
 }
 
-const ProTierContext = createContext<ProTierContextValue>({
-  isPro: false,
-  setIsPro: () => {},
-});
-
-const STORAGE_KEY = "bdt_pro_tier";
-
-export function ProTierProvider({ children }: { children: React.ReactNode }) {
-  const [isPro, setIsProState] = useState<boolean>(() => {
-    try { return localStorage.getItem(STORAGE_KEY) === "true"; } catch { return false; }
-  });
-
-  const setIsPro = (v: boolean) => {
-    setIsProState(v);
-    try { localStorage.setItem(STORAGE_KEY, String(v)); } catch {}
+/** Drop-in replacement for the old demo context — now reads real auth tier. */
+export function useProTier(): ProTierContextValue {
+  const { user } = useAuth();
+  const isPro = user?.tier === "pro";
+  return {
+    isPro,
+    // setIsPro is a no-op now — tier is set by webhook, not by the user
+    setIsPro: () => {},
   };
-
-  // Expose on window so the demo unlock button works from anywhere
-  useEffect(() => {
-    (window as any).__bdtSetPro = setIsPro;
-  }, []);
-
-  return (
-    <ProTierContext.Provider value={{ isPro, setIsPro }}>
-      {children}
-    </ProTierContext.Provider>
-  );
 }
 
-export function useProTier() {
-  return useContext(ProTierContext);
+// ─── ProTierProvider is no longer needed (AuthProvider handles state) ─────────
+// Kept as a transparent pass-through so existing import sites still compile.
+export function ProTierProvider({ children }: { children: React.ReactNode }) {
+  return <>{children}</>;
 }

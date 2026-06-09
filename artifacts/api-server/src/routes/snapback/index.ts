@@ -883,12 +883,9 @@ router.get("/snapback/sector-overview", async (req, res): Promise<void> => {
     }),
   );
 
-  const sectors = results
-    .filter(
-      (r): r is PromiseFulfilledResult<NonNullable<Awaited<ReturnType<typeof results[0]["value" extends keyof typeof r ? never : "value"]>>>> =>
-        r.status === "fulfilled" && r.value !== null,
-    )
-    .map((r) => (r as PromiseFulfilledResult<unknown>).value)
+  const sectors = (results as PromiseFulfilledResult<unknown>[])
+    .filter((r) => r.status === "fulfilled" && r.value !== null)
+    .map((r) => r.value)
     .sort((a: any, b: any) => b.dipScore - a.dipScore);
 
   res.json({ sectors, updatedAt: new Date().toISOString() });
