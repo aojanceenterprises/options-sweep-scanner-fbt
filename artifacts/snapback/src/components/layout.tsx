@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Activity, LayoutDashboard, List, Target, RefreshCw, FlaskConical, Zap, Lock, LogOut } from "lucide-react";
+import { Activity, LayoutDashboard, List, Target, RefreshCw, FlaskConical, Zap, Lock, LogOut, BarChart2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTriggerScan, useGetDashboardSummary } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/", label: "Dashboard", icon: LayoutDashboard, vip: false },
     { href: "/tickers", label: "Watchlist", icon: List, vip: false },
     { href: "/signals", label: "BDT Setups", icon: Target, vip: false },
+    { href: "/stats", label: "Performance", icon: BarChart2, vip: false },
     { href: "/lab", label: "Lab", icon: FlaskConical, vip: true },
   ];
 

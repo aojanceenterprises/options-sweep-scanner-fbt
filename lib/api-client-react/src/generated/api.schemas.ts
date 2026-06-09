@@ -414,6 +414,41 @@ export interface BacktestTickerSummary {
   avgPnlPct: number;
 }
 
+export type PerformanceStatsStreak = {
+  type: string;
+  count: number;
+};
+
+export type PerformanceStatsMonthlyItem = {
+  month: string;
+  wins: number;
+  total: number;
+  winRate: number;
+};
+
+export type PerformanceStatsByTickerItem = {
+  symbol: string;
+  trades: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+  avgWinPct: number;
+  avgLossPct: number;
+};
+
+export interface PerformanceStats {
+  totalTrades: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+  avgWinPct: number;
+  avgLossPct: number;
+  rrRatio: number;
+  streak: PerformanceStatsStreak;
+  monthly: PerformanceStatsMonthlyItem[];
+  byTicker: PerformanceStatsByTickerItem[];
+}
+
 export interface BacktestRunResult {
   seededCount: number;
   tickers: BacktestTickerSummary[];

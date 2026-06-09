@@ -219,6 +219,39 @@ export const TriggerScanResponse = zod.object({
 
 
 /**
+ * @summary Get comprehensive performance stats for the Stats page
+ */
+export const GetPerformanceStatsResponse = zod.object({
+  "totalTrades": zod.number(),
+  "wins": zod.number(),
+  "losses": zod.number(),
+  "winRate": zod.number(),
+  "avgWinPct": zod.number(),
+  "avgLossPct": zod.number(),
+  "rrRatio": zod.number(),
+  "streak": zod.object({
+  "type": zod.string(),
+  "count": zod.number()
+}),
+  "monthly": zod.array(zod.object({
+  "month": zod.string(),
+  "wins": zod.number(),
+  "total": zod.number(),
+  "winRate": zod.number()
+})),
+  "byTicker": zod.array(zod.object({
+  "symbol": zod.string(),
+  "trades": zod.number(),
+  "wins": zod.number(),
+  "losses": zod.number(),
+  "winRate": zod.number(),
+  "avgWinPct": zod.number(),
+  "avgLossPct": zod.number()
+}))
+})
+
+
+/**
  * @summary Get overall market regime and snapback opportunity score
  */
 export const GetMarketRegimeResponse = zod.object({

@@ -11,9 +11,10 @@ import { formatPercent, formatWinRate } from "@/lib/utils";
 import { TierBadge } from "@/components/tier-badge";
 import { StatusIndicator } from "@/components/status-indicator";
 import { SectorHeatmap } from "@/components/sector-heatmap";
-import { Activity, Target, Zap, Trophy, ArrowRight } from "lucide-react";
+import { Activity, Target, Zap, Trophy, ArrowRight, BarChart2 } from "lucide-react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 function TickerLogo({ symbol, size = 36 }: { symbol: string; size?: number }) {
   const [error, setError] = useState(false);
@@ -56,10 +57,22 @@ export default function Dashboard() {
 
       {/* Top Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatCard title="WIN_RATE" value={summary ? formatWinRate(summary.overallWinRate) : null} icon={Trophy} loading={loadingSummary} />
         <StatCard title="ACTIVE_SIGNALS" value={summary?.activeSignals} icon={Activity} loading={loadingSummary} />
         <StatCard title="TODAY'S_SIGNALS" value={summary?.hotSetups} icon={Zap} loading={loadingSummary} className="border-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.1)]" />
         <StatCard title="TOTAL_TRADES" value={summary?.totalTrades} icon={Target} loading={loadingSummary} />
+        {/* Stats CTA instead of raw win rate */}
+        <Link href="/stats">
+          <Card className="h-full cursor-pointer group hover:border-green-500/50 hover:shadow-[0_0_15px_rgba(34,197,94,0.1)] transition-all border-green-500/20">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-xs font-mono text-muted-foreground font-medium uppercase tracking-wider">PERFORMANCE</CardTitle>
+              <BarChart2 className="w-5 h-5 text-muted-foreground group-hover:text-green-400 transition-colors" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-mono font-bold text-green-400">VIEW STATS</div>
+              <div className="text-[10px] font-mono text-muted-foreground mt-0.5">Win rates · Charts →</div>
+            </CardContent>
+          </Card>
+        </Link>
       </div>
 
       {/* Sector Radar */}

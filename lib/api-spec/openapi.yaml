@@ -136,6 +136,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/ScanResult"
 
+  /snapback/stats:
+    get:
+      operationId: getPerformanceStats
+      tags: [snapback]
+      summary: Get comprehensive performance stats for the Stats page
+      responses:
+        "200":
+          description: Performance statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PerformanceStats"
+
   /snapback/market-regime:
     get:
       operationId: getMarketRegime
@@ -783,6 +796,77 @@ components:
           type: number
         avgPnlPct:
           type: number
+
+    PerformanceStats:
+      type: object
+      required:
+        - totalTrades
+        - wins
+        - losses
+        - winRate
+        - avgWinPct
+        - avgLossPct
+        - rrRatio
+        - streak
+        - monthly
+        - byTicker
+      properties:
+        totalTrades:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        winRate:
+          type: number
+        avgWinPct:
+          type: number
+        avgLossPct:
+          type: number
+        rrRatio:
+          type: number
+        streak:
+          type: object
+          required: [type, count]
+          properties:
+            type:
+              type: string
+            count:
+              type: integer
+        monthly:
+          type: array
+          items:
+            type: object
+            required: [month, wins, total, winRate]
+            properties:
+              month:
+                type: string
+              wins:
+                type: integer
+              total:
+                type: integer
+              winRate:
+                type: number
+        byTicker:
+          type: array
+          items:
+            type: object
+            required: [symbol, trades, wins, losses, winRate, avgWinPct, avgLossPct]
+            properties:
+              symbol:
+                type: string
+              trades:
+                type: integer
+              wins:
+                type: integer
+              losses:
+                type: integer
+              winRate:
+                type: number
+              avgWinPct:
+                type: number
+              avgLossPct:
+                type: number
 
     BacktestRunResult:
       type: object

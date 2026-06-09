@@ -10,7 +10,7 @@ const TIERS = [
   {
     name: "Big Dipper Signals",
     features: [
-      "10 core tickers — SPY, AAPL, TSLA, NVDA, META & more",
+      "10 best-performing tickers — META, KTOS, CRM, WMT, COST & more",
       "Live RSI-based dip alerts",
       "Sector Radar — know which zones are hot",
       "Win rate tracking & tier system",

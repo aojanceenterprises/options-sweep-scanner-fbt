@@ -834,6 +834,95 @@ const SECTOR_ETFS = [
   { symbol: "GLD", name: "Gold/Metals" },
 ];
 
+// ─── Performance Stats (for /stats page) ─────────────────────────────────────
+
+router.get("/snapback/stats", async (req, res): Promise<void> => {
+  const rows = await db
+    .select()
+    .from(signalsTable)
+    .where(eq(signalsTable.source, "backtest"))
+    .orderBy(desc(signalsTable.entryTime));
+
+  const completed = rows.filter((s) => s.status === "won" || s.status === "lost");
+  const wonTrades  = completed.filter((s) => s.status === "won");
+  const lostTrades = completed.filter((s) => s.status === "lost");
+
+  const totalTrades = completed.length;
+  const wins   = wonTrades.length;
+  const losses = lostTrades.length;
+  const winRate = totalTrades > 0 ? parseFloat(((wins / totalTrades) * 100).toFixed(1)) : 0;
+
+  const avgWinPct = wonTrades.length > 0
+    ? parseFloat((wonTrades.reduce((s, t) => s + (t.pnlPercent ?? 0), 0) / wonTrades.length).toFixed(2))
+    : 0;
+  const avgLossPct = lostTrades.length > 0
+    ? parseFloat((lostTrades.reduce((s, t) => s + (t.pnlPercent ?? 0), 0) / lostTrades.length).toFixed(2))
+    : 0;
+  const rrRatio = avgLossPct !== 0
+    ? parseFloat((Math.abs(avgWinPct) / Math.abs(avgLossPct)).toFixed(2))
+    : 0;
+
+  // Current streak — most recent trades first
+  const sorted = [...completed].sort((a, b) => b.entryTime.getTime() - a.entryTime.getTime());
+  let streakType = sorted[0]?.status ?? "won";
+  let streakCount = 0;
+  for (const t of sorted) {
+    if (t.status === streakType) streakCount++;
+    else break;
+  }
+
+  // Monthly breakdown
+  const monthMap = new Map<string, { wins: number; total: number }>();
+  for (const t of completed) {
+    const d = t.entryTime;
+    const key = `${d.toLocaleString("en-US", { month: "short" })} ${String(d.getFullYear()).slice(2)}`;
+    if (!monthMap.has(key)) monthMap.set(key, { wins: 0, total: 0 });
+    const e = monthMap.get(key)!;
+    e.total++;
+    if (t.status === "won") e.wins++;
+  }
+  // Sort months chronologically
+  const monthly = [...monthMap.entries()]
+    .map(([month, v]) => ({
+      month,
+      wins: v.wins,
+      total: v.total,
+      winRate: parseFloat(((v.wins / v.total) * 100).toFixed(1)),
+    }))
+    .reverse();
+
+  // Per-ticker breakdown
+  const tickerMap = new Map<string, { wins: number; losses: number; winPnl: number[]; lossPnl: number[] }>();
+  for (const t of completed) {
+    if (!tickerMap.has(t.symbol)) tickerMap.set(t.symbol, { wins: 0, losses: 0, winPnl: [], lossPnl: [] });
+    const e = tickerMap.get(t.symbol)!;
+    if (t.status === "won") { e.wins++; e.winPnl.push(t.pnlPercent ?? 0); }
+    else { e.losses++; e.lossPnl.push(t.pnlPercent ?? 0); }
+  }
+  const byTicker = [...tickerMap.entries()]
+    .map(([symbol, v]) => {
+      const trades = v.wins + v.losses;
+      const wr = parseFloat(((v.wins / trades) * 100).toFixed(1));
+      const avgW = v.winPnl.length > 0 ? parseFloat((v.winPnl.reduce((a, b) => a + b, 0) / v.winPnl.length).toFixed(2)) : 0;
+      const avgL = v.lossPnl.length > 0 ? parseFloat((v.lossPnl.reduce((a, b) => a + b, 0) / v.lossPnl.length).toFixed(2)) : 0;
+      return { symbol, trades, wins: v.wins, losses: v.losses, winRate: wr, avgWinPct: avgW, avgLossPct: avgL };
+    })
+    .sort((a, b) => b.winRate - a.winRate || b.trades - a.trades);
+
+  res.json({
+    totalTrades,
+    wins,
+    losses,
+    winRate,
+    avgWinPct,
+    avgLossPct,
+    rrRatio,
+    streak: { type: streakType === "won" ? "W" : "L", count: streakCount },
+    monthly,
+    byTicker,
+  });
+});
+
 router.get("/snapback/sector-overview", async (req, res): Promise<void> => {
   const results = await Promise.allSettled(
     SECTOR_ETFS.map(async ({ symbol, name }) => {

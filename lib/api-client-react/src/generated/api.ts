@@ -30,6 +30,7 @@ import type {
   HealthStatus,
   ListSignalsParams,
   MarketRegime,
+  PerformanceStats,
   ScanResult,
   Signal,
   TickerDetail,
@@ -586,6 +587,83 @@ export const useTriggerScan = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getTriggerScanMutationOptions(options));
     }
+
+export const getGetPerformanceStatsUrl = () => {
+
+
+
+
+  return `/api/snapback/stats`
+}
+
+/**
+ * @summary Get comprehensive performance stats for the Stats page
+ */
+export const getPerformanceStats = async ( options?: RequestInit): Promise<PerformanceStats> => {
+
+  return customFetch<PerformanceStats>(getGetPerformanceStatsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPerformanceStatsQueryKey = () => {
+    return [
+    `/api/snapback/stats`
+    ] as const;
+    }
+
+
+export const getGetPerformanceStatsQueryOptions = <TData = Awaited<ReturnType<typeof getPerformanceStats>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPerformanceStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPerformanceStatsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPerformanceStats>>> = ({ signal }) => getPerformanceStats({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPerformanceStats>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPerformanceStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getPerformanceStats>>>
+export type GetPerformanceStatsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get comprehensive performance stats for the Stats page
+ */
+
+export function useGetPerformanceStats<TData = Awaited<ReturnType<typeof getPerformanceStats>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPerformanceStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPerformanceStatsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getGetMarketRegimeUrl = () => {
 
