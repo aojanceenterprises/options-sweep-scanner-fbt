@@ -8,7 +8,10 @@
 
 export interface TickerConfig {
   rsiPeriod: number;
+  /** Little Dipper threshold (shallower dip, VIP premium signal) */
   oversoldLevel: number;
+  /** Big Dipper threshold (deep selloff, main signal for all paid) */
+  bigDipperLevel: number;
   takeProfitPct: number;
   stopLossPct: number;
 }

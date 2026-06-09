@@ -37,7 +37,9 @@ export const ListTickersResponseItem = zod.object({
   "takeProfit": zod.number().nullish(),
   "signalTime": zod.coerce.date().nullish(),
   "setupWarning": zod.boolean().optional().describe('RSI approaching oversold but not yet triggered'),
-  "averageDown": zod.boolean().optional().describe('Active trade within 3 days and RSI dipping back into zone — consider averaging down')
+  "littleDipForming": zod.boolean().optional().describe('RSI entering Little Dipper zone — potential LD signal forming'),
+  "averageDown": zod.boolean().optional().describe('Active trade within 3 days and RSI dipping back into zone — consider averaging down'),
+  "signalType": zod.union([zod.literal('big'),zod.literal('little'),zod.literal(null)]).nullish().describe('big = Big Dipper (deep dip, main signal), little = Little Dipper (shallower, VIP only)')
 })
 export const ListTickersResponse = zod.array(ListTickersResponseItem)
 
@@ -67,7 +69,9 @@ export const GetTickerDetailResponse = zod.object({
   "takeProfit": zod.number().nullish(),
   "signalTime": zod.coerce.date().nullish(),
   "setupWarning": zod.boolean().optional(),
+  "littleDipForming": zod.boolean().optional().describe('RSI entering Little Dipper zone — potential LD signal forming'),
   "averageDown": zod.boolean().optional().describe('Active trade within 3 days and RSI dipping back into zone — consider averaging down'),
+  "signalType": zod.union([zod.literal('big'),zod.literal('little'),zod.literal(null)]).nullish().describe('big = Big Dipper (deep dip, main signal), little = Little Dipper (shallower, VIP only)'),
   "optionSignal": zod.union([zod.object({
   "contract": zod.string().describe('Human-readable e.g. \'AAPL $195 CALL (07\/18\/2026)\''),
   "strike": zod.number(),
@@ -86,7 +90,8 @@ export const GetTickerDetailResponse = zod.object({
 }),zod.null()]).optional().describe('Recommended option contract for this signal (CALL for buy signals)'),
   "config": zod.object({
   "rsiPeriod": zod.number(),
-  "oversoldLevel": zod.number(),
+  "oversoldLevel": zod.number().describe('Little Dipper threshold (shallower dip, VIP premium signal)'),
+  "bigDipperLevel": zod.number().describe('Big Dipper threshold (deep selloff, main signal for all paid)'),
   "takeProfitPct": zod.number(),
   "stopLossPct": zod.number()
 }),
@@ -255,7 +260,9 @@ export const GetDashboardSummaryResponse = zod.object({
   "takeProfit": zod.number().nullish(),
   "signalTime": zod.coerce.date().nullish(),
   "setupWarning": zod.boolean().optional().describe('RSI approaching oversold but not yet triggered'),
-  "averageDown": zod.boolean().optional().describe('Active trade within 3 days and RSI dipping back into zone — consider averaging down')
+  "littleDipForming": zod.boolean().optional().describe('RSI entering Little Dipper zone — potential LD signal forming'),
+  "averageDown": zod.boolean().optional().describe('Active trade within 3 days and RSI dipping back into zone — consider averaging down'),
+  "signalType": zod.union([zod.literal('big'),zod.literal('little'),zod.literal(null)]).nullish().describe('big = Big Dipper (deep dip, main signal), little = Little Dipper (shallower, VIP only)')
 })).describe('Top 5 tickers by win rate with active signals'),
   "recentActivity": zod.array(zod.object({
   "id": zod.string(),
@@ -324,7 +331,8 @@ export const SimulateBacktestResponse = zod.object({
   "symbol": zod.string(),
   "config": zod.object({
   "rsiPeriod": zod.number(),
-  "oversoldLevel": zod.number(),
+  "oversoldLevel": zod.number().describe('Little Dipper threshold (shallower dip, VIP premium signal)'),
+  "bigDipperLevel": zod.number().describe('Big Dipper threshold (deep selloff, main signal for all paid)'),
   "takeProfitPct": zod.number(),
   "stopLossPct": zod.number()
 }),

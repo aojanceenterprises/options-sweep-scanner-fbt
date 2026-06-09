@@ -296,9 +296,16 @@ components:
         setupWarning:
           type: boolean
           description: "RSI approaching oversold but not yet triggered"
+        littleDipForming:
+          type: boolean
+          description: "RSI entering Little Dipper zone — potential LD signal forming"
         averageDown:
           type: boolean
           description: "Active trade within 3 days and RSI dipping back into zone — consider averaging down"
+        signalType:
+          type: ["string", "null"]
+          enum: ["big", "little", null]
+          description: "big = Big Dipper (deep dip, main signal), little = Little Dipper (shallower, VIP only)"
 
     OptionSignal:
       type: object
@@ -406,9 +413,16 @@ components:
           format: date-time
         setupWarning:
           type: boolean
+        littleDipForming:
+          type: boolean
+          description: "RSI entering Little Dipper zone — potential LD signal forming"
         averageDown:
           type: boolean
           description: "Active trade within 3 days and RSI dipping back into zone — consider averaging down"
+        signalType:
+          type: ["string", "null"]
+          enum: ["big", "little", null]
+          description: "big = Big Dipper (deep dip, main signal), little = Little Dipper (shallower, VIP only)"
         optionSignal:
           oneOf:
             - $ref: "#/components/schemas/OptionSignal"
@@ -426,6 +440,7 @@ components:
       required:
         - rsiPeriod
         - oversoldLevel
+        - bigDipperLevel
         - takeProfitPct
         - stopLossPct
       properties:
@@ -433,6 +448,10 @@ components:
           type: integer
         oversoldLevel:
           type: number
+          description: "Little Dipper threshold (shallower dip, VIP premium signal)"
+        bigDipperLevel:
+          type: number
+          description: "Big Dipper threshold (deep selloff, main signal for all paid)"
         takeProfitPct:
           type: number
         stopLossPct:

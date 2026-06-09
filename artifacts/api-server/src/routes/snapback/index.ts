@@ -28,6 +28,7 @@ const BacktestSimulateBody = z.object({
   symbol: z.string(),
   rsiPeriod: z.number().int().min(2).max(200),
   oversoldLevel: z.number().min(10).max(80),
+  bigDipperLevel: z.number().min(10).max(80).optional(),
   takeProfitPct: z.number().min(0.5).max(50),
   stopLossPct: z.number().min(0.5).max(50),
   months: z.number().int().min(1).max(24),
@@ -101,7 +102,9 @@ async function buildTickerStatus(symbol: string) {
     takeProfit: signal.isSignal ? signal.takeProfit : null,
     signalTime: null as string | null,
     setupWarning: signal.isSetupWarning,
+    littleDipForming: signal.isLittleDipForming,
     averageDown: signal.isAverageDown,
+    signalType: signal.signalType,
   };
 }
 
@@ -226,6 +229,7 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
     config: {
       rsiPeriod: config.rsiPeriod,
       oversoldLevel: config.oversoldLevel,
+      bigDipperLevel: config.bigDipperLevel,
       takeProfitPct: config.takeProfitPct,
       stopLossPct: config.stopLossPct,
     },
@@ -608,6 +612,7 @@ router.post("/snapback/backtest/simulate", async (req, res): Promise<void> => {
   }
 
   const { symbol, rsiPeriod, oversoldLevel, takeProfitPct, stopLossPct, months } = body.data;
+  const bigDipperLevel = body.data.bigDipperLevel ?? Math.max(10, oversoldLevel - 6);
 
   const to = new Date();
   const from = new Date(to.getTime() - months * 30 * 24 * 60 * 60 * 1000);
@@ -615,7 +620,7 @@ router.post("/snapback/backtest/simulate", async (req, res): Promise<void> => {
   const toStr = to.toISOString().slice(0, 10);
 
   const candles = await fetch30mBarsRange(symbol, fromStr, toStr);
-  const config = { rsiPeriod, oversoldLevel, takeProfitPct, stopLossPct, name: symbol };
+  const config = { rsiPeriod, oversoldLevel, bigDipperLevel, takeProfitPct, stopLossPct, name: symbol };
   const signals = runBacktest(candles, config);
 
   const completed = signals.filter((s) => s.status !== "pending");

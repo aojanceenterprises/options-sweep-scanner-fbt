@@ -31,5 +31,7 @@ export * from './signalStatus';
 export * from './tickerConfig';
 export * from './tickerDetail';
 export * from './tickerDetailSignalStatus';
+export * from './tickerDetailSignalType';
 export * from './tickerStatus';
 export * from './tickerStatusSignalStatus';
+export * from './tickerStatusSignalType';

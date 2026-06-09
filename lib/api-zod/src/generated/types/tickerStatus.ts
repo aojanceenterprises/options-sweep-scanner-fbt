@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { TickerStatusSignalStatus } from './tickerStatusSignalStatus';
+import type { TickerStatusSignalType } from './tickerStatusSignalType';
 
 export interface TickerStatus {
   symbol: string;
@@ -35,6 +36,13 @@ export interface TickerStatus {
   signalTime?: Date | null;
   /** RSI approaching oversold but not yet triggered */
   setupWarning?: boolean;
+  /** RSI entering Little Dipper zone — potential LD signal forming */
+  littleDipForming?: boolean;
   /** Active trade within 3 days and RSI dipping back into zone — consider averaging down */
   averageDown?: boolean;
+  /**
+     * big = Big Dipper (deep dip, main signal), little = Little Dipper (shallower, VIP only)
+     * @nullable
+     */
+  signalType?: TickerStatusSignalType;
 }

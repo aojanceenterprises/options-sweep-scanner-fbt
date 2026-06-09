@@ -956,45 +956,71 @@ export default function TickerDetail() {
         <div className="lg:col-span-2 space-y-4">
 
           {/* ── TRADE ENTERED BANNER ─────────────────────────── */}
-          {ticker?.signalStatus === "active" && activeSignalRecord && (
-            <div className={cn(
-              "rounded-xl border px-5 py-4 flex items-center justify-between gap-4",
-              isPrime
-                ? "border-amber-500/50 bg-amber-500/5 shadow-[0_0_24px_rgba(245,158,11,0.12)]"
-                : "border-primary/40 bg-primary/5 shadow-[0_0_20px_rgba(6,182,212,0.08)]"
-            )}>
-              <div>
-                <div className={cn(
-                  "font-mono text-[10px] tracking-[0.2em] mb-1 uppercase",
-                  isPrime ? "text-amber-400/70" : "text-primary/70"
-                )}>
-                  {isPrime ? "🔥 BDT PRIME — TRADE ENTERED" : "⚡ TRADE ENTERED"}
+          {ticker?.signalStatus === "active" && activeSignalRecord && (() => {
+            const isBigDipper    = ticker.signalType === "big";
+            const isLittleDipper = ticker.signalType === "little";
+            return (
+              <div className={cn(
+                "rounded-xl border px-5 py-4 flex items-center justify-between gap-4",
+                isLittleDipper
+                  ? "border-violet-500/50 bg-violet-500/5 shadow-[0_0_20px_rgba(139,92,246,0.10)]"
+                  : isBigDipper
+                    ? "border-cyan-500/50 bg-cyan-500/5 shadow-[0_0_20px_rgba(6,182,212,0.12)]"
+                    : isPrime
+                      ? "border-amber-500/50 bg-amber-500/5 shadow-[0_0_24px_rgba(245,158,11,0.12)]"
+                      : "border-primary/40 bg-primary/5 shadow-[0_0_20px_rgba(6,182,212,0.08)]"
+              )}>
+                <div>
+                  <div className={cn(
+                    "font-mono text-[10px] tracking-[0.2em] mb-1 uppercase",
+                    isLittleDipper ? "text-violet-400/80" :
+                    isBigDipper    ? "text-cyan-400/80" :
+                    isPrime        ? "text-amber-400/70" : "text-primary/70"
+                  )}>
+                    {isLittleDipper ? "⭐ LITTLE DIPPER — TRADE ENTERED" :
+                     isBigDipper    ? "🌟 BIG DIPPER — TRADE ENTERED" :
+                     isPrime        ? "🔥 BDT PRIME — TRADE ENTERED" : "⚡ TRADE ENTERED"}
+                  </div>
+                  <div className="font-mono font-black text-2xl text-foreground tracking-tight">
+                    {formatDateET(activeSignalRecord.entryTime)} ET
+                  </div>
+                  <div className="font-mono text-xs text-muted-foreground mt-1">
+                    Entry <span className="text-foreground font-bold">{formatPrice(ticker.entryPrice)}</span>
+                    &nbsp;·&nbsp;TP <span className="text-green-400 font-bold">{formatPrice(ticker.takeProfit)}</span>
+                    &nbsp;·&nbsp;SL <span className="text-red-400 font-bold">{formatPrice(ticker.stopLoss)}</span>
+                  </div>
                 </div>
-                <div className="font-mono font-black text-2xl text-foreground tracking-tight">
-                  {formatDateET(activeSignalRecord.entryTime)} ET
-                </div>
-                <div className="font-mono text-xs text-muted-foreground mt-1">
-                  Entry <span className="text-foreground font-bold">{formatPrice(ticker.entryPrice)}</span>
-                  &nbsp;·&nbsp;TP <span className="text-green-400 font-bold">{formatPrice(ticker.takeProfit)}</span>
-                  &nbsp;·&nbsp;SL <span className="text-red-400 font-bold">{formatPrice(ticker.stopLoss)}</span>
-                </div>
+                {ticker.averageDown && (
+                  <div className="flex flex-col items-center justify-center px-5 py-3 rounded-lg bg-orange-500/15 border border-orange-500/40 shrink-0 text-center">
+                    <span className="text-2xl mb-0.5">↓</span>
+                    <div className="font-mono font-black text-orange-400 text-sm tracking-widest">AVG DOWN</div>
+                    <div className="font-mono text-orange-400/60 text-[9px] tracking-wider">DIP IN WINDOW</div>
+                  </div>
+                )}
+                {!ticker.averageDown && isBigDipper && (
+                  <div className="flex flex-col items-center justify-center px-5 py-3 rounded-lg bg-cyan-500/10 border border-cyan-500/40 shrink-0 text-center">
+                    <span className="text-2xl mb-0.5">🌟</span>
+                    <div className="font-mono font-black text-cyan-400 text-sm tracking-widest">BIG DIPPER</div>
+                    <div className="font-mono text-cyan-400/60 text-[9px] tracking-wider">DEEP DIP SIGNAL</div>
+                  </div>
+                )}
+                {!ticker.averageDown && isLittleDipper && (
+                  <div className="flex flex-col items-center justify-center px-5 py-3 rounded-lg bg-violet-500/10 border border-violet-500/40 shrink-0 text-center">
+                    <span className="text-2xl mb-0.5">⭐</span>
+                    <div className="font-mono font-black text-violet-400 text-sm tracking-widest">LITTLE DIPPER</div>
+                    <div className="font-mono text-violet-400/60 text-[9px] tracking-wider">VIP SIGNAL</div>
+                  </div>
+                )}
+                {!ticker.averageDown && !isBigDipper && !isLittleDipper && isPrime && (
+                  <div className="flex flex-col items-center justify-center px-5 py-3 rounded-lg bg-amber-500/15 border border-amber-500/40 shrink-0 text-center">
+                    <span className="text-2xl mb-0.5">🔥</span>
+                    <div className="font-mono font-black text-amber-400 text-sm tracking-widest">BDT PRIME</div>
+                    <div className="font-mono text-amber-400/60 text-[9px] tracking-wider">HIGH QUALITY</div>
+                  </div>
+                )}
               </div>
-              {ticker.averageDown && (
-                <div className="flex flex-col items-center justify-center px-5 py-3 rounded-lg bg-orange-500/15 border border-orange-500/40 shrink-0 text-center">
-                  <span className="text-2xl mb-0.5">↓</span>
-                  <div className="font-mono font-black text-orange-400 text-sm tracking-widest">AVG DOWN</div>
-                  <div className="font-mono text-orange-400/60 text-[9px] tracking-wider">DIP IN WINDOW</div>
-                </div>
-              )}
-              {!ticker.averageDown && isPrime && (
-                <div className="flex flex-col items-center justify-center px-5 py-3 rounded-lg bg-amber-500/15 border border-amber-500/40 shrink-0 text-center">
-                  <span className="text-2xl mb-0.5">🔥</span>
-                  <div className="font-mono font-black text-amber-400 text-sm tracking-widest">BDT PRIME</div>
-                  <div className="font-mono text-amber-400/60 text-[9px] tracking-wider">HIGH QUALITY</div>
-                </div>
-              )}
-            </div>
-          )}
+            );
+          })()}
 
           <Card>
             <CardHeader className="py-2 px-4 border-b border-border">

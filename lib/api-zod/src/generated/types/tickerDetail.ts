@@ -9,6 +9,7 @@ import type { OptionSignal } from './optionSignal';
 import type { Signal } from './signal';
 import type { TickerConfig } from './tickerConfig';
 import type { TickerDetailSignalStatus } from './tickerDetailSignalStatus';
+import type { TickerDetailSignalType } from './tickerDetailSignalType';
 
 export interface TickerDetail {
   symbol: string;
@@ -32,8 +33,15 @@ export interface TickerDetail {
   /** @nullable */
   signalTime?: Date | null;
   setupWarning?: boolean;
+  /** RSI entering Little Dipper zone — potential LD signal forming */
+  littleDipForming?: boolean;
   /** Active trade within 3 days and RSI dipping back into zone — consider averaging down */
   averageDown?: boolean;
+  /**
+     * big = Big Dipper (deep dip, main signal), little = Little Dipper (shallower, VIP only)
+     * @nullable
+     */
+  signalType?: TickerDetailSignalType;
   /** Recommended option contract for this signal (CALL for buy signals) */
   optionSignal?: OptionSignal | null;
   config: TickerConfig;

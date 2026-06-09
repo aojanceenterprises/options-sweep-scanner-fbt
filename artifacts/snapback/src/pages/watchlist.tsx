@@ -11,7 +11,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useTickerLocked, isFreeTicker } from "@/lib/pro-tier";
-import { useHasFullAccess } from "@/lib/auth";
+import { useHasFullAccess, useIsVip } from "@/lib/auth";
 
 type TierFilter = "all" | "signal" | "elite";
 
@@ -83,13 +83,24 @@ function LockedTickerCard({ symbol }: { symbol: string }) {
 }
 
 function TickerCard({ ticker }: { ticker: TickerStatus }) {
+  const isVip = useIsVip();
+  const isLittleDipper = ticker.signalStatus === "active" && ticker.signalType === "little";
+  const isBigDipper    = ticker.signalStatus === "active" && ticker.signalType === "big";
+
+  // Non-VIP users see Little Dipper signals as "watching" (teaser, not full signal)
+  const effectiveStatus    = isLittleDipper && !isVip ? "watching" : ticker.signalStatus;
+  const effectiveSignalType = isLittleDipper && !isVip ? null : ticker.signalType;
+
   return (
     <Link href={`/tickers/${ticker.symbol}`}>
       <Card className={cn(
         "hover:bg-accent/50 cursor-pointer transition-all h-full flex flex-col justify-between",
         ticker.tier >= 5 && "border-amber-500/40 shadow-[0_0_12px_rgba(245,158,11,0.1)]",
         ticker.tier === 4 && "border-primary/30",
-        ticker.signalStatus === "active" && "ring-1 ring-primary/30"
+        isBigDipper                      && "ring-1 ring-cyan-500/40",
+        isLittleDipper && isVip          && "ring-1 ring-violet-500/40",
+        isLittleDipper && !isVip         && "ring-1 ring-yellow-500/20",
+        !isBigDipper && !isLittleDipper && ticker.signalStatus === "active" && "ring-1 ring-primary/30"
       )}>
         <CardContent className="p-5 space-y-4">
           <div className="flex justify-between items-start">
@@ -103,7 +114,12 @@ function TickerCard({ ticker }: { ticker: TickerStatus }) {
                 <div className="text-xs text-muted-foreground truncate max-w-[160px] mt-0.5">{ticker.name}</div>
               </div>
             </div>
-            <StatusIndicator status={ticker.signalStatus} />
+            <div className="flex flex-col items-end gap-1">
+              <StatusIndicator status={effectiveStatus} signalType={effectiveSignalType as "big" | "little" | null | undefined} />
+              {isLittleDipper && !isVip && (
+                <span className="text-[9px] font-mono text-violet-400/70 tracking-wider">VIP SIGNAL</span>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-3 gap-2 pt-3 border-t border-border">
@@ -116,14 +132,20 @@ function TickerCard({ ticker }: { ticker: TickerStatus }) {
             </div>
             <div className="flex flex-col">
               <span className="text-[10px] text-muted-foreground font-mono uppercase">DIP RSI</span>
-              <span className={cn("font-mono text-base font-semibold", ticker.rsi < 35 ? "text-primary font-bold" : "")}>
+              <span className={cn(
+                "font-mono text-base font-semibold",
+                ticker.rsi < 35 ? "text-cyan-400 font-bold" : ""
+              )}>
                 {ticker.rsi.toFixed(1)}
               </span>
-              {ticker.setupWarning && !ticker.averageDown && (
-                <span className="text-yellow-500 text-[10px] font-mono mt-0.5 animate-pulse">IN ZONE</span>
-              )}
               {ticker.averageDown && (
                 <span className="text-orange-400 text-[10px] font-mono mt-0.5 animate-pulse font-bold">AVG DOWN ↓</span>
+              )}
+              {!ticker.averageDown && ticker.littleDipForming && !ticker.setupWarning && (
+                <span className="text-violet-400 text-[10px] font-mono mt-0.5 animate-pulse">LITTLE DIP ↓</span>
+              )}
+              {!ticker.averageDown && ticker.setupWarning && (
+                <span className="text-yellow-500 text-[10px] font-mono mt-0.5 animate-pulse">BD ZONE ↑</span>
               )}
             </div>
             <div className="flex flex-col text-right">

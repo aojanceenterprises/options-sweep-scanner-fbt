@@ -21,6 +21,18 @@ export const TickerStatusSignalStatus = {
   none: 'none',
 } as const;
 
+/**
+ * big = Big Dipper (deep dip, main signal), little = Little Dipper (shallower, VIP only)
+ * @nullable
+ */
+export type TickerStatusSignalType = typeof TickerStatusSignalType[keyof typeof TickerStatusSignalType] | null;
+
+
+export const TickerStatusSignalType = {
+  big: 'big',
+  little: 'little',
+} as const;
+
 export interface TickerStatus {
   symbol: string;
   name: string;
@@ -49,8 +61,15 @@ export interface TickerStatus {
   signalTime?: string | null;
   /** RSI approaching oversold but not yet triggered */
   setupWarning?: boolean;
+  /** RSI entering Little Dipper zone — potential LD signal forming */
+  littleDipForming?: boolean;
   /** Active trade within 3 days and RSI dipping back into zone — consider averaging down */
   averageDown?: boolean;
+  /**
+     * big = Big Dipper (deep dip, main signal), little = Little Dipper (shallower, VIP only)
+     * @nullable
+     */
+  signalType?: TickerStatusSignalType;
 }
 
 export type OptionSignalOptionType = typeof OptionSignalOptionType[keyof typeof OptionSignalOptionType];
@@ -151,9 +170,24 @@ export const TickerDetailSignalStatus = {
   none: 'none',
 } as const;
 
+/**
+ * big = Big Dipper (deep dip, main signal), little = Little Dipper (shallower, VIP only)
+ * @nullable
+ */
+export type TickerDetailSignalType = typeof TickerDetailSignalType[keyof typeof TickerDetailSignalType] | null;
+
+
+export const TickerDetailSignalType = {
+  big: 'big',
+  little: 'little',
+} as const;
+
 export interface TickerConfig {
   rsiPeriod: number;
+  /** Little Dipper threshold (shallower dip, VIP premium signal) */
   oversoldLevel: number;
+  /** Big Dipper threshold (deep selloff, main signal for all paid) */
+  bigDipperLevel: number;
   takeProfitPct: number;
   stopLossPct: number;
 }
@@ -216,8 +250,15 @@ export interface TickerDetail {
   /** @nullable */
   signalTime?: string | null;
   setupWarning?: boolean;
+  /** RSI entering Little Dipper zone — potential LD signal forming */
+  littleDipForming?: boolean;
   /** Active trade within 3 days and RSI dipping back into zone — consider averaging down */
   averageDown?: boolean;
+  /**
+     * big = Big Dipper (deep dip, main signal), little = Little Dipper (shallower, VIP only)
+     * @nullable
+     */
+  signalType?: TickerDetailSignalType;
   /** Recommended option contract for this signal (CALL for buy signals) */
   optionSignal?: OptionSignal | null;
   config: TickerConfig;
