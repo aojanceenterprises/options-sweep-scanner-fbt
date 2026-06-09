@@ -979,7 +979,14 @@ export default function TickerDetail() {
                   &nbsp;·&nbsp;SL <span className="text-red-400 font-bold">{formatPrice(ticker.stopLoss)}</span>
                 </div>
               </div>
-              {isPrime && (
+              {ticker.averageDown && (
+                <div className="flex flex-col items-center justify-center px-5 py-3 rounded-lg bg-orange-500/15 border border-orange-500/40 shrink-0 text-center">
+                  <span className="text-2xl mb-0.5">↓</span>
+                  <div className="font-mono font-black text-orange-400 text-sm tracking-widest">AVG DOWN</div>
+                  <div className="font-mono text-orange-400/60 text-[9px] tracking-wider">DIP IN WINDOW</div>
+                </div>
+              )}
+              {!ticker.averageDown && isPrime && (
                 <div className="flex flex-col items-center justify-center px-5 py-3 rounded-lg bg-amber-500/15 border border-amber-500/40 shrink-0 text-center">
                   <span className="text-2xl mb-0.5">🔥</span>
                   <div className="font-mono font-black text-amber-400 text-sm tracking-widest">BDT PRIME</div>

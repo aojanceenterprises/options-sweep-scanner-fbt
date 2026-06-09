@@ -296,6 +296,9 @@ components:
         setupWarning:
           type: boolean
           description: "RSI approaching oversold but not yet triggered"
+        averageDown:
+          type: boolean
+          description: "Active trade within 3 days and RSI dipping back into zone — consider averaging down"
 
     OptionSignal:
       type: object
@@ -403,6 +406,9 @@ components:
           format: date-time
         setupWarning:
           type: boolean
+        averageDown:
+          type: boolean
+          description: "Active trade within 3 days and RSI dipping back into zone — consider averaging down"
         optionSignal:
           oneOf:
             - $ref: "#/components/schemas/OptionSignal"

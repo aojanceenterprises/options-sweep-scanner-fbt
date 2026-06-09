@@ -11,9 +11,9 @@ export interface CandleWithIndicators extends RawCandle {
 }
 
 export interface BdConfirmations {
-  inZone: boolean;      // BD Score ≤ entry zone threshold
+  inZone: boolean;      // prior bar was in oversold zone (confirmed dip)
   breakout: boolean;    // Close > previous candle's high
-  upturn: boolean;      // BD Score rising (momentum shift confirmed)
+  upturn: boolean;      // RSI rising (momentum shift confirmed)
   strongBar: boolean;   // Close in upper 50% of candle range (real buying pressure)
   count: number;        // 0–4 total confirmed
 }
@@ -25,6 +25,7 @@ export interface SignalDetection {
   takeProfit: number;
   rsiAtEntry: number;
   isSetupWarning: boolean;
+  isAverageDown: boolean;   // true: already in trade, RSI dipping again within 3 days
   currentRsi: number;
   entryTime: Date;
   bdConfirmations: BdConfirmations;
@@ -85,7 +86,7 @@ function calculateRSI(closes: number[], period: number): number[] {
 
 function isStrongBarClose(candle: RawCandle): boolean {
   const range = candle.high - candle.low;
-  if (range < 0.001) return false; // doji / flat bar = not confirmed
+  if (range < 0.001) return false;
   return (candle.close - candle.low) / range >= 0.50;
 }
 
@@ -96,11 +97,34 @@ function buildBdConfirmations(
   prevHigh: number,
   oversoldLevel: number,
 ): BdConfirmations {
-  const inZone    = rsi <= oversoldLevel;
+  // "inZone" = PRIOR bar was in oversold territory (confirming a real dip happened)
+  const inZone    = prevRsi <= oversoldLevel;
   const breakout  = candle.close > prevHigh;
   const upturn    = rsi > prevRsi;
   const strongBar = isStrongBarClose(candle);
   return { inZone, breakout, upturn, strongBar, count: +inZone + +breakout + +upturn + +strongBar };
+}
+
+// ─── Signal condition ─────────────────────────────────────────────────────────
+// Requires the PRIOR bar's RSI to have been in the oversold zone — confirming
+// a genuine dip occurred before the bounce. This prevents signals on sideways
+// chop where RSI just grazes the threshold momentarily.
+//
+// Condition: prevRSI ≤ oversoldLevel  (dip confirmed on prior bar)
+//          AND currentRSI > prevRSI   (RSI is now recovering)
+//          AND close > prevHigh       (price breakout above prior bar's high)
+
+function isSignalCondition(
+  rsi: number,
+  prevRsi: number,
+  candle: RawCandle,
+  prevHigh: number,
+  oversoldLevel: number,
+): boolean {
+  const priorDip  = prevRsi <= oversoldLevel;   // genuine oversold confirmed prior bar
+  const recovery  = rsi > prevRsi;              // RSI recovering
+  const breakout  = candle.close > prevHigh;    // price breaking out
+  return priorDip && recovery && breakout;
 }
 
 // ─── computeIndicators ────────────────────────────────────────────────────────
@@ -122,20 +146,13 @@ export function computeIndicators(
   let signalBarTime: Date | null = null;
 
   for (let i = 0; i < candles.length; i++) {
-    const candle = candles[i];
-    const rsi = rsiValues[i];
+    const candle  = candles[i];
+    const rsi     = rsiValues[i];
+    const prevRsi   = i > 0 ? rsiValues[i - 1] : rsi + 1;
+    const prevHigh  = i > 0 ? candles[i - 1].high : 0;
 
     if (!inTrade) {
-      const prevHigh = i > 0 ? candles[i - 1].high : 0;
-      const prevRsi  = i > 0 ? rsiValues[i - 1]    : rsi + 1;
-
-      // BD Confirmation Engine — 3 core conditions (strongBar tracked in bdConfirmations display only)
-      const isOversold  = rsi <= config.oversoldLevel;
-      const isBreakout  = candle.close > prevHigh;
-      const isUpturn    = rsi > prevRsi;
-      const isSignalBar = isOversold && isBreakout && isUpturn;
-
-      if (isSignalBar) {
+      if (i > 0 && isSignalCondition(rsi, prevRsi, candle, prevHigh, config.oversoldLevel)) {
         entryPrice    = candle.close;
         stopLoss      = entryPrice * (1 - config.stopLossPct   / 100);
         takeProfit    = entryPrice * (1 + config.takeProfitPct / 100);
@@ -162,6 +179,8 @@ export function computeIndicators(
 
 // ─── detectCurrentSignal ──────────────────────────────────────────────────────
 
+const AVG_DOWN_WINDOW_HOURS = 72; // 3 trading days
+
 export function detectCurrentSignal(
   candles: RawCandle[],
   config: TickerConfig
@@ -172,11 +191,11 @@ export function detectCurrentSignal(
 
   if (computed.length === 0) {
     return { isSignal: false, entryPrice: 0, stopLoss: 0, takeProfit: 0, rsiAtEntry: 50,
-      isSetupWarning: false, currentRsi: 50, entryTime: new Date(0), bdConfirmations: emptyConfs };
+      isSetupWarning: false, isAverageDown: false, currentRsi: 50, entryTime: new Date(0), bdConfirmations: emptyConfs };
   }
 
-  const last  = computed[computed.length - 1];
-  const prev  = computed.length > 1 ? computed[computed.length - 2] : null;
+  const last       = computed[computed.length - 1];
+  const prev       = computed.length > 1 ? computed[computed.length - 2] : null;
   const currentRsi = last.rsi;
   const prevRsi    = prev?.rsi ?? currentRsi + 1;
   const prevHigh   = prev?.high ?? 0;
@@ -184,8 +203,21 @@ export function detectCurrentSignal(
   const bdConfirmations = buildBdConfirmations(last, currentRsi, prevRsi, prevHigh, config.oversoldLevel);
 
   const isSignal = last.entryPrice !== null;
+
+  // ── Setup warning: approaching oversold (within 8 RSI points), 2+ conditions met ──
   const warningThreshold = config.oversoldLevel + 8;
   const isSetupWarning = !isSignal && bdConfirmations.count >= 2 && currentRsi <= warningThreshold;
+
+  // ── Average down: in active trade within 3 days, RSI dipping back into zone ──
+  const isAverageDown = (() => {
+    if (!isSignal) return false;
+    const entryTime = last.signalBarTime;
+    if (!entryTime) return false;
+    const hoursInTrade = (Date.now() - entryTime.getTime()) / (1000 * 60 * 60);
+    if (hoursInTrade > AVG_DOWN_WINDOW_HOURS) return false;
+    // RSI must be back in or near the oversold zone on current bar
+    return currentRsi <= config.oversoldLevel + 3;
+  })();
 
   if (isSignal) {
     return {
@@ -195,6 +227,7 @@ export function detectCurrentSignal(
       takeProfit:    last.takeProfit!,
       rsiAtEntry:    currentRsi,
       isSetupWarning: false,
+      isAverageDown,
       currentRsi,
       entryTime:     last.signalBarTime!,
       bdConfirmations,
@@ -203,7 +236,7 @@ export function detectCurrentSignal(
 
   return {
     isSignal: false, entryPrice: 0, stopLoss: 0, takeProfit: 0,
-    rsiAtEntry: 0, isSetupWarning, currentRsi, entryTime: last.time,
+    rsiAtEntry: 0, isSetupWarning, isAverageDown: false, currentRsi, entryTime: last.time,
     bdConfirmations,
   };
 }
@@ -223,9 +256,10 @@ export function runBacktest(candles: RawCandle[], config: TickerConfig): Backtes
   let tradeTP   = 0;
 
   for (let i = 1; i < candles.length; i++) {
-    const candle  = candles[i];
-    const rsi     = rsiValues[i];
-    const prevRsi = rsiValues[i - 1];
+    const candle   = candles[i];
+    const rsi      = rsiValues[i];
+    const prevRsi  = rsiValues[i - 1];
+    const prevHigh = candles[i - 1].high;
 
     if (inTrade && tradeEntry) {
       if (candle.high >= tradeTP || candle.low <= tradeSL) {
@@ -241,14 +275,7 @@ export function runBacktest(candles: RawCandle[], config: TickerConfig): Backtes
       continue;
     }
 
-    const prevHigh = candles[i - 1].high;
-
-    // BD Confirmation Engine — 3 core conditions (strongBar tracked in bdConfirmations only)
-    const isOversold = rsi <= config.oversoldLevel;
-    const isBreakout = candle.close > prevHigh;
-    const isUpturn   = rsi > prevRsi;
-
-    if (isOversold && isBreakout && isUpturn) {
+    if (isSignalCondition(rsi, prevRsi, candle, prevHigh, config.oversoldLevel)) {
       const ep = candle.close;
       const sl = ep * (1 - config.stopLossPct   / 100);
       const tp = ep * (1 + config.takeProfitPct / 100);

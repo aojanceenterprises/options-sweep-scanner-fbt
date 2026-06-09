@@ -35,4 +35,6 @@ export interface TickerStatus {
   signalTime?: Date | null;
   /** RSI approaching oversold but not yet triggered */
   setupWarning?: boolean;
+  /** Active trade within 3 days and RSI dipping back into zone — consider averaging down */
+  averageDown?: boolean;
 }

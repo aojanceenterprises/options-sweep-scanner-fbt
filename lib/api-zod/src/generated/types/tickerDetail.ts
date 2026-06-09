@@ -32,6 +32,8 @@ export interface TickerDetail {
   /** @nullable */
   signalTime?: Date | null;
   setupWarning?: boolean;
+  /** Active trade within 3 days and RSI dipping back into zone — consider averaging down */
+  averageDown?: boolean;
   /** Recommended option contract for this signal (CALL for buy signals) */
   optionSignal?: OptionSignal | null;
   config: TickerConfig;

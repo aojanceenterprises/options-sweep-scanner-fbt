@@ -49,6 +49,8 @@ export interface TickerStatus {
   signalTime?: string | null;
   /** RSI approaching oversold but not yet triggered */
   setupWarning?: boolean;
+  /** Active trade within 3 days and RSI dipping back into zone — consider averaging down */
+  averageDown?: boolean;
 }
 
 export type OptionSignalOptionType = typeof OptionSignalOptionType[keyof typeof OptionSignalOptionType];
@@ -214,6 +216,8 @@ export interface TickerDetail {
   /** @nullable */
   signalTime?: string | null;
   setupWarning?: boolean;
+  /** Active trade within 3 days and RSI dipping back into zone — consider averaging down */
+  averageDown?: boolean;
   /** Recommended option contract for this signal (CALL for buy signals) */
   optionSignal?: OptionSignal | null;
   config: TickerConfig;

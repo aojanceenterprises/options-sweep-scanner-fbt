@@ -119,8 +119,11 @@ function TickerCard({ ticker }: { ticker: TickerStatus }) {
               <span className={cn("font-mono text-base font-semibold", ticker.rsi < 35 ? "text-primary font-bold" : "")}>
                 {ticker.rsi.toFixed(1)}
               </span>
-              {ticker.setupWarning && (
+              {ticker.setupWarning && !ticker.averageDown && (
                 <span className="text-yellow-500 text-[10px] font-mono mt-0.5 animate-pulse">IN ZONE</span>
+              )}
+              {ticker.averageDown && (
+                <span className="text-orange-400 text-[10px] font-mono mt-0.5 animate-pulse font-bold">AVG DOWN ↓</span>
               )}
             </div>
             <div className="flex flex-col text-right">

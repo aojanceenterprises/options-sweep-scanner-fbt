@@ -101,6 +101,7 @@ async function buildTickerStatus(symbol: string) {
     takeProfit: signal.isSignal ? signal.takeProfit : null,
     signalTime: null as string | null,
     setupWarning: signal.isSetupWarning,
+    averageDown: signal.isAverageDown,
   };
 }
 

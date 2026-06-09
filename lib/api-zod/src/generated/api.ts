@@ -36,7 +36,8 @@ export const ListTickersResponseItem = zod.object({
   "stopLoss": zod.number().nullish(),
   "takeProfit": zod.number().nullish(),
   "signalTime": zod.coerce.date().nullish(),
-  "setupWarning": zod.boolean().optional().describe('RSI approaching oversold but not yet triggered')
+  "setupWarning": zod.boolean().optional().describe('RSI approaching oversold but not yet triggered'),
+  "averageDown": zod.boolean().optional().describe('Active trade within 3 days and RSI dipping back into zone — consider averaging down')
 })
 export const ListTickersResponse = zod.array(ListTickersResponseItem)
 
@@ -66,6 +67,7 @@ export const GetTickerDetailResponse = zod.object({
   "takeProfit": zod.number().nullish(),
   "signalTime": zod.coerce.date().nullish(),
   "setupWarning": zod.boolean().optional(),
+  "averageDown": zod.boolean().optional().describe('Active trade within 3 days and RSI dipping back into zone — consider averaging down'),
   "optionSignal": zod.union([zod.object({
   "contract": zod.string().describe('Human-readable e.g. \'AAPL $195 CALL (07\/18\/2026)\''),
   "strike": zod.number(),
@@ -252,7 +254,8 @@ export const GetDashboardSummaryResponse = zod.object({
   "stopLoss": zod.number().nullish(),
   "takeProfit": zod.number().nullish(),
   "signalTime": zod.coerce.date().nullish(),
-  "setupWarning": zod.boolean().optional().describe('RSI approaching oversold but not yet triggered')
+  "setupWarning": zod.boolean().optional().describe('RSI approaching oversold but not yet triggered'),
+  "averageDown": zod.boolean().optional().describe('Active trade within 3 days and RSI dipping back into zone — consider averaging down')
 })).describe('Top 5 tickers by win rate with active signals'),
   "recentActivity": zod.array(zod.object({
   "id": zod.string(),
