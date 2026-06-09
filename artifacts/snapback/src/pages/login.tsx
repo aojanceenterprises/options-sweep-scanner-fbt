@@ -115,7 +115,7 @@ export default function Login() {
           <div className="text-center space-y-1">
             <h2 className="font-mono font-bold text-xl tracking-tight">ENTER YOUR EMAIL</h2>
             <p className="font-mono text-xs text-muted-foreground">
-              Use the email you purchased with to access your dashboard
+              Enter the email you used to sign up — first time? You'll get 30 days free.
             </p>
           </div>
 
@@ -159,7 +159,7 @@ export default function Login() {
           </form>
 
           <p className="font-mono text-[10px] text-muted-foreground/40 text-center">
-            No account yet? Purchase access at bigdippertrades.com
+            Paid members: use the email from your purchase confirmation
           </p>
         </div>
       </div>

@@ -24,17 +24,33 @@ router.post("/auth/login", async (req, res) => {
   }
 
   const email = parsed.data.email.toLowerCase().trim();
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email));
+  let [user] = await db.select().from(usersTable).where(eq(usersTable.email, email));
 
-  if (!user || user.tier === "none") {
-    res.status(401).json({ error: "No active purchase found for this email." });
+  // Auto-create a 30-day free account for first-time emails (no card required)
+  if (!user) {
+    const now = new Date();
+    const freeExpiry = new Date(now);
+    freeExpiry.setDate(freeExpiry.getDate() + 30);
+    const newUser = {
+      id: randomUUID(),
+      email,
+      tier: "free" as const,
+      tierExpiresAt: freeExpiry,
+    };
+    await db.insert(usersTable).values(newUser);
+    [user] = await db.select().from(usersTable).where(eq(usersTable.email, email));
+    req.log.info({ email, tier: "free", expiresAt: freeExpiry }, "Auto-created free trial account");
+  }
+
+  if (user.tier === "none") {
+    res.status(401).json({ error: "Your access has been revoked. Please contact support." });
     return;
   }
 
   // Check if tier has expired — if so, block login
   if (user.tierExpiresAt && user.tierExpiresAt < new Date()) {
     res.status(401).json({
-      error: "Your access has expired. Please renew your subscription to continue.",
+      error: "Your free trial has expired. Visit bdt.findbettertrades.com to upgrade.",
       expired: true,
     });
     return;

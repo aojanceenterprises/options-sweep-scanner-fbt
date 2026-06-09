@@ -91,9 +91,12 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
       if (products?.[0]?.name) productName = String(products[0].name);
     }
 
+    // CF V2 event names: one-time-order.completed, one_time_order.refunded,
+    // order.created, order.completed, subscription.activated, contact.subscribed
     const event =
       eventType.includes("refund")                              ? "refund"
-      : eventType.includes("purchase") || eventType.includes("order") ? "purchase"
+      : eventType.includes("completed") || eventType.includes("purchase") || eventType.includes("activated") ? "purchase"
+      : eventType.includes("order.created")                     ? "purchase"
       : eventType.includes("subscribed") || eventType.includes("optin") || eventType.includes("contact") ? "optin"
       : "unknown";
 
