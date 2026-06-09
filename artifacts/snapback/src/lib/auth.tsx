@@ -51,27 +51,61 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => { setAuthTokenGetter(null); };
   }, []);
 
-  useEffect(() => {
+  const refreshUser = useCallback(async (showLoading = false) => {
     const token = getStoredToken();
     if (!token) { setIsLoading(false); return; }
+    if (showLoading) setIsLoading(true);
 
-    fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => r.ok ? r.json() : null)
-      .then((data: { email: string; tier: UserTier; tierExpiresAt: string | null; tierExpired: boolean } | null) => {
-        if (data?.email) {
-          setUser({
+    try {
+      const res = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) { clearToken(); setUser(null); return; }
+      const data = await res.json() as {
+        email: string;
+        tier: UserTier;
+        tierExpiresAt: string | null;
+        tierExpired: boolean;
+      };
+      if (data?.email) {
+        setUser(prev => {
+          // Only update if tier actually changed (prevents unnecessary re-renders)
+          if (prev?.tier === data.tier && prev?.tierExpiresAt === data.tierExpiresAt) return prev;
+          return {
             email: data.email,
             tier: data.tier,
             tierExpiresAt: data.tierExpiresAt,
             tierExpired: data.tierExpired ?? false,
-          });
-        } else {
-          clearToken();
-        }
-      })
-      .catch(() => clearToken())
-      .finally(() => setIsLoading(false));
+          };
+        });
+      } else {
+        clearToken();
+        setUser(null);
+      }
+    } catch {
+      // Network error — keep existing state, don't log out
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
+
+  // On mount: load session
+  useEffect(() => {
+    refreshUser(true);
+  }, [refreshUser]);
+
+  // On window focus: silently re-check tier so upgrades apply immediately
+  // (e.g. user buys 2-year plan in another tab — switching back auto-upgrades them)
+  useEffect(() => {
+    const handleFocus = () => {
+      if (getStoredToken()) refreshUser(false);
+    };
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") handleFocus();
+    });
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [refreshUser]);
 
   const login = useCallback(async (email: string): Promise<{ ok: boolean; error?: string; expired?: boolean }> => {
     try {
