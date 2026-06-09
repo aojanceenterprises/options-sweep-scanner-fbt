@@ -811,4 +811,87 @@ router.get("/snapback/backtest/results", async (req, res): Promise<void> => {
   res.json(summaries);
 });
 
+// ─── Sector Overview (sector ETF heatmap data) ───────────────────────────────
+
+const SECTOR_ETFS = [
+  { symbol: "XLK", name: "Technology" },
+  { symbol: "XLF", name: "Financials" },
+  { symbol: "XLE", name: "Energy" },
+  { symbol: "XLY", name: "Cons. Discret." },
+  { symbol: "XLV", name: "Healthcare" },
+  { symbol: "XLC", name: "Comm. Services" },
+  { symbol: "XLI", name: "Industrials" },
+  { symbol: "XLB", name: "Materials" },
+  { symbol: "XLU", name: "Utilities" },
+  { symbol: "IWM", name: "Small Caps" },
+  { symbol: "QQQ", name: "Nasdaq 100" },
+  { symbol: "GLD", name: "Gold/Metals" },
+];
+
+router.get("/snapback/sector-overview", async (req, res): Promise<void> => {
+  const results = await Promise.allSettled(
+    SECTOR_ETFS.map(async ({ symbol, name }) => {
+      const candles = await fetch30mBars(symbol, 200);
+      const config   = getTickerConfig(symbol);
+      const computed = computeIndicators(candles, config);
+
+      if (computed.length < 20) return null;
+
+      const closes  = computed.map((c) => c.close);
+      const current = closes[closes.length - 1];
+      const rsi     = computed[computed.length - 1].rsi;
+
+      // 5-day (≈40 30m bars) high → pullback
+      const bars5d    = Math.min(40, closes.length);
+      const high5d    = Math.max(...closes.slice(-bars5d));
+      const pullbackPct = ((high5d - current) / high5d) * 100;
+
+      // 5-day price change
+      const refClose   = closes[Math.max(0, closes.length - 40)];
+      const changePct  = ((current - refClose) / refClose) * 100;
+
+      // Trend: SMA20-day vs SMA50-day (converted from 30m bars: × 13 bars/day)
+      const sma20len  = Math.min(Math.floor(closes.length * 0.4), closes.length);
+      const sma50len  = Math.min(Math.floor(closes.length * 0.8), closes.length);
+      const sma20     = closes.slice(-sma20len).reduce((a, b) => a + b, 0) / sma20len;
+      const sma50     = closes.slice(-sma50len).reduce((a, b) => a + b, 0) / sma50len;
+      const inUptrend = sma20 > sma50;
+
+      // Dip score: how "primed" is this sector for a Snapback setup?
+      // High score = oversold + pulled back from recent high (the sweet spot)
+      const rsiScore  = Math.max(0, Math.min(100, (65 - rsi) * 3));
+      const pullScore = Math.min(100, pullbackPct * 15);
+      const dipScore  = Math.round(rsiScore * 0.6 + pullScore * 0.4);
+
+      // "Approaching" = within 8 RSI points of oversold
+      const nearOversold = rsi <= config.oversoldLevel + 8;
+      const inDipZone    = rsi <= config.oversoldLevel;
+
+      return {
+        symbol,
+        name,
+        rsi:           parseFloat(rsi.toFixed(1)),
+        changePct:     parseFloat(changePct.toFixed(2)),
+        pullbackPct:   parseFloat(pullbackPct.toFixed(2)),
+        currentPrice:  parseFloat(current.toFixed(2)),
+        inUptrend,
+        dipScore,
+        nearOversold,
+        inDipZone,
+        oversoldLevel: config.oversoldLevel,
+      };
+    }),
+  );
+
+  const sectors = results
+    .filter(
+      (r): r is PromiseFulfilledResult<NonNullable<Awaited<ReturnType<typeof results[0]["value" extends keyof typeof r ? never : "value"]>>>> =>
+        r.status === "fulfilled" && r.value !== null,
+    )
+    .map((r) => (r as PromiseFulfilledResult<unknown>).value)
+    .sort((a: any, b: any) => b.dipScore - a.dipScore);
+
+  res.json({ sectors, updatedAt: new Date().toISOString() });
+});
+
 export default router;

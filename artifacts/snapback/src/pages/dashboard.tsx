@@ -2,17 +2,15 @@ import { useState } from "react";
 import {
   useGetDashboardSummary,
   useGetHotSignals,
-  useGetMarketRegime,
   getGetDashboardSummaryQueryKey,
   getGetHotSignalsQueryKey,
-  getGetMarketRegimeQueryKey,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatWinRate } from "@/lib/utils";
 import { TierBadge } from "@/components/tier-badge";
 import { StatusIndicator } from "@/components/status-indicator";
-import { BigDipperGauge } from "@/components/big-dipper-gauge";
+import { SectorHeatmap } from "@/components/sector-heatmap";
 import { Activity, Target, Zap, Trophy, ArrowRight } from "lucide-react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
@@ -48,9 +46,6 @@ export default function Dashboard() {
   const { data: hotSignals, isLoading: loadingHot } = useGetHotSignals({
     query: { refetchInterval: 30000, queryKey: getGetHotSignalsQueryKey() }
   });
-  const { data: regime, isLoading: loadingRegime } = useGetMarketRegime({
-    query: { refetchInterval: 120000, queryKey: getGetMarketRegimeQueryKey() }
-  });
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
@@ -67,19 +62,10 @@ export default function Dashboard() {
         <StatCard title="TOTAL_TRADES" value={summary?.totalTrades} icon={Target} loading={loadingSummary} />
       </div>
 
-      {/* Big Dipper Index Gauge */}
+      {/* Sector Radar */}
       <Card className="border border-primary/20 bg-card/80">
         <CardContent className="p-5">
-          <BigDipperGauge
-            score={regime?.snapbackScore ?? 0}
-            spyRsi={regime?.spyRsi}
-            spyChangePercent={regime?.spyChangePercent}
-            pullbackPct={regime?.pullbackPct}
-            currentPrice={regime?.currentPrice}
-            recentBreadth={(regime as any)?.recentBreadth}
-            description={regime?.description}
-            loading={loadingRegime}
-          />
+          <SectorHeatmap />
         </CardContent>
       </Card>
 

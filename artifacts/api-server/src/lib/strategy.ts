@@ -129,12 +129,11 @@ export function computeIndicators(
       const prevHigh = i > 0 ? candles[i - 1].high : 0;
       const prevRsi  = i > 0 ? rsiValues[i - 1]    : rsi + 1;
 
-      // BD Confirmation Engine — all 4 conditions required
+      // BD Confirmation Engine — 3 core conditions (strongBar tracked in bdConfirmations display only)
       const isOversold  = rsi <= config.oversoldLevel;
       const isBreakout  = candle.close > prevHigh;
       const isUpturn    = rsi > prevRsi;
-      const isStrong    = isStrongBarClose(candle);
-      const isSignalBar = isOversold && isBreakout && isUpturn && isStrong;
+      const isSignalBar = isOversold && isBreakout && isUpturn;
 
       if (isSignalBar) {
         entryPrice    = candle.close;
@@ -244,13 +243,12 @@ export function runBacktest(candles: RawCandle[], config: TickerConfig): Backtes
 
     const prevHigh = candles[i - 1].high;
 
-    // BD Confirmation Engine — all 4 conditions required
+    // BD Confirmation Engine — 3 core conditions (strongBar tracked in bdConfirmations only)
     const isOversold = rsi <= config.oversoldLevel;
     const isBreakout = candle.close > prevHigh;
     const isUpturn   = rsi > prevRsi;
-    const isStrong   = isStrongBarClose(candle);
 
-    if (isOversold && isBreakout && isUpturn && isStrong) {
+    if (isOversold && isBreakout && isUpturn) {
       const ep = candle.close;
       const sl = ep * (1 - config.stopLossPct   / 100);
       const tp = ep * (1 + config.takeProfitPct / 100);
