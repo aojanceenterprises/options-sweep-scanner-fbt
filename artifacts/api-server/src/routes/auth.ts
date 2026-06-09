@@ -26,7 +26,7 @@ router.post("/auth/login", async (req, res) => {
   const email = parsed.data.email.toLowerCase().trim();
   let [user] = await db.select().from(usersTable).where(eq(usersTable.email, email));
 
-  // Auto-create a 30-day free account for first-time emails (no card required)
+  // Auto-create a 30-day free account for brand-new emails only (never overwrites existing users)
   if (!user) {
     const now = new Date();
     const freeExpiry = new Date(now);
