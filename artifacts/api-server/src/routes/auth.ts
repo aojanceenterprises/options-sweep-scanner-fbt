@@ -15,8 +15,6 @@ function addDays(d: Date, days: number): Date {
 }
 
 // ─── POST /api/auth/login ─────────────────────────────────────────────────────
-// Accepts an email. If that email has a user record (i.e. they purchased),
-// issues a 30-day session token. Returns 401 if the email is not registered.
 router.post("/auth/login", async (req, res) => {
   const Body = z.object({ email: z.string().email() });
   const parsed = Body.safeParse(req.body);
@@ -26,21 +24,26 @@ router.post("/auth/login", async (req, res) => {
   }
 
   const email = parsed.data.email.toLowerCase().trim();
-  const [user] = await db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.email, email));
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email));
 
   if (!user || user.tier === "none") {
     res.status(401).json({ error: "No active purchase found for this email." });
     return;
   }
 
-  const token = randomUUID();
+  // Check if tier has expired — if so, block login
+  if (user.tierExpiresAt && user.tierExpiresAt < new Date()) {
+    res.status(401).json({
+      error: "Your access has expired. Please renew your subscription to continue.",
+      expired: true,
+    });
+    return;
+  }
+
+  const token    = randomUUID();
   const expiresAt = addDays(new Date(), TOKEN_TTL_DAYS);
 
-  await db
-    .update(usersTable)
+  await db.update(usersTable)
     .set({ sessionToken: token, sessionExpiresAt: expiresAt, updatedAt: new Date() })
     .where(eq(usersTable.email, email));
 
@@ -48,14 +51,14 @@ router.post("/auth/login", async (req, res) => {
 
   res.json({
     token,
-    expiresAt: expiresAt.toISOString(),
-    email: user.email,
-    tier: user.tier,
+    expiresAt:       expiresAt.toISOString(),
+    email:           user.email,
+    tier:            user.tier,
+    tierExpiresAt:   user.tierExpiresAt?.toISOString() ?? null,
   });
 });
 
-// ─── GET /api/auth/me ──────────────────────────────────────────────────────────
-// Validates the Bearer token and returns the current user + tier.
+// ─── GET /api/auth/me ─────────────────────────────────────────────────────────
 router.get("/auth/me", async (req, res) => {
   const auth = req.headers.authorization;
   if (!auth?.startsWith("Bearer ")) {
@@ -64,10 +67,7 @@ router.get("/auth/me", async (req, res) => {
   }
 
   const token = auth.slice(7);
-  const [user] = await db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.sessionToken, token));
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.sessionToken, token));
 
   if (!user) {
     res.status(401).json({ error: "Invalid token" });
@@ -79,7 +79,15 @@ router.get("/auth/me", async (req, res) => {
     return;
   }
 
-  res.json({ email: user.email, tier: user.tier });
+  // If tier has expired since last login, reflect that
+  const tierExpired = user.tierExpiresAt && user.tierExpiresAt < new Date();
+
+  res.json({
+    email:         user.email,
+    tier:          tierExpired ? "none" : user.tier,
+    tierExpiresAt: user.tierExpiresAt?.toISOString() ?? null,
+    tierExpired:   Boolean(tierExpired),
+  });
 });
 
 // ─── POST /api/auth/logout ────────────────────────────────────────────────────
@@ -87,13 +95,9 @@ router.post("/auth/logout", async (req, res) => {
   const auth = req.headers.authorization;
   if (auth?.startsWith("Bearer ")) {
     const token = auth.slice(7);
-    const [user] = await db
-      .select()
-      .from(usersTable)
-      .where(eq(usersTable.sessionToken, token));
+    const [user] = await db.select().from(usersTable).where(eq(usersTable.sessionToken, token));
     if (user) {
-      await db
-        .update(usersTable)
+      await db.update(usersTable)
         .set({ sessionToken: null, sessionExpiresAt: null, updatedAt: new Date() })
         .where(eq(usersTable.id, user.id));
     }

@@ -3,17 +3,19 @@ import { setAuthTokenGetter } from "@workspace/api-client-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type UserTier = "none" | "signals" | "pro";
+export type UserTier = "none" | "free" | "standard" | "pro" | "lifetime";
 
 export interface AuthUser {
   email: string;
   tier: UserTier;
+  tierExpiresAt: string | null;
+  tierExpired: boolean;
 }
 
 interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
-  login: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  login: (email: string) => Promise<{ ok: boolean; error?: string; expired?: boolean }>;
   logout: () => Promise<void>;
 }
 
@@ -44,44 +46,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Register the token getter so every API call sends Authorization: Bearer <token>
   useEffect(() => {
     setAuthTokenGetter(() => getStoredToken());
     return () => { setAuthTokenGetter(null); };
   }, []);
 
-  // Restore session on mount
   useEffect(() => {
     const token = getStoredToken();
     if (!token) { setIsLoading(false); return; }
 
-    fetch("/api/auth/me", {
-      headers: { Authorization: `Bearer ${token}` },
-    })
+    fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } })
       .then(r => r.ok ? r.json() : null)
-      .then((data: { email: string; tier: UserTier } | null) => {
-        if (data?.email) setUser({ email: data.email, tier: data.tier });
-        else clearToken();
+      .then((data: { email: string; tier: UserTier; tierExpiresAt: string | null; tierExpired: boolean } | null) => {
+        if (data?.email) {
+          setUser({
+            email: data.email,
+            tier: data.tier,
+            tierExpiresAt: data.tierExpiresAt,
+            tierExpired: data.tierExpired ?? false,
+          });
+        } else {
+          clearToken();
+        }
       })
       .catch(() => clearToken())
       .finally(() => setIsLoading(false));
   }, []);
 
-  const login = useCallback(async (email: string): Promise<{ ok: boolean; error?: string }> => {
+  const login = useCallback(async (email: string): Promise<{ ok: boolean; error?: string; expired?: boolean }> => {
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.toLowerCase().trim() }),
       });
-      const data = await res.json() as { token?: string; email?: string; tier?: UserTier; error?: string };
+      const data = await res.json() as {
+        token?: string;
+        email?: string;
+        tier?: UserTier;
+        tierExpiresAt?: string | null;
+        error?: string;
+        expired?: boolean;
+      };
 
       if (!res.ok || !data.token) {
-        return { ok: false, error: data.error ?? "Login failed" };
+        return { ok: false, error: data.error ?? "Login failed", expired: data.expired };
       }
 
       storeToken(data.token);
-      setUser({ email: data.email!, tier: data.tier! });
+      setUser({
+        email: data.email!,
+        tier: data.tier!,
+        tierExpiresAt: data.tierExpiresAt ?? null,
+        tierExpired: false,
+      });
       return { ok: true };
     } catch {
       return { ok: false, error: "Network error — please try again" };
@@ -111,14 +129,30 @@ export function useAuth() {
   return useContext(AuthContext);
 }
 
-// Convenience hook — isPro is true for 'pro' tier
-export function useIsPro(): boolean {
+// ─── Convenience hooks ────────────────────────────────────────────────────────
+
+/** True for pro + lifetime (VIP features unlocked) */
+export function useIsVip(): boolean {
   const { user } = useAuth();
-  return user?.tier === "pro";
+  return user?.tier === "pro" || user?.tier === "lifetime";
 }
 
-// Whether user has ANY active purchase (signals or pro)
+/** True for standard + pro + lifetime (all tickers unlocked) */
+export function useHasFullAccess(): boolean {
+  const { user } = useAuth();
+  return user?.tier === "standard" || user?.tier === "pro" || user?.tier === "lifetime";
+}
+
+/** True for any active user (free, standard, pro, lifetime) */
 export function useHasAccess(): boolean {
   const { user } = useAuth();
-  return user?.tier === "signals" || user?.tier === "pro";
+  return !!user && user.tier !== "none";
+}
+
+/** Days remaining on free trial, or null if not on free tier */
+export function useTrialDaysLeft(): number | null {
+  const { user } = useAuth();
+  if (user?.tier !== "free" || !user.tierExpiresAt) return null;
+  const diff = new Date(user.tierExpiresAt).getTime() - Date.now();
+  return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
 }

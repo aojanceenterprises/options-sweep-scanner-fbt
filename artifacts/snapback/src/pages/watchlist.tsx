@@ -10,7 +10,8 @@ import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
-import { useProTier, isFreeTicker } from "@/lib/pro-tier";
+import { useTickerLocked, isFreeTicker } from "@/lib/pro-tier";
+import { useHasFullAccess } from "@/lib/auth";
 
 type TierFilter = "all" | "signal" | "elite";
 
@@ -142,8 +143,8 @@ export default function Watchlist() {
   });
   const [search, setSearch] = useState("");
   const [tierFilter, setTierFilter] = useState<TierFilter>("all");
-  const { isPro } = useProTier();
-
+  const hasFullAccess = useHasFullAccess();
+  // useTickerLocked needs the symbol — check at render time per card
   const filteredTickers = tickers?.filter(t => {
     const matchesSearch =
       t.symbol.toLowerCase().includes(search.toLowerCase()) ||
@@ -157,6 +158,7 @@ export default function Watchlist() {
   const eliteCount = tickers?.filter(t => t.tier >= 4).length ?? 0;
   const activeCount = tickers?.filter(t => t.signalStatus === "active").length ?? 0;
   const proCount = tickers?.filter(t => !isFreeTicker(t.symbol)).length ?? 0;
+  const lockedCount = !hasFullAccess ? proCount : 0;
 
   const filterBtns: { key: TierFilter; label: string; count?: number }[] = [
     { key: "all", label: "ALL" },
@@ -171,8 +173,8 @@ export default function Watchlist() {
           <h1 className="text-4xl font-mono font-bold tracking-tighter">WATCHLIST</h1>
           <p className="text-muted-foreground font-mono text-sm mt-1">
             {tickers?.length ?? "—"} MONITORED TARGETS
-            {!isPro && proCount > 0 && (
-              <span className="ml-2 text-amber-400/70">· {proCount} PRO TICKERS LOCKED</span>
+            {lockedCount > 0 && (
+              <span className="ml-2 text-amber-400/70">· {lockedCount} PRO TICKERS LOCKED</span>
             )}
           </p>
         </div>
@@ -230,7 +232,7 @@ export default function Watchlist() {
             </div>
           )
           : filteredTickers?.map(ticker =>
-            !isPro && !isFreeTicker(ticker.symbol)
+            !hasFullAccess && !isFreeTicker(ticker.symbol)
               ? <LockedTickerCard key={ticker.symbol} symbol={ticker.symbol} />
               : <TickerCard key={ticker.symbol} ticker={ticker} />
           )

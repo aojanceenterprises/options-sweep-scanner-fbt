@@ -38,7 +38,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatPrice, formatWinRate, cn } from "@/lib/utils";
 import { TierBadge } from "@/components/tier-badge";
 import { StatusIndicator } from "@/components/status-indicator";
-import { BarChart2, Activity, ChevronLeft, TrendingUp, ChevronDown, Zap } from "lucide-react";
+import { BarChart2, Activity, ChevronLeft, TrendingUp, ChevronDown, Zap, Lock } from "lucide-react";
+import { useIsVip } from "@/lib/auth";
 import { Link } from "wouter";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceArea, BarChart, Bar, Cell } from "recharts";
 import { useRef, useEffect, useState, useCallback } from "react";
@@ -857,8 +858,10 @@ export default function TickerDetail() {
     query: { enabled: !!safeSymbol, queryKey: getGetTickerCandlesQueryKey(safeSymbol) }
   });
 
+  const isVip = useIsVip();
+
   const { data: aiInsight } = useGetAiInsight(safeSymbol, {
-    query: { enabled: !!safeSymbol && ticker?.signalStatus === "active", queryKey: getGetAiInsightQueryKey(safeSymbol) }
+    query: { enabled: !!safeSymbol && ticker?.signalStatus === "active" && isVip, queryKey: getGetAiInsightQueryKey(safeSymbol) }
   });
 
   // Trim the RSI warm-up period (first N bars are filled with 50 as a default — not real values)
@@ -1243,27 +1246,56 @@ export default function TickerDetail() {
             );
           })()}
 
-          {/* Option Signal */}
-          {ticker?.signalStatus === "active" && ticker.optionSignal && (
-            <OptionSignalCard
-              opt={ticker.optionSignal}
-              symbol={safeSymbol}
-              stockEntry={ticker.entryPrice ?? ticker.lastPrice ?? 0}
-              stockNow={ticker.lastPrice ?? null}
-            />
+          {/* Option Signal — VIP only */}
+          {ticker?.signalStatus === "active" && (
+            isVip && ticker.optionSignal
+              ? (
+                <OptionSignalCard
+                  opt={ticker.optionSignal}
+                  symbol={safeSymbol}
+                  stockEntry={ticker.entryPrice ?? ticker.lastPrice ?? 0}
+                  stockNow={ticker.lastPrice ?? null}
+                />
+              )
+              : !isVip && (
+                <Card className="bg-card/80 backdrop-blur border-amber-500/20">
+                  <CardContent className="p-4 flex items-center gap-3">
+                    <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+                    <div className="font-mono text-sm">
+                      <span className="text-amber-400 font-bold">OPTIONS SIGNAL</span>
+                      <span className="text-muted-foreground ml-2">— VIP access required</span>
+                    </div>
+                  </CardContent>
+                </Card>
+              )
           )}
 
-          {ticker?.signalStatus === "active" && aiInsight && (
-            <Card className="bg-card/80 backdrop-blur">
-              <CardHeader className="py-3 px-4 border-b border-border">
-                <CardTitle className="text-sm font-mono text-muted-foreground flex items-center gap-2">
-                  <BarChart2 className="w-4 h-4" /> SETUP_OVERVIEW
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-4 text-sm font-mono leading-relaxed text-muted-foreground">
-                {aiInsight.insight}
-              </CardContent>
-            </Card>
+          {/* AI Insight — VIP only */}
+          {ticker?.signalStatus === "active" && (
+            isVip && aiInsight
+              ? (
+                <Card className="bg-card/80 backdrop-blur">
+                  <CardHeader className="py-3 px-4 border-b border-border">
+                    <CardTitle className="text-sm font-mono text-muted-foreground flex items-center gap-2">
+                      <BarChart2 className="w-4 h-4" /> SETUP_OVERVIEW
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-4 text-sm font-mono leading-relaxed text-muted-foreground">
+                    {aiInsight.insight}
+                  </CardContent>
+                </Card>
+              )
+              : !isVip && (
+                <Card className="bg-card/80 backdrop-blur border-amber-500/20">
+                  <CardContent className="p-4 flex items-center gap-3">
+                    <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+                    <div className="font-mono text-sm">
+                      <span className="text-amber-400 font-bold">AI SETUP OVERVIEW</span>
+                      <span className="text-muted-foreground ml-2">— VIP access required</span>
+                    </div>
+                  </CardContent>
+                </Card>
+              )
           )}
 
           <Card>

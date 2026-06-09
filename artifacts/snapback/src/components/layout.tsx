@@ -4,7 +4,18 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTriggerScan, useGetDashboardSummary } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { cn, formatDate } from "@/lib/utils";
-import { useAuth, useIsPro } from "@/lib/auth";
+import { useAuth, useIsVip, useTrialDaysLeft } from "@/lib/auth";
+import type { UserTier } from "@/lib/auth";
+
+function tierLabel(tier: UserTier): string {
+  switch (tier) {
+    case "lifetime": return "LIFETIME VIP";
+    case "pro":      return "VIP";
+    case "standard": return "2-YEAR ACCESS";
+    case "free":     return "FREE TRIAL";
+    default:         return "NO ACCESS";
+  }
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -12,7 +23,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const scan = useTriggerScan();
   const { data: summary } = useGetDashboardSummary();
   const { user, logout } = useAuth();
-  const isPro = useIsPro();
+  const isVip = useIsVip();
+  const trialDaysLeft = useTrialDaysLeft();
 
   const handleScan = () => {
     scan.mutate(undefined, {
@@ -23,10 +35,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
   };
 
   const navItems = [
-    { href: "/", label: "Dashboard", icon: LayoutDashboard, pro: false },
-    { href: "/tickers", label: "Watchlist", icon: List, pro: false },
-    { href: "/signals", label: "BDT Setups", icon: Target, pro: false },
-    { href: "/lab", label: "Lab", icon: FlaskConical, pro: true },
+    { href: "/", label: "Dashboard", icon: LayoutDashboard, vip: false },
+    { href: "/tickers", label: "Watchlist", icon: List, vip: false },
+    { href: "/signals", label: "BDT Setups", icon: Target, vip: false },
+    { href: "/lab", label: "Lab", icon: FlaskConical, vip: true },
   ];
 
   const isActive = (href: string) =>
@@ -55,8 +67,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
               )}>
                 <item.icon className="w-4 h-4" />
                 <span className="flex-1">{item.label}</span>
-                {item.pro && !isPro && <Lock className="w-3 h-3 text-amber-400/60" />}
-                {item.pro && isPro && <Zap className="w-3 h-3 text-amber-400" />}
+                {item.vip && !isVip && <Lock className="w-3 h-3 text-amber-400/60" />}
+                {item.vip && isVip && <Zap className="w-3 h-3 text-amber-400" />}
               </span>
             </Link>
           ))}
@@ -67,18 +79,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
           {user && (
             <div className={cn(
               "flex items-center gap-2 px-3 py-2 rounded-md border font-mono text-xs",
-              isPro
+              isVip
                 ? "bg-amber-500/10 border-amber-500/40 text-amber-400"
                 : "bg-primary/5 border-primary/20 text-primary/70"
             )}>
               <Zap className="w-3.5 h-3.5 shrink-0" />
               <div className="flex-1 min-w-0">
-                <div className="font-bold truncate">{isPro ? "PRO VIP" : "BIG DIPPER SIGNALS"}</div>
+                <div className="font-bold truncate">{tierLabel(user.tier)}</div>
+                {trialDaysLeft !== null && (
+                  <div className="text-[10px] text-amber-400/80">{trialDaysLeft}d trial remaining</div>
+                )}
                 <div className="text-[10px] opacity-60 truncate">{user.email}</div>
               </div>
               <span className={cn(
                 "w-2 h-2 rounded-full shrink-0",
-                isPro ? "bg-amber-400" : "bg-primary/50"
+                isVip ? "bg-amber-400" : "bg-primary/50"
               )} />
             </div>
           )}

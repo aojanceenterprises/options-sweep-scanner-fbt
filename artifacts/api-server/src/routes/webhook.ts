@@ -1,63 +1,78 @@
 import { Router, type IRouter, type Request } from "express";
 import { randomUUID } from "crypto";
 import { eq } from "drizzle-orm";
-import { db, usersTable } from "@workspace/db";
+import { db, usersTable, TIER_RANK } from "@workspace/db";
 import type { UserTier } from "@workspace/db";
 
 const router: IRouter = Router();
 
-// ─── Product → tier mapping ───────────────────────────────────────────────────
-// Match against lower-cased product name.
-// "Big Dipper Pro VIP" → pro
-// "Big Dipper Signals" / "Big Dipper Standard" → signals
+// ─── Expiry helpers ───────────────────────────────────────────────────────────
+
+function addDays(d: Date, days: number): Date {
+  const r = new Date(d);
+  r.setDate(r.getDate() + days);
+  return r;
+}
+
+function addYears(d: Date, years: number): Date {
+  const r = new Date(d);
+  r.setFullYear(r.getFullYear() + years);
+  return r;
+}
+
+function tierExpiry(tier: UserTier): Date | null {
+  const now = new Date();
+  switch (tier) {
+    case "free":     return addDays(now, 30);
+    case "standard": return addYears(now, 2);
+    case "pro":      return addYears(now, 2);
+    case "lifetime": return null;
+    default:         return null;
+  }
+}
+
+// ─── Product name → tier mapping ─────────────────────────────────────────────
+// "Big Dipper Lifetime"  → lifetime
+// "Big Dipper VIP"/"Pro" → pro
+// "Big Dipper 2-Year"/"Standard"/"Signals" → standard
+// "Big Dipper Free"/optin → free
 
 function productToTier(productName: string): UserTier | null {
   const lower = productName.toLowerCase();
-  if (lower.includes("vip") || lower.includes("pro")) return "pro";
-  if (lower.includes("signal") || lower.includes("standard") || lower.includes("dipper")) return "signals";
+  if (lower.includes("lifetime"))                                          return "lifetime";
+  if (lower.includes("vip") || lower.includes("pro"))                     return "pro";
+  if (lower.includes("2-year") || lower.includes("standard") || lower.includes("signal") || lower.includes("dipper")) return "standard";
+  if (lower.includes("free") || lower.includes("trial") || lower.includes("optin")) return "free";
   return null;
 }
 
 // ─── Verify shared secret ─────────────────────────────────────────────────────
-// Accepts secret in:
-//   X-Webhook-Secret header  (CF2 custom header / Make.com HTTP module)
-//   ?secret= query param     (easy testing via curl)
 
 function verifySecret(req: Request): boolean {
   const expected = process.env.WEBHOOK_SECRET;
-  if (!expected) return true; // no secret configured → accept all (dev mode)
-
+  if (!expected) return true;
   const fromHeader = req.headers["x-webhook-secret"] as string | undefined;
-  const fromQuery = req.query["secret"] as string | undefined;
+  const fromQuery  = req.query["secret"] as string | undefined;
   return fromHeader === expected || fromQuery === expected;
 }
 
 // ─── Normalize payload ────────────────────────────────────────────────────────
-// Supports three payload shapes:
-//
-// 1. ClickFunnels 2.0 native:
-//    { event_type: "order/purchase", data: { contact: { email }, product: { name } } }
-//    { event_type: "order/refund",   data: { contact: { email } } }
-//
-// 2. Make.com normalized (simple HTTP module):
-//    { event: "purchase"|"refund", email: "...", product: "..." }
-//
-// 3. Direct test payload:
-//    { event: "purchase"|"refund", email: "...", product: "..." }
+// Supports:
+//   CF2 native:  { event_type: "order/purchase"|"order/refund"|"contact/subscribed", data: { contact: { email }, product: { name } } }
+//   Make.com:    { event: "purchase"|"refund"|"optin", email, product }
+//   Direct test: same as Make.com
 
 interface NormalizedEvent {
-  event: "purchase" | "refund" | "unknown";
+  event: "purchase" | "refund" | "optin" | "unknown";
   email: string | null;
   productName: string | null;
 }
 
 function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
-  // CF2 native format
   if (typeof body.event_type === "string") {
     const eventType = body.event_type.toLowerCase();
     const data = (body.data ?? body.resource_data ?? {}) as Record<string, unknown>;
 
-    // Contact email: data.contact.email or data.contact_profiles[0].email
     let email: string | null = null;
     const contact = data.contact as Record<string, unknown> | undefined;
     if (contact?.email) {
@@ -67,7 +82,6 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
       if (profiles?.[0]?.email) email = String(profiles[0].email).toLowerCase().trim();
     }
 
-    // Product name: data.product.name or data.products[0].name
     let productName: string | null = null;
     const product = data.product as Record<string, unknown> | undefined;
     if (product?.name) {
@@ -78,20 +92,21 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
     }
 
     const event =
-      eventType.includes("refund") ? "refund"
+      eventType.includes("refund")                              ? "refund"
       : eventType.includes("purchase") || eventType.includes("order") ? "purchase"
+      : eventType.includes("subscribed") || eventType.includes("optin") || eventType.includes("contact") ? "optin"
       : "unknown";
 
     return { event, email, productName };
   }
 
-  // Make.com / direct format
-  const email = typeof body.email === "string" ? body.email.toLowerCase().trim() : null;
+  const email       = typeof body.email   === "string" ? body.email.toLowerCase().trim() : null;
   const productName = typeof body.product === "string" ? body.product : null;
-  const rawEvent = typeof body.event === "string" ? body.event.toLowerCase() : "";
+  const rawEvent    = typeof body.event   === "string" ? body.event.toLowerCase() : "";
   const event =
-    rawEvent.includes("refund") ? "refund"
+    rawEvent.includes("refund")                                   ? "refund"
     : rawEvent.includes("purchase") || rawEvent.includes("order") ? "purchase"
+    : rawEvent.includes("optin") || rawEvent.includes("free")     ? "optin"
     : "unknown";
 
   return { event, email, productName };
@@ -116,71 +131,81 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
 
   const email = normalized.email;
 
-  if (normalized.event === "purchase") {
-    const tier = normalized.productName ? productToTier(normalized.productName) : "signals";
-    const grantedTier: UserTier = tier ?? "signals";
+  // ── PURCHASE or OPTIN ─────────────────────────────────────────────────────
+  if (normalized.event === "purchase" || normalized.event === "optin") {
+    const defaultTier: UserTier = normalized.event === "optin" ? "free" : "standard";
+    const grantedTier: UserTier = (normalized.productName ? productToTier(normalized.productName) : null) ?? defaultTier;
+    const expiry = tierExpiry(grantedTier);
 
-    const [existing] = await db
-      .select()
-      .from(usersTable)
-      .where(eq(usersTable.email, email));
+    const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, email));
 
     if (existing) {
-      // Only upgrade, never downgrade on a new purchase
-      const tierRank: Record<string, number> = { none: 0, signals: 1, pro: 2 };
-      const newTier =
-        (tierRank[grantedTier] ?? 0) > (tierRank[existing.tier] ?? 0)
-          ? grantedTier
-          : existing.tier as UserTier;
+      // Only upgrade tier, never downgrade
+      const existingTier = existing.tier as UserTier;
+      const newTier = (TIER_RANK[grantedTier] ?? 0) > (TIER_RANK[existingTier] ?? 0)
+        ? grantedTier
+        : existingTier;
 
-      await db
-        .update(usersTable)
-        .set({ tier: newTier, updatedAt: new Date() })
+      // For lifetime, clear expiry; otherwise use whichever is later
+      let newExpiry: Date | null = null;
+      if (newTier !== "lifetime") {
+        const existingExpiry = existing.tierExpiresAt;
+        if (!existingExpiry || (expiry && expiry > existingExpiry)) {
+          newExpiry = expiry;
+        } else {
+          newExpiry = existingExpiry;
+        }
+      }
+
+      await db.update(usersTable)
+        .set({ tier: newTier, tierExpiresAt: newExpiry, updatedAt: new Date() })
         .where(eq(usersTable.email, email));
 
-      req.log.info({ email, tier: newTier }, "User tier updated (purchase)");
+      req.log.info({ email, tier: newTier, expiresAt: newExpiry }, "User tier updated");
     } else {
       await db.insert(usersTable).values({
         id: randomUUID(),
         email,
         tier: grantedTier,
+        tierExpiresAt: expiry,
       });
-      req.log.info({ email, tier: grantedTier }, "New user created (purchase)");
+      req.log.info({ email, tier: grantedTier, expiresAt: expiry }, "New user created");
     }
 
-    res.json({ ok: true, email, tier: grantedTier });
+    res.json({ ok: true, email, tier: grantedTier, expiresAt: expiry?.toISOString() ?? null });
     return;
   }
 
+  // ── REFUND ────────────────────────────────────────────────────────────────
   if (normalized.event === "refund") {
     const revokedTier = normalized.productName ? productToTier(normalized.productName) : null;
 
-    const [existing] = await db
-      .select()
-      .from(usersTable)
-      .where(eq(usersTable.email, email));
-
+    const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, email));
     if (!existing) {
       res.json({ ok: true, note: "User not found — nothing to revoke" });
       return;
     }
 
+    const existingTier = existing.tier as UserTier;
+
+    // Downgrade one level based on what was refunded
     let newTier: UserTier = "none";
-    if (revokedTier === "pro" && existing.tier === "pro") {
-      // Refunding VIP → drop to signals (they still have the base product)
-      newTier = "signals";
-    } else if (revokedTier === "signals" && existing.tier === "signals") {
-      newTier = "none";
-    } else if (!revokedTier) {
+    if (revokedTier === "lifetime") {
+      newTier = existingTier === "lifetime" ? "pro" : existingTier;
+    } else if (revokedTier === "pro") {
+      newTier = existingTier === "pro" ? "standard" : existingTier;
+    } else if (revokedTier === "standard") {
+      newTier = existingTier === "standard" ? "none" : existingTier;
+    } else if (revokedTier === "free") {
       newTier = "none";
     } else {
-      newTier = existing.tier as UserTier;
+      newTier = "none";
     }
 
-    await db
-      .update(usersTable)
+    await db.update(usersTable)
       .set({
         tier: newTier,
+        tierExpiresAt: newTier === "none" ? null : existing.tierExpiresAt,
         sessionToken: null,
         sessionExpiresAt: null,
         updatedAt: new Date(),
