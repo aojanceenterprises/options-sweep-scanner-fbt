@@ -13,6 +13,7 @@ import Watchlist from "@/pages/watchlist";
 import TickerDetail from "@/pages/ticker-detail";
 import Signals from "@/pages/signals";
 import Backtester from "@/pages/backtester";
+import AdminPanel from "@/pages/admin";
 import Login from "@/pages/login";
 
 const queryClient = new QueryClient({
@@ -46,6 +47,7 @@ function ProtectedLayout() {
         <Route path="/tickers/:symbol" component={TickerDetail} />
         <Route path="/signals" component={Signals} />
         <Route path="/lab" component={Backtester} />
+        <Route path="/admin" component={AdminPanel} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
