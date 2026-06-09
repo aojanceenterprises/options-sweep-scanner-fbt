@@ -16,11 +16,8 @@ const DEFAULT_CONFIG: Omit<TickerConfig, "name"> = {
 export const TICKER_CONFIGS: Record<string, TickerConfig> = {
 
   // ── Broad Market ETFs ────────────────────────────────────────────────────────
-  // ETFs: moderate SL (5-7%) to survive normal corrections, TP set for achievable bounces
   SPY:  { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 3.5,  stopLossPct: 5.0,  name: "SPDR S&P 500 ETF" },
-  QQQ:  { rsiPeriod: 14, oversoldLevel: 48, takeProfitPct: 4.0,  stopLossPct: 6.0,  name: "Invesco QQQ Trust" },
   IWM:  { rsiPeriod: 14, oversoldLevel: 46, takeProfitPct: 3.5,  stopLossPct: 5.0,  name: "iShares Russell 2000 ETF" },
-  TLT:  { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 3.5,  stopLossPct: 6.0,  name: "iShares 20+ Year Treasury Bond ETF" },
 
   // ── Precious Metals ETFs ──────────────────────────────────────────────────────
   GLD:  { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 5.0,  stopLossPct: 8.0,  name: "SPDR Gold Shares" },
@@ -32,18 +29,13 @@ export const TICKER_CONFIGS: Record<string, TickerConfig> = {
   XLE:  { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 4.5,  stopLossPct: 7.0,  name: "Energy Select Sector SPDR" },
   XLB:  { rsiPeriod: 14, oversoldLevel: 46, takeProfitPct: 4.0,  stopLossPct: 6.0,  name: "Materials Select Sector SPDR" },
   XLY:  { rsiPeriod: 14, oversoldLevel: 46, takeProfitPct: 4.0,  stopLossPct: 6.0,  name: "Consumer Discret. Select Sector SPDR" },
-  XLV:  { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 3.5,  stopLossPct: 5.0,  name: "Health Care Select Sector SPDR" },
   XLC:  { rsiPeriod: 14, oversoldLevel: 46, takeProfitPct: 3.5,  stopLossPct: 5.0,  name: "Comm. Services Select Sector SPDR" },
   XLU:  { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 3.5,  stopLossPct: 5.0,  name: "Utilities Select Sector SPDR" },
   XLI:  { rsiPeriod: 14, oversoldLevel: 46, takeProfitPct: 3.5,  stopLossPct: 5.0,  name: "Industrials Select Sector SPDR" },
   XLK:  { rsiPeriod: 14, oversoldLevel: 46, takeProfitPct: 3.5,  stopLossPct: 6.0,  name: "Technology Select Sector SPDR" },
 
-  // ── Mega-Cap (MAG7 + near-MAG) ───────────────────────────────────────────────
-  // Optimization-guided: AAPL 80% WR @ TP=3.0/SL=8; TSLA 67% WR @ TP=6.0/SL=8
+  // ── Mega-Cap ─────────────────────────────────────────────────────────────────
   AAPL: { rsiPeriod: 14, oversoldLevel: 48, takeProfitPct: 3.5,  stopLossPct: 8.0,  name: "Apple Inc." },
-  MSFT: { rsiPeriod: 14, oversoldLevel: 51, takeProfitPct: 4.0,  stopLossPct: 7.0,  name: "Microsoft Corp." },
-  GOOG: { rsiPeriod: 14, oversoldLevel: 48, takeProfitPct: 4.0,  stopLossPct: 8.0,  name: "Alphabet Inc." },
-  AMZN: { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 4.0,  stopLossPct: 8.0,  name: "Amazon.com Inc." },
   META: { rsiPeriod: 14, oversoldLevel: 48, takeProfitPct: 5.0,  stopLossPct: 8.0,  name: "Meta Platforms Inc." },
   // NVDA: oversoldLevel 52 matches original Slingshot entries. TP=3% critical — do NOT raise.
   NVDA: { rsiPeriod: 14, oversoldLevel: 52, takeProfitPct: 3.0,  stopLossPct: 8.0,  name: "NVIDIA Corp." },
@@ -54,36 +46,27 @@ export const TICKER_CONFIGS: Record<string, TickerConfig> = {
   V:    { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 3.5,  stopLossPct: 6.0,  name: "Visa Inc." },
   JPM:  { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 3.5,  stopLossPct: 6.0,  name: "JPMorgan Chase & Co." },
   ORCL: { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 4.0,  stopLossPct: 7.0,  name: "Oracle Corp." },
-  LLY:  { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 4.0,  stopLossPct: 7.0,  name: "Eli Lilly and Co." },
   PGR:  { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 4.0,  stopLossPct: 7.0,  name: "Progressive Corp." },
   COST: { rsiPeriod: 14, oversoldLevel: 49, takeProfitPct: 4.5,  stopLossPct: 8.0,  name: "Costco Wholesale Corp." },
   WMT:  { rsiPeriod: 14, oversoldLevel: 49, takeProfitPct: 4.0,  stopLossPct: 7.0,  name: "Walmart Inc." },
-  KO:   { rsiPeriod: 14, oversoldLevel: 49, takeProfitPct: 3.5,  stopLossPct: 6.0,  name: "Coca-Cola Co." },
 
   // ── Cybersecurity / Cloud ─────────────────────────────────────────────────────
   PANW: { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 5.0,  stopLossPct: 8.0,  name: "Palo Alto Networks" },
-  SNOW: { ...DEFAULT_CONFIG, takeProfitPct: 6.0,  stopLossPct: 9.0,  name: "Snowflake Inc." },
-  DDOG: { ...DEFAULT_CONFIG, takeProfitPct: 6.0,  stopLossPct: 9.0,  name: "Datadog Inc." },
+  DDOG: { ...DEFAULT_CONFIG, takeProfitPct: 7.0,  stopLossPct: 7.0,  name: "Datadog Inc." },
   CRM:  { ...DEFAULT_CONFIG, takeProfitPct: 4.0,  stopLossPct: 7.0,  name: "Salesforce Inc." },
   ZM:   { ...DEFAULT_CONFIG, takeProfitPct: 4.5,  stopLossPct: 8.0,  name: "Zoom Video Comm." },
 
   // ── High-Beta Tech / Growth ──────────────────────────────────────────────────
-  // PLTR: 75% WR @ TP=5.0/SL=10 — optimization confirmed
-  AMD:  { ...DEFAULT_CONFIG, takeProfitPct: 6.0,  stopLossPct: 9.0,  name: "Advanced Micro Devices" },
   PLTR: { ...DEFAULT_CONFIG, takeProfitPct: 5.0,  stopLossPct: 10.0, name: "Palantir Technologies" },
   ARM:  { ...DEFAULT_CONFIG, takeProfitPct: 6.0,  stopLossPct: 9.0,  name: "Arm Holdings" },
-  INTC: { ...DEFAULT_CONFIG, takeProfitPct: 4.5,  stopLossPct: 8.0,  name: "Intel Corp." },
   SHOP: { ...DEFAULT_CONFIG, takeProfitPct: 5.0,  stopLossPct: 8.0,  name: "Shopify Inc." },
   UBER: { ...DEFAULT_CONFIG, takeProfitPct: 4.5,  stopLossPct: 7.0,  name: "Uber Technologies" },
   RBLX: { ...DEFAULT_CONFIG, takeProfitPct: 6.0,  stopLossPct: 9.0,  name: "Roblox Corp." },
-  ROKU: { ...DEFAULT_CONFIG, takeProfitPct: 6.0,  stopLossPct: 9.0,  name: "Roku Inc." },
   BABA: { ...DEFAULT_CONFIG, takeProfitPct: 5.0,  stopLossPct: 8.0,  name: "Alibaba Group" },
 
-  // ── Aerospace / Defense / Space-Adjacent ────────────────────────────────────
+  // ── Aerospace / Defense ──────────────────────────────────────────────────────
   BA:   { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 5.0,  stopLossPct: 8.0,  name: "Boeing Co." },
   RTX:  { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 4.0,  stopLossPct: 6.0,  name: "RTX Corp. (Raytheon)" },
-  LMT:  { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 3.5,  stopLossPct: 6.0,  name: "Lockheed Martin Corp." },
-  NOC:  { rsiPeriod: 14, oversoldLevel: 47, takeProfitPct: 3.5,  stopLossPct: 6.0,  name: "Northrop Grumman Corp." },
   KTOS: { rsiPeriod: 14, oversoldLevel: 48, takeProfitPct: 6.0,  stopLossPct: 9.0,  name: "Kratos Defense & Security" },
 
   // ── Fintech ──────────────────────────────────────────────────────────────────

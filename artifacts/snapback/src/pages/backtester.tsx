@@ -1,5 +1,7 @@
 import { useState, useMemo, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useProTier } from "@/lib/pro-tier";
+import { ProPaywall } from "@/components/pro-gate";
 import {
   useSimulateBacktest,
   useRunHistoricalBacktest,
@@ -144,6 +146,8 @@ function EquityTooltip({ active, payload }: { active?: boolean; payload?: Array<
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function Backtester() {
+  const { isPro } = useProTier();
+  if (!isPro) return <ProPaywall feature="THE LAB" />;
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<"sim" | "history">("sim");
 

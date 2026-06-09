@@ -1,15 +1,17 @@
 import { Link, useLocation } from "wouter";
-import { Activity, LayoutDashboard, List, Target, RefreshCw, FlaskConical } from "lucide-react";
+import { Activity, LayoutDashboard, List, Target, RefreshCw, FlaskConical, Zap, Lock } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTriggerScan, useGetDashboardSummary } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { cn, formatDate } from "@/lib/utils";
+import { useProTier } from "@/lib/pro-tier";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const queryClient = useQueryClient();
   const scan = useTriggerScan();
   const { data: summary } = useGetDashboardSummary();
+  const { isPro, setIsPro } = useProTier();
 
   const handleScan = () => {
     scan.mutate(undefined, {
@@ -20,10 +22,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
   };
 
   const navItems = [
-    { href: "/", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/tickers", label: "Watchlist", icon: List },
-    { href: "/signals", label: "BDT Setups", icon: Target },
-    { href: "/lab", label: "Lab", icon: FlaskConical },
+    { href: "/", label: "Dashboard", icon: LayoutDashboard, pro: false },
+    { href: "/tickers", label: "Watchlist", icon: List, pro: false },
+    { href: "/signals", label: "BDT Setups", icon: Target, pro: false },
+    { href: "/lab", label: "Lab", icon: FlaskConical, pro: true },
   ];
 
   const isActive = (href: string) =>
@@ -41,7 +43,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
 
-        <nav className="flex-1 px-4 space-y-2">
+        <nav className="flex-1 px-4 space-y-1">
           {navItems.map((item) => (
             <Link key={item.href} href={item.href}>
               <span className={cn(
@@ -51,13 +53,33 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   : "text-sidebar-foreground hover:bg-sidebar-accent"
               )}>
                 <item.icon className="w-4 h-4" />
-                {item.label}
+                <span className="flex-1">{item.label}</span>
+                {item.pro && !isPro && <Lock className="w-3 h-3 text-amber-400/60" />}
+                {item.pro && isPro && <Zap className="w-3 h-3 text-amber-400" />}
               </span>
             </Link>
           ))}
         </nav>
 
-        <div className="p-4 border-t border-sidebar-border space-y-4">
+        <div className="p-4 border-t border-sidebar-border space-y-3">
+          {/* Pro tier toggle */}
+          <button
+            onClick={() => setIsPro(!isPro)}
+            className={cn(
+              "w-full flex items-center gap-2 px-3 py-2 rounded-md font-mono text-xs border transition-all",
+              isPro
+                ? "bg-amber-500/10 border-amber-500/40 text-amber-400"
+                : "border-border text-muted-foreground hover:border-amber-500/30 hover:text-amber-400/70"
+            )}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span className="flex-1 text-left">{isPro ? "PRO ACTIVE" : "UPGRADE TO PRO"}</span>
+            <span className={cn(
+              "w-2 h-2 rounded-full",
+              isPro ? "bg-amber-400" : "bg-muted-foreground/30"
+            )} />
+          </button>
+
           <div className="text-xs font-mono text-muted-foreground flex flex-col gap-1">
             <span>SYS.STATUS: <span className="text-green-500">ONLINE</span></span>
             <span>LAST_SCAN: {summary ? formatDate(summary.lastScanned) : "WAIT"}</span>

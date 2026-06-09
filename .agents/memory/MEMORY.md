@@ -1,0 +1,3 @@
+- [Pro tier architecture](pro-tier.md) — free/pro split uses localStorage-backed context; isPro gates Lab page and non-free watchlist tickers.
+- [Ticker cleanup rules](ticker-cleanup.md) — tickers with negative EV after tuning (NVDA exception) were removed; NVDA kept at oversold=52 TP=3 intentionally.
+- [Backtest seeding](backtest-seeding.md) — after any tickers.ts or strategy.ts change, must POST /api/snapback/backtest/run with months:24 to re-seed.
