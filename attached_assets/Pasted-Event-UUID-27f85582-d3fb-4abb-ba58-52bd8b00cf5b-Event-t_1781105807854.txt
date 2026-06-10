@@ -1,0 +1,379 @@
+Event UUID
+27f85582-d3fb-4abb-ba58-52bd8b00cf5b
+Event type
+one-time-order.completed
+JSON payload
+{
+  "data": {
+    "id": 5814807,
+    "notes": null,
+    "visits": {
+      "last_visit": {
+        "ip": "2601:541:800:abf0:899c:db6a:e5fa:61b8",
+        "os": "Windows",
+        "uuid": "37390b34-2b7e-41aa-9345-7823d9dfc86d",
+        "browser": "Chrome",
+        "referrer": null,
+        "utm_term": null,
+        "created_at": "2026-06-10T14:34:41.040Z",
+        "started_at": "2026-06-10T14:34:32.000Z",
+        "updated_at": "2026-06-10T14:34:41.162Z",
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
+        "utm_medium": null,
+        "utm_source": null,
+        "device_type": "Desktop",
+        "utm_content": null,
+        "landing_page": "https://www.findbettertrades.com/teststset",
+        "utm_campaign": null,
+        "referring_domain": null
+      },
+      "last_visit_with_utm": null
+    },
+    "contact": {
+      "id": 1387657426,
+      "tags": [
+
+      ],
+      "uuid": "70f779ba-f6fe-45df-a35a-7b41bb644f1b",
+      "fb_url": null,
+      "visits": {
+        "last_visit": null,
+        "first_visit": {
+          "ip": "2601:541:800:abf0:899c:db6a:e5fa:61b8",
+          "os": "Windows",
+          "uuid": "37390b34-2b7e-41aa-9345-7823d9dfc86d",
+          "browser": "Chrome",
+          "referrer": null,
+          "utm_term": null,
+          "created_at": "2026-06-10T14:34:41.040Z",
+          "started_at": "2026-06-10T14:34:32.000Z",
+          "updated_at": "2026-06-10T14:34:41.162Z",
+          "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
+          "utm_medium": null,
+          "utm_source": null,
+          "device_type": "Desktop",
+          "utm_content": null,
+          "landing_page": "https://www.findbettertrades.com/teststset",
+          "utm_campaign": null,
+          "referring_domain": null
+        },
+        "last_visit_with_utm": null
+      },
+      "anonymous": 0,
+      "is_active": true,
+      "last_name": "Dipper trader",
+      "public_id": "aplAkyB",
+      "time_zone": "Eastern Time (US & Canada)",
+      "created_at": "2026-06-10T14:34:31.265Z",
+      "first_name": "Big ",
+      "updated_at": "2026-06-10T14:45:28.342Z",
+      "twitter_url": null,
+      "website_url": null,
+      "linkedin_url": null,
+      "phone_number": "+17249949692",
+      "workspace_id": 280691,
+      "email_address": "testbdt123@gmail.com",
+      "instagram_url": null,
+      "unsubscribed_at": null,
+      "custom_attributes": {
+      },
+      "email_suppression_reason": null,
+      "last_notification_email_sent_at": null
+    },
+    "page_id": 19495738,
+    "tag_ids": [
+
+    ],
+    "currency": "usd",
+    "in_trial": false,
+    "segments": [
+      {
+        "id": 9264,
+        "name": "Beginner Options Ebook - Opted In ",
+        "public_id": "NLndrJ"
+      },
+      {
+        "id": 9530,
+        "name": "FBT | Slingshot Indicator | Customer",
+        "public_id": "JLnnKN"
+      },
+      {
+        "id": 9531,
+        "name": "FBT | Trade of the Month | Customer ",
+        "public_id": "jZDDqv"
+      },
+      {
+        "id": 9544,
+        "name": "FBT | Slingshot indicator | Hotlist early access | 9/29/24",
+        "public_id": "NxnnmJ"
+      },
+      {
+        "id": 9573,
+        "name": "Viewed order page - did not buy",
+        "public_id": "NWrQVv"
+      },
+      {
+        "id": 9820,
+        "name": "failed trade of the month",
+        "public_id": "JVkgbv"
+      },
+      {
+        "id": 10390,
+        "name": "5 interest",
+        "public_id": "vyazkv"
+      },
+      {
+        "id": 10853,
+        "name": "customers",
+        "public_id": "NwypRJ"
+      },
+      {
+        "id": 11586,
+        "name": "2025 income project",
+        "public_id": "jGqOwv"
+      },
+      {
+        "id": 11613,
+        "name": "2k lifetime member gets access to everything",
+        "public_id": "NoQXgJ"
+      },
+      {
+        "id": 11632,
+        "name": "layered options customers",
+        "public_id": "jAzdyJ"
+      },
+      {
+        "id": 11688,
+        "name": "POWER INDEX BUYERS",
+        "public_id": "JVPemN"
+      },
+      {
+        "id": 13793,
+        "name": "layered",
+        "public_id": "JQbRPv"
+      },
+      {
+        "id": 13979,
+        "name": "multi chart power hour",
+        "public_id": "jzqZQN"
+      },
+      {
+        "id": 14539,
+        "name": "free indicator optin turned customer",
+        "public_id": "JWgVEJ"
+      },
+      {
+        "id": 14568,
+        "name": "ocp cart abandon",
+        "public_id": "jYOabv"
+      },
+      {
+        "id": 15058,
+        "name": "tritrader customers",
+        "public_id": "JlZkrN"
+      },
+      {
+        "id": 15419,
+        "name": "Green Light Buyers",
+        "public_id": "JwprBv"
+      },
+      {
+        "id": 15765,
+        "name": "magnizone hot list",
+        "public_id": "vZAwKJ"
+      },
+      {
+        "id": 15928,
+        "name": "Ad leads (from tritrader funnel)",
+        "public_id": "NdZyqJ"
+      },
+      {
+        "id": 16253,
+        "name": "Ad leads (from free indicator funnel)",
+        "public_id": "NwZWMv"
+      },
+      {
+        "id": 16725,
+        "name": "Support and Resistance Scanner Pro Customers",
+        "public_id": "JQKMRN"
+      },
+      {
+        "id": 16740,
+        "name": "ad leads",
+        "public_id": "NPLmpN"
+      },
+      {
+        "id": 17445,
+        "name": "Mark Leads",
+        "public_id": "vzKZZN"
+      },
+      {
+        "id": 17446,
+        "name": "Mark Leads Turned Customer",
+        "public_id": "NRkdQj"
+      },
+      {
+        "id": 17448,
+        "name": "ALL AD LEADS",
+        "public_id": "vgaXAj"
+      },
+      {
+        "id": 17503,
+        "name": "Jeremy Daily Send Buyers",
+        "public_id": "JkqOrN"
+      },
+      {
+        "id": 17504,
+        "name": "Jeremy Copy Contacts referred",
+        "public_id": "JrWGbv"
+      },
+      {
+        "id": 17747,
+        "name": "any customer",
+        "public_id": "JoMElN"
+      },
+      {
+        "id": 19269,
+        "name": "FB customers",
+        "public_id": "JeGMDN"
+      },
+      {
+        "id": 19313,
+        "name": "opted into 2026 income challenge webinar",
+        "public_id": "NoapXJ"
+      },
+      {
+        "id": 20059,
+        "name": "Facebook Ad Customers",
+        "public_id": "NQXbLv"
+      }
+    ],
+    "affiliate": null,
+    "live_mode": false,
+    "page_name": "teststset",
+    "public_id": "DvgoVZ",
+    "workspace": {
+      "id": 280691,
+      "name": "Find Better Trades",
+      "team_id": 271464,
+      "public_id": "vprABV",
+      "subdomain": "myworkspacebcce2",
+      "created_at": "2024-09-14T01:32:25.225Z",
+      "updated_at": "2026-06-09T16:50:21.969Z"
+    },
+    "churned_at": null,
+    "contact_id": 1387657426,
+    "created_at": "2026-06-10T15:29:25.203Z",
+    "line_items": [
+      {
+        "id": 7483296,
+        "order_id": 5814807,
+        "prorated": null,
+        "quantity": 1,
+        "public_id": "dbpZEo",
+        "created_at": "2026-06-10T15:29:25.228Z",
+        "updated_at": "2026-06-10T15:29:26.239Z",
+        "products_price": {
+          "id": 5089657,
+          "key": null,
+          "amount": "297.00",
+          "currency": "usd",
+          "duration": null,
+          "interval": null,
+          "public_id": "pDBKBB",
+          "interval_count": null
+        },
+        "original_product": {
+          "id": 1011888,
+          "name": "Big Dipper Signals 2-Year",
+          "public_id": "YVAAqL"
+        },
+        "products_variant": {
+          "id": 5615127,
+          "sku": "",
+          "name": "Big Dipper Signals 2-Year",
+          "public_id": "XnLPdR",
+          "description": ""
+        }
+      }
+    ],
+    "order_page": {
+      "id": 19495738,
+      "name": "teststset",
+      "public_id": "rRpZbo"
+    },
+    "order_type": "one-time-order",
+    "paid_until": null,
+    "tax_amount": "0.00",
+    "updated_at": "2026-06-10T15:29:29.597Z",
+    "canceled_at": null,
+    "canceled_by": null,
+    "external_id": null,
+    "funnel_name": "funnel to test stuff",
+    "activated_at": "2026-06-10T15:29:27.000Z",
+    "discount_ids": [
+
+    ],
+    "order_number": "#7346",
+    "phone_number": "+17249949692",
+    "total_amount": "297.00",
+    "trial_end_at": null,
+    "workspace_id": 280691,
+    "cancel_reason": null,
+    "referral_code": null,
+    "billing_status": "paid",
+    "contact_groups": [
+      {
+        "id": 286685,
+        "name": "Default Group",
+        "public_id": "jOQPax"
+      }
+    ],
+    "next_charge_at": null,
+    "service_status": "completed",
+    "payment_processor": "payments_ai",
+    "cancel_description": null,
+    "previous_line_item": null,
+    "billing_address_city": "dipcity",
+    "workspace_sharing_id": null,
+    "shipping_address_city": "dipcity",
+    "billing_address_region": "AL",
+    "origination_channel_id": 549194,
+    "billing_address_country": "US",
+    "resource_install_intent": null,
+    "shipping_address_region": "AL",
+    "origination_channel_name": "funnel to test stuff",
+    "origination_channel_type": "Funnel",
+    "shipping_address_country": "US",
+    "billing_payment_method_id": null,
+    "billing_address_street_one": "1111",
+    "billing_address_street_two": "dfdsf",
+    "shipping_address_last_name": "Dipper trader",
+    "billing_address_postal_code": "11111",
+    "shipping_address_first_name": "Big ",
+    "shipping_address_street_one": "1111",
+    "shipping_address_street_two": "dfdsf",
+    "shipping_address_postal_code": "11111",
+    "origination_channel_public_id": "NaAqXw",
+    "recurring_invoices_paid_count": 0,
+    "shipping_address_phone_number": "+17249949692",
+    "shipping_address_organization_name": null
+  },
+  "page": {
+    "id": 19495738,
+    "name": "teststset",
+    "public_id": "rRpZbo"
+  },
+  "funnel": {
+    "id": 549194,
+    "name": "funnel to test stuff",
+    "public_id": "NaAqXw"
+  },
+  "event_id": "27f85582-d3fb-4abb-ba58-52bd8b00cf5b",
+  "created_at": "2026-06-10T15:29:30.154Z",
+  "event_type": "one-time-order.completed",
+  "subject_id": 5814807,
+  "api_version": 2,
+  "subject_type": "Order",
+  "workspace_id": 280691
+}
