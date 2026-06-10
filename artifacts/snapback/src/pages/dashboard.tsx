@@ -15,6 +15,41 @@ import { Activity, Target, Zap, Trophy, ArrowRight, BarChart2 } from "lucide-rea
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/auth";
+import { useTrialDaysLeft } from "@/lib/auth";
+
+const TRIAL_UPGRADE_URL =
+  "http://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-upgrade-page-current-in-30-day-trial&utm_medium=sup";
+
+function FreeTrialBanner() {
+  const { user } = useAuth();
+  const daysLeft = useTrialDaysLeft();
+  if (user?.tier !== "free") return null;
+
+  return (
+    <a
+      href={TRIAL_UPGRADE_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="group flex items-center justify-between gap-4 rounded-xl border border-cyan-500/30 bg-cyan-500/5 px-5 py-4 transition hover:border-cyan-400/60 hover:bg-cyan-500/10"
+    >
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-cyan-500/30 bg-cyan-500/10">
+          <Zap className="h-4 w-4 text-cyan-400" />
+        </div>
+        <div className="min-w-0">
+          <p className="font-mono text-sm font-bold text-cyan-300">
+            FREE TRIAL — {daysLeft !== null ? `${daysLeft} DAY${daysLeft !== 1 ? "S" : ""} LEFT` : "ACTIVE"}
+          </p>
+          <p className="text-xs text-slate-400">Upgrade now to unlock all 45+ tickers, Little Dipper VIP signals &amp; more</p>
+        </div>
+      </div>
+      <span className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-bold text-[#0a0f1e] shadow shadow-cyan-500/20 transition group-hover:bg-cyan-400">
+        UPGRADE <ArrowRight className="h-3.5 w-3.5" />
+      </span>
+    </a>
+  );
+}
 
 function TickerLogo({ symbol, size = 36 }: { symbol: string; size?: number }) {
   const [error, setError] = useState(false);
@@ -54,6 +89,8 @@ export default function Dashboard() {
         <h1 className="text-4xl font-mono font-bold tracking-tighter">COMMAND_CENTER</h1>
         <p className="text-muted-foreground font-mono text-sm mt-1">SYSTEM OVERVIEW & ACTIVE TARGETS</p>
       </div>
+
+      <FreeTrialBanner />
 
       {/* Top Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
