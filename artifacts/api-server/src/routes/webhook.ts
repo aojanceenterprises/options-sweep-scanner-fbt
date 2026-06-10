@@ -32,17 +32,29 @@ function tierExpiry(tier: UserTier): Date | null {
 }
 
 // ─── Product name → tier mapping ─────────────────────────────────────────────
-// "Big Dipper Lifetime"  → lifetime
-// "Big Dipper VIP"/"Pro" → pro
-// "Big Dipper 2-Year"/"Standard"/"Signals" → standard
-// "Big Dipper Free"/optin → free
+// Exact matches (current CF product names) are checked first.
+// Fallback keyword matching is scoped to "big dipper" products only so that
+// other products (e.g. "VIP Coaching", "Lifetime Mastermind") never accidentally
+// get mapped to a BDT tier.
+
+const EXACT_PRODUCT_TIERS: Record<string, UserTier> = {
+  "big dipper signals lifetime": "lifetime",
+  "big dipper signals vip":      "pro",
+  "big dipper signals 2-year":   "standard",
+};
 
 function productToTier(productName: string): UserTier | null {
-  const lower = productName.toLowerCase();
-  if (lower.includes("lifetime"))                                          return "lifetime";
-  if (lower.includes("vip") || lower.includes("pro"))                     return "pro";
-  if (lower.includes("2-year") || lower.includes("standard") || lower.includes("signal") || lower.includes("dipper")) return "standard";
-  if (lower.includes("free") || lower.includes("trial") || lower.includes("optin")) return "free";
+  const lower = productName.toLowerCase().trim();
+
+  // 1. Exact match — fastest and safest
+  if (EXACT_PRODUCT_TIERS[lower]) return EXACT_PRODUCT_TIERS[lower]!;
+
+  // 2. Scoped keyword fallback — only fires for "big dipper" products
+  if (!lower.includes("big dipper")) return null;
+  if (lower.includes("lifetime"))            return "lifetime";
+  if (lower.includes("vip") || lower.includes("pro")) return "pro";
+  if (lower.includes("2-year") || lower.includes("standard") || lower.includes("signal")) return "standard";
+
   return null;
 }
 
