@@ -67,33 +67,20 @@ function timingSafeCompare(a: string, b: string): boolean {
 function verifySecret(req: Request): boolean {
   // Path 1 — ClickFunnels V2 HMAC signature
   // CF sends: x-webhook-clickfunnels-signature: <hex_hmac>
-  // Computed as: HMAC-SHA256(CF_WEBHOOK_SECRET, rawBody)
+  // Formula:  HMAC-SHA256(CF_WEBHOOK_SECRET, timestamp + "." + rawBody)
   const cfSecret = process.env.CF_WEBHOOK_SECRET;
   const cfSig = req.headers["x-webhook-clickfunnels-signature"] as string | undefined;
   const cfTimestamp = req.headers["x-webhook-clickfunnels-timestamp"] as string | undefined;
   if (cfSecret && cfSig) {
     const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
-    if (!rawBody) {
-      (req as Request & { log: { warn: (obj: object, msg: string) => void } }).log.warn({ rawBodyLen: 0 }, "CF verify: rawBody missing");
-      return false;
-    }
-    // Try three common CF signing formulas and log which (if any) matches
-    const body = rawBody;
-    const ts = cfTimestamp ?? "";
-    const v1 = createHmac("sha256", cfSecret).update(body).digest("hex");
-    const v2 = createHmac("sha256", cfSecret).update(ts + ".").update(body).digest("hex");
-    const v3 = createHmac("sha256", cfSecret).update(ts).update(body).digest("hex");
-    (req as any).log.info({
-      expected: cfSig,
-      v1_body: v1,
-      v2_ts_dot_body: v2,
-      v3_ts_body: v3,
-      rawBodyLen: body.length,
-      timestamp: ts,
-    }, "CF signature debug");
-    return timingSafeCompare(cfSig, v1)
-        || timingSafeCompare(cfSig, v2)
-        || timingSafeCompare(cfSig, v3);
+    if (!rawBody) return false;
+    // CF V2 signs as: HMAC-SHA256(secret, timestamp + "." + rawBody)
+    const computed = createHmac("sha256", cfSecret)
+      .update(cfTimestamp ?? "")
+      .update(".")
+      .update(rawBody)
+      .digest("hex");
+    return timingSafeCompare(cfSig, computed);
   }
 
   // Path 2 — simple secret header (Make.com / direct test curl)
@@ -182,15 +169,6 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
 // ─── POST /api/webhooks/clickfunnels ──────────────────────────────────────────
 
 router.post("/webhooks/clickfunnels", async (req, res) => {
-  // Temporary: log all incoming headers so we can confirm what CF actually sends
-  req.log.info({
-    headers: Object.fromEntries(
-      Object.entries(req.headers).filter(([k]) =>
-        k.startsWith("cf-") || k.startsWith("x-") || k === "authorization"
-      )
-    ),
-  }, "CF webhook incoming headers");
-
   if (!verifySecret(req)) {
     req.log.warn("Webhook rejected: invalid secret");
     res.status(401).json({ error: "Invalid secret" });
