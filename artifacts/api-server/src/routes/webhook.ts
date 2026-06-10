@@ -111,12 +111,27 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
     }
 
     let productName: string | null = null;
-    const product = data.product as Record<string, unknown> | undefined;
-    if (product?.name) {
-      productName = String(product.name);
+    // Check paths in priority order:
+    // 1. CF V2 real payload: line_items[0].original_product.name (confirmed from live webhook)
+    // 2. CF V2 alt:          line_items[0].products_variant.name
+    // 3. Older CF format:    data.product.name
+    // 4. Older CF format:    data.products[0].name
+    const lineItems = data.line_items as Array<Record<string, unknown>> | undefined;
+    const firstItem = lineItems?.[0] as Record<string, unknown> | undefined;
+    const origProduct = firstItem?.original_product as Record<string, unknown> | undefined;
+    const variantProduct = firstItem?.products_variant as Record<string, unknown> | undefined;
+    if (origProduct?.name) {
+      productName = String(origProduct.name);
+    } else if (variantProduct?.name) {
+      productName = String(variantProduct.name);
     } else {
-      const products = data.products as Array<Record<string, unknown>> | undefined;
-      if (products?.[0]?.name) productName = String(products[0].name);
+      const product = data.product as Record<string, unknown> | undefined;
+      if (product?.name) {
+        productName = String(product.name);
+      } else {
+        const products = data.products as Array<Record<string, unknown>> | undefined;
+        if (products?.[0]?.name) productName = String(products[0].name);
+      }
     }
 
     // CF V2 event names: one-time-order.completed, one_time_order.refunded,
