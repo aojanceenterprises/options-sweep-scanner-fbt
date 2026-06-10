@@ -26,16 +26,21 @@ app.use(
   }),
 );
 app.use(cors());
-// Capture raw body BEFORE JSON parsing so the webhook handler can verify CF HMAC signatures.
-// express.raw() stores the body as a Buffer on req.body, then we move it to req.rawBody
-// before express.json() overwrites req.body with the parsed object.
+// Capture raw body buffer for CF HMAC verification, then manually parse JSON.
+// express.raw() consumes the stream into req.body as a Buffer; if we then run
+// express.json() it sees req.body already set and skips re-parsing. Instead we
+// save the buffer as req.rawBody and parse it ourselves.
 app.use((req, _res, next) => {
-  express.raw({ type: "*/*", limit: "25mb" })(req, _res, () => {
-    (req as express.Request & { rawBody?: Buffer }).rawBody = req.body as Buffer;
+  express.raw({ type: "application/json", limit: "25mb" })(req, _res, () => {
+    const buf = req.body as Buffer | undefined;
+    if (Buffer.isBuffer(buf)) {
+      (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+      try { req.body = JSON.parse(buf.toString("utf8")); } catch { req.body = {}; }
+    }
     next();
   });
 });
-app.use(express.json({ limit: "25mb" }));
+// Still handle non-JSON bodies (URL-encoded forms, etc.)
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
