@@ -161,6 +161,15 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
 // ─── POST /api/webhooks/clickfunnels ──────────────────────────────────────────
 
 router.post("/webhooks/clickfunnels", async (req, res) => {
+  // Temporary: log all incoming headers so we can confirm what CF actually sends
+  req.log.info({
+    headers: Object.fromEntries(
+      Object.entries(req.headers).filter(([k]) =>
+        k.startsWith("cf-") || k.startsWith("x-") || k === "authorization"
+      )
+    ),
+  }, "CF webhook incoming headers");
+
   if (!verifySecret(req)) {
     req.log.warn("Webhook rejected: invalid secret");
     res.status(401).json({ error: "Invalid secret" });
