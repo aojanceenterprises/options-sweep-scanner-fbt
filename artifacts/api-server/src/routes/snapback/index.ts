@@ -712,7 +712,7 @@ router.post("/snapback/backtest/run", async (req, res): Promise<void> => {
     const batchResults = await Promise.allSettled(
       batch.map(async (symbol) => {
         const config = getTickerConfig(symbol);
-        const candles = await fetch30mBarsRange(symbol, fromStr, toStr);
+        const candles = await fetch30mBarsRange(symbol, fromStr, toStr, { strict: true });
 
         if (candles.length < config.rsiPeriod + 2) {
           return { symbol, name: config.name, trades: 0, wins: 0, losses: 0, winRate: 0, avgPnlPct: 0 };

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TrendingUp, TrendingDown } from "lucide-react";
+import { dipLabelForRsi } from "@/components/dip-meter";
 
 interface SectorData {
   symbol: string;
@@ -147,12 +148,12 @@ function SectorTile({ s }: { s: SectorData }) {
         </span>
       </div>
 
-      {/* RSI + Trend */}
+      {/* Dip + Trend */}
       <div className="flex items-end justify-between">
-        <div className="flex items-baseline gap-1.5">
-          <span className="font-mono text-[10px] text-muted-foreground">RSI</span>
-          <span className={cn("font-mono font-black text-3xl leading-none", colors.rsiColor)}>
-            {s.rsi.toFixed(0)}
+        <div className="flex flex-col gap-1">
+          <span className="font-mono text-[10px] text-muted-foreground tracking-widest">THE DIP</span>
+          <span className={cn("font-mono font-black text-xl leading-none", dipLabelForRsi(s.rsi).color)}>
+            {dipLabelForRsi(s.rsi).label}
           </span>
         </div>
         <div className="flex flex-col items-end gap-1">
@@ -205,7 +206,7 @@ export function SectorHeatmap() {
         <div>
           <div className="font-mono text-xs font-bold tracking-widest">SECTOR RADAR</div>
           <div className="font-mono text-[10px] text-muted-foreground/60 tracking-widest mt-0.5">
-            SNAPBACK READINESS BY SECTOR · RSI + 5D PULLBACK
+            SNAPBACK READINESS BY SECTOR · DIP + 5D PULLBACK
           </div>
         </div>
         <div className="flex items-center gap-3">

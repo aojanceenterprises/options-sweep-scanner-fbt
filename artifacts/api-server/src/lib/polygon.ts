@@ -208,21 +208,84 @@ export async function fetchATMOptionSnapshot(
 
 /**
  * Fetch all 30-min bars for a symbol within an explicit date range.
- * Used by the historical backtest seeder — no bar count limit, fetches full history.
+ * Used by the historical backtest seeder.
+ *
+ * Polygon caps each aggregates response at ~5000 rows (often fewer, ~2k for 30m bars)
+ * regardless of the `limit` param, so a multi-month/year range MUST be paginated by
+ * following `next_url`. Without this we'd silently only get the first ~3 months.
  */
 export async function fetch30mBarsRange(
   symbol: string,
   fromDate: string, // YYYY-MM-DD
   toDate: string,   // YYYY-MM-DD
+  opts: { strict?: boolean } = {},
 ): Promise<RawCandle[]> {
-  const path = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/30/minute/${fromDate}/${toDate}?adjusted=true&sort=asc&limit=50000`;
+  // strict: bulk-historical callers (optimizer, DB seeder) MUST fail loud on any
+  // pagination interruption rather than silently seeding a truncated range. Live
+  // callers (interactive simulator, exit scanner) leave it off and degrade gracefully.
+  const strict = opts.strict ?? false;
+  const all: PolygonBar[] = [];
+  let nextUrl: string | null =
+    `${POLYGON_BASE}/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/30/minute/${fromDate}/${toDate}?adjusted=true&sort=asc&limit=50000`;
+
+  let pages = 0;
+  const MAX_PAGES = 100; // safety guard (~25 years of 30m bars)
+
   try {
-    const json = (await polygonGet(path)) as { results?: PolygonBar[]; status?: string };
-    if (!json.results?.length) {
+    while (nextUrl && pages < MAX_PAGES) {
+      pages++;
+      const url = `${nextUrl}${nextUrl.includes("?") ? "&" : "?"}apiKey=${API_KEY}`;
+
+      // Each page gets a hard timeout — a stalled socket must not block the whole run.
+      // undici can stall mid-body, so we fail fast and retry rather than waiting long.
+      const fetchPage = () => fetch(url, { signal: AbortSignal.timeout(12_000), keepalive: false });
+      let res: Response | null = null;
+      for (let attempt = 0; attempt < 4 && !res; attempt++) {
+        try {
+          res = await fetchPage();
+        } catch {
+          await new Promise((r) => setTimeout(r, 1_500));
+        }
+      }
+      if (!res) {
+        logger.error({ symbol, page: pages }, "Polygon page failed after retries");
+        if (strict) throw new Error(`Polygon page ${pages} failed after retries for ${symbol} — range incomplete`);
+        break;
+      }
+      // Light backoff on rate limit (429), retry once after a pause.
+      if (res.status === 429) {
+        await new Promise((r) => setTimeout(r, 12_000));
+        res = await fetchPage();
+      }
+      if (!res.ok) {
+        const text = await res.text();
+        logger.error({ status: res.status, symbol, text: text.slice(0, 200) }, "Polygon range fetch error");
+        if (strict) throw new Error(`Polygon range fetch error ${res.status} for ${symbol} — range incomplete`);
+        break;
+      }
+
+      const json = (await res.json()) as {
+        results?: PolygonBar[];
+        next_url?: string;
+        status?: string;
+      };
+
+      if (json.results?.length) all.push(...json.results);
+      nextUrl = json.next_url ?? null;
+    }
+
+    // Hit the page cap with more pages still pending — the range is truncated.
+    if (strict && nextUrl && pages >= MAX_PAGES) {
+      throw new Error(`Polygon pagination hit MAX_PAGES (${MAX_PAGES}) for ${symbol} — range incomplete`);
+    }
+
+    if (all.length === 0) {
       logger.warn({ symbol, fromDate, toDate }, "No Polygon bars returned for range");
+      if (strict) throw new Error(`No Polygon bars returned for ${symbol} ${fromDate}..${toDate}`);
       return [];
     }
-    return json.results
+
+    return all
       .filter((bar) => isRegularHours(bar.t))
       .map((bar) => ({
         time: new Date(bar.t),
@@ -234,6 +297,7 @@ export async function fetch30mBarsRange(
       }));
   } catch (err) {
     logger.error({ err, symbol, fromDate, toDate }, "Failed to fetch ranged bars from Polygon");
+    if (strict) throw err;
     return [];
   }
 }

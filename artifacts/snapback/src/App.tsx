@@ -58,7 +58,7 @@ function TrialExpiredScreen() {
         30-DAY TRIAL EXPIRED
       </h1>
       <p className="relative mb-8 max-w-sm text-base text-slate-400">
-        Your free trial has ended. Upgrade now to keep access to Big Dipper signals, live RSI alerts, and AI insights.
+        Your free trial has ended. Upgrade now to keep access to Big Dipper signals, live dip alerts, and AI insights.
       </p>
 
       {/* CTA */}

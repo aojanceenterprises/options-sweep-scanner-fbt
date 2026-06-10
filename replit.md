@@ -50,7 +50,8 @@ A professional trading signal dashboard that runs the Snapback strategy on 30-mi
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- **Never show raw RSI numbers or the word "RSI" anywhere in the UI.** The indicator is rebranded as "the Dip" and shown only as a fuel-gauge / fear-greed style meter with descriptive zones (NO DIP → DEEP DIP). Internal code/variable names may keep `rsi`. See `artifacts/snapback/src/components/dip-meter.tsx`.
+- Keep the "Little Dipper" (VIP) / "Big Dipper" signal concept.
 
 ## Gotchas
 

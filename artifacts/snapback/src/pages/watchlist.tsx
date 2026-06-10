@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatPrice, formatWinRate } from "@/lib/utils";
 import { TierBadge } from "@/components/tier-badge";
 import { StatusIndicator } from "@/components/status-indicator";
+import { DipMeterCompact } from "@/components/dip-meter";
 import { Search, Zap, Lock } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
@@ -131,13 +132,8 @@ function TickerCard({ ticker }: { ticker: TickerStatus }) {
               </span>
             </div>
             <div className="flex flex-col">
-              <span className="text-[10px] text-muted-foreground font-mono uppercase">DIP RSI</span>
-              <span className={cn(
-                "font-mono text-base font-semibold",
-                ticker.rsi < 35 ? "text-cyan-400 font-bold" : ""
-              )}>
-                {ticker.rsi.toFixed(1)}
-              </span>
+              <span className="text-[10px] text-muted-foreground font-mono uppercase">THE DIP</span>
+              <DipMeterCompact rsi={ticker.rsi} className="mt-1.5" />
               {ticker.averageDown && (
                 <span className="text-orange-400 text-[10px] font-mono mt-0.5 animate-pulse font-bold">AVG DOWN ↓</span>
               )}

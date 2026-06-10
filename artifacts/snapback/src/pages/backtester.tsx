@@ -14,6 +14,7 @@ import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { dipLabelForRsi } from "@/components/dip-meter";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, ReferenceLine,
@@ -508,7 +509,7 @@ export default function Backtester() {
                             <th className="text-left pb-2 pr-3">ENTRY DATE</th>
                             <th className="text-right pb-2 pr-3">ENTRY $</th>
                             <th className="text-right pb-2 pr-3">EXIT $</th>
-                            <th className="text-right pb-2 pr-3">BD SCORE</th>
+                            <th className="text-right pb-2 pr-3">THE DIP</th>
                             <th className="text-right pb-2 pr-3">PnL%</th>
                             <th className="text-right pb-2">STATUS</th>
                           </tr>
@@ -531,8 +532,10 @@ export default function Backtester() {
                               <td className="py-1.5 pr-3 text-right">
                                 {t.exitPrice ? `$${t.exitPrice.toFixed(2)}` : "—"}
                               </td>
-                              <td className="py-1.5 pr-3 text-right text-muted-foreground">
-                                {t.rsiAtEntry.toFixed(1)}
+                              <td className="py-1.5 pr-3 text-right">
+                                <span className={cn("text-[10px]", dipLabelForRsi(t.rsiAtEntry).color)}>
+                                  {dipLabelForRsi(t.rsiAtEntry).label}
+                                </span>
                               </td>
                               <td className={cn(
                                 "py-1.5 pr-3 text-right font-bold",

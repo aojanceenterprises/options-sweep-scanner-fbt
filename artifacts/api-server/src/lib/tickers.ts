@@ -20,71 +20,77 @@ const DEFAULT_CONFIG: Omit<TickerConfig, "name"> = {
 export const TICKER_CONFIGS: Record<string, TickerConfig> = {
 
   // ── Broad Market ETFs ────────────────────────────────────────────────────────
-  SPY:  { rsiPeriod: 14, oversoldLevel: 40, bigDipperLevel: 34, takeProfitPct: 3.5,  stopLossPct: 5.0,  name: "SPDR S&P 500 ETF" },
-  IWM:  { rsiPeriod: 14, oversoldLevel: 40, bigDipperLevel: 34, takeProfitPct: 3.5,  stopLossPct: 5.0,  name: "iShares Russell 2000 ETF" },
+  SPY:  { rsiPeriod: 14, oversoldLevel: 44, bigDipperLevel: 39, takeProfitPct: 2, stopLossPct: 12, name: "SPDR S&P 500 ETF" },
+  IWM:  { rsiPeriod: 36, oversoldLevel: 50, bigDipperLevel: 45, takeProfitPct: 2, stopLossPct: 12, name: "iShares Russell 2000 ETF" },
 
   // ── Precious Metals ETFs ──────────────────────────────────────────────────────
-  GLD:  { rsiPeriod: 14, oversoldLevel: 41, bigDipperLevel: 35, takeProfitPct: 5.0,  stopLossPct: 8.0,  name: "SPDR Gold Shares" },
-  SLV:  { rsiPeriod: 14, oversoldLevel: 42, bigDipperLevel: 36, takeProfitPct: 6.0,  stopLossPct: 10.0, name: "iShares Silver Trust" },
-  GDX:  { rsiPeriod: 14, oversoldLevel: 42, bigDipperLevel: 36, takeProfitPct: 6.0,  stopLossPct: 10.0, name: "VanEck Gold Miners ETF" },
+  GLD:  { rsiPeriod: 14, oversoldLevel: 46, bigDipperLevel: 41, takeProfitPct: 2, stopLossPct: 12, name: "SPDR Gold Shares" },
+  SLV:  { rsiPeriod: 14, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 2, stopLossPct: 12, name: "iShares Silver Trust" },
+  GDX:  { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 2, stopLossPct: 12, name: "VanEck Gold Miners ETF" },
 
   // ── Sector ETFs ──────────────────────────────────────────────────────────────
-  XLF:  { rsiPeriod: 14, oversoldLevel: 40, bigDipperLevel: 34, takeProfitPct: 3.5,  stopLossPct: 5.0,  name: "Financials Select Sector SPDR" },
-  XLE:  { rsiPeriod: 14, oversoldLevel: 41, bigDipperLevel: 35, takeProfitPct: 4.5,  stopLossPct: 7.0,  name: "Energy Select Sector SPDR" },
-  XLB:  { rsiPeriod: 14, oversoldLevel: 40, bigDipperLevel: 34, takeProfitPct: 4.0,  stopLossPct: 6.0,  name: "Materials Select Sector SPDR" },
-  XLY:  { rsiPeriod: 14, oversoldLevel: 40, bigDipperLevel: 34, takeProfitPct: 4.0,  stopLossPct: 6.0,  name: "Consumer Discret. Select Sector SPDR" },
-  XLC:  { rsiPeriod: 14, oversoldLevel: 40, bigDipperLevel: 34, takeProfitPct: 3.5,  stopLossPct: 5.0,  name: "Comm. Services Select Sector SPDR" },
-  XLU:  { rsiPeriod: 14, oversoldLevel: 40, bigDipperLevel: 34, takeProfitPct: 3.5,  stopLossPct: 5.0,  name: "Utilities Select Sector SPDR" },
-  XLI:  { rsiPeriod: 14, oversoldLevel: 40, bigDipperLevel: 34, takeProfitPct: 3.5,  stopLossPct: 5.0,  name: "Industrials Select Sector SPDR" },
-  XLK:  { rsiPeriod: 14, oversoldLevel: 40, bigDipperLevel: 34, takeProfitPct: 3.5,  stopLossPct: 6.0,  name: "Technology Select Sector SPDR" },
+  XLF:  { rsiPeriod: 14, oversoldLevel: 48, bigDipperLevel: 43, takeProfitPct: 2, stopLossPct: 12, name: "Financials Select Sector SPDR" },
+  XLE:  { rsiPeriod: 36, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 2, stopLossPct: 10, name: "Energy Select Sector SPDR" },
+  XLB:  { rsiPeriod: 14, oversoldLevel: 44, bigDipperLevel: 39, takeProfitPct: 2, stopLossPct: 8, name: "Materials Select Sector SPDR" },
+  XLY:  { rsiPeriod: 36, oversoldLevel: 44, bigDipperLevel: 39, takeProfitPct: 3, stopLossPct: 8, name: "Consumer Discret. Select Sector SPDR" },
+  XLC:  { rsiPeriod: 14, oversoldLevel: 44, bigDipperLevel: 39, takeProfitPct: 2, stopLossPct: 12, name: "Comm. Services Select Sector SPDR" },
+  XLU:  { rsiPeriod: 36, oversoldLevel: 50, bigDipperLevel: 45, takeProfitPct: 2, stopLossPct: 10, name: "Utilities Select Sector SPDR" },
+  XLI:  { rsiPeriod: 14, oversoldLevel: 50, bigDipperLevel: 45, takeProfitPct: 2, stopLossPct: 12, name: "Industrials Select Sector SPDR" },
+  XLK:  { rsiPeriod: 14, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 2.5, stopLossPct: 12, name: "Technology Select Sector SPDR" },
 
   // ── Mega-Cap ─────────────────────────────────────────────────────────────────
-  AAPL: { rsiPeriod: 14, oversoldLevel: 42, bigDipperLevel: 36, takeProfitPct: 3.5,  stopLossPct: 8.0,  name: "Apple Inc." },
-  META: { rsiPeriod: 14, oversoldLevel: 42, bigDipperLevel: 36, takeProfitPct: 5.0,  stopLossPct: 8.0,  name: "Meta Platforms Inc." },
-  // NVDA: moves fast, wider zone. TP=3% critical — do NOT raise.
-  NVDA: { rsiPeriod: 14, oversoldLevel: 45, bigDipperLevel: 39, takeProfitPct: 3.0,  stopLossPct: 8.0,  name: "NVIDIA Corp." },
-  TSLA: { rsiPeriod: 14, oversoldLevel: 43, bigDipperLevel: 37, takeProfitPct: 6.0,  stopLossPct: 8.0,  name: "Tesla Inc." },
-  AVGO: { rsiPeriod: 14, oversoldLevel: 42, bigDipperLevel: 36, takeProfitPct: 5.0,  stopLossPct: 8.0,  name: "Broadcom Inc." },
+  AAPL: { rsiPeriod: 14, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 2, stopLossPct: 12, name: "Apple Inc." },
+  META: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 2.5, stopLossPct: 8, name: "Meta Platforms Inc." },
+  NVDA: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 4, stopLossPct: 10, name: "NVIDIA Corp." },
+  TSLA: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 3, stopLossPct: 7, name: "Tesla Inc." },
+  AVGO: { rsiPeriod: 36, oversoldLevel: 48, bigDipperLevel: 43, takeProfitPct: 2.5, stopLossPct: 12, name: "Broadcom Inc." },
 
   // ── Large-Cap Blue Chip ──────────────────────────────────────────────────────
-  V:    { rsiPeriod: 14, oversoldLevel: 41, bigDipperLevel: 35, takeProfitPct: 3.5,  stopLossPct: 6.0,  name: "Visa Inc." },
-  JPM:  { rsiPeriod: 14, oversoldLevel: 41, bigDipperLevel: 35, takeProfitPct: 3.5,  stopLossPct: 6.0,  name: "JPMorgan Chase & Co." },
-  ORCL: { rsiPeriod: 14, oversoldLevel: 41, bigDipperLevel: 35, takeProfitPct: 4.0,  stopLossPct: 7.0,  name: "Oracle Corp." },
-  PGR:  { rsiPeriod: 14, oversoldLevel: 41, bigDipperLevel: 35, takeProfitPct: 4.0,  stopLossPct: 7.0,  name: "Progressive Corp." },
-  COST: { rsiPeriod: 14, oversoldLevel: 43, bigDipperLevel: 37, takeProfitPct: 4.5,  stopLossPct: 8.0,  name: "Costco Wholesale Corp." },
-  WMT:  { rsiPeriod: 14, oversoldLevel: 43, bigDipperLevel: 37, takeProfitPct: 4.0,  stopLossPct: 7.0,  name: "Walmart Inc." },
+  V:    { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 2, stopLossPct: 7, name: "Visa Inc." },
+  JPM:  { rsiPeriod: 14, oversoldLevel: 50, bigDipperLevel: 45, takeProfitPct: 2, stopLossPct: 12, name: "JPMorgan Chase & Co." },
+  ORCL: { rsiPeriod: 36, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 2, stopLossPct: 12, name: "Oracle Corp." },
+  PGR:  { rsiPeriod: 36, oversoldLevel: 48, bigDipperLevel: 43, takeProfitPct: 2, stopLossPct: 12, name: "Progressive Corp." },
+  COST: { rsiPeriod: 36, oversoldLevel: 44, bigDipperLevel: 39, takeProfitPct: 2, stopLossPct: 10, name: "Costco Wholesale Corp." },
+  WMT:  { rsiPeriod: 36, oversoldLevel: 48, bigDipperLevel: 43, takeProfitPct: 2, stopLossPct: 12, name: "Walmart Inc." },
 
   // ── Cybersecurity / Cloud ─────────────────────────────────────────────────────
-  PANW: { rsiPeriod: 14, oversoldLevel: 42, bigDipperLevel: 36, takeProfitPct: 5.0,  stopLossPct: 8.0,  name: "Palo Alto Networks" },
-  DDOG: { rsiPeriod: 14, oversoldLevel: 42, bigDipperLevel: 36, takeProfitPct: 7.0,  stopLossPct: 7.0,  name: "Datadog Inc." },
-  CRM:  { rsiPeriod: 14, oversoldLevel: 42, bigDipperLevel: 36, takeProfitPct: 4.0,  stopLossPct: 7.0,  name: "Salesforce Inc." },
-  ZM:   { rsiPeriod: 14, oversoldLevel: 42, bigDipperLevel: 36, takeProfitPct: 4.5,  stopLossPct: 8.0,  name: "Zoom Video Comm." },
+  PANW: { rsiPeriod: 14, oversoldLevel: 50, bigDipperLevel: 45, takeProfitPct: 2, stopLossPct: 12, name: "Palo Alto Networks" },
+  DDOG: { rsiPeriod: 36, oversoldLevel: 48, bigDipperLevel: 43, takeProfitPct: 2.5, stopLossPct: 12, name: "Datadog Inc." },
+  CRM:  { rsiPeriod: 36, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 2, stopLossPct: 8, name: "Salesforce Inc." },
+  ZM:   { rsiPeriod: 36, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 2, stopLossPct: 12, name: "Zoom Video Comm." },
 
   // ── High-Beta Tech / Growth ──────────────────────────────────────────────────
-  PLTR: { rsiPeriod: 14, oversoldLevel: 43, bigDipperLevel: 37, takeProfitPct: 5.0,  stopLossPct: 10.0, name: "Palantir Technologies" },
-  ARM:  { rsiPeriod: 14, oversoldLevel: 43, bigDipperLevel: 37, takeProfitPct: 6.0,  stopLossPct: 9.0,  name: "Arm Holdings" },
-  SHOP: { rsiPeriod: 14, oversoldLevel: 42, bigDipperLevel: 36, takeProfitPct: 5.0,  stopLossPct: 8.0,  name: "Shopify Inc." },
-  UBER: { rsiPeriod: 14, oversoldLevel: 41, bigDipperLevel: 35, takeProfitPct: 4.5,  stopLossPct: 7.0,  name: "Uber Technologies" },
-  RBLX: { rsiPeriod: 14, oversoldLevel: 43, bigDipperLevel: 37, takeProfitPct: 6.0,  stopLossPct: 9.0,  name: "Roblox Corp." },
-  BABA: { rsiPeriod: 14, oversoldLevel: 42, bigDipperLevel: 36, takeProfitPct: 5.0,  stopLossPct: 8.0,  name: "Alibaba Group" },
+  PLTR: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 5, stopLossPct: 8, name: "Palantir Technologies" },
+  ARM:  { rsiPeriod: 36, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 4, stopLossPct: 10, name: "Arm Holdings" },
+  SHOP: { rsiPeriod: 14, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 2, stopLossPct: 12, name: "Shopify Inc." },
+  UBER: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 2, stopLossPct: 12, name: "Uber Technologies" },
+  RBLX: { rsiPeriod: 36, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 2, stopLossPct: 12, name: "Roblox Corp." },
+  BABA: { rsiPeriod: 14, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 5, stopLossPct: 10, name: "Alibaba Group" },
 
   // ── Aerospace / Defense ──────────────────────────────────────────────────────
-  BA:   { rsiPeriod: 14, oversoldLevel: 42, bigDipperLevel: 36, takeProfitPct: 5.0,  stopLossPct: 8.0,  name: "Boeing Co." },
-  RTX:  { rsiPeriod: 14, oversoldLevel: 41, bigDipperLevel: 35, takeProfitPct: 4.0,  stopLossPct: 6.0,  name: "RTX Corp. (Raytheon)" },
-  KTOS: { rsiPeriod: 14, oversoldLevel: 43, bigDipperLevel: 37, takeProfitPct: 6.0,  stopLossPct: 9.0,  name: "Kratos Defense & Security" },
+  BA:   { rsiPeriod: 14, oversoldLevel: 50, bigDipperLevel: 45, takeProfitPct: 2.5, stopLossPct: 12, name: "Boeing Co." },
+  RTX:  { rsiPeriod: 36, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 2, stopLossPct: 12, name: "RTX Corp. (Raytheon)" },
+  KTOS: { rsiPeriod: 36, oversoldLevel: 50, bigDipperLevel: 45, takeProfitPct: 4, stopLossPct: 12, name: "Kratos Defense & Security" },
 
   // ── Fintech ──────────────────────────────────────────────────────────────────
-  HOOD: { rsiPeriod: 14, oversoldLevel: 44, bigDipperLevel: 38, takeProfitPct: 7.0,  stopLossPct: 10.0, name: "Robinhood Markets" },
+  HOOD: { rsiPeriod: 14, oversoldLevel: 44, bigDipperLevel: 39, takeProfitPct: 5, stopLossPct: 12, name: "Robinhood Markets" },
 
   // ── High-Volatility / Speculative ────────────────────────────────────────────
-  MSTR: { rsiPeriod: 14, oversoldLevel: 45, bigDipperLevel: 39, takeProfitPct: 10.0, stopLossPct: 12.0, name: "MicroStrategy Inc." },
+  MSTR: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 2, stopLossPct: 10, name: "MicroStrategy Inc." },
 
   // ── Space & Quantum ──────────────────────────────────────────────────────────
-  ASTS: { rsiPeriod: 14, oversoldLevel: 44, bigDipperLevel: 38, takeProfitPct: 10.0, stopLossPct: 12.0, name: "AST SpaceMobile" },
-  RKLB: { rsiPeriod: 14, oversoldLevel: 44, bigDipperLevel: 38, takeProfitPct: 8.0,  stopLossPct: 10.0, name: "Rocket Lab USA" },
-  LUNR: { rsiPeriod: 14, oversoldLevel: 46, bigDipperLevel: 40, takeProfitPct: 10.0, stopLossPct: 12.0, name: "Intuitive Machines" },
-  RDW:  { rsiPeriod: 14, oversoldLevel: 44, bigDipperLevel: 38, takeProfitPct: 8.0,  stopLossPct: 10.0, name: "Redwire Corp." },
-  IONQ: { rsiPeriod: 14, oversoldLevel: 44, bigDipperLevel: 38, takeProfitPct: 8.0,  stopLossPct: 10.0, name: "IonQ Inc. (Quantum)" },
+  ASTS: { rsiPeriod: 36, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 4, stopLossPct: 12, name: "AST SpaceMobile" },
+  RKLB: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 2, stopLossPct: 12, name: "Rocket Lab USA" },
+  LUNR: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 2, stopLossPct: 12, name: "Intuitive Machines" },
+  RDW:  { rsiPeriod: 14, oversoldLevel: 48, bigDipperLevel: 43, takeProfitPct: 4, stopLossPct: 12, name: "Redwire Corp." },
+  IONQ: { rsiPeriod: 36, oversoldLevel: 48, bigDipperLevel: 43, takeProfitPct: 2, stopLossPct: 12, name: "IonQ Inc. (Quantum)" },
+  // ── Added high-liquidity names (optimized 2026-06-10) ──────────────
+  MSFT: { rsiPeriod: 14, oversoldLevel: 50, bigDipperLevel: 45, takeProfitPct: 2.5, stopLossPct: 12, name: "Microsoft Corp." },
+  GOOGL: { rsiPeriod: 36, oversoldLevel: 50, bigDipperLevel: 45, takeProfitPct: 2, stopLossPct: 12, name: "Alphabet Inc." },
+  AMZN: { rsiPeriod: 36, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 2, stopLossPct: 12, name: "Amazon.com Inc." },
+  AMD:  { rsiPeriod: 36, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 2, stopLossPct: 12, name: "Advanced Micro Devices" },
+  NFLX: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 2, stopLossPct: 8, name: "Netflix Inc." },
+
 };
 
 export const WATCHLIST = Object.keys(TICKER_CONFIGS);

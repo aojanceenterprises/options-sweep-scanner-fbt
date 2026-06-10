@@ -11,7 +11,7 @@ const TIERS = [
     name: "Big Dipper Signals",
     features: [
       "10 best-performing tickers — META, KTOS, CRM, WMT, COST & more",
-      "Live RSI-based dip alerts",
+      "Live dip-zone alerts",
       "Sector Radar — know which zones are hot",
       "Win rate tracking & tier system",
     ],
@@ -74,7 +74,7 @@ export default function Login() {
             <span className="text-primary">RIDE THE SNAP.</span>
           </h1>
           <p className="font-mono text-sm text-muted-foreground leading-relaxed max-w-sm mx-auto">
-            Professional trading signal dashboard. RSI-based Snapback strategy on 30-minute bars — live signals, AI insight, full trade history.
+            Professional trading signal dashboard. The Snapback dip strategy on 30-minute bars — live signals, AI insight, full trade history.
           </p>
         </div>
 

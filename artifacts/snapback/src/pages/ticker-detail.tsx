@@ -38,6 +38,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatPrice, formatWinRate, cn } from "@/lib/utils";
 import { TierBadge } from "@/components/tier-badge";
 import { StatusIndicator } from "@/components/status-indicator";
+import { dipLabelForRsi, rsiToDip, dipZoneFor } from "@/components/dip-meter";
 import { BarChart2, Activity, ChevronLeft, TrendingUp, ChevronDown, Zap, Lock } from "lucide-react";
 import { useIsVip } from "@/lib/auth";
 import { Link } from "wouter";
@@ -869,6 +870,7 @@ export default function TickerDetail() {
   const rsiData = (candles?.slice(rsiPeriod) ?? []).map(c => ({
     time: formatET(c.time, false),
     rsi: c.rsi,
+    dip: rsiToDip(c.rsi),
   }));
 
   // Active signal record from DB (source of truth for entry time, isPrime, etc.)
@@ -936,9 +938,9 @@ export default function TickerDetail() {
                   <div className="text-[9px] font-mono text-muted-foreground/50">vs prior close</div>
                 </div>
                 <div>
-                  <div className="text-xs font-mono text-muted-foreground">DIP</div>
-                  <div className={cn("text-xl font-mono font-bold", ticker.rsi < ticker.config.oversoldLevel ? "text-primary" : "")}>
-                    {ticker.rsi.toFixed(1)}
+                  <div className="text-xs font-mono text-muted-foreground">THE DIP</div>
+                  <div className={cn("text-xl font-mono font-bold", dipLabelForRsi(ticker.rsi).color)}>
+                    {dipLabelForRsi(ticker.rsi).label}
                   </div>
                 </div>
                 <div>
@@ -1050,9 +1052,9 @@ export default function TickerDetail() {
           <Card>
             <CardHeader className="py-2 px-4 border-b border-border">
               <CardTitle className="text-xs font-mono text-muted-foreground flex justify-between items-center">
-                <span className="text-primary font-bold tracking-widest">BDT SCORE</span>
+                <span className="text-primary font-bold tracking-widest">THE DIP · DEPTH OVER TIME</span>
                 <span className="text-[10px] px-2 py-0.5 rounded border border-primary/40 text-primary bg-primary/10">
-                  BDT ZONE ≤ {ticker?.config.oversoldLevel}
+                  TALLER = DEEPER DIP
                 </span>
               </CardTitle>
             </CardHeader>
@@ -1061,17 +1063,12 @@ export default function TickerDetail() {
                 const threshold = ticker?.config.oversoldLevel ?? 40;
                 const primeThreshold = threshold - 5;
                 const approach = threshold + 15;
+                const zoneDip = rsiToDip(threshold);
+                const primeDip = rsiToDip(primeThreshold);
                 return (
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={rsiData} margin={{ top: 8, right: 8, left: -28, bottom: 4 }} barCategoryGap="8%">
-                      <YAxis
-                        domain={[0, 100]}
-                        ticks={[0, 25, 50, 75, 100]}
-                        stroke="transparent"
-                        tick={{ fill: "hsl(215 20% 40%)", fontSize: 9, fontFamily: "monospace" }}
-                        tickLine={false}
-                        axisLine={false}
-                      />
+                    <BarChart data={rsiData} margin={{ top: 8, right: 8, left: 4, bottom: 4 }} barCategoryGap="8%">
+                      <YAxis domain={[0, 100]} hide />
                       <Tooltip
                         cursor={{ fill: 'rgba(255,255,255,0.05)', rx: 2 }}
                         contentStyle={{
@@ -1085,17 +1082,17 @@ export default function TickerDetail() {
                         }}
                         itemStyle={{ color: '#e2e8f0' }}
                         labelStyle={{ color: 'hsl(215 20% 55%)', fontSize: 10, marginBottom: 2 }}
-                        formatter={(value: number, _: string, props: { payload?: { time?: string } }) => [
-                          <span style={{ color: '#06b6d4', fontWeight: 'bold' }}>{value.toFixed(1)}</span>,
-                          "BDT SCORE"
-                        ]}
+                        formatter={(value: number) => {
+                          const z = dipZoneFor(value);
+                          return [<span style={{ color: z.hex, fontWeight: 'bold' }}>{z.label}</span>, "THE DIP"];
+                        }}
                         labelFormatter={(label: string) => label}
                       />
-                      {/* Prime threshold line */}
-                      <ReferenceLine y={primeThreshold} stroke="#f59e0b" strokeDasharray="3 4" strokeWidth={1} opacity={0.5} />
-                      {/* Standard zone threshold */}
-                      <ReferenceLine y={threshold} stroke="hsl(var(--primary))" strokeDasharray="4 3" strokeWidth={1.5} opacity={0.9} />
-                      <Bar dataKey="rsi" isAnimationActive={false} radius={[2, 2, 0, 0]}>
+                      {/* Prime dip line */}
+                      <ReferenceLine y={primeDip} stroke="#f59e0b" strokeDasharray="3 4" strokeWidth={1} opacity={0.5} />
+                      {/* Dip zone line */}
+                      <ReferenceLine y={zoneDip} stroke="hsl(var(--primary))" strokeDasharray="4 3" strokeWidth={1.5} opacity={0.9} />
+                      <Bar dataKey="dip" isAnimationActive={false} radius={[2, 2, 0, 0]}>
                         {rsiData.map((entry, idx) => {
                           const isPrimeBar = entry.rsi <= primeThreshold;
                           const inZone = entry.rsi <= threshold;
@@ -1148,7 +1145,7 @@ export default function TickerDetail() {
             const displayCount = signal ? 4 : confirmed;
 
             const rows: { label: string; ok: boolean; desc: string }[] = [
-              { label: "IN ZONE",    ok: displayOk(inZone),    desc: `BD Score ≤ ${oversold}` },
+              { label: "IN ZONE",    ok: displayOk(inZone),    desc: "Price in the dip zone" },
               { label: "BREAKOUT",   ok: displayOk(breakout),  desc: "Close > prev high" },
               { label: "UPTURN",     ok: displayOk(upturn),    desc: "Score momentum rising" },
               { label: "STRONG BAR", ok: displayOk(strongBar), desc: "Close in upper range" },

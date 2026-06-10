@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { dipLabelForRsi } from "@/components/dip-meter";
 
 // ─── Gauge geometry ───────────────────────────────────────────────────────────
 const CX = 100, CY = 108, R = 80, SW = 20, NEEDLE = 66;
@@ -230,8 +231,10 @@ export function BigDipperGauge({
           {/* ── Stats grid ───────────────────────────────────────────────────── */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-border/50">
             <div>
-              <div className="text-[10px] font-mono text-muted-foreground tracking-widest">SPY RSI</div>
-              <div className="font-mono font-bold text-base mt-0.5">{spyRsi?.toFixed(1) ?? "—"}</div>
+              <div className="text-[10px] font-mono text-muted-foreground tracking-widest">SPY DIP</div>
+              <div className={cn("font-mono font-bold text-base mt-0.5", spyRsi != null ? dipLabelForRsi(spyRsi).color : "")}>
+                {spyRsi != null ? dipLabelForRsi(spyRsi).label : "—"}
+              </div>
             </div>
             <div>
               <div className="text-[10px] font-mono text-muted-foreground tracking-widest">7D CHANGE</div>
