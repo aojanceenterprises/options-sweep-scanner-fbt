@@ -66,13 +66,15 @@ function timingSafeCompare(a: string, b: string): boolean {
 
 function verifySecret(req: Request): boolean {
   // Path 1 — ClickFunnels V2 HMAC signature
+  // CF sends: x-webhook-clickfunnels-signature: <hex_hmac>
+  // Computed as: HMAC-SHA256(CF_WEBHOOK_SECRET, rawBody)
   const cfSecret = process.env.CF_WEBHOOK_SECRET;
-  const cfSigHeader = req.headers["cf-signature-sha256"] as string | undefined;
-  if (cfSecret && cfSigHeader) {
+  const cfSig = req.headers["x-webhook-clickfunnels-signature"] as string | undefined;
+  if (cfSecret && cfSig) {
     const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
     if (!rawBody) return false;
-    const computed = "sha256=" + createHmac("sha256", cfSecret).update(rawBody).digest("hex");
-    return timingSafeCompare(cfSigHeader, computed);
+    const computed = createHmac("sha256", cfSecret).update(rawBody).digest("hex");
+    return timingSafeCompare(cfSig, computed);
   }
 
   // Path 2 — simple secret header (Make.com / direct test curl)
