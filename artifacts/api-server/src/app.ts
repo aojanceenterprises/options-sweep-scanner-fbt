@@ -26,12 +26,16 @@ app.use(
   }),
 );
 app.use(cors());
-// Preserve raw body buffer on req so the webhook handler can verify CF HMAC signatures
-app.use(express.json({
-  verify: (req: express.Request & { rawBody?: Buffer }, _res, buf) => {
-    req.rawBody = buf;
-  },
-}));
+// Capture raw body BEFORE JSON parsing so the webhook handler can verify CF HMAC signatures.
+// express.raw() stores the body as a Buffer on req.body, then we move it to req.rawBody
+// before express.json() overwrites req.body with the parsed object.
+app.use((req, _res, next) => {
+  express.raw({ type: "*/*", limit: "25mb" })(req, _res, () => {
+    (req as express.Request & { rawBody?: Buffer }).rawBody = req.body as Buffer;
+    next();
+  });
+});
+app.use(express.json({ limit: "25mb" }));
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
