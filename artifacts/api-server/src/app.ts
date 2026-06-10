@@ -26,7 +26,12 @@ app.use(
   }),
 );
 app.use(cors());
-app.use(express.json());
+// Preserve raw body buffer on req so the webhook handler can verify CF HMAC signatures
+app.use(express.json({
+  verify: (req: express.Request & { rawBody?: Buffer }, _res, buf) => {
+    req.rawBody = buf;
+  },
+}));
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);

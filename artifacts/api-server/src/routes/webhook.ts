@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request } from "express";
-import { randomUUID } from "crypto";
+import { randomUUID, createHmac, timingSafeEqual } from "crypto";
 import { eq } from "drizzle-orm";
 import { db, usersTable, TIER_RANK } from "@workspace/db";
 import type { UserTier } from "@workspace/db";
@@ -46,14 +46,42 @@ function productToTier(productName: string): UserTier | null {
   return null;
 }
 
-// ─── Verify shared secret ─────────────────────────────────────────────────────
+// ─── Verify request authenticity ──────────────────────────────────────────────
+// Two supported paths:
+//   1. CF native webhook (V2): CF-Signature-SHA256 header = "sha256=<hmac_hex>"
+//      computed as HMAC-SHA256(CF_WEBHOOK_SECRET, rawBody)
+//   2. Make.com / direct curl: x-webhook-secret header or ?secret= query param
+//      must equal WEBHOOK_SECRET
+
+function timingSafeCompare(a: string, b: string): boolean {
+  try {
+    const ab = Buffer.from(a);
+    const bb = Buffer.from(b);
+    if (ab.length !== bb.length) return false;
+    return timingSafeEqual(ab, bb);
+  } catch {
+    return false;
+  }
+}
 
 function verifySecret(req: Request): boolean {
-  const expected = process.env.WEBHOOK_SECRET;
-  if (!expected) return true;
+  // Path 1 — ClickFunnels V2 HMAC signature
+  const cfSecret = process.env.CF_WEBHOOK_SECRET;
+  const cfSigHeader = req.headers["cf-signature-sha256"] as string | undefined;
+  if (cfSecret && cfSigHeader) {
+    const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
+    if (!rawBody) return false;
+    const computed = "sha256=" + createHmac("sha256", cfSecret).update(rawBody).digest("hex");
+    return timingSafeCompare(cfSigHeader, computed);
+  }
+
+  // Path 2 — simple secret header (Make.com / direct test curl)
+  const appSecret = process.env.WEBHOOK_SECRET;
+  if (!appSecret) return true; // neither configured → open (dev only)
   const fromHeader = req.headers["x-webhook-secret"] as string | undefined;
   const fromQuery  = req.query["secret"] as string | undefined;
-  return fromHeader === expected || fromQuery === expected;
+  return (fromHeader !== undefined && timingSafeCompare(fromHeader, appSecret))
+      || (fromQuery  !== undefined && timingSafeCompare(fromQuery, appSecret));
 }
 
 // ─── Normalize payload ────────────────────────────────────────────────────────
