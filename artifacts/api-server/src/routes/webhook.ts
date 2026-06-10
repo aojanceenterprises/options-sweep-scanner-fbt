@@ -111,11 +111,14 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
 
     let email: string | null = null;
     const contact = data.contact as Record<string, unknown> | undefined;
-    if (contact?.email) {
-      email = String(contact.email).toLowerCase().trim();
+    // CF V2 uses email_address; older formats use email
+    const rawEmail = contact?.email_address ?? contact?.email;
+    if (rawEmail) {
+      email = String(rawEmail).toLowerCase().trim();
     } else {
       const profiles = data.contact_profiles as Array<Record<string, unknown>> | undefined;
-      if (profiles?.[0]?.email) email = String(profiles[0].email).toLowerCase().trim();
+      const pe = profiles?.[0]?.email_address ?? profiles?.[0]?.email;
+      if (pe) email = String(pe).toLowerCase().trim();
     }
 
     let productName: string | null = null;
