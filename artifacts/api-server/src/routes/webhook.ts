@@ -176,7 +176,7 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
   }
 
   const normalized = normalizePayload(req.body as Record<string, unknown>);
-  req.log.info(normalized, "Webhook received");
+  req.log.info({ ...normalized, rawBody: JSON.stringify(req.body).slice(0, 800) }, "Webhook received");
 
   if (!normalized.email) {
     res.status(400).json({ error: "No email in payload" });
