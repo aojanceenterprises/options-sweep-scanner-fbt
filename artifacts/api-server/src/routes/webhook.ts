@@ -70,11 +70,30 @@ function verifySecret(req: Request): boolean {
   // Computed as: HMAC-SHA256(CF_WEBHOOK_SECRET, rawBody)
   const cfSecret = process.env.CF_WEBHOOK_SECRET;
   const cfSig = req.headers["x-webhook-clickfunnels-signature"] as string | undefined;
+  const cfTimestamp = req.headers["x-webhook-clickfunnels-timestamp"] as string | undefined;
   if (cfSecret && cfSig) {
     const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
-    if (!rawBody) return false;
-    const computed = createHmac("sha256", cfSecret).update(rawBody).digest("hex");
-    return timingSafeCompare(cfSig, computed);
+    if (!rawBody) {
+      (req as Request & { log: { warn: (obj: object, msg: string) => void } }).log.warn({ rawBodyLen: 0 }, "CF verify: rawBody missing");
+      return false;
+    }
+    // Try three common CF signing formulas and log which (if any) matches
+    const body = rawBody;
+    const ts = cfTimestamp ?? "";
+    const v1 = createHmac("sha256", cfSecret).update(body).digest("hex");
+    const v2 = createHmac("sha256", cfSecret).update(ts + ".").update(body).digest("hex");
+    const v3 = createHmac("sha256", cfSecret).update(ts).update(body).digest("hex");
+    (req as any).log.info({
+      expected: cfSig,
+      v1_body: v1,
+      v2_ts_dot_body: v2,
+      v3_ts_body: v3,
+      rawBodyLen: body.length,
+      timestamp: ts,
+    }, "CF signature debug");
+    return timingSafeCompare(cfSig, v1)
+        || timingSafeCompare(cfSig, v2)
+        || timingSafeCompare(cfSig, v3);
   }
 
   // Path 2 — simple secret header (Make.com / direct test curl)
