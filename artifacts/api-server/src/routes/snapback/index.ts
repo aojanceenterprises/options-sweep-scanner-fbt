@@ -36,6 +36,7 @@ const BacktestSimulateBody = z.object({
 
 const BacktestRunBody = z.object({
   months: z.number().int().min(1).max(24).default(6),
+  force: z.boolean().default(false),
 });
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -699,21 +700,39 @@ router.post("/snapback/backtest/simulate", async (req, res): Promise<void> => {
 router.post("/snapback/backtest/run", async (req, res): Promise<void> => {
   const body = BacktestRunBody.safeParse(req.body ?? {});
   const months = body.success ? body.data.months : 6;
+  const force = body.success ? body.data.force : false;
 
   const to = new Date();
   const from = new Date(to.getTime() - months * 30 * 24 * 60 * 60 * 1000);
   const fromStr = from.toISOString().slice(0, 10);
   const toStr = to.toISOString().slice(0, 10);
 
-  req.log.info({ months, fromStr, toStr, tickers: WATCHLIST.length }, "Starting historical backtest seed (background)");
+  req.log.info({ months, force, fromStr, toStr, tickers: WATCHLIST.length }, "Starting historical backtest seed (background)");
 
   // Respond immediately so the request doesn't time out on production
-  res.status(202).json({ status: "seeding", months, tickers: WATCHLIST.length });
+  res.status(202).json({ status: "seeding", months, force, tickers: WATCHLIST.length });
 
   // Run seed in background — fire and forget
   (async () => {
-    // Clear previous backtest signals before re-seeding
-    await db.delete(signalsTable).where(eq(signalsTable.source, "backtest"));
+    // force=true: wipe everything and re-seed all tickers from scratch.
+    // force=false (default): resumable — skip tickers that already have backtest data
+    // so a server restart mid-run can simply be re-triggered without losing progress.
+    if (force) {
+      await db.delete(signalsTable).where(eq(signalsTable.source, "backtest"));
+    }
+
+    // Build set of already-seeded symbols so we can skip them in resume mode
+    const alreadySeeded = new Set<string>();
+    if (!force) {
+      const existing = await db
+        .selectDistinct({ symbol: signalsTable.symbol })
+        .from(signalsTable)
+        .where(eq(signalsTable.source, "backtest"));
+      for (const row of existing) alreadySeeded.add(row.symbol);
+      if (alreadySeeded.size > 0) {
+        req.log.info({ skipping: alreadySeeded.size }, "Backtest seed: resuming — skipping already-seeded tickers");
+      }
+    }
 
     const summaries: Array<{
       symbol: string;
@@ -731,6 +750,11 @@ router.post("/snapback/backtest/run", async (req, res): Promise<void> => {
     const MIN_BARS = 500;
 
     for (const symbol of WATCHLIST) {
+      if (alreadySeeded.has(symbol)) {
+        req.log.info({ symbol }, "Backtest seed: skipping (already seeded)");
+        continue;
+      }
+
       try {
         const config = getTickerConfig(symbol);
         const candles = await fetch30mBarsRange(symbol, fromStr, toStr);
