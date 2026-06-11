@@ -36,20 +36,78 @@ function useSectorOverview() {
   });
 }
 
-// Sector metadata: emoji icon + color accent per sector category
-const SECTOR_META: Record<string, { emoji: string; category: string }> = {
-  XLK: { emoji: "💻", category: "Technology" },
-  XLF: { emoji: "🏦", category: "Financials" },
-  XLE: { emoji: "⚡", category: "Energy" },
-  XLY: { emoji: "🛍️", category: "Consumer" },
-  XLV: { emoji: "🏥", category: "Healthcare" },
-  XLC: { emoji: "📡", category: "Comm. Services" },
-  XLI: { emoji: "🏗️", category: "Industrials" },
-  XLB: { emoji: "⚗️", category: "Materials" },
-  XLU: { emoji: "🔌", category: "Utilities" },
-  IWM: { emoji: "📊", category: "Small Caps" },
-  QQQ: { emoji: "📈", category: "Nasdaq 100" },
-  GLD: { emoji: "🥇", category: "Gold / Metals" },
+interface SectorMeta {
+  emoji: string;
+  category: string;
+  description: string;
+}
+
+const SECTOR_META: Record<string, SectorMeta> = {
+  XLK: {
+    emoji: "💻",
+    category: "Technology",
+    description: "Big tech, semiconductors & software giants",
+  },
+  XLF: {
+    emoji: "🏦",
+    category: "Financials",
+    description: "Banks, insurance & Wall Street brokerages",
+  },
+  XLE: {
+    emoji: "⚡",
+    category: "Energy",
+    description: "Oil majors, natural gas & renewables",
+  },
+  XLY: {
+    emoji: "🛍️",
+    category: "Consumer",
+    description: "Retail, autos, travel & leisure spending",
+  },
+  XLV: {
+    emoji: "🏥",
+    category: "Healthcare",
+    description: "Pharma, biotech, devices & hospital groups",
+  },
+  XLC: {
+    emoji: "📡",
+    category: "Comm. Services",
+    description: "Social media, telecom, gaming & streaming",
+  },
+  XLI: {
+    emoji: "🏗️",
+    category: "Industrials",
+    description: "Aerospace, defense, transport & machinery",
+  },
+  XLB: {
+    emoji: "⚗️",
+    category: "Materials",
+    description: "Mining, chemicals, packaging & construction",
+  },
+  XLU: {
+    emoji: "🔌",
+    category: "Utilities",
+    description: "Electric, water & gas utility companies",
+  },
+  IWM: {
+    emoji: "📊",
+    category: "Small Caps",
+    description: "2,000 smaller U.S. growth companies (Russell)",
+  },
+  QQQ: {
+    emoji: "📈",
+    category: "Nasdaq 100",
+    description: "Top 100 non-financial tech & growth stocks",
+  },
+  GLD: {
+    emoji: "🥇",
+    category: "Gold / Metals",
+    description: "Physical gold — inflation hedge & safe haven",
+  },
+  UFO: {
+    emoji: "🚀",
+    category: "Space",
+    description: "Satellites, launch providers & space exploration",
+  },
 };
 
 function dipColors(score: number, inDipZone: boolean, nearOversold: boolean) {
@@ -59,9 +117,10 @@ function dipColors(score: number, inDipZone: boolean, nearOversold: boolean) {
     rsiColor: "text-cyan-300",
     badge: "bg-cyan-500/25 text-cyan-300 border-cyan-500/50",
     badgeText: "DIP ZONE",
-    glow: "shadow-[0_0_20px_rgba(6,182,212,0.3)]",
+    glow: "shadow-[0_0_24px_rgba(6,182,212,0.25)]",
     barColor: "bg-cyan-400",
     dot: "bg-cyan-400",
+    accentLine: "border-t border-cyan-500/20",
   };
   if (nearOversold) return {
     border: "border-green-500/60",
@@ -69,9 +128,10 @@ function dipColors(score: number, inDipZone: boolean, nearOversold: boolean) {
     rsiColor: "text-green-300",
     badge: "bg-green-500/20 text-green-300 border-green-500/40",
     badgeText: "PRIMED",
-    glow: "shadow-[0_0_12px_rgba(34,197,94,0.2)]",
+    glow: "shadow-[0_0_14px_rgba(34,197,94,0.18)]",
     barColor: "bg-green-400",
     dot: "bg-green-400",
+    accentLine: "border-t border-green-500/20",
   };
   if (score > 25) return {
     border: "border-yellow-500/40",
@@ -82,6 +142,7 @@ function dipColors(score: number, inDipZone: boolean, nearOversold: boolean) {
     glow: "",
     barColor: "bg-yellow-400",
     dot: "bg-yellow-400",
+    accentLine: "border-t border-yellow-500/15",
   };
   return {
     border: "border-border/40",
@@ -92,6 +153,7 @@ function dipColors(score: number, inDipZone: boolean, nearOversold: boolean) {
     glow: "",
     barColor: "bg-muted-foreground/30",
     dot: "bg-muted-foreground/40",
+    accentLine: "border-t border-border/20",
   };
 }
 
@@ -99,24 +161,26 @@ function dipColors(score: number, inDipZone: boolean, nearOversold: boolean) {
 
 function SectorTile({ s }: { s: SectorData }) {
   const colors = dipColors(s.dipScore, s.inDipZone, s.nearOversold);
-  const meta = SECTOR_META[s.symbol] ?? { emoji: "📉", category: s.name };
+  const meta = SECTOR_META[s.symbol] ?? { emoji: "📉", category: s.name, description: "" };
   const changePositive = s.changePct >= 0;
+  const dipInfo = dipLabelForRsi(s.rsi);
 
   return (
     <div className={cn(
-      "rounded-xl border p-4 flex flex-col gap-3 transition-all",
+      "rounded-xl border flex flex-col transition-all",
       colors.border, colors.bg, colors.glow,
     )}>
-      {/* Top row: logo + symbol + badge */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          {/* Sector logo — falls back to emoji */}
+
+      {/* ── Header ─────────────────────────────────────────── */}
+      <div className="px-4 pt-4 pb-3 flex items-start justify-between gap-2">
+        <div className="flex items-center gap-3 min-w-0">
+          {/* Logo */}
           <div className="relative shrink-0">
             <img
               src={`https://assets.parqet.com/logos/symbol/${s.symbol}?format=png`}
               alt={s.symbol}
-              width={36}
-              height={36}
+              width={40}
+              height={40}
               className="rounded-full object-contain bg-white/5 p-0.5"
               onError={(e) => {
                 const el = e.target as HTMLImageElement;
@@ -125,66 +189,75 @@ function SectorTile({ s }: { s: SectorData }) {
                 if (fb) fb.style.display = "flex";
               }}
             />
-            {/* Fallback emoji */}
             <div
-              className="w-9 h-9 rounded-full bg-muted/30 items-center justify-center text-lg hidden"
+              className="w-10 h-10 rounded-full bg-muted/30 items-center justify-center text-xl hidden"
               aria-hidden="true"
             >
               {meta.emoji}
             </div>
           </div>
-          <div>
+
+          {/* Name block */}
+          <div className="min-w-0">
             <div className="font-mono font-black text-base tracking-tight leading-tight">{s.symbol}</div>
-            <div className="font-mono text-[10px] text-muted-foreground leading-tight">{meta.category}</div>
+            <div className="font-semibold text-sm text-foreground/85 leading-tight">{meta.category}</div>
+            <div className="text-[11px] text-muted-foreground/65 leading-snug mt-0.5 pr-1">{meta.description}</div>
           </div>
         </div>
 
         {/* Status badge */}
         <span className={cn(
-          "font-mono text-[9px] font-bold px-2 py-1 rounded-md border tracking-widest shrink-0 mt-0.5",
+          "font-mono text-[9px] font-bold px-2 py-1 rounded-md border tracking-widest shrink-0 mt-0.5 whitespace-nowrap",
           colors.badge,
         )}>
           {colors.badgeText}
         </span>
       </div>
 
-      {/* Dip + Trend */}
-      <div className="flex items-end justify-between">
-        <div className="flex flex-col gap-1">
-          <span className="font-mono text-[10px] text-muted-foreground tracking-widest">THE DIP</span>
-          <span className={cn("font-mono font-black text-xl leading-none", dipLabelForRsi(s.rsi).color)}>
-            {dipLabelForRsi(s.rsi).label}
-          </span>
-        </div>
-        <div className="flex flex-col items-end gap-1">
-          {s.inUptrend
-            ? <TrendingUp className="w-4 h-4 text-green-500/70" />
-            : <TrendingDown className="w-4 h-4 text-red-500/70" />
-          }
-          <div className={cn("font-mono text-[11px] font-semibold", changePositive ? "text-green-400" : "text-red-400")}>
-            {changePositive ? "+" : ""}{s.changePct.toFixed(1)}%
+      {/* ── Body ───────────────────────────────────────────── */}
+      <div className={cn("px-4 pt-3 pb-4 flex flex-col gap-3 flex-1", colors.accentLine)}>
+
+        {/* Dip status + change */}
+        <div className="flex items-end justify-between">
+          <div className="flex flex-col gap-0.5">
+            <span className="font-mono text-[10px] text-muted-foreground/55 tracking-widest">THE DIP</span>
+            <span className={cn("font-mono font-black text-2xl leading-none", dipInfo.color)}>
+              {dipInfo.label}
+            </span>
+          </div>
+          <div className="flex flex-col items-end gap-1">
+            {s.inUptrend
+              ? <TrendingUp className="w-4 h-4 text-green-500/70" />
+              : <TrendingDown className="w-4 h-4 text-red-500/70" />
+            }
+            <div className={cn(
+              "font-mono text-sm font-bold tabular-nums",
+              changePositive ? "text-green-400" : "text-red-400"
+            )}>
+              {changePositive ? "+" : ""}{s.changePct.toFixed(1)}%
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Pullback info */}
-      {s.pullbackPct > 0.5 && (
-        <div className="font-mono text-[10px] text-muted-foreground/70">
-          −{s.pullbackPct.toFixed(1)}% off high
-        </div>
-      )}
+        {/* Pullback */}
+        {s.pullbackPct > 0.5 && (
+          <div className="font-mono text-[11px] text-muted-foreground/60">
+            −{s.pullbackPct.toFixed(1)}% off recent high
+          </div>
+        )}
 
-      {/* Dip score bar */}
-      <div className="space-y-1">
-        <div className="flex justify-between font-mono text-[9px] text-muted-foreground/50">
-          <span>SNAPBACK READINESS</span>
-          <span>{Math.min(100, s.dipScore)}%</span>
-        </div>
-        <div className="h-1.5 w-full rounded-full bg-muted/30 overflow-hidden">
-          <div
-            className={cn("h-full rounded-full transition-all", colors.barColor)}
-            style={{ width: `${Math.min(100, s.dipScore)}%` }}
-          />
+        {/* Snapback readiness bar */}
+        <div className="space-y-1.5 mt-auto">
+          <div className="flex justify-between font-mono text-[10px] text-muted-foreground/50">
+            <span>SNAPBACK READINESS</span>
+            <span>{Math.min(100, s.dipScore)}%</span>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-muted/30 overflow-hidden">
+            <div
+              className={cn("h-full rounded-full transition-all", colors.barColor)}
+              style={{ width: `${Math.min(100, s.dipScore)}%` }}
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -196,8 +269,8 @@ function SectorTile({ s }: { s: SectorData }) {
 export function SectorHeatmap() {
   const { data, isLoading, error } = useSectorOverview();
 
-  const dipZone  = data?.sectors.filter(s => s.inDipZone) ?? [];
-  const primed   = data?.sectors.filter(s => !s.inDipZone && s.nearOversold) ?? [];
+  const dipZone = data?.sectors.filter(s => s.inDipZone) ?? [];
+  const primed  = data?.sectors.filter(s => !s.inDipZone && s.nearOversold) ?? [];
 
   return (
     <div className="space-y-4">
@@ -209,41 +282,39 @@ export function SectorHeatmap() {
             SNAPBACK READINESS BY SECTOR · DIP + 5D PULLBACK
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          {!isLoading && data && (
-            <span className={cn(
-              "font-mono text-[10px] font-bold",
-              dipZone.length + primed.length > 0 ? "text-cyan-400" : "text-muted-foreground"
-            )}>
-              {dipZone.length + primed.length > 0
-                ? `${dipZone.length + primed.length} sectors active`
-                : "no setups yet"
-              }
-            </span>
-          )}
-        </div>
+        {!isLoading && data && (
+          <span className={cn(
+            "font-mono text-[10px] font-bold",
+            dipZone.length + primed.length > 0 ? "text-cyan-400" : "text-muted-foreground"
+          )}>
+            {dipZone.length + primed.length > 0
+              ? `${dipZone.length + primed.length} sectors active`
+              : "no setups yet"
+            }
+          </span>
+        )}
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap gap-3 text-[10px] font-mono">
+      <div className="flex flex-wrap gap-4 text-[11px] font-mono text-muted-foreground">
         {[
-          { dot: "bg-cyan-400", label: "DIP ZONE" },
-          { dot: "bg-green-400", label: "PRIMED" },
-          { dot: "bg-yellow-400", label: "WATCH" },
-          { dot: "bg-muted-foreground/30", label: "EXTENDED" },
+          { dot: "bg-cyan-400",             label: "DIP ZONE — buy signal territory" },
+          { dot: "bg-green-400",            label: "PRIMED — approaching dip zone" },
+          { dot: "bg-yellow-400",           label: "WATCH — pulling back" },
+          { dot: "bg-muted-foreground/30",  label: "EXTENDED — no setup yet" },
         ].map(({ dot, label }) => (
-          <div key={label} className="flex items-center gap-1.5 text-muted-foreground">
-            <div className={cn("w-2 h-2 rounded-full", dot)} />
+          <div key={label} className="flex items-center gap-1.5">
+            <div className={cn("w-2 h-2 rounded-full shrink-0", dot)} />
             {label}
           </div>
         ))}
       </div>
 
-      {/* Grid — 3-col on md, 4-col on lg for bigger, more breathable cards */}
+      {/* Grid */}
       {isLoading ? (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-          {Array.from({ length: 12 }).map((_, i) => (
-            <Skeleton key={i} className="h-44 rounded-xl" />
+          {Array.from({ length: 13 }).map((_, i) => (
+            <Skeleton key={i} className="h-52 rounded-xl" />
           ))}
         </div>
       ) : error ? (
@@ -260,13 +331,22 @@ export function SectorHeatmap() {
 
       {/* Insight bar */}
       {!isLoading && data && (
-        <div className="rounded-xl border border-border/40 bg-muted/10 px-4 py-3 font-mono text-xs text-muted-foreground">
-          {dipZone.length > 0
-            ? <>🔵 <span className="text-cyan-400 font-bold">{dipZone.map(s => s.symbol).join(", ")}</span> in the dip zone — scan for active setups in those sectors.</>
-            : primed.length > 0
-            ? <>🟢 <span className="text-green-400 font-bold">{primed.map(s => s.symbol).join(", ")}</span> approaching oversold — monitor closely for entries.</>
-            : <>All sectors extended — no Snapback setups right now. Let the market breathe.</>
-          }
+        <div className="rounded-xl border border-border/40 bg-muted/10 px-4 py-3 font-mono text-xs text-muted-foreground leading-relaxed">
+          {dipZone.length > 0 ? (
+            <>
+              🔵{" "}
+              <span className="text-cyan-400 font-bold">{dipZone.map(s => s.symbol).join(", ")}</span>
+              {" "}in the dip zone — these sectors are showing Snapback setups right now.
+            </>
+          ) : primed.length > 0 ? (
+            <>
+              🟢{" "}
+              <span className="text-green-400 font-bold">{primed.map(s => s.symbol).join(", ")}</span>
+              {" "}approaching the dip zone — watch closely for entry signals.
+            </>
+          ) : (
+            <>All sectors extended — no Snapback setups right now. Let the market breathe.</>
+          )}
         </div>
       )}
     </div>
