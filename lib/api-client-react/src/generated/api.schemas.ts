@@ -202,6 +202,18 @@ export const SignalStatus = {
   pending: 'pending',
 } as const;
 
+/**
+ * live = scanner-fired signal, backtest = historical simulation
+ * @nullable
+ */
+export type SignalSource = typeof SignalSource[keyof typeof SignalSource] | null;
+
+
+export const SignalSource = {
+  live: 'live',
+  backtest: 'backtest',
+} as const;
+
 export interface Signal {
   id: string;
   symbol: string;
@@ -226,6 +238,11 @@ export interface Signal {
      * @nullable
      */
   progressPercent?: number | null;
+  /**
+     * live = scanner-fired signal, backtest = historical simulation
+     * @nullable
+     */
+  source?: SignalSource;
 }
 
 export interface TickerDetail {

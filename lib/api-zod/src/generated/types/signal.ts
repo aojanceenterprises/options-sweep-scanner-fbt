@@ -5,6 +5,7 @@
  * Snapback System API
  * OpenAPI spec version: 0.1.0
  */
+import type { SignalSource } from './signalSource';
 import type { SignalStatus } from './signalStatus';
 
 export interface Signal {
@@ -31,4 +32,9 @@ export interface Signal {
      * @nullable
      */
   progressPercent?: number | null;
+  /**
+     * live = scanner-fired signal, backtest = historical simulation
+     * @nullable
+     */
+  source?: SignalSource;
 }

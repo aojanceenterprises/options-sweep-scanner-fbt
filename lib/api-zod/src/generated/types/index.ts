@@ -31,6 +31,7 @@ export * from './performanceStatsMonthlyItem';
 export * from './performanceStatsStreak';
 export * from './scanResult';
 export * from './signal';
+export * from './signalSource';
 export * from './signalStatus';
 export * from './tickerConfig';
 export * from './tickerDetail';

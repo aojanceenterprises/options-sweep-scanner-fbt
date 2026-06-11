@@ -873,13 +873,13 @@ export default function TickerDetail() {
     dip: rsiToDip(c.rsi),
   }));
 
-  // Active signal record from DB (source of truth for entry time, isPrime, etc.)
-  const activeSignalRecord = ticker?.recentSignals?.find(s => s.status === "active");
+  // Active signal record from DB (live only — backtest signals are never active)
+  const activeSignalRecord = ticker?.recentSignals?.find(s => s.status === "active" && s.source !== "backtest");
   const isPrime = activeSignalRecord?.rsiAtEntry != null && ticker?.config.oversoldLevel != null
     && activeSignalRecord.rsiAtEntry <= (ticker.config.oversoldLevel - 5);
-  // Most recent completed signal — shown on the chart when no active trade
+  // Most recent completed LIVE signal — shown on the chart when no active trade
   const completedSignal = ticker?.signalStatus !== "active"
-    ? (ticker?.recentSignals?.find(s => s.status === "won" || s.status === "lost") ?? null)
+    ? (ticker?.recentSignals?.find(s => (s.status === "won" || s.status === "lost") && s.source !== "backtest") ?? null)
     : null;
 
   return (
@@ -1330,16 +1330,39 @@ export default function TickerDetail() {
 
           <Card>
             <CardHeader className="py-3 px-4 border-b border-border">
-              <CardTitle className="text-xs font-mono text-muted-foreground">BDT_HISTORY</CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-xs font-mono text-muted-foreground">BDT_HISTORY</CardTitle>
+                {ticker && ticker.recentSignals.length > 0 && (() => {
+                  const completed = ticker.recentSignals.filter(s => s.status === "won" || s.status === "lost");
+                  const wins = completed.filter(s => s.status === "won").length;
+                  const wr = completed.length > 0 ? ((wins / completed.length) * 100).toFixed(1) : null;
+                  return (
+                    <div className="flex items-center gap-2 font-mono text-[10px] text-muted-foreground">
+                      <span>{ticker.recentSignals.length} trades</span>
+                      {wr && <span className="text-green-400 font-bold">{wr}% WR</span>}
+                    </div>
+                  );
+                })()}
+              </div>
             </CardHeader>
             <CardContent className="p-0">
               <div className="divide-y divide-border">
                 {ticker?.recentSignals.map(sig => (
-                  <div key={sig.id} className="p-3 flex justify-between items-center text-sm font-mono">
+                  <div key={sig.id} className={cn(
+                    "px-3 py-2.5 flex justify-between items-center text-sm font-mono",
+                    sig.source === "backtest" && "opacity-60"
+                  )}>
                     <div>
-                      <div className="text-muted-foreground text-xs">{formatDateET(sig.entryTime)}</div>
+                      <div className="flex items-center gap-1.5 mb-0.5">
+                        <span className="text-muted-foreground text-[10px]">{formatDateET(sig.entryTime)}</span>
+                        {sig.source === "backtest" ? (
+                          <span className="text-[9px] font-bold px-1 py-0.5 rounded bg-muted/40 text-muted-foreground tracking-wider">BT</span>
+                        ) : (
+                          <span className="text-[9px] font-bold px-1 py-0.5 rounded bg-primary/10 text-primary tracking-wider">LIVE</span>
+                        )}
+                      </div>
                       <div className={cn(
-                        "font-bold mt-1 uppercase",
+                        "font-bold text-xs uppercase",
                         sig.status === "won" ? "text-green-500" :
                         sig.status === "lost" ? "text-destructive" : "text-yellow-500"
                       )}>
@@ -1348,14 +1371,12 @@ export default function TickerDetail() {
                     </div>
                     <div className="text-right">
                       {sig.pnlPercent != null ? (
-                        <div className={sig.pnlPercent > 0 ? "text-green-500" : "text-destructive"}>
+                        <div className={cn("font-bold", sig.pnlPercent > 0 ? "text-green-500" : "text-destructive")}>
                           {sig.pnlPercent > 0 ? "+" : ""}{sig.pnlPercent.toFixed(2)}%
                         </div>
                       ) : (
                         sig.status === "active" && sig.currentPrice ? (
-                          <div className="text-primary text-xs">
-                            ${sig.currentPrice.toFixed(2)}
-                          </div>
+                          <div className="text-primary text-xs">${sig.currentPrice.toFixed(2)}</div>
                         ) : "—"
                       )}
                     </div>

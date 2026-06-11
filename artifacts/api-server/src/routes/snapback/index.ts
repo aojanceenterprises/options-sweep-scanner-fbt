@@ -166,12 +166,27 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
 
   const status = await buildTickerStatus(symbol);
 
-  const recentSignals = await db
-    .select()
-    .from(signalsTable)
-    .where(and(eq(signalsTable.symbol, symbol), ne(signalsTable.source, "backtest")))
-    .orderBy(desc(signalsTable.entryTime))
-    .limit(20);
+  const [liveSignals, backtestSignals] = await Promise.all([
+    db.select().from(signalsTable)
+      .where(and(eq(signalsTable.symbol, symbol), ne(signalsTable.source, "backtest")))
+      .orderBy(desc(signalsTable.entryTime))
+      .limit(20),
+    db.select().from(signalsTable)
+      .where(and(eq(signalsTable.symbol, symbol), eq(signalsTable.source, "backtest")))
+      .orderBy(desc(signalsTable.entryTime))
+      .limit(100),
+  ]);
+
+  // Merge: live signals first (active on top), then backtest history sorted by date
+  const recentSignals = [
+    ...liveSignals,
+    ...backtestSignals,
+  ].sort((a, b) => {
+    // Active live signals always float to top
+    if (a.status === "active" && b.status !== "active") return -1;
+    if (b.status === "active" && a.status !== "active") return 1;
+    return b.entryTime.getTime() - a.entryTime.getTime();
+  });
 
   const candles = await fetch30mBars(symbol, 150);
   const lastPrice = candles[candles.length - 1]?.close ?? 0;

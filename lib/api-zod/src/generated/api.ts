@@ -110,7 +110,8 @@ export const GetTickerDetailResponse = zod.object({
   "tier": zod.number(),
   "tierName": zod.string(),
   "currentPrice": zod.number().nullish(),
-  "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)')
+  "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
+  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation')
 }))
 })
 
@@ -163,7 +164,8 @@ export const ListSignalsResponseItem = zod.object({
   "tier": zod.number(),
   "tierName": zod.string(),
   "currentPrice": zod.number().nullish(),
-  "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)')
+  "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
+  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation')
 })
 export const ListSignalsResponse = zod.array(ListSignalsResponseItem)
 
@@ -186,7 +188,8 @@ export const GetHotSignalsResponseItem = zod.object({
   "tier": zod.number(),
   "tierName": zod.string(),
   "currentPrice": zod.number().nullish(),
-  "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)')
+  "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
+  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation')
 })
 export const GetHotSignalsResponse = zod.array(GetHotSignalsResponseItem)
 
@@ -213,7 +216,8 @@ export const TriggerScanResponse = zod.object({
   "tier": zod.number(),
   "tierName": zod.string(),
   "currentPrice": zod.number().nullish(),
-  "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)')
+  "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
+  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation')
 })).optional()
 })
 
@@ -312,7 +316,8 @@ export const GetDashboardSummaryResponse = zod.object({
   "tier": zod.number(),
   "tierName": zod.string(),
   "currentPrice": zod.number().nullish(),
-  "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)')
+  "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
+  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation')
 })).optional(),
   "lastScanned": zod.coerce.date()
 })

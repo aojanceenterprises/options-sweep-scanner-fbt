@@ -553,6 +553,10 @@ components:
         progressPercent:
           type: ["number", "null"]
           description: "How far price has moved toward TP (0-100%)"
+        source:
+          type: ["string", "null"]
+          enum: [live, backtest, null]
+          description: "live = scanner-fired signal, backtest = historical simulation"
 
     MarketRegime:
       type: object
