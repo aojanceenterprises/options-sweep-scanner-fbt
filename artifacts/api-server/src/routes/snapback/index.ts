@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { randomUUID } from "crypto";
-import { eq, desc, and, gte, ne } from "drizzle-orm";
+import { eq, desc, and, gte, ne, or } from "drizzle-orm";
 import { db, signalsTable } from "@workspace/db";
 import {
   GetTickerDetailParams,
@@ -418,7 +418,24 @@ router.get("/snapback/dashboard", async (req, res): Promise<void> => {
 
   const completed = allSignals.filter((s) => s.status === "won" || s.status === "lost");
   const wins = completed.filter((s) => s.status === "won").length;
-  const overallWinRate = completed.length > 0 ? (wins / completed.length) * 100 : 0;
+  // When live completed history is thin (<200 trades), supplement with backtest win rate
+  // so the dashboard always shows a meaningful signal quality figure.
+  let overallWinRate = completed.length > 0 ? (wins / completed.length) * 100 : 0;
+  let totalTradesDisplay = completed.length;
+  if (completed.length < 200) {
+    const btCompleted = await db
+      .select()
+      .from(signalsTable)
+      .where(
+        and(
+          eq(signalsTable.source, "backtest"),
+          or(eq(signalsTable.status, "won"), eq(signalsTable.status, "lost")),
+        ),
+      );
+    const btWins = btCompleted.filter((s) => s.status === "won").length;
+    overallWinRate = btCompleted.length > 0 ? (btWins / btCompleted.length) * 100 : overallWinRate;
+    totalTradesDisplay = btCompleted.length;
+  }
   const activeSignals = allSignals.filter((s) => s.status === "active").length;
   const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const hotSetups = allSignals.filter(
@@ -454,7 +471,7 @@ router.get("/snapback/dashboard", async (req, res): Promise<void> => {
 
   res.json({
     overallWinRate,
-    totalTrades: completed.length,
+    totalTrades: totalTradesDisplay,
     activeSignals,
     hotSetups,
     topTickers,

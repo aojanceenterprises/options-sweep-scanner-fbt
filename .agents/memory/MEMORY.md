@@ -1,6 +1,6 @@
 - [Pro tier architecture](pro-tier.md) — free/pro split uses localStorage-backed context; isPro gates Lab page and non-free watchlist tickers.
 - [Ticker cleanup rules](ticker-cleanup.md) — tickers with negative EV after tuning (NVDA exception) were removed; NVDA kept at oversold=52 TP=3 intentionally.
-- [Backtest seeding](backtest-seeding.md) — after any tickers.ts or strategy.ts change, must POST /api/snapback/backtest/run with months:24 to re-seed.
+- [Backtest seeding](backtest-seeding.md) — use tsx scripts (optimize.ts + seed-from-cache.ts), NOT the API route; dashboard WR uses backtest when live completed < 200.
 - [Polygon pagination](polygon-pagination.md) — fetch30mBarsRange caps ~2088 bars/page; bulk/historical callers must pass {strict:true} to fail loud on truncation.
 - [Dashboard win-rate split](dashboard-winrate-split.md) — headline win rate counts only live signals (ne source 'backtest'); verify seeds via WHERE source='backtest', not the dashboard.
 - [The Dip rebrand](../../replit.md) — never show raw RSI in UI; rebranded as fuel-gauge "Dip" meter (dip-meter.tsx). Internal `rsi` identifiers are fine.

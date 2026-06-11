@@ -212,6 +212,7 @@ export async function runScan(log: Logger): Promise<{ newSignals: number; totalS
         rsiAtEntry: signal.rsiAtEntry,
         tier,
         tierName,
+        signalType: signal.signalType ?? undefined,
         candleSnapshot: JSON.stringify(snapshotPayload),
       });
 

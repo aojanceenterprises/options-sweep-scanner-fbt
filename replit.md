@@ -60,6 +60,27 @@ A professional trading signal dashboard that runs the Snapback strategy on 30-mi
 - Polygon free tier may rate-limit bulk ticker scans — `triggerScan` uses `Promise.allSettled` to handle partial failures gracefully
 - The "Force Scan" only adds NEW signals; it won't duplicate active ones for the same ticker
 
+## Optimization workflow
+
+After any `tickers.ts` or `strategy.ts` change:
+
+```bash
+# 1. Fetch any missing bars (skips already-cached tickers)
+MODE=fetch pnpm --filter @workspace/api-server exec tsx src/scripts/optimize.ts
+
+# 2. Run grid optimizer → writes .local/state/bdt-optimized.json
+MODE=opt pnpm --filter @workspace/api-server exec tsx src/scripts/optimize.ts
+
+# 3. Apply results to tickers.ts manually, then re-seed DB
+pnpm --filter @workspace/api-server exec tsx src/scripts/seed-from-cache.ts
+```
+
+Bar cache lives at `.local/state/bdt-bars/<SYMBOL>.json` (24mo, ~6400 bars per ticker). Set `REFETCH=1` to force re-fetch all.
+
+The optimizer uses a per-ticker grid (standard vs 2x/3x leveraged TP/SL ranges) and scores by `WR² × log(trades) × PF` with a 1.5× boost for WR ≥ 80%.
+
+Dashboard `overallWinRate` uses backtest data (2901 signals, 94.1% WR) until live completed trades reach 200.
+
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details

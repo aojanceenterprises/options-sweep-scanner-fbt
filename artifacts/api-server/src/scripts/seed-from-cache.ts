@@ -3,7 +3,7 @@
  * optimizer used. Avoids a slow live Polygon refetch and guarantees the
  * persisted dashboard trades match the tuned configs exactly.
  *
- * Run: tsx artifacts/api-server/src/scripts/seed-from-cache.ts
+ * Run: pnpm --filter @workspace/api-server exec tsx src/scripts/seed-from-cache.ts
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,7 +12,7 @@ import { eq } from "drizzle-orm";
 import { db, signalsTable } from "@workspace/db";
 import { runBacktest } from "../lib/strategy";
 import { type RawCandle } from "../lib/polygon";
-import { WATCHLIST, getTickerConfig } from "../lib/tickers";
+import { WATCHLIST, getTickerConfig, calculateTier } from "../lib/tickers";
 
 const ROOT = "/home/runner/workspace";
 const CACHE_DIR = join(ROOT, ".local/state/bdt-bars");
@@ -38,11 +38,20 @@ async function main() {
     const config = getTickerConfig(symbol);
     const candles = loadCached(symbol);
     if (!candles || candles.length < config.rsiPeriod + 2) {
-      console.log(`  ${symbol.padEnd(6)} SKIP (no cache)`);
+      console.log(`  ${symbol.padEnd(6)} SKIP (no cache or too few bars)`);
       continue;
     }
 
     const completed = runBacktest(candles, config).filter((s) => s.status !== "pending");
+    if (completed.length === 0) {
+      console.log(`  ${symbol.padEnd(6)} SKIP (0 completed trades)`);
+      continue;
+    }
+
+    // Compute win rate for tier calculation
+    const wins = completed.filter((s) => s.status === "won").length;
+    const wr = completed.length ? (wins / completed.length) * 100 : 0;
+    const { tier, tierName } = calculateTier(wr, completed.length);
 
     for (const signal of completed) {
       await db.insert(signalsTable).values({
@@ -57,18 +66,22 @@ async function main() {
         status: signal.status,
         pnlPercent: signal.pnlPercent ?? undefined,
         rsiAtEntry: signal.rsiAtEntry,
-        tier: 1,
-        tierName: "Building",
+        tier,
+        tierName,
         source: "backtest",
+        signalType: signal.signalType ?? undefined,
       });
     }
 
-    const wins = completed.filter((s) => s.status === "won").length;
-    const wr = completed.length ? ((wins / completed.length) * 100).toFixed(1) : "0.0";
+    const wrStr = wr.toFixed(1);
+    const bigCount = completed.filter((s) => s.signalType === "big").length;
+    const litCount = completed.filter((s) => s.signalType === "little").length;
     seededCount += completed.length;
     totalWins += wins;
     totalTrades += completed.length;
-    console.log(`  ${symbol.padEnd(6)} ${String(completed.length).padStart(3)} trades | WR ${wr}%`);
+    console.log(
+      `  ${symbol.padEnd(6)} ${String(completed.length).padStart(3)} trades | WR ${wrStr}% | BD ${bigCount} / LD ${litCount} | tier ${tier} (${tierName})`,
+    );
   }
 
   const avgWR = totalTrades ? ((totalWins / totalTrades) * 100).toFixed(1) : "0.0";
