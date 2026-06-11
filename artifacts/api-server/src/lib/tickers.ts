@@ -91,6 +91,17 @@ export const TICKER_CONFIGS: Record<string, TickerConfig> = {
   AMD:  { rsiPeriod: 36, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 2, stopLossPct: 12, name: "Advanced Micro Devices" },
   NFLX: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 2, stopLossPct: 8, name: "Netflix Inc." },
 
+  // ── 2x / 3x Leveraged ETFs ───────────────────────────────────────────────────
+  // Leverage amplifies moves ~2-3x so TP/SL targets are scaled up accordingly.
+  // oversoldLevel is slightly looser (40-45) since leveraged ETFs dip harder & faster.
+  TSLL: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 6, stopLossPct: 10, name: "Direxion Daily TSLA Bull 2X" },
+  AMZU: { rsiPeriod: 36, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 4, stopLossPct: 10, name: "Direxion Daily AMZN Bull 2X" },
+  MSFU: { rsiPeriod: 14, oversoldLevel: 50, bigDipperLevel: 45, takeProfitPct: 5, stopLossPct: 12, name: "Direxion Daily MSFT Bull 2X" },
+  TQQQ: { rsiPeriod: 14, oversoldLevel: 44, bigDipperLevel: 39, takeProfitPct: 6, stopLossPct: 12, name: "ProShares UltraPro QQQ 3X" },
+  NVDL: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 8, stopLossPct: 12, name: "GraniteShares 2x Long NVDA" },
+  SPXL: { rsiPeriod: 14, oversoldLevel: 44, bigDipperLevel: 39, takeProfitPct: 6, stopLossPct: 12, name: "Direxion Daily S&P500 Bull 3X" },
+  SOXL: { rsiPeriod: 36, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 6, stopLossPct: 12, name: "Direxion Daily Semiconductor Bull 3X" },
+
 };
 
 export const WATCHLIST = Object.keys(TICKER_CONFIGS);

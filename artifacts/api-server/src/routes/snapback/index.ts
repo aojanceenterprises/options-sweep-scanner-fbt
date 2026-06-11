@@ -714,24 +714,22 @@ router.post("/snapback/backtest/run", async (req, res): Promise<void> => {
 
   // Run seed in background — fire and forget
   (async () => {
-    // force=true: wipe everything and re-seed all tickers from scratch.
-    // force=false (default): resumable — skip tickers that already have backtest data
-    // so a server restart mid-run can simply be re-triggered without losing progress.
-    if (force) {
-      await db.delete(signalsTable).where(eq(signalsTable.source, "backtest"));
-    }
+    // force=true: re-seed every ticker, deleting its old data right before inserting new
+    //   (per-ticker delete keeps it resumable — a server restart mid-run just re-triggers
+    //    and already-updated tickers are skipped on the next force=false pass)
+    // force=false (default): skip tickers that already have backtest data
+    //   (safe retry after any interruption — picks up exactly where it left off)
 
-    // Build set of already-seeded symbols so we can skip them in resume mode
+    // Build set of already-seeded symbols
     const alreadySeeded = new Set<string>();
-    if (!force) {
-      const existing = await db
-        .selectDistinct({ symbol: signalsTable.symbol })
-        .from(signalsTable)
-        .where(eq(signalsTable.source, "backtest"));
-      for (const row of existing) alreadySeeded.add(row.symbol);
-      if (alreadySeeded.size > 0) {
-        req.log.info({ skipping: alreadySeeded.size }, "Backtest seed: resuming — skipping already-seeded tickers");
-      }
+    const existing = await db
+      .selectDistinct({ symbol: signalsTable.symbol })
+      .from(signalsTable)
+      .where(eq(signalsTable.source, "backtest"));
+    for (const row of existing) alreadySeeded.add(row.symbol);
+
+    if (!force && alreadySeeded.size > 0) {
+      req.log.info({ skipping: alreadySeeded.size }, "Backtest seed: resuming — skipping already-seeded tickers");
     }
 
     const summaries: Array<{
@@ -750,12 +748,21 @@ router.post("/snapback/backtest/run", async (req, res): Promise<void> => {
     const MIN_BARS = 500;
 
     for (const symbol of WATCHLIST) {
-      if (alreadySeeded.has(symbol)) {
+      // force=true: re-seed this ticker (delete old data first, per-ticker for resumability)
+      // force=false: skip if already seeded
+      if (!force && alreadySeeded.has(symbol)) {
         req.log.info({ symbol }, "Backtest seed: skipping (already seeded)");
         continue;
       }
 
       try {
+        // Per-ticker delete when force=true keeps the run resumable even if server restarts mid-way
+        if (force && alreadySeeded.has(symbol)) {
+          await db.delete(signalsTable).where(
+            and(eq(signalsTable.symbol, symbol), eq(signalsTable.source, "backtest"))
+          );
+        }
+
         const config = getTickerConfig(symbol);
         const candles = await fetch30mBarsRange(symbol, fromStr, toStr);
 
