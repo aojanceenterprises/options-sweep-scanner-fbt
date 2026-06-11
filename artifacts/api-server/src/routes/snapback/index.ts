@@ -912,6 +912,9 @@ router.get("/snapback/backtest/trades", async (req, res): Promise<void> => {
 // ─── Sector Overview (sector ETF heatmap data) ───────────────────────────────
 
 const SECTOR_ETFS = [
+  { symbol: "SPY", name: "S&P 500" },
+  { symbol: "QQQ", name: "Nasdaq 100" },
+  { symbol: "IWM", name: "Small Caps" },
   { symbol: "XLK", name: "Technology" },
   { symbol: "XLF", name: "Financials" },
   { symbol: "XLE", name: "Energy" },
@@ -921,8 +924,6 @@ const SECTOR_ETFS = [
   { symbol: "XLI", name: "Industrials" },
   { symbol: "XLB", name: "Materials" },
   { symbol: "XLU", name: "Utilities" },
-  { symbol: "IWM", name: "Small Caps" },
-  { symbol: "QQQ", name: "Nasdaq 100" },
   { symbol: "GLD", name: "Gold/Metals" },
   { symbol: "NASA", name: "Space Innovators" },
   { symbol: "UFO", name: "Space (Satellites)" },

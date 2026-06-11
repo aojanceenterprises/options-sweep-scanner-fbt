@@ -43,6 +43,21 @@ interface SectorMeta {
 }
 
 const SECTOR_META: Record<string, SectorMeta> = {
+  SPY: {
+    emoji: "🇺🇸",
+    category: "S&P 500",
+    description: "500 largest U.S. companies — the market benchmark",
+  },
+  QQQ: {
+    emoji: "📈",
+    category: "Nasdaq 100",
+    description: "Top 100 non-financial tech & growth stocks",
+  },
+  IWM: {
+    emoji: "📊",
+    category: "Small Caps",
+    description: "2,000 smaller U.S. growth companies (Russell)",
+  },
   XLK: {
     emoji: "💻",
     category: "Technology",
@@ -87,16 +102,6 @@ const SECTOR_META: Record<string, SectorMeta> = {
     emoji: "🔌",
     category: "Utilities",
     description: "Electric, water & gas utility companies",
-  },
-  IWM: {
-    emoji: "📊",
-    category: "Small Caps",
-    description: "2,000 smaller U.S. growth companies (Russell)",
-  },
-  QQQ: {
-    emoji: "📈",
-    category: "Nasdaq 100",
-    description: "Top 100 non-financial tech & growth stocks",
   },
   GLD: {
     emoji: "🥇",
