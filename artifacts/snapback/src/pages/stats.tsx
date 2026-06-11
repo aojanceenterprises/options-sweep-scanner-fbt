@@ -1,9 +1,11 @@
-import { useGetPerformanceStats, getGetPerformanceStatsQueryKey } from "@workspace/api-client-react";
+import { useState, useMemo } from "react";
+import { useGetPerformanceStats, getGetPerformanceStatsQueryKey, useGetBacktestTrades, getGetBacktestTradesQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, ReferenceLine, Cell } from "recharts";
-import { Trophy, TrendingUp, TrendingDown, Zap, Target, BarChart2 } from "lucide-react";
+import { Trophy, TrendingUp, TrendingDown, Zap, Target, BarChart2, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { format } from "date-fns";
 
 function TickerLogo({ symbol }: { symbol: string }) {
   return (
@@ -58,16 +60,72 @@ function StatCard({
 const barColor = (wr: number) =>
   wr >= 75 ? "#22c55e" : wr >= 50 ? "#3b82f6" : "#ef4444";
 
+function DipperBadge({ type }: { type: string | null | undefined }) {
+  if (type === "little") {
+    return (
+      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold px-2 py-0.5 rounded border border-violet-500/40 text-violet-300 bg-violet-950/40 tracking-wide whitespace-nowrap">
+        ✦ LITTLE DIPPER
+      </span>
+    );
+  }
+  if (type === "big") {
+    return (
+      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold px-2 py-0.5 rounded border border-cyan-500/30 text-cyan-400 bg-cyan-950/30 tracking-wide whitespace-nowrap">
+        ◆ BIG DIPPER
+      </span>
+    );
+  }
+  return <span className="font-mono text-[10px] text-muted-foreground">—</span>;
+}
+
+function OutcomeBadge({ status }: { status: string }) {
+  if (status === "won") {
+    return (
+      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold px-2 py-1 rounded border border-green-500/40 text-green-300 bg-green-950/40 tracking-wide">
+        ✓ TP
+      </span>
+    );
+  }
+  if (status === "lost") {
+    return (
+      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold px-2 py-1 rounded border border-red-500/40 text-red-300 bg-red-950/40 tracking-wide">
+        ✕ SL
+      </span>
+    );
+  }
+  return <span className="font-mono text-[10px] text-muted-foreground">PENDING</span>;
+}
+
 export default function StatsPage() {
+  const [activeTab, setActiveTab] = useState<"breakdown" | "trades">("breakdown");
+  const [tickerFilter, setTickerFilter] = useState("");
+
   const { data, isLoading } = useGetPerformanceStats({
     query: { queryKey: getGetPerformanceStatsQueryKey(), staleTime: 2 * 60 * 1000 },
   });
+
+  const { data: trades, isLoading: tradesLoading } = useGetBacktestTrades(
+    { limit: 2500 },
+    { query: { queryKey: getGetBacktestTradesQueryKey({ limit: 2500 }), staleTime: 5 * 60 * 1000 } }
+  );
 
   const streak = data?.streak;
   const streakLabel = streak ? `${streak.count}${streak.type}` : "—";
   const streakColor = streak?.type === "W" ? "text-green-400" : "text-red-400";
 
   const topTickers = data?.byTicker.slice(0, 5) ?? [];
+
+  const filteredTrades = useMemo(() => {
+    if (!trades) return [];
+    const f = tickerFilter.trim().toUpperCase();
+    if (!f) return trades;
+    return trades.filter((t) => t.symbol.includes(f));
+  }, [trades, tickerFilter]);
+
+  const uniqueTickers = useMemo(() => {
+    if (!trades) return 0;
+    return new Set(trades.map((t) => t.symbol)).size;
+  }, [trades]);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
@@ -273,77 +331,224 @@ export default function StatsPage() {
         </Card>
       </div>
 
-      {/* Ticker breakdown table */}
+      {/* Bottom tabbed section: Ticker Breakdown | All Trades */}
       <Card className="border border-border/40 bg-card/80">
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="font-mono text-sm">Ticker Breakdown</CardTitle>
-            <span className="font-mono text-[10px] text-muted-foreground">
-              {data?.byTicker.length ?? 0} tickers · All Trades ({data?.totalTrades ?? 0})
-            </span>
-          </div>
-        </CardHeader>
-        <CardContent className="pt-0">
-          {isLoading ? (
-            <div className="space-y-2">
-              {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full font-mono text-xs">
-                <thead>
-                  <tr className="border-b border-border/30 text-muted-foreground text-[10px] tracking-widest">
-                    <th className="text-left pb-2 pr-4">TICKER</th>
-                    <th className="text-right pb-2 pr-4">TRADES</th>
-                    <th className="text-right pb-2 pr-4">W/L</th>
-                    <th className="text-left pb-2 pr-4 w-32">WIN RATE</th>
-                    <th className="text-right pb-2 pr-4">AVG WIN</th>
-                    <th className="text-right pb-2 pr-4">AVG LOSS</th>
-                    <th className="text-right pb-2">AVG R:R</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/20">
-                  {(data?.byTicker ?? []).map((row) => {
-                    const rr = row.avgLossPct !== 0
-                      ? Math.abs(row.avgWinPct / row.avgLossPct).toFixed(2)
-                      : "∞";
-                    const color = row.winRate >= 75 ? "bg-green-500" : row.winRate >= 50 ? "bg-blue-500" : "bg-red-500";
-                    return (
-                      <tr key={row.symbol} className="hover:bg-muted/10 transition-colors">
-                        <td className="py-2.5 pr-4">
-                          <div className="flex items-center gap-2">
-                            <TickerLogo symbol={row.symbol} />
-                            <span className="font-bold text-sm">{row.symbol}</span>
-                          </div>
-                        </td>
-                        <td className="py-2.5 pr-4 text-right text-muted-foreground">{row.trades}</td>
-                        <td className="py-2.5 pr-4 text-right">
-                          <span className="text-green-400">{row.wins}</span>
-                          <span className="text-muted-foreground"> / </span>
-                          <span className="text-red-400">{row.losses}</span>
-                        </td>
-                        <td className="py-2.5 pr-4">
-                          <div className="flex items-center gap-2">
-                            <div className="flex-1 h-1.5 rounded-full bg-muted/30 overflow-hidden w-24">
-                              <div
-                                className={cn("h-full rounded-full transition-all", color)}
-                                style={{ width: `${Math.min(100, row.winRate)}%` }}
-                              />
-                            </div>
-                            <span className={cn("text-[11px] font-bold shrink-0", row.winRate >= 75 ? "text-green-400" : row.winRate >= 50 ? "text-blue-400" : "text-red-400")}>
-                              {row.winRate}%
-                            </span>
-                          </div>
-                        </td>
-                        <td className="py-2.5 pr-4 text-right text-green-400">+{row.avgWinPct}%</td>
-                        <td className="py-2.5 pr-4 text-right text-red-400">{row.avgLossPct}%</td>
-                        <td className="py-2.5 text-right text-muted-foreground">{rr}x</td>
+        {/* Tab bar */}
+        <div className="flex items-center gap-0 border-b border-border/30 px-5 pt-4">
+          <button
+            onClick={() => setActiveTab("breakdown")}
+            className={cn(
+              "font-mono text-xs tracking-widest pb-3 px-1 mr-6 border-b-2 transition-colors",
+              activeTab === "breakdown"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
+          >
+            TICKER BREAKDOWN
+          </button>
+          <button
+            onClick={() => setActiveTab("trades")}
+            className={cn(
+              "font-mono text-xs tracking-widest pb-3 px-1 border-b-2 transition-colors",
+              activeTab === "trades"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
+          >
+            ALL TRADES {trades ? `(${trades.length})` : ""}
+          </button>
+        </div>
+
+        <CardContent className="pt-4">
+          {/* ── Ticker Breakdown tab ── */}
+          {activeTab === "breakdown" && (
+            <>
+              <div className="flex items-center justify-between mb-3">
+                <span className="font-mono text-[10px] text-muted-foreground">
+                  {data?.byTicker.length ?? 0} tickers · All Trades ({data?.totalTrades ?? 0})
+                </span>
+              </div>
+              {isLoading ? (
+                <div className="space-y-2">
+                  {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full font-mono text-xs">
+                    <thead>
+                      <tr className="border-b border-border/30 text-muted-foreground text-[10px] tracking-widest">
+                        <th className="text-left pb-2 pr-4">TICKER</th>
+                        <th className="text-right pb-2 pr-4">TRADES</th>
+                        <th className="text-right pb-2 pr-4">W/L</th>
+                        <th className="text-left pb-2 pr-4 w-32">WIN RATE</th>
+                        <th className="text-right pb-2 pr-4">AVG WIN</th>
+                        <th className="text-right pb-2 pr-4">AVG LOSS</th>
+                        <th className="text-right pb-2">AVG R:R</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody className="divide-y divide-border/20">
+                      {(data?.byTicker ?? []).map((row) => {
+                        const rr = row.avgLossPct !== 0
+                          ? Math.abs(row.avgWinPct / row.avgLossPct).toFixed(2)
+                          : "∞";
+                        const color = row.winRate >= 75 ? "bg-green-500" : row.winRate >= 50 ? "bg-blue-500" : "bg-red-500";
+                        return (
+                          <tr key={row.symbol} className="hover:bg-muted/10 transition-colors">
+                            <td className="py-2.5 pr-4">
+                              <div className="flex items-center gap-2">
+                                <TickerLogo symbol={row.symbol} />
+                                <span className="font-bold text-sm">{row.symbol}</span>
+                              </div>
+                            </td>
+                            <td className="py-2.5 pr-4 text-right text-muted-foreground">{row.trades}</td>
+                            <td className="py-2.5 pr-4 text-right">
+                              <span className="text-green-400">{row.wins}</span>
+                              <span className="text-muted-foreground"> / </span>
+                              <span className="text-red-400">{row.losses}</span>
+                            </td>
+                            <td className="py-2.5 pr-4">
+                              <div className="flex items-center gap-2">
+                                <div className="flex-1 h-1.5 rounded-full bg-muted/30 overflow-hidden w-24">
+                                  <div
+                                    className={cn("h-full rounded-full transition-all", color)}
+                                    style={{ width: `${Math.min(100, row.winRate)}%` }}
+                                  />
+                                </div>
+                                <span className={cn("text-[11px] font-bold shrink-0", row.winRate >= 75 ? "text-green-400" : row.winRate >= 50 ? "text-blue-400" : "text-red-400")}>
+                                  {row.winRate}%
+                                </span>
+                              </div>
+                            </td>
+                            <td className="py-2.5 pr-4 text-right text-green-400">+{row.avgWinPct}%</td>
+                            <td className="py-2.5 pr-4 text-right text-red-400">{row.avgLossPct}%</td>
+                            <td className="py-2.5 text-right text-muted-foreground">{rr}x</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
+
+          {/* ── All Trades tab ── */}
+          {activeTab === "trades" && (
+            <>
+              {/* Filter + count row */}
+              <div className="flex items-center justify-between gap-4 mb-4">
+                <div className="relative flex-1 max-w-xs">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                  <input
+                    type="text"
+                    placeholder="Filter ticker..."
+                    value={tickerFilter}
+                    onChange={(e) => setTickerFilter(e.target.value)}
+                    className="w-full pl-8 pr-3 py-2 rounded-lg bg-background/60 border border-border/40 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 transition-colors"
+                  />
+                </div>
+                <span className="font-mono text-[10px] text-muted-foreground whitespace-nowrap shrink-0">
+                  {uniqueTickers} tickers · {filteredTrades.length} trades
+                </span>
+              </div>
+
+              {tradesLoading ? (
+                <div className="space-y-1.5">
+                  {Array.from({ length: 12 }).map((_, i) => <Skeleton key={i} className="h-11 w-full" />)}
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full font-mono text-xs">
+                    <thead>
+                      <tr className="border-b border-border/30 text-muted-foreground text-[10px] tracking-widest">
+                        <th className="text-left pb-2 pr-3">TICKER</th>
+                        <th className="text-left pb-2 pr-3">DATE</th>
+                        <th className="text-right pb-2 pr-3">ENTRY</th>
+                        <th className="text-right pb-2 pr-3">TARGET</th>
+                        <th className="text-right pb-2 pr-3">STOP</th>
+                        <th className="text-left pb-2 pr-3">TYPE</th>
+                        <th className="text-center pb-2 pr-3">OUTCOME</th>
+                        <th className="text-right pb-2 pr-3">RESULT</th>
+                        <th className="text-right pb-2">R:R</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/15">
+                      {filteredTrades.map((trade) => {
+                        const pnl = trade.pnlPercent ?? 0;
+                        const rr = trade.entryPrice && trade.stopLoss
+                          ? Math.abs((trade.takeProfit - trade.entryPrice) / (trade.entryPrice - trade.stopLoss)).toFixed(2)
+                          : "—";
+                        return (
+                          <tr
+                            key={trade.id}
+                            className={cn(
+                              "hover:bg-muted/10 transition-colors",
+                              trade.status === "won" ? "hover:bg-green-950/20" : trade.status === "lost" ? "hover:bg-red-950/20" : ""
+                            )}
+                          >
+                            {/* Ticker */}
+                            <td className="py-2.5 pr-3">
+                              <div className="flex items-center gap-2">
+                                <TickerLogo symbol={trade.symbol} />
+                                <span className="font-bold">{trade.symbol}</span>
+                              </div>
+                            </td>
+
+                            {/* Date */}
+                            <td className="py-2.5 pr-3 text-muted-foreground whitespace-nowrap">
+                              {format(new Date(trade.entryTime), "MMM d, yyyy")}
+                            </td>
+
+                            {/* Entry */}
+                            <td className="py-2.5 pr-3 text-right">
+                              ${trade.entryPrice.toFixed(2)}
+                            </td>
+
+                            {/* Target */}
+                            <td className="py-2.5 pr-3 text-right text-green-400">
+                              ${trade.takeProfit.toFixed(2)}
+                            </td>
+
+                            {/* Stop */}
+                            <td className="py-2.5 pr-3 text-right text-red-400">
+                              ${trade.stopLoss.toFixed(2)}
+                            </td>
+
+                            {/* Type badge */}
+                            <td className="py-2.5 pr-3">
+                              <DipperBadge type={trade.signalType} />
+                            </td>
+
+                            {/* Outcome */}
+                            <td className="py-2.5 pr-3 text-center">
+                              <OutcomeBadge status={trade.status} />
+                            </td>
+
+                            {/* Result */}
+                            <td className={cn(
+                              "py-2.5 pr-3 text-right font-bold",
+                              pnl > 0 ? "text-green-400" : pnl < 0 ? "text-red-400" : "text-muted-foreground"
+                            )}>
+                              {pnl > 0 ? "+" : ""}{pnl.toFixed(2)}%
+                            </td>
+
+                            {/* R:R */}
+                            <td className="py-2.5 text-right text-muted-foreground">
+                              {rr}x
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  {filteredTrades.length === 0 && (
+                    <div className="text-center py-12 font-mono text-sm text-muted-foreground">
+                      No trades found for "{tickerFilter}"
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </CardContent>
       </Card>

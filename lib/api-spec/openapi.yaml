@@ -241,6 +241,33 @@ paths:
                 items:
                   $ref: "#/components/schemas/BacktestTickerSummary"
 
+  /snapback/backtest/trades:
+    get:
+      operationId: getBacktestTrades
+      tags: [snapback]
+      summary: Get individual backtest trade rows (for the All Trades log)
+      parameters:
+        - name: symbol
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 500
+      responses:
+        "200":
+          description: Individual backtest trade rows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Signal"
+
 components:
   schemas:
     HealthStatus:
@@ -557,6 +584,10 @@ components:
           type: ["string", "null"]
           enum: [live, backtest, null]
           description: "live = scanner-fired signal, backtest = historical simulation"
+        signalType:
+          type: ["string", "null"]
+          enum: [little, big, null]
+          description: "little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)"
 
     MarketRegime:
       type: object

@@ -5,6 +5,7 @@
  * Snapback System API
  * OpenAPI spec version: 0.1.0
  */
+import type { SignalSignalType } from './signalSignalType';
 import type { SignalSource } from './signalSource';
 import type { SignalStatus } from './signalStatus';
 
@@ -37,4 +38,9 @@ export interface Signal {
      * @nullable
      */
   source?: SignalSource;
+  /**
+     * little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)
+     * @nullable
+     */
+  signalType?: SignalSignalType;
 }

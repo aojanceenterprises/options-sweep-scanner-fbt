@@ -784,6 +784,7 @@ router.post("/snapback/backtest/run", async (req, res): Promise<void> => {
             tier: 1,
             tierName: "Building",
             source: "backtest",
+            signalType: signal.signalType ?? undefined,
           });
         }
 
@@ -859,6 +860,29 @@ router.get("/snapback/backtest/results", async (req, res): Promise<void> => {
 
   summaries.sort((a, b) => b.winRate - a.winRate || b.trades - a.trades);
   res.json(summaries);
+});
+
+// ─── Backtest: Individual Trade Rows ─────────────────────────────────────────
+
+router.get("/snapback/backtest/trades", async (req, res): Promise<void> => {
+  const symbol = typeof req.query.symbol === "string" ? req.query.symbol.toUpperCase() : null;
+  const limit = Math.min(2500, parseInt(String(req.query.limit ?? "500"), 10) || 500);
+
+  const conditions = [eq(signalsTable.source, "backtest")];
+  if (symbol) conditions.push(eq(signalsTable.symbol, symbol));
+
+  const rows = await db
+    .select()
+    .from(signalsTable)
+    .where(and(...conditions))
+    .orderBy(desc(signalsTable.entryTime))
+    .limit(limit);
+
+  res.json(rows.map((s) => ({
+    ...s,
+    entryTime: s.entryTime.toISOString(),
+    exitTime: s.exitTime?.toISOString() ?? null,
+  })));
 });
 
 // ─── Sector Overview (sector ETF heatmap data) ───────────────────────────────

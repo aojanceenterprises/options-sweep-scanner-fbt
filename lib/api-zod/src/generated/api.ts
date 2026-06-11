@@ -111,7 +111,8 @@ export const GetTickerDetailResponse = zod.object({
   "tierName": zod.string(),
   "currentPrice": zod.number().nullish(),
   "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
-  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation')
+  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation'),
+  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)')
 }))
 })
 
@@ -165,7 +166,8 @@ export const ListSignalsResponseItem = zod.object({
   "tierName": zod.string(),
   "currentPrice": zod.number().nullish(),
   "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
-  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation')
+  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation'),
+  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)')
 })
 export const ListSignalsResponse = zod.array(ListSignalsResponseItem)
 
@@ -189,7 +191,8 @@ export const GetHotSignalsResponseItem = zod.object({
   "tierName": zod.string(),
   "currentPrice": zod.number().nullish(),
   "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
-  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation')
+  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation'),
+  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)')
 })
 export const GetHotSignalsResponse = zod.array(GetHotSignalsResponseItem)
 
@@ -217,7 +220,8 @@ export const TriggerScanResponse = zod.object({
   "tierName": zod.string(),
   "currentPrice": zod.number().nullish(),
   "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
-  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation')
+  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation'),
+  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)')
 })).optional()
 })
 
@@ -317,7 +321,8 @@ export const GetDashboardSummaryResponse = zod.object({
   "tierName": zod.string(),
   "currentPrice": zod.number().nullish(),
   "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
-  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation')
+  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation'),
+  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)')
 })).optional(),
   "lastScanned": zod.coerce.date()
 })
@@ -429,5 +434,37 @@ export const GetBacktestResultsResponseItem = zod.object({
   "avgPnlPct": zod.number()
 })
 export const GetBacktestResultsResponse = zod.array(GetBacktestResultsResponseItem)
+
+
+/**
+ * @summary Get individual backtest trade rows (for the All Trades log)
+ */
+export const getBacktestTradesQueryLimitDefault = 500;
+
+export const GetBacktestTradesQueryParams = zod.object({
+  "symbol": zod.coerce.string().optional(),
+  "limit": zod.coerce.number().default(getBacktestTradesQueryLimitDefault)
+})
+
+export const GetBacktestTradesResponseItem = zod.object({
+  "id": zod.string(),
+  "symbol": zod.string(),
+  "entryPrice": zod.number(),
+  "stopLoss": zod.number(),
+  "takeProfit": zod.number(),
+  "entryTime": zod.coerce.date(),
+  "exitTime": zod.coerce.date().nullish(),
+  "exitPrice": zod.number().nullish(),
+  "status": zod.enum(['active', 'won', 'lost', 'pending']),
+  "pnlPercent": zod.number().nullish(),
+  "rsiAtEntry": zod.number(),
+  "tier": zod.number(),
+  "tierName": zod.string(),
+  "currentPrice": zod.number().nullish(),
+  "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
+  "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation'),
+  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)')
+})
+export const GetBacktestTradesResponse = zod.array(GetBacktestTradesResponseItem)
 
 

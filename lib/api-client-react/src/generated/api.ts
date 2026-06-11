@@ -27,6 +27,7 @@ import type {
   BacktestTickerSummary,
   Candle,
   DashboardSummary,
+  GetBacktestTradesParams,
   HealthStatus,
   ListSignalsParams,
   MarketRegime,
@@ -1102,6 +1103,90 @@ export function useGetBacktestResults<TData = Awaited<ReturnType<typeof getBackt
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetBacktestResultsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetBacktestTradesUrl = (params?: GetBacktestTradesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/snapback/backtest/trades?${stringifiedParams}` : `/api/snapback/backtest/trades`
+}
+
+/**
+ * @summary Get individual backtest trade rows (for the All Trades log)
+ */
+export const getBacktestTrades = async (params?: GetBacktestTradesParams, options?: RequestInit): Promise<Signal[]> => {
+
+  return customFetch<Signal[]>(getGetBacktestTradesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBacktestTradesQueryKey = (params?: GetBacktestTradesParams,) => {
+    return [
+    `/api/snapback/backtest/trades`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetBacktestTradesQueryOptions = <TData = Awaited<ReturnType<typeof getBacktestTrades>>, TError = ErrorType<unknown>>(params?: GetBacktestTradesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBacktestTrades>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBacktestTradesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBacktestTrades>>> = ({ signal }) => getBacktestTrades(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBacktestTrades>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetBacktestTradesQueryResult = NonNullable<Awaited<ReturnType<typeof getBacktestTrades>>>
+export type GetBacktestTradesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get individual backtest trade rows (for the All Trades log)
+ */
+
+export function useGetBacktestTrades<TData = Awaited<ReturnType<typeof getBacktestTrades>>, TError = ErrorType<unknown>>(
+ params?: GetBacktestTradesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBacktestTrades>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetBacktestTradesQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

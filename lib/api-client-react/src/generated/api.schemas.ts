@@ -214,6 +214,18 @@ export const SignalSource = {
   backtest: 'backtest',
 } as const;
 
+/**
+ * little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)
+ * @nullable
+ */
+export type SignalSignalType = typeof SignalSignalType[keyof typeof SignalSignalType] | null;
+
+
+export const SignalSignalType = {
+  little: 'little',
+  big: 'big',
+} as const;
+
 export interface Signal {
   id: string;
   symbol: string;
@@ -243,6 +255,11 @@ export interface Signal {
      * @nullable
      */
   source?: SignalSource;
+  /**
+     * little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)
+     * @nullable
+     */
+  signalType?: SignalSignalType;
 }
 
 export interface TickerDetail {
@@ -485,4 +502,9 @@ export const ListSignalsStatus = {
   lost: 'lost',
   pending: 'pending',
 } as const;
+
+export type GetBacktestTradesParams = {
+symbol?: string;
+limit?: number;
+};
 

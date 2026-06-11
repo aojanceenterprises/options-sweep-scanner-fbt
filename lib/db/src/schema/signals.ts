@@ -22,6 +22,8 @@ export const signalsTable = pgTable("signals", {
   candleSnapshot: text("candle_snapshot"),
   // 'live' = detected by auto-scanner | 'backtest' = seeded from historical data
   source: text("source").notNull().default("live"),
+  // 'little' = Little Dipper (deepest dip, VIP signal) | 'big' = Big Dipper (standard signal)
+  signalType: text("signal_type"),
 });
 
 export const insertSignalSchema = createInsertSchema(signalsTable);
