@@ -515,17 +515,22 @@ const FILTERS: { id: FilterId; label: string; icon?: string }[] = [
   { id: "all",    label: "FULL LOG" },
 ];
 
+/**
+ * Score a signal for "Best Picks" ranking.
+ * Rewards: making real progress toward target, positive P&L, high tier.
+ * Penalises: near stop loss (setupWarning), negative P&L.
+ */
+function bestPickScore(s: Signal): number {
+  if (s.setupWarning) return -9999; // nearly stopped out — never show as "best"
+  const progress  = s.progressPercent ?? 0;   // 0–100: % of the way to TP
+  const pnl       = s.pnlPercent      ?? 0;   // raw % gain from entry
+  const tierBonus = (s.tier ?? 0) * 3;         // small tiebreaker (0–15)
+  // Strongly reward forward progress; fall back to raw P&L when progress is 0
+  return (progress > 0 ? progress * 2 : pnl) + tierBonus;
+}
+
 function smartCascade(signals: Signal[], limit: number): Signal[] {
-  const byTier = [5, 4, 3, 2, 1];
-  const result: Signal[] = [];
-  for (const tier of byTier) {
-    if (result.length >= limit) break;
-    const bucket = signals
-      .filter(s => s.tier === tier)
-      .sort((a, b) => new Date(b.entryTime).getTime() - new Date(a.entryTime).getTime());
-    result.push(...bucket.slice(0, limit - result.length));
-  }
-  return result;
+  return [...signals].sort((a, b) => bestPickScore(b) - bestPickScore(a)).slice(0, limit);
 }
 
 export default function Signals() {
@@ -552,7 +557,7 @@ export default function Signals() {
   }, [rawSignals, filter]);
 
   const subtitle =
-    filter === "best"   ? `TOP ${BEST_PICKS_LIMIT} · APEX FIRST · HIGHEST TIER CONFIRMED SETUPS`
+    filter === "best"   ? `TOP ${BEST_PICKS_LIMIT} · WINNING SETUPS FIRST · NEAR-STOP EXCLUDED`
     : filter === "active" ? `${signals.length} LIVE · SORTED BY TIER`
     : filter === "won"    ? `${signals.length} WINNERS`
     : filter === "lost"   ? `${signals.length} LOSSES`
@@ -589,9 +594,8 @@ export default function Signals() {
         <div className="flex items-center gap-3 rounded-lg border border-amber-500/25 bg-amber-500/5 px-5 py-3">
           <span className="text-amber-400 text-lg">★</span>
           <div className="font-mono text-xs text-amber-300/80 leading-relaxed">
-            <span className="font-bold text-amber-300">BEST PICKS</span> — Showing your highest-tier confirmed setups.
-            APEX (T5) first, cascading down only if needed to reach {BEST_PICKS_LIMIT}.
-            Switch to <span className="text-primary cursor-pointer" onClick={() => setFilter("active")}>ALL ACTIVE</span> to see everything.
+            <span className="font-bold text-amber-300">BEST PICKS</span> — Setups making the most progress toward target right now.
+            Near-stop signals are excluded. Switch to <span className="text-primary cursor-pointer" onClick={() => setFilter("active")}>ALL ACTIVE</span> to see everything.
           </div>
         </div>
       )}
