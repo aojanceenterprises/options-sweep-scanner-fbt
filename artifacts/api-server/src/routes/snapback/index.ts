@@ -690,90 +690,96 @@ router.post("/snapback/backtest/run", async (req, res): Promise<void> => {
   const fromStr = from.toISOString().slice(0, 10);
   const toStr = to.toISOString().slice(0, 10);
 
-  req.log.info({ months, fromStr, toStr, tickers: WATCHLIST.length }, "Starting historical backtest seed");
+  req.log.info({ months, fromStr, toStr, tickers: WATCHLIST.length }, "Starting historical backtest seed (background)");
 
-  // Clear previous backtest signals before re-seeding
-  await db.delete(signalsTable).where(eq(signalsTable.source, "backtest"));
+  // Respond immediately so the request doesn't time out on production
+  res.status(202).json({ status: "seeding", months, tickers: WATCHLIST.length });
 
-  const summaries: Array<{
-    symbol: string;
-    name: string;
-    trades: number;
-    wins: number;
-    losses: number;
-    winRate: number;
-    avgPnlPct: number;
-  }> = [];
+  // Run seed in background — fire and forget
+  (async () => {
+    // Clear previous backtest signals before re-seeding
+    await db.delete(signalsTable).where(eq(signalsTable.source, "backtest"));
 
-  // Process in batches of 8 to avoid hammering Polygon
-  for (let i = 0; i < WATCHLIST.length; i += 8) {
-    const batch = WATCHLIST.slice(i, i + 8);
+    const summaries: Array<{
+      symbol: string;
+      name: string;
+      trades: number;
+      wins: number;
+      losses: number;
+      winRate: number;
+      avgPnlPct: number;
+    }> = [];
 
-    const batchResults = await Promise.allSettled(
-      batch.map(async (symbol) => {
-        const config = getTickerConfig(symbol);
-        const candles = await fetch30mBarsRange(symbol, fromStr, toStr, { strict: true });
+    // Process in batches of 8 to avoid hammering Polygon
+    for (let i = 0; i < WATCHLIST.length; i += 8) {
+      const batch = WATCHLIST.slice(i, i + 8);
 
-        if (candles.length < config.rsiPeriod + 2) {
-          return { symbol, name: config.name, trades: 0, wins: 0, losses: 0, winRate: 0, avgPnlPct: 0 };
-        }
+      const batchResults = await Promise.allSettled(
+        batch.map(async (symbol) => {
+          const config = getTickerConfig(symbol);
+          const candles = await fetch30mBarsRange(symbol, fromStr, toStr, { strict: true });
 
-        const signals = runBacktest(candles, config);
-        const completed = signals.filter((s) => s.status !== "pending");
+          if (candles.length < config.rsiPeriod + 2) {
+            return { symbol, name: config.name, trades: 0, wins: 0, losses: 0, winRate: 0, avgPnlPct: 0 };
+          }
 
-        // Bulk insert completed signals tagged as backtest
-        for (const signal of completed) {
-          await db.insert(signalsTable).values({
-            id: randomUUID(),
+          const signals = runBacktest(candles, config);
+          const completed = signals.filter((s) => s.status !== "pending");
+
+          // Bulk insert completed signals tagged as backtest
+          for (const signal of completed) {
+            await db.insert(signalsTable).values({
+              id: randomUUID(),
+              symbol,
+              entryPrice: signal.entryPrice,
+              stopLoss: signal.stopLoss,
+              takeProfit: signal.takeProfit,
+              entryTime: signal.entryTime,
+              exitTime: signal.exitTime ?? undefined,
+              exitPrice: signal.exitPrice ?? undefined,
+              status: signal.status,
+              pnlPercent: signal.pnlPercent ?? undefined,
+              rsiAtEntry: signal.rsiAtEntry,
+              tier: 1,
+              tierName: "Building",
+              source: "backtest",
+            });
+          }
+
+          const wonCount = completed.filter((s) => s.status === "won").length;
+          const winRate = completed.length > 0 ? (wonCount / completed.length) * 100 : 0;
+          const avgPnlPct =
+            completed.length > 0
+              ? completed.reduce((sum, s) => sum + (s.pnlPercent ?? 0), 0) / completed.length
+              : 0;
+
+          return {
             symbol,
-            entryPrice: signal.entryPrice,
-            stopLoss: signal.stopLoss,
-            takeProfit: signal.takeProfit,
-            entryTime: signal.entryTime,
-            exitTime: signal.exitTime ?? undefined,
-            exitPrice: signal.exitPrice ?? undefined,
-            status: signal.status,
-            pnlPercent: signal.pnlPercent ?? undefined,
-            rsiAtEntry: signal.rsiAtEntry,
-            tier: 1,
-            tierName: "Building",
-            source: "backtest",
-          });
-        }
+            name: config.name,
+            trades: completed.length,
+            wins: wonCount,
+            losses: completed.length - wonCount,
+            winRate: parseFloat(winRate.toFixed(1)),
+            avgPnlPct: parseFloat(avgPnlPct.toFixed(2)),
+          };
+        })
+      );
 
-        const wonCount = completed.filter((s) => s.status === "won").length;
-        const winRate = completed.length > 0 ? (wonCount / completed.length) * 100 : 0;
-        const avgPnlPct =
-          completed.length > 0
-            ? completed.reduce((sum, s) => sum + (s.pnlPercent ?? 0), 0) / completed.length
-            : 0;
+      for (const r of batchResults) {
+        if (r.status === "fulfilled") summaries.push(r.value);
+      }
 
-        return {
-          symbol,
-          name: config.name,
-          trades: completed.length,
-          wins: wonCount,
-          losses: completed.length - wonCount,
-          winRate: parseFloat(winRate.toFixed(1)),
-          avgPnlPct: parseFloat(avgPnlPct.toFixed(2)),
-        };
-      })
-    );
-
-    for (const r of batchResults) {
-      if (r.status === "fulfilled") summaries.push(r.value);
+      // Brief pause between batches
+      if (i + 8 < WATCHLIST.length) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
     }
 
-    // Brief pause between batches
-    if (i + 8 < WATCHLIST.length) {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-  }
-
-  const seededCount = summaries.reduce((sum, r) => sum + r.trades, 0);
-  req.log.info({ seededCount, tickers: summaries.length }, "Historical backtest seed complete");
-
-  res.json({ seededCount, tickers: summaries });
+    const seededCount = summaries.reduce((sum, r) => sum + r.trades, 0);
+    req.log.info({ seededCount, tickers: summaries.length }, "Historical backtest seed complete");
+  })().catch((err) => {
+    req.log.error({ err }, "Backtest seed background job failed");
+  });
 });
 
 // ─── Backtest: Results Summary ────────────────────────────────────────────────
