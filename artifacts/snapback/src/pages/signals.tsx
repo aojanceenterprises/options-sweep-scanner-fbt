@@ -518,10 +518,17 @@ const FILTERS: { id: FilterId; label: string; icon?: string }[] = [
 /**
  * Score a signal for "Best Picks" ranking.
  * Rewards: making real progress toward target, positive P&L, high tier.
- * Penalises: near stop loss (setupWarning), negative P&L.
+ * Penalises: near stop loss (< 10% of SL→entry range remaining), negative P&L.
  */
 function bestPickScore(s: Signal): number {
-  if (s.setupWarning) return -9999; // nearly stopped out — never show as "best"
+  // Mirror the SignalCard proximity check: is the current price less than 10%
+  // of the way from stop to entry? (i.e. almost stopped out)
+  const nearStop =
+    s.currentPrice != null &&
+    s.entryPrice > s.stopLoss &&
+    (s.currentPrice - s.stopLoss) / (s.entryPrice - s.stopLoss) < 0.10;
+  if (nearStop) return -9999;
+
   const progress  = s.progressPercent ?? 0;   // 0–100: % of the way to TP
   const pnl       = s.pnlPercent      ?? 0;   // raw % gain from entry
   const tierBonus = (s.tier ?? 0) * 3;         // small tiebreaker (0–15)
