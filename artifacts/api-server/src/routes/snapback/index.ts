@@ -907,7 +907,8 @@ const SECTOR_ETFS = [
   { symbol: "IWM", name: "Small Caps" },
   { symbol: "QQQ", name: "Nasdaq 100" },
   { symbol: "GLD", name: "Gold/Metals" },
-  { symbol: "UFO", name: "Space" },
+  { symbol: "NASA", name: "Space Innovators" },
+  { symbol: "UFO", name: "Space (Satellites)" },
 ];
 
 // ─── Performance Stats (for /stats page) ─────────────────────────────────────

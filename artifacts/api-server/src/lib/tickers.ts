@@ -91,7 +91,8 @@ export const TICKER_CONFIGS: Record<string, TickerConfig> = {
   AMD:  { rsiPeriod: 36, oversoldLevel: 42, bigDipperLevel: 37, takeProfitPct: 2, stopLossPct: 12, name: "Advanced Micro Devices" },
   NFLX: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 35, takeProfitPct: 2, stopLossPct: 8, name: "Netflix Inc." },
 
-  // ── Space ETF ────────────────────────────────────────────────────────────────
+  // ── Space ETFs ───────────────────────────────────────────────────────────────
+  NASA: { rsiPeriod: 14, oversoldLevel: 44, bigDipperLevel: 39, takeProfitPct: 4, stopLossPct: 10, name: "Tema Space Innovators ETF" },
   UFO:  { rsiPeriod: 14, oversoldLevel: 44, bigDipperLevel: 39, takeProfitPct: 4, stopLossPct: 10, name: "Procure Space ETF" },
 
   // ── 2x / 3x Leveraged ETFs ───────────────────────────────────────────────────

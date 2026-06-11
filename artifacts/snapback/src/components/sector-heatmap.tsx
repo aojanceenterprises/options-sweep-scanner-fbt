@@ -103,10 +103,15 @@ const SECTOR_META: Record<string, SectorMeta> = {
     category: "Gold / Metals",
     description: "Physical gold — inflation hedge & safe haven",
   },
-  UFO: {
+  NASA: {
     emoji: "🚀",
-    category: "Space",
-    description: "Satellites, launch providers & space exploration",
+    category: "Space Innovators",
+    description: "Space tech, satellites & launch companies (Tema ETF)",
+  },
+  UFO: {
+    emoji: "🛸",
+    category: "Space (Satellites)",
+    description: "Satellite operators, launch providers & exploration",
   },
 };
 
