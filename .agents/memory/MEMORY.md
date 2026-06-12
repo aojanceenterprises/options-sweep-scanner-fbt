@@ -3,4 +3,5 @@
 - [Backtest seeding](backtest-seeding.md) — use tsx scripts (optimize.ts + seed-from-cache.ts), NOT the API route; dashboard WR uses backtest when live completed < 200.
 - [Polygon pagination](polygon-pagination.md) — fetch30mBarsRange caps ~2088 bars/page; bulk/historical callers must pass {strict:true} to fail loud on truncation.
 - [Dashboard win-rate split](dashboard-winrate-split.md) — headline win rate counts only live signals (ne source 'backtest'); verify seeds via WHERE source='backtest', not the dashboard.
+- [Track-record rebuild & tiers](track-record-rebuild.md) — rebuild live/backtest from current config partitioned by entryTime (no overlap or ticker-detail double-shows); buildTickerStatus live-preference threshold must match calculateTier's ≥5 or tickers collapse to Coiled.
 - [The Dip rebrand](../../replit.md) — never show raw RSI in UI; rebranded as fuel-gauge "Dip" meter (dip-meter.tsx). Internal `rsi` identifiers are fine.

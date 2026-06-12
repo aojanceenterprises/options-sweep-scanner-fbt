@@ -76,9 +76,11 @@ async function buildTickerStatus(symbol: string) {
   const btTrades = btWins + btLosses;
   const btWinRate = btTrades > 0 ? (btWins / btTrades) * 100 : 0;
 
-  // Tier/WR: prefer live when ≥3 completed, otherwise fall back to backtest
+  // Tier/WR: prefer live only once it has enough completed trades to earn a tier
+  // above Coiled (calculateTier needs ≥5); otherwise fall back to backtest so a
+  // thin live sample doesn't collapse a strong ticker to Coiled.
   let wins = liveWins, losses = liveLosses, totalTrades = liveTrades;
-  if (totalTrades < 3 && btTrades >= 3) {
+  if (totalTrades < 5 && btTrades >= 5) {
     wins = btWins; losses = btLosses; totalTrades = btTrades;
   }
 
