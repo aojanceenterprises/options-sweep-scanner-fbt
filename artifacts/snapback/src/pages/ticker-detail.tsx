@@ -568,75 +568,91 @@ function calcSprint(symbol: string, stockEntry: number, stockNow: number | null)
 function SprintPlaySection({ symbol, stockEntry, stockNow }: {
   symbol: string; stockEntry: number; stockNow: number | null;
 }) {
-  const [open, setOpen] = useState(false);
   const sprint = calcSprint(symbol, stockEntry, stockNow);
   if (!sprint) return null;
   const gainColor = sprint.gainPct == null ? "" : sprint.gainPct >= 0 ? "text-green-400" : "text-red-400";
   const isClosed = sprint.isExpired || sprint.isCut;
 
   return (
-    <div className="border-t border-border/40 pt-2 mt-1">
-      <button
-        onClick={() => setOpen(o => !o)}
-        className="w-full flex items-center justify-between text-[10px] font-mono text-amber-400/70 hover:text-amber-400 transition-colors py-1"
-      >
-        <span className="flex items-center gap-1.5">
-          <Zap className="w-3 h-3" />
-          SPRINT PLAY · {sprint.dte} DTE · HIGH RISK
-          {isClosed && <span className="ml-1 text-red-400/70">{sprint.isExpired ? "· EXPIRED" : "· CUT"}</span>}
-        </span>
-        <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", open && "rotate-180")} />
-      </button>
-
-      {open && (
-        <div className="mt-2 space-y-2">
-          {isClosed ? (
-            <div className="rounded border border-red-500/30 bg-red-950/20 px-3 py-2.5 font-mono">
-              <div className="text-[10px] font-bold text-red-400 tracking-widest mb-1">
-                {sprint.isExpired ? "SPRINT EXPIRED · 0 DTE" : "SPRINT CUT · −50% TRIGGERED"}
-              </div>
-              <div className="text-[9px] text-muted-foreground leading-relaxed">
-                {sprint.isExpired
-                  ? "This short-dated option has expired. The underlying stock trade via BDT_SETUP is still active."
-                  : `Option fell below the $${sprint.cutAt} cut threshold. Exit to protect remaining capital. Stock trade still active.`}
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="font-mono text-[10px] font-bold text-foreground/70 leading-snug">{sprint.contract}</div>
-              <div className="grid grid-cols-3 gap-1.5">
-                <div className="bg-muted/20 rounded-md p-2 border border-border/40">
-                  <div className="text-[8px] font-mono text-muted-foreground tracking-widest">ENTRY ~</div>
-                  <div className="font-mono text-base font-bold">${sprint.entryPrice.toFixed(2)}</div>
-                </div>
-                <div className="bg-amber-500/10 rounded-md p-2 border border-amber-500/20">
-                  <div className="text-[8px] font-mono text-amber-400/60 tracking-widest">NOW ~</div>
-                  <div className={cn("font-mono text-base font-bold", sprint.currentPrice != null ? gainColor : "text-muted-foreground")}>
-                    {sprint.currentPrice != null ? `$${sprint.currentPrice.toFixed(2)}` : "—"}
-                  </div>
-                </div>
-                <div className={cn("rounded-md p-2 border",
-                  sprint.gainPct == null ? "bg-muted/20 border-border/40"
-                  : sprint.gainPct >= 0 ? "bg-green-500/5 border-green-500/20"
-                  : "bg-red-500/5 border-red-500/20"
-                )}>
-                  <div className="text-[8px] font-mono text-muted-foreground tracking-widest">P&L ~</div>
-                  <div className={cn("font-mono text-base font-bold", gainColor)}>
-                    {sprint.gainPct != null ? `${sprint.gainPct >= 0 ? "+" : ""}${sprint.gainPct.toFixed(1)}%` : "—"}
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center justify-between text-[9px] font-mono">
-                <span className="text-red-400/60">Cut if ≤${sprint.cutAt} (−50% of entry)</span>
-                <span className="text-amber-400/60">{sprint.dte} day{sprint.dte !== 1 ? "s" : ""} left</span>
-              </div>
-            </>
-          )}
-          <div className="text-[9px] font-mono text-muted-foreground/30 leading-relaxed">
-            High risk · Short-dated · BS estimated · For fast-moving setups only
+    <div className="rounded-xl border border-orange-500/40 bg-gradient-to-br from-orange-950/30 to-red-950/20 shadow-[0_0_24px_rgba(249,115,22,0.08)] overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 pt-4 pb-2">
+        <div className="flex items-center gap-2">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-500/20 border border-orange-500/30">
+            <Zap className="w-3.5 h-3.5 text-orange-400" />
+          </div>
+          <div>
+            <div className="font-mono font-black text-sm tracking-widest text-orange-400">BDT BLITZ</div>
+            <div className="font-mono text-[10px] text-orange-400/50 tracking-widest">AGGRESSIVE OPTIONS PLAY</div>
           </div>
         </div>
-      )}
+        <div className="flex items-center gap-2">
+          {isClosed ? (
+            <span className="font-mono text-[10px] font-bold text-red-400 bg-red-500/10 border border-red-500/20 rounded-full px-2.5 py-0.5">
+              {sprint.isExpired ? "EXPIRED" : "CUT"}
+            </span>
+          ) : (
+            <span className="font-mono text-[10px] font-bold text-orange-300 bg-orange-500/10 border border-orange-500/20 rounded-full px-2.5 py-0.5">
+              {sprint.dte} DTE
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="px-4 pb-4 space-y-3">
+        {/* Contract name */}
+        <div className="font-mono text-xs font-bold text-foreground/80 tracking-wide">{sprint.contract}</div>
+
+        {isClosed ? (
+          <div className="rounded-lg border border-red-500/30 bg-red-950/30 px-3 py-3 font-mono space-y-1">
+            <div className="text-xs font-bold text-red-400 tracking-widest">
+              {sprint.isExpired ? "BLITZ EXPIRED · 0 DTE" : "BLITZ CUT · −50% HIT"}
+            </div>
+            <div className="text-[11px] text-muted-foreground leading-relaxed">
+              {sprint.isExpired
+                ? "This short-dated option has expired. The underlying BDT stock setup remains active."
+                : `Option dropped below the $${sprint.cutAt} cut level. Exit to protect capital — the stock trade is still active.`}
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Price grid */}
+            <div className="grid grid-cols-3 gap-2">
+              <div className="bg-black/20 rounded-lg p-3 border border-white/5">
+                <div className="text-[10px] font-mono text-muted-foreground tracking-widest mb-1">ENTRY ~</div>
+                <div className="font-mono text-xl font-black">${sprint.entryPrice.toFixed(2)}</div>
+              </div>
+              <div className="bg-orange-500/10 rounded-lg p-3 border border-orange-500/20">
+                <div className="text-[10px] font-mono text-orange-400/60 tracking-widest mb-1">NOW ~</div>
+                <div className={cn("font-mono text-xl font-black", sprint.currentPrice != null ? gainColor : "text-muted-foreground")}>
+                  {sprint.currentPrice != null ? `$${sprint.currentPrice.toFixed(2)}` : "—"}
+                </div>
+              </div>
+              <div className={cn("rounded-lg p-3 border",
+                sprint.gainPct == null ? "bg-black/20 border-white/5"
+                : sprint.gainPct >= 0 ? "bg-green-500/10 border-green-500/20"
+                : "bg-red-500/10 border-red-500/20"
+              )}>
+                <div className="text-[10px] font-mono text-muted-foreground tracking-widest mb-1">P&L ~</div>
+                <div className={cn("font-mono text-xl font-black", gainColor)}>
+                  {sprint.gainPct != null ? `${sprint.gainPct >= 0 ? "+" : ""}${sprint.gainPct.toFixed(1)}%` : "—"}
+                </div>
+              </div>
+            </div>
+
+            {/* Risk strip */}
+            <div className="flex items-center justify-between rounded-lg bg-black/20 border border-white/5 px-3 py-2">
+              <span className="font-mono text-[11px] text-red-400/70">Cut loss if ≤ ${sprint.cutAt} <span className="text-muted-foreground/40">(−50% of entry)</span></span>
+              <span className="font-mono text-[11px] text-orange-400/70 font-bold">{sprint.dte} day{sprint.dte !== 1 ? "s" : ""} left</span>
+            </div>
+          </>
+        )}
+
+        {/* Disclaimer */}
+        <div className="font-mono text-[10px] text-muted-foreground/30 leading-relaxed">
+          High risk · Short-dated call · Black-Scholes estimated · For aggressive setups only
+        </div>
+      </div>
     </div>
   );
 }
