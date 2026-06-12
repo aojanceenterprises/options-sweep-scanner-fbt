@@ -10,7 +10,7 @@ const PRO_FEATURES = [
   "Full signal history with P&L breakdown",
   "Outlook on every ticker",
   "Options recommendation card",
-  "Lab — test any ticker with custom parameters",
+  "Lab — run the BDT strategy on any ticker",
 ];
 
 // ─── Inline blur paywall (for ticker cards, etc.) ─────────────────────────────

@@ -24,7 +24,7 @@ const TIERS = [
       "Full signal history with P&L breakdown",
       "Outlook on every ticker",
       "Options recommendation card",
-      "The Lab — test any ticker with custom parameters",
+      "The Lab — run the BDT strategy on any ticker",
       "Private Telegram signals channel — instant alerts on every new Dip",
     ],
   },

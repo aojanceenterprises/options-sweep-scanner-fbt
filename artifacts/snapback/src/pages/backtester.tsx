@@ -11,11 +11,21 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, ReferenceLine,
 } from "recharts";
-import { FlaskConical, Play, Search, RefreshCw } from "lucide-react";
+import { FlaskConical, Play, Search, RefreshCw, ExternalLink } from "lucide-react";
 import { format } from "date-fns";
+import { useLocation } from "wouter";
 
 // BDT default params — same engine used across the watchlist
 const DEFAULT_PARAMS = { rsiPeriod: 14, oversoldLevel: 45, takeProfitPct: 3.0, stopLossPct: 12.0, months: 12 };
+
+// Tickers actively tracked on the BDT dashboard (live chart + signals available)
+const WATCHLIST = new Set([
+  "AAPL","AMD","AMZN","AMZU","ARM","ASTS","AVGO","BA","BABA","COST","CRM","DDOG",
+  "GDX","GLD","GOOGL","HOOD","IONQ","IWM","JPM","KTOS","LUNR","META","MSFT","MSFU",
+  "MSTR","NASA","NFLX","NVDA","NVDL","ORCL","PANW","PGR","PLTR","RBLX","RDW","RKLB",
+  "RTX","SHOP","SLV","SOXL","SPCX","SPXL","SPY","TQQQ","TSLA","TSLL","UBER","UFO",
+  "V","WMT","XLB","XLC","XLE","XLF","XLI","XLK","XLU","XLY","ZM",
+]);
 
 // ─── Stat Card ────────────────────────────────────────────────────────────────
 
@@ -52,6 +62,7 @@ export default function Backtester() {
   const { isPro } = useProTier();
   if (!isPro) return <ProPaywall feature="THE LAB" />;
 
+  const [, navigate] = useLocation();
   const [input, setInput] = useState("");
   const [symbol, setSymbol] = useState("");
   const [result, setResult] = useState<BacktestSimulateResult | null>(null);
@@ -178,9 +189,18 @@ export default function Backtester() {
       {/* Results */}
       {result && !simulate.isPending && (
         <div className="space-y-5">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3 flex-wrap">
             <span className="font-mono font-black text-xl tracking-tighter">{symbol}</span>
             <span className="font-mono text-xs text-muted-foreground/50">· 12-month backtest · BDT strategy</span>
+            {WATCHLIST.has(symbol) && (
+              <button
+                onClick={() => navigate(`/tickers/${symbol}`)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3 py-1 font-mono text-xs text-primary transition hover:bg-primary/20 hover:border-primary/50"
+              >
+                <ExternalLink className="w-3 h-3" />
+                View Live Chart
+              </button>
+            )}
           </div>
 
           {/* Primary stats */}
