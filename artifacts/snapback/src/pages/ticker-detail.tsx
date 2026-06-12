@@ -1307,7 +1307,7 @@ export default function TickerDetail() {
                 <Card className="bg-card/80 backdrop-blur">
                   <CardHeader className="py-3 px-4 border-b border-border">
                     <CardTitle className="text-sm font-mono text-muted-foreground flex items-center gap-2">
-                      <BarChart2 className="w-4 h-4" /> SETUP_OVERVIEW
+                      <BarChart2 className="w-4 h-4" /> OUTLOOK
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="p-4 text-sm font-mono leading-relaxed text-muted-foreground">
@@ -1320,7 +1320,7 @@ export default function TickerDetail() {
                   <CardContent className="p-4 flex items-center gap-3">
                     <Lock className="w-4 h-4 text-amber-400 shrink-0" />
                     <div className="font-mono text-sm">
-                      <span className="text-amber-400 font-bold">AI SETUP OVERVIEW</span>
+                      <span className="text-amber-400 font-bold">OUTLOOK</span>
                       <span className="text-muted-foreground ml-2">— VIP access required</span>
                     </div>
                   </CardContent>

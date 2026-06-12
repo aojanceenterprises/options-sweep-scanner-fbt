@@ -22,7 +22,7 @@ const TIERS = [
     features: [
       "All 40+ tickers — more dips, more opportunities",
       "Full signal history with P&L breakdown",
-      "AI insight card on every ticker",
+      "Outlook on every ticker",
       "Options recommendation card",
       "The Lab — test any ticker with custom parameters",
       "Private Telegram signals channel — instant alerts on every new Dip",

@@ -8,7 +8,7 @@ const PRO_FEATURES = [
   "Private Telegram signals channel — instant alerts on every new Dip",
   "All 40+ tickers — more dips, more opportunities",
   "Full signal history with P&L breakdown",
-  "AI insight on every ticker",
+  "Outlook on every ticker",
   "Options recommendation card",
   "Lab — test any ticker with custom parameters",
 ];
@@ -64,7 +64,7 @@ export function ProPaywall({ feature }: { feature: string }) {
           {feature} IS A <span className="text-amber-400">PRO</span> FEATURE
         </h2>
         <p className="font-mono text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
-          Upgrade to access every ticker, the full signal history, AI insights, the Lab, and more.
+          Upgrade to access every ticker, the full signal history, Outlook, the Lab, and more.
         </p>
       </div>
 

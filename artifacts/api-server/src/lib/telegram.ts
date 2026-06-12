@@ -24,7 +24,7 @@ function buildMessage(payload: SignalAlertPayload): string {
 
   return (
     `${label} just fired on <b>$${symbol}</b>  ·  <b>${tierName}</b> tier\n\n` +
-    `Full setup, levels &amp; AI insight inside the dashboard 👇\n` +
+    `Full setup, levels &amp; Outlook inside the dashboard 👇\n` +
     `<a href="${tickerUrl}">View $${symbol} on BDT →</a>`
   );
 }
