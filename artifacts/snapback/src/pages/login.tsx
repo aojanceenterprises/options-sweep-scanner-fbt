@@ -25,7 +25,7 @@ const TIERS = [
       "AI insight card on every ticker",
       "Options recommendation card",
       "The Lab — test any ticker with custom parameters",
-      "Priority signal alerts",
+      "Private Telegram signals channel — instant alerts on every new Dip",
     ],
   },
 ];

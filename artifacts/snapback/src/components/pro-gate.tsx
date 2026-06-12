@@ -5,12 +5,12 @@ import { Button } from "@/components/ui/button";
 
 // ─── What Pro unlocks ─────────────────────────────────────────────────────────
 const PRO_FEATURES = [
+  "Private Telegram signals channel — instant alerts on every new Dip",
   "All 40+ tickers — more dips, more opportunities",
   "Full signal history with P&L breakdown",
   "AI insight on every ticker",
   "Options recommendation card",
   "Lab — test any ticker with custom parameters",
-  "Priority signal alerts",
 ];
 
 // ─── Inline blur paywall (for ticker cards, etc.) ─────────────────────────────

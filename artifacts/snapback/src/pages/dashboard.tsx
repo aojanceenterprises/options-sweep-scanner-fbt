@@ -9,12 +9,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SectorHeatmap } from "@/components/sector-heatmap";
 import {
   Activity, Target, Zap, Trophy, ArrowRight,
-  BarChart2, TrendingUp, TrendingDown, Clock, Star
+  BarChart2, TrendingUp, TrendingDown, Clock, Star, ExternalLink
 } from "lucide-react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { useTrialDaysLeft } from "@/lib/auth";
+import { useProTier } from "@/lib/pro-tier";
+
+const TELEGRAM_SIGNALS_URL = "https://t.me/+0LXgNTWHGGhmOTQx";
 
 const TRIAL_UPGRADE_URL =
   "http://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-upgrade-page-current-in-30-day-trial&utm_medium=sup";
@@ -51,6 +54,41 @@ function timeAgo(iso: string) {
   const m = Math.floor((diff % 3600000) / 60000);
   if (h > 0) return `${h}h ${m}m ago`;
   return `${m}m ago`;
+}
+
+// ─── Telegram Signals Banner (VIP only) ──────────────────────────────────────
+
+function TelegramSignalsBanner() {
+  const { isPro } = useProTier();
+  if (!isPro) return null;
+
+  return (
+    <a
+      href={TELEGRAM_SIGNALS_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="group flex items-center justify-between gap-4 rounded-xl border border-[#229ED9]/30 bg-[#229ED9]/5 px-5 py-4 transition-all hover:border-[#229ED9]/60 hover:bg-[#229ED9]/10"
+    >
+      <div className="flex items-center gap-3 min-w-0">
+        {/* Telegram icon */}
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#229ED9]/30 bg-[#229ED9]/10">
+          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-[#229ED9]" xmlns="http://www.w3.org/2000/svg">
+            <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+          </svg>
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <p className="font-mono text-xs font-black tracking-[0.15em] text-[#229ED9]">SIGNALS</p>
+            <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 rounded border bg-[#229ED9]/15 text-[#229ED9] border-[#229ED9]/30 tracking-widest">VIP</span>
+          </div>
+          <p className="text-xs text-slate-400 mt-0.5">Get instant Telegram alerts when new Dip signals fire — join the private channel</p>
+        </div>
+      </div>
+      <span className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-[#229ED9] px-4 py-2 text-sm font-bold text-white shadow shadow-[#229ED9]/20 transition group-hover:bg-[#229ED9]/80">
+        JOIN <ExternalLink className="h-3.5 w-3.5" />
+      </span>
+    </a>
+  );
 }
 
 // ─── Free Trial Banner ────────────────────────────────────────────────────────
@@ -319,6 +357,7 @@ export default function Dashboard() {
         </Link>
       </div>
 
+      <TelegramSignalsBanner />
       <FreeTrialBanner />
 
       {/* ── Stat Cards ──────────────────────────────────────────────── */}
