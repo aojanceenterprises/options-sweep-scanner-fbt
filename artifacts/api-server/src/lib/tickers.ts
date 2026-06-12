@@ -88,7 +88,6 @@ export const TICKER_CONFIGS: Record<string, TickerConfig> = {
   MSTR: { rsiPeriod: 36, oversoldLevel: 38, bigDipperLevel: 34, takeProfitPct: 1.5, stopLossPct: 8,  name: "MicroStrategy Inc." },
 
   // ── Space & Quantum ──────────────────────────────────────────────────────────
-  SPCX: { rsiPeriod: 14, oversoldLevel: 44, bigDipperLevel: 40, takeProfitPct: 3.0, stopLossPct: 18, name: "SpaceX (Space Exploration Technologies)" },
   ASTS: { rsiPeriod: 36, oversoldLevel: 44, bigDipperLevel: 40, takeProfitPct: 1.5, stopLossPct: 18, name: "AST SpaceMobile" },
   RKLB: { rsiPeriod: 14, oversoldLevel: 38, bigDipperLevel: 34, takeProfitPct: 1.5, stopLossPct: 18, name: "Rocket Lab USA" },
   LUNR: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 36, takeProfitPct: 1.5, stopLossPct: 12, name: "Intuitive Machines" },
