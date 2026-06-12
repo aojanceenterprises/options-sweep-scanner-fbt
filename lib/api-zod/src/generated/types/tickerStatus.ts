@@ -15,9 +15,14 @@ export interface TickerStatus {
   tier: number;
   /** Human readable tier label */
   tierName: string;
-  /** Win rate percentage 0-100 */
+  /** Win rate percentage 0-100 (live if ≥3 completed, else backtest) */
   winRate: number;
+  /** Trade count matching winRate source */
   totalTrades: number;
+  /** Backtest win rate 0-100 */
+  btWinRate?: number;
+  /** Backtest trade count */
+  btTrades?: number;
   wins: number;
   losses: number;
   /** Current signal state */

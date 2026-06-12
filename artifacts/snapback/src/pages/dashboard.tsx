@@ -306,14 +306,16 @@ function PerformerCard({ ticker, rank }: { ticker: any; rank: number }) {
           </div>
           <div className="flex items-center justify-end gap-1 mt-0.5">
             <span className="font-mono text-xs font-bold text-amber-400">
-              {ticker.winRate.toFixed(1)}%
+              {(ticker.btTrades > 0 ? ticker.btWinRate : ticker.winRate).toFixed(1)}%
             </span>
-            <span className="font-mono text-[9px] text-muted-foreground/40 border border-muted-foreground/20 rounded px-1 py-0 leading-4">
-              BT
-            </span>
+            {ticker.btTrades > 0 && (
+              <span className="font-mono text-[9px] text-muted-foreground/40 border border-muted-foreground/20 rounded px-1 py-0 leading-4">
+                BT
+              </span>
+            )}
           </div>
           <div className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
-            {ticker.totalTrades} trades
+            {ticker.btTrades > 0 ? ticker.btTrades : ticker.totalTrades} trades
           </div>
         </div>
       </div>

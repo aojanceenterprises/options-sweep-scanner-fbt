@@ -306,9 +306,16 @@ components:
           description: "Human readable tier label"
         winRate:
           type: number
-          description: Win rate percentage 0-100
+          description: Win rate percentage 0-100 (live if ≥3 completed, else backtest)
         totalTrades:
           type: integer
+          description: Trade count matching winRate source
+        btWinRate:
+          type: number
+          description: Backtest win rate 0-100
+        btTrades:
+          type: integer
+          description: Backtest trade count
         wins:
           type: integer
         losses:

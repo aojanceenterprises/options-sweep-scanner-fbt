@@ -55,31 +55,31 @@ async function buildTickerStatus(symbol: string) {
   const signal = detectCurrentSignal(candles, config);
   const signalStatus = getSignalStatus(signal.isSignal, signal.isSetupWarning);
 
-  // Live signals first — backtest supplements tier/WR when live history is thin
-  const storedSignals = await db
-    .select()
-    .from(signalsTable)
-    .where(and(eq(signalsTable.symbol, symbol), ne(signalsTable.source, "backtest")))
-    .orderBy(desc(signalsTable.entryTime))
-    .limit(100);
+  // Always fetch both live and backtest stats in parallel
+  const [storedSignals, btSignals] = await Promise.all([
+    db.select().from(signalsTable)
+      .where(and(eq(signalsTable.symbol, symbol), ne(signalsTable.source, "backtest")))
+      .orderBy(desc(signalsTable.entryTime))
+      .limit(100),
+    db.select().from(signalsTable)
+      .where(and(eq(signalsTable.symbol, symbol), eq(signalsTable.source, "backtest"))),
+  ]);
 
   const completedSignals = storedSignals.filter((s) => s.status === "won" || s.status === "lost");
-  let wins = completedSignals.filter((s) => s.status === "won").length;
-  let losses = completedSignals.filter((s) => s.status === "lost").length;
-  let totalTrades = wins + losses;
+  const liveWins = completedSignals.filter((s) => s.status === "won").length;
+  const liveLosses = completedSignals.filter((s) => s.status === "lost").length;
+  const liveTrades = liveWins + liveLosses;
 
-  // If live history is thin (< 3 completed), use backtest data for tier calculation
-  if (totalTrades < 3) {
-    const btSignals = await db
-      .select()
-      .from(signalsTable)
-      .where(and(eq(signalsTable.symbol, symbol), eq(signalsTable.source, "backtest")));
-    const btCompleted = btSignals.filter((s) => s.status === "won" || s.status === "lost");
-    if (btCompleted.length >= 3) {
-      wins = btCompleted.filter((s) => s.status === "won").length;
-      losses = btCompleted.filter((s) => s.status === "lost").length;
-      totalTrades = wins + losses;
-    }
+  const btCompleted = btSignals.filter((s) => s.status === "won" || s.status === "lost");
+  const btWins = btCompleted.filter((s) => s.status === "won").length;
+  const btLosses = btCompleted.filter((s) => s.status === "lost").length;
+  const btTrades = btWins + btLosses;
+  const btWinRate = btTrades > 0 ? (btWins / btTrades) * 100 : 0;
+
+  // Tier/WR: prefer live when ≥3 completed, otherwise fall back to backtest
+  let wins = liveWins, losses = liveLosses, totalTrades = liveTrades;
+  if (totalTrades < 3 && btTrades >= 3) {
+    wins = btWins; losses = btLosses; totalTrades = btTrades;
   }
 
   const winRate = totalTrades > 0 ? (wins / totalTrades) * 100 : 0;
@@ -92,6 +92,8 @@ async function buildTickerStatus(symbol: string) {
     tierName,
     winRate,
     totalTrades,
+    btWinRate,
+    btTrades,
     wins,
     losses,
     signalStatus,
