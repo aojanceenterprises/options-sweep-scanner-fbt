@@ -232,9 +232,6 @@ export async function runScan(log: Logger): Promise<{ newSignals: number; totalS
       sendSignalAlert({
         symbol,
         signalType: signal.signalType,
-        entryPrice: signal.entryPrice,
-        takeProfit: signal.takeProfit,
-        stopLoss: signal.stopLoss,
         tierName,
       }).catch(() => {});
 

@@ -7,19 +7,11 @@ const DASHBOARD_URL = "https://bdt.findbettertrades.com";
 export interface SignalAlertPayload {
   symbol: string;
   signalType: "big" | "little" | null | undefined;
-  entryPrice: number;
-  takeProfit: number;
-  stopLoss: number;
   tierName: string;
 }
 
-function formatPct(from: number, to: number): string {
-  const pct = ((to - from) / from) * 100;
-  return (pct >= 0 ? "+" : "") + pct.toFixed(1) + "%";
-}
-
 function buildMessage(payload: SignalAlertPayload): string {
-  const { symbol, signalType, entryPrice, takeProfit, stopLoss, tierName } = payload;
+  const { symbol, signalType, tierName } = payload;
 
   const label =
     signalType === "big"
@@ -28,16 +20,12 @@ function buildMessage(payload: SignalAlertPayload): string {
         ? "💧 Little Dipper"
         : "📡 Signal";
 
-  const tpPct = formatPct(entryPrice, takeProfit);
-  const slPct = formatPct(entryPrice, stopLoss);
+  const tickerUrl = `${DASHBOARD_URL}/tickers/${symbol}`;
 
   return (
-    `🎯 <b>New Signal — $${symbol}</b>\n\n` +
-    `${label} just triggered  ·  <b>${tierName}</b> tier\n\n` +
-    `Entry  <b>$${entryPrice.toFixed(2)}</b>\n` +
-    `Target  <b>$${takeProfit.toFixed(2)}</b> <i>(${tpPct})</i>\n` +
-    `Stop    <b>$${stopLoss.toFixed(2)}</b> <i>(${slPct})</i>\n\n` +
-    `👉 <a href="${DASHBOARD_URL}">View live on the BDT Dashboard</a>`
+    `${label} just fired on <b>$${symbol}</b>  ·  <b>${tierName}</b> tier\n\n` +
+    `Full setup, levels & AI insight inside the dashboard 👇\n` +
+    `<a href="${tickerUrl}">View $${symbol} on BDT →</a>`
   );
 }
 
