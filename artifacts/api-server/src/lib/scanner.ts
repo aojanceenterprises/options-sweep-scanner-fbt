@@ -4,6 +4,7 @@ import { fetch30mBars, fetch30mBarsRange, fetchLastQuote } from "./polygon";
 import { detectCurrentSignal } from "./strategy";
 import { WATCHLIST, getTickerConfig, calculateTier } from "./tickers";
 import { buildOptionRecommendation } from "./options";
+import { sendSignalAlert } from "./telegram";
 import type { Logger } from "pino";
 
 export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
@@ -227,6 +228,15 @@ export async function runScan(log: Logger): Promise<{ newSignals: number; totalS
       } catch {
         // Non-fatal — option entry price is optional
       }
+
+      sendSignalAlert({
+        symbol,
+        signalType: signal.signalType,
+        entryPrice: signal.entryPrice,
+        takeProfit: signal.takeProfit,
+        stopLoss: signal.stopLoss,
+        tierName,
+      }).catch(() => {});
 
       newSignals++;
       return id;
