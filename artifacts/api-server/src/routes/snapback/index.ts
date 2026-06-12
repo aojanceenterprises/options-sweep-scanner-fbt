@@ -1081,4 +1081,18 @@ router.get("/snapback/sector-overview", async (req, res): Promise<void> => {
   res.json({ sectors, updatedAt: new Date().toISOString() });
 });
 
+// ─── Temp: purge backtest signals for a symbol ───────────────────────────────
+router.delete("/snapback/admin/backtest/:symbol", async (req, res): Promise<void> => {
+  const secret = req.headers["x-admin-secret"];
+  if (secret !== process.env.WEBHOOK_SECRET) {
+    res.status(401).json({ error: "unauthorized" });
+    return;
+  }
+  const { symbol } = req.params;
+  await db.delete(signalsTable).where(
+    and(eq(signalsTable.symbol, symbol.toUpperCase()), eq(signalsTable.source, "backtest"))
+  );
+  res.json({ deleted: true, symbol: symbol.toUpperCase() });
+});
+
 export default router;
