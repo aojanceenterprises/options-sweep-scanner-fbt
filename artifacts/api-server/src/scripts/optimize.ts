@@ -30,7 +30,7 @@ const CACHE_DIR = join(ROOT, ".local/state/bdt-bars");
 const OUT_FILE = join(ROOT, ".local/state/bdt-optimized.json");
 
 // Tickers with ≤12 months of real history (new ETFs, leveraged products)
-const THIN_HISTORY = new Set(["NASA", "UFO", "TSLL", "AMZU", "MSFU", "TQQQ", "NVDL", "SPXL", "SOXL"]);
+const THIN_HISTORY = new Set(["NASA", "UFO", "TSLL", "AMZU", "MSFU", "TQQQ", "NVDL", "SPXL", "SOXL", "SPCX"]);
 // 3× leveraged ETFs that need much wider TP/SL
 const LEVERAGED_3X = new Set(["TQQQ", "SPXL", "SOXL"]);
 // 2× leveraged ETFs
