@@ -754,6 +754,9 @@ components:
           type: ["number", "null"]
         rsiAtEntry:
           type: number
+        signalType:
+          type: ["string", "null"]
+          enum: [little, big, null]
 
     BacktestStats:
       type: object

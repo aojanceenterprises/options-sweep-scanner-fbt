@@ -404,6 +404,17 @@ export const BacktestTradeStatus = {
   pending: 'pending',
 } as const;
 
+/**
+ * @nullable
+ */
+export type BacktestTradeSignalType = typeof BacktestTradeSignalType[keyof typeof BacktestTradeSignalType] | null;
+
+
+export const BacktestTradeSignalType = {
+  little: 'little',
+  big: 'big',
+} as const;
+
 export interface BacktestTrade {
   entryTime: string;
   /** @nullable */
@@ -417,6 +428,8 @@ export interface BacktestTrade {
   /** @nullable */
   pnlPercent?: number | null;
   rsiAtEntry: number;
+  /** @nullable */
+  signalType?: BacktestTradeSignalType;
 }
 
 export interface BacktestStats {

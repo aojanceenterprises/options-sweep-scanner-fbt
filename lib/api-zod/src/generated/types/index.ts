@@ -13,6 +13,7 @@ export * from './backtestSimulateResult';
 export * from './backtestStats';
 export * from './backtestTickerSummary';
 export * from './backtestTrade';
+export * from './backtestTradeSignalType';
 export * from './backtestTradeStatus';
 export * from './candle';
 export * from './dashboardSummary';

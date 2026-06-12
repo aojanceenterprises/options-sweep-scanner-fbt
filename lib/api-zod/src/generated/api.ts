@@ -388,7 +388,8 @@ export const SimulateBacktestResponse = zod.object({
   "takeProfit": zod.number(),
   "status": zod.enum(['won', 'lost', 'pending']),
   "pnlPercent": zod.number().nullish(),
-  "rsiAtEntry": zod.number()
+  "rsiAtEntry": zod.number(),
+  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish()
 })),
   "stats": zod.object({
   "winRate": zod.number(),

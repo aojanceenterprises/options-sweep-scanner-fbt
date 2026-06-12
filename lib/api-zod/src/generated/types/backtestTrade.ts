@@ -5,6 +5,7 @@
  * Snapback System API
  * OpenAPI spec version: 0.1.0
  */
+import type { BacktestTradeSignalType } from './backtestTradeSignalType';
 import type { BacktestTradeStatus } from './backtestTradeStatus';
 
 export interface BacktestTrade {
@@ -20,4 +21,6 @@ export interface BacktestTrade {
   /** @nullable */
   pnlPercent?: number | null;
   rsiAtEntry: number;
+  /** @nullable */
+  signalType?: BacktestTradeSignalType;
 }
