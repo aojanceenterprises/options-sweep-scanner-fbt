@@ -24,6 +24,11 @@ const DEFAULT_CONFIG: Omit<TickerConfig, "name"> = {
 // leveraged (2x/3x) products — no wide-stop "mirage" win rates. Every ticker here
 // backtests at ≥70% win rate. Names that could not clear that bar with honest stops
 // were removed rather than shown with weak numbers.
+//
+// Exception (user-approved): AMZU clears the win-rate (77%) and expectancy (+1.0%)
+// bars and is profitable, but its profit factor is 1.37 — just under the 1.4 floor.
+// It was added by explicit user request for 2x Amazon exposure. MSFU (2x Microsoft)
+// was rejected: every config had negative expectancy (PF < 1.0).
 export const TICKER_CONFIGS: Record<string, TickerConfig> = {
 
   // ── 1x (single) ──────────────────────────────────────────────────────────────
@@ -89,6 +94,7 @@ export const TICKER_CONFIGS: Record<string, TickerConfig> = {
   // ── 2x Leveraged (amplified ~2x → wider TP/SL; -15% stop is the leverage cost) ─
   TSLL: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 36, takeProfitPct: 6, stopLossPct: 15, name: "Direxion Daily TSLA Bull 2X" },  // 84% WR
   GGLL: { rsiPeriod: 14, oversoldLevel: 38, bigDipperLevel: 34, takeProfitPct: 6, stopLossPct: 15, name: "Direxion Daily GOOGL Bull 2X" },  // 79% WR
+  AMZU: { rsiPeriod: 36, oversoldLevel: 44, bigDipperLevel: 40, takeProfitPct: 4.8, stopLossPct: 12, name: "Direxion Daily AMZN Bull 2X" },  // 77% WR (best honest config; PF 1.37, exp +1.0%)
 
   // ── 3x Leveraged (amplified ~3x → wider TP/SL) ───────────────────────────────
   SPXL: { rsiPeriod: 36, oversoldLevel: 38, bigDipperLevel: 34, takeProfitPct: 4, stopLossPct: 10, name: "Direxion Daily S&P500 Bull 3X" },  // 81% WR
