@@ -5,3 +5,5 @@
 - [Dashboard win-rate split](dashboard-winrate-split.md) — headline win rate counts only live signals (ne source 'backtest'); verify seeds via WHERE source='backtest', not the dashboard.
 - [Track-record rebuild & tiers](track-record-rebuild.md) — rebuild live/backtest from current config partitioned by entryTime (no overlap or ticker-detail double-shows); buildTickerStatus live-preference threshold must match calculateTier's ≥5 or tickers collapse to Coiled.
 - [The Dip rebrand](../../replit.md) — never show raw RSI in UI; rebranded as fuel-gauge "Dip" meter (dip-meter.tsx). Internal `rsi` identifiers are fine.
+- [Backtest honesty rules](backtest-honesty.md) — intrabar TP/SL collisions resolve stop-first (no WR mirage); no-seed tickers (SPCX) are forward-only, never seeded/erased.
+- [Win-rate-first reopt](backtest-honesty.md) — reoptimize.ts VARIANT=E maximizes WR among configs clearing PF≥1.4/exp≥0.8 with stops capped -12% (1x)/-15% (lev); every kept ticker ≥70% WR.

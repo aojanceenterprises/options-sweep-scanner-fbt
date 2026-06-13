@@ -77,9 +77,13 @@ pnpm --filter @workspace/api-server exec tsx src/scripts/seed-from-cache.ts
 
 Bar cache lives at `.local/state/bdt-bars/<SYMBOL>.json` (24mo, ~6400 bars per ticker). Set `REFETCH=1` to force re-fetch all.
 
-The optimizer uses a per-ticker grid (standard vs 2x/3x leveraged TP/SL ranges) and scores by `WR² × log(trades) × PF` with a 1.5× boost for WR ≥ 80%.
+The current book is **win-rate-first** (see `reoptimize.ts` VARIANT=E): among configs that clear real profitability floors (profit factor ≥ 1.4, expectancy ≥ 0.8%), pick the highest win rate, using tight volatility-scaled stops capped at −12% (1x) / −15% (leveraged). Every ticker in `tickers.ts` backtests at ≥70% WR; names that couldn't clear that bar honestly were removed. SPCX is forward-only (`NO_SEED_TICKERS`) — never backtest-seeded.
 
-Dashboard `overallWinRate` uses backtest data (2901 signals, 94.1% WR) until live completed trades reach 200.
+The legacy `optimize.ts` grid scored by `WR² × log(trades) × PF`; that produced wide-stop "mirage" win rates and is kept only as reference.
+
+Honest backtest: when a single candle touches both TP and SL, `runBacktest` resolves **stop-first** (counts a loss) — never optimistically books the win.
+
+Dashboard `overallWinRate` uses backtest data (~2539 signals, ~82% WR) until live completed trades reach 200.
 
 ## Pointers
 

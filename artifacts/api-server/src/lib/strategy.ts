@@ -277,7 +277,12 @@ export function runBacktest(candles: RawCandle[], config: TickerConfig): Backtes
 
     if (inTrade && tradeEntry) {
       if (candle.high >= tradeTP || candle.low <= tradeSL) {
-        const hitTP = candle.high >= tradeTP;
+        // Conservative intrabar resolution: if a single candle touches BOTH the
+        // stop and the target, assume the stop was hit first (count it as a loss).
+        // We can't know intrabar sequence from OHLC, so we never give the trade the
+        // benefit of the doubt — this keeps the backtest win rate honest.
+        const hitSL = candle.low <= tradeSL;
+        const hitTP = !hitSL && candle.high >= tradeTP;
         tradeEntry.exitIndex  = i;
         tradeEntry.exitTime   = candle.time;
         tradeEntry.exitPrice  = hitTP ? tradeTP : tradeSL;

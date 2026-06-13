@@ -18,9 +18,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { db, signalsTable } from "@workspace/db";
+import { notInArray } from "drizzle-orm";
 import { runBacktest } from "../lib/strategy";
 import { type RawCandle } from "../lib/polygon";
-import { WATCHLIST, getTickerConfig, calculateTier } from "../lib/tickers";
+import { WATCHLIST, getTickerConfig, calculateTier, NO_SEED_TICKERS } from "../lib/tickers";
 
 const ROOT = "/home/runner/workspace";
 const CACHE_DIR = join(ROOT, ".local/state/bdt-bars");
@@ -46,6 +47,10 @@ async function main() {
   let liveWins = 0, liveTrades = 0, btWins = 0, btTrades = 0;
 
   for (const symbol of WATCHLIST) {
+    if (NO_SEED_TICKERS.has(symbol)) {
+      console.log(`  ${symbol.padEnd(6)} SKIP (no-seed: forward-only, no trustworthy history)`);
+      continue;
+    }
     const config = getTickerConfig(symbol);
     const candles = loadCached(symbol);
     if (!candles || candles.length < config.rsiPeriod + 2) {
@@ -114,8 +119,15 @@ async function main() {
   }
 
   console.log(`\nWriting ${rows.length} signals (transaction)...`);
+  const noSeed = [...NO_SEED_TICKERS];
   await db.transaction(async (tx) => {
-    await tx.delete(signalsTable);
+    // Wipe only the tickers we regenerate. No-seed tickers (e.g. SPCX) keep their
+    // real, live-accumulated history — never recomputed, never erased.
+    if (noSeed.length > 0) {
+      await tx.delete(signalsTable).where(notInArray(signalsTable.symbol, noSeed));
+    } else {
+      await tx.delete(signalsTable);
+    }
     for (let i = 0; i < rows.length; i += 500) {
       await tx.insert(signalsTable).values(rows.slice(i, i + 500));
     }
