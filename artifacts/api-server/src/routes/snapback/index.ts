@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { randomUUID } from "crypto";
-import { eq, desc, and, gte, ne, or } from "drizzle-orm";
+import { eq, desc, and, gte, ne, or, notInArray } from "drizzle-orm";
 import { db, signalsTable } from "@workspace/db";
 import {
   GetTickerDetailParams,
@@ -13,6 +13,7 @@ import { fetch30mBars, fetch15mBars, fetchLastQuote, fetch30mBarsRange } from ".
 import { computeIndicators, detectCurrentSignal, runBacktest } from "../../lib/strategy";
 import {
   WATCHLIST,
+  NO_SEED_TICKERS,
   getTickerConfig,
   calculateTier,
 } from "../../lib/tickers";
@@ -720,6 +721,16 @@ router.post("/snapback/backtest/simulate", async (req, res): Promise<void> => {
 
 router.post("/snapback/backtest/run", async (req, res): Promise<void> => {
   const body = BacktestRunBody.safeParse(req.body ?? {});
+  // Ops guard: this endpoint runs an expensive background job and (with force=true)
+  // destructively deletes signal rows, so it must not be publicly callable. Require a
+  // shared admin secret. Fail closed if the secret isn't configured.
+  const adminSecret = process.env.BDT_ADMIN_SECRET;
+  const provided = req.headers["x-bdt-admin"] as string | undefined;
+  if (!adminSecret || provided !== adminSecret) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
   const months = body.success ? body.data.months : 6;
   const force = body.success ? body.data.force : false;
 
@@ -728,13 +739,33 @@ router.post("/snapback/backtest/run", async (req, res): Promise<void> => {
   const fromStr = from.toISOString().slice(0, 10);
   const toStr = to.toISOString().slice(0, 10);
 
-  req.log.info({ months, force, fromStr, toStr, tickers: WATCHLIST.length }, "Starting historical backtest seed (background)");
+  // Seedable = watchlist minus forward-only tickers (no trustworthy history → never
+  // fabricate backtest data for them, e.g. SPCX). Matches rebuild-track-record.ts.
+  const seedable = WATCHLIST.filter((s) => !NO_SEED_TICKERS.has(s));
+
+  req.log.info({ months, force, fromStr, toStr, tickers: seedable.length }, "Starting historical backtest seed (background)");
 
   // Respond immediately so the request doesn't time out on production
-  res.status(202).json({ status: "seeding", months, force, tickers: WATCHLIST.length });
+  res.status(202).json({ status: "seeding", months, force, tickers: seedable.length });
 
   // Run seed in background — fire and forget
   (async () => {
+    // On a full re-seed, prune orphan backtest rows for any symbol no longer eligible
+    // (removed tickers, or forward-only names that must never carry backtest data). This
+    // reconciles the table with the current honest book — live rows are left untouched.
+    if (force) {
+      // Backtest orphans: drop seeded rows for removed / forward-only symbols.
+      await db
+        .delete(signalsTable)
+        .where(and(eq(signalsTable.source, "backtest"), notInArray(signalsTable.symbol, seedable)));
+      // Live orphans: drop real-but-stale live rows for symbols no longer on the
+      // watchlist at all (e.g. tickers we removed). Live history for current symbols —
+      // including forward-only names like SPCX, which ARE on the watchlist — is kept.
+      await db
+        .delete(signalsTable)
+        .where(and(ne(signalsTable.source, "backtest"), notInArray(signalsTable.symbol, WATCHLIST)));
+    }
+
     // force=true: re-seed every ticker, deleting its old data right before inserting new
     //   (per-ticker delete keeps it resumable — a server restart mid-run just re-triggers
     //    and already-updated tickers are skipped on the next force=false pass)
@@ -768,7 +799,7 @@ router.post("/snapback/backtest/run", async (req, res): Promise<void> => {
     // (~6 months) to ensure a meaningful backtest.
     const MIN_BARS = 500;
 
-    for (const symbol of WATCHLIST) {
+    for (const symbol of seedable) {
       // force=true: re-seed this ticker (delete old data first, per-ticker for resumability)
       // force=false: skip if already seeded
       if (!force && alreadySeeded.has(symbol)) {

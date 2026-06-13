@@ -7,3 +7,4 @@
 - [The Dip rebrand](../../replit.md) — never show raw RSI in UI; rebranded as fuel-gauge "Dip" meter (dip-meter.tsx). Internal `rsi` identifiers are fine.
 - [Backtest honesty rules](backtest-honesty.md) — intrabar TP/SL collisions resolve stop-first (no WR mirage); no-seed tickers (SPCX) are forward-only, never seeded/erased.
 - [Win-rate-first reopt](backtest-honesty.md) — reoptimize.ts VARIANT=E maximizes WR among configs clearing PF≥1.4/exp≥0.8 with stops capped -12% (1x)/-15% (lev); every kept ticker ≥70% WR.
+- [Prod data reconciliation](prod-data-reconciliation.md) — publish syncs code+schema, NOT row data; refresh prod signals via guarded POST /snapback/backtest/run force:true (x-bdt-admin) after deploy.

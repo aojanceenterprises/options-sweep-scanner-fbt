@@ -38,3 +38,4 @@ channel = "stable-25_05"
 
 [userenv.shared]
 TELEGRAM_CHANNEL_ID = "-1003951967228"
+BDT_ADMIN_SECRET = "0cc116761d0af06c26b5a4f7b4294bb9443788aced378079"

@@ -59,6 +59,7 @@ A professional trading signal dashboard that runs the Snapback strategy on 30-mi
 - After DB schema changes: `pnpm --filter @workspace/db run push`, then `pnpm run typecheck:libs`
 - Polygon free tier may rate-limit bulk ticker scans — `triggerScan` uses `Promise.allSettled` to handle partial failures gracefully
 - The "Force Scan" only adds NEW signals; it won't duplicate active ones for the same ticker
+- **Publishing syncs code + DB schema to production, NOT row data.** A dev-side track-record rebuild does NOT update the published app — prod keeps its own (often older) signal data. To refresh production: publish first, then `POST /api/snapback/backtest/run` with body `{"force":true}` and header `x-bdt-admin: $BDT_ADMIN_SECRET` against the published domain. `force:true` prunes orphan backtest+live rows for removed/forward-only symbols, skips `NO_SEED_TICKERS` (never fabricates SPCX), and re-seeds the current book. The endpoint is guarded by `BDT_ADMIN_SECRET` (shared env var). See `.agents/memory/prod-data-reconciliation.md`.
 
 ## Optimization workflow
 
