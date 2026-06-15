@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import {
   Shield, Zap, Check, RotateCcw, RefreshCw, Search,
   ChevronDown, ChevronUp, Phone, Mail, Calendar, Clock,
-  Package, AlertTriangle, Ban, UserCheck, Trash2, AlertOctagon,
+  Package, AlertTriangle, Ban, UserCheck, Trash2,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -391,21 +391,6 @@ export default function AdminPanel() {
     return acc;
   }, {}) ?? {};
 
-  // ── Wipe all users ─────────────────────────────────────────────────────────
-  const wipeAll = useMutation({
-    mutationFn: async () => {
-      const r = await fetch("/api/admin/users", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json", ...authHeader() },
-        body: JSON.stringify({ confirm: "WIPE ALL USERS" }),
-      });
-      const data = await r.json() as { ok: boolean; deleted: number; error?: string };
-      if (!r.ok) throw new Error(data.error ?? "Failed");
-      return data;
-    },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-users"] }); },
-  });
-
   // ── Grant / simulate ───────────────────────────────────────────────────────
   const simulate = useMutation({
     mutationFn: async ({ email, tier, event }: { email: string; tier: UserTier; event: "purchase" | "reset" }) => {
@@ -430,22 +415,6 @@ export default function AdminPanel() {
         <Shield className="w-6 h-6 text-amber-400" />
         <h1 className="text-3xl font-mono font-bold tracking-tighter">ADMIN</h1>
         <span className="font-mono text-[10px] text-muted-foreground px-2 py-1 border border-border rounded">EYES ONLY</span>
-        <div className="ml-auto">
-          <button
-            onClick={() => {
-              if (confirm(`WIPE ALL USERS?\n\nThis will permanently delete all ${allUsers?.length ?? ""} users (except your account) and all webhook history. This cannot be undone.`)) {
-                wipeAll.mutate();
-              }
-            }}
-            disabled={wipeAll.isPending || !allUsers?.length}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-destructive/40 bg-destructive/10 text-destructive font-mono text-xs hover:bg-destructive/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {wipeAll.isPending
-              ? <RefreshCw className="w-3 h-3 animate-spin" />
-              : <AlertOctagon className="w-3 h-3" />}
-            WIPE ALL USERS
-          </button>
-        </div>
       </div>
 
       {/* ── Stats strip ── */}
