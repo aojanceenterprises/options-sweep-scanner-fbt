@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { Activity, LayoutDashboard, List, Target, FlaskConical, Zap, Lock, LogOut, BarChart2 } from "lucide-react";
+import { Activity, LayoutDashboard, List, Target, FlaskConical, Zap, Lock, LogOut, BarChart2, Shield } from "lucide-react";
 import { useGetDashboardSummary } from "@workspace/api-client-react";
 import { cn, formatDate } from "@/lib/utils";
 import { useAuth, useIsVip, useTrialDaysLeft } from "@/lib/auth";
@@ -43,12 +43,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const trialDaysLeft = useTrialDaysLeft();
   const nextScan = useNextScanCountdown();
 
+  const isAdmin = user?.email === import.meta.env.VITE_ADMIN_EMAIL;
+
   const navItems = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard, vip: false },
     { href: "/tickers", label: "Watchlist", icon: List, vip: false },
     { href: "/signals", label: "BDT Setups", icon: Target, vip: false },
     { href: "/stats", label: "Performance", icon: BarChart2, vip: false },
     { href: "/lab", label: "Lab", icon: FlaskConical, vip: true },
+    ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: Shield, vip: false }] : []),
   ];
 
   const isActive = (href: string) =>
