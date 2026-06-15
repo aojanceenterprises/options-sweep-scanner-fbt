@@ -91,16 +91,30 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime, s
     return () => obs.disconnect();
   }, []);
 
+  // Bar interval (median delta). The backend now scales bar size to the trade span
+  // (15m for recent trades → daily for very old ones), so every entry-matching tolerance
+  // is expressed in bar widths rather than a hard-coded 15-minute assumption.
+  const intervalMs = (() => {
+    if (data.length < 2) return 15 * 60 * 1000;
+    const deltas: number[] = [];
+    for (let i = 1; i < data.length; i++) {
+      const d = new Date(data[i].time).getTime() - new Date(data[i - 1].time).getTime();
+      if (d > 0) deltas.push(d);
+    }
+    if (!deltas.length) return 15 * 60 * 1000;
+    deltas.sort((a, b) => a - b);
+    return deltas[Math.floor(deltas.length / 2)] || 15 * 60 * 1000;
+  })();
+
   // Find entry candle — three-tier fallback:
-  // 1. Timestamp match (exact, when Polygon returns current data)
+  // 1. Nearest bar to the entry timestamp (within ~1.5 bar widths, any granularity)
   // 2. Last isSignalBar candle (when algo detects a signal in the available window)
-  // 3. Minimum RSI candle (deepest dip = strongest proxy for entry trigger when data lags)
+  // 3. Minimum RSI candle (deepest dip = last-resort proxy when the entry bar isn't present)
   const findEntryInData = (arr: Candle[]): number => {
-    // 1. Timestamp match within one bar
     if (entryTime != null) {
       const entryMs = new Date(entryTime).getTime();
       let bestIdx = -1;
-      let bestDiff = 31 * 60 * 1000;
+      let bestDiff = intervalMs * 1.5;
       arr.forEach((c, i) => {
         const diff = Math.abs(new Date(c.time).getTime() - entryMs);
         if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
@@ -111,7 +125,7 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime, s
     let sigBar = -1;
     arr.forEach((c, i) => { if (c.isSignalBar) sigBar = i; });
     if (sigBar !== -1) return sigBar;
-    // 3. Minimum RSI candle (Polygon data lag — entry candle is outside the current window)
+    // 3. Minimum RSI candle (entry candle is outside the current window)
     if (entryTime != null || entryPrice != null) {
       let minRsiIdx = -1;
       let minRsi = Infinity;
@@ -123,21 +137,18 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime, s
     return -1;
   };
 
-  // Anchor window: 15 bars before entry candle → present, max 200 bars.
-  // For min-RSI fallback: always use the LAST 80 bars as the window (most recent price
-  // context), then find the min-RSI marker within that window. Anchoring on an early
-  // min-RSI candle from a different price regime creates a huge Y range that makes all
-  // other candles invisible.
+  // Anchor window: the backend returns bars from the entry candle forward, so we show the
+  // FULL trade (entry → now for active, entry → exit for closed) instead of capping to the
+  // most recent 200 bars. A few bars of pre-entry context are kept for orientation.
   let visible: Candle[];
   let activeEntryIdx = -1;
-  // Only use timestamp matching for the entry candle anchor.
-  // isSignalBar from the API is a live re-computation that may find a DIFFERENT candle
-  // than the stored DB signal (e.g. May candle while the stored entry is June) — so we
+  // Only use timestamp matching for the entry candle anchor. isSignalBar from the API is a
+  // live re-computation that may find a DIFFERENT candle than the stored DB signal, so we
   // never use it for entry placement.
   const exactAnchor = (() => {
     if (entryTime == null) return -1;
     const entryMs = new Date(entryTime).getTime();
-    let best = -1, bestDiff = 16 * 60 * 1000; // within 16 minutes (one 15m bar)
+    let best = -1, bestDiff = intervalMs * 1.5; // within ~one and a half bars, any granularity
     data.forEach((c, i) => {
       const d = Math.abs(new Date(c.time).getTime() - entryMs);
       if (d < bestDiff) { bestDiff = d; best = i; }
@@ -145,16 +156,17 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime, s
     return best;
   })();
 
-  // isDataLag: entry time known but no matching candle in dataset (Polygon free-tier delay)
+  // isDataLag: entry time known but the entry bar isn't in the dataset. The backend now
+  // fetches back to the entry, so this is a rare safety fallback only.
   const isDataLag = exactAnchor === -1 && !!entryTime;
 
   if (exactAnchor !== -1) {
-    const start = Math.max(0, exactAnchor - 15);
-    visible = data.slice(start).slice(-200);
+    const start = Math.max(0, exactAnchor - 12);
+    visible = data.slice(start);
     activeEntryIdx = findEntryInData(visible);
   } else {
-    // No exact match — show the most recent bars at the correct price level.
-    // Do NOT mark any candle as entry: the entry candle doesn't exist in the data window.
+    // No matching entry bar — show the most recent bars at the correct price level.
+    // Do NOT mark any candle as entry: the entry candle isn't in the data window.
     visible = data.slice(-80);
     activeEntryIdx = -1;
   }
@@ -414,6 +426,22 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime, s
             <text x={pad.left + 10} y={pad.top + 15} fill="rgba(245,158,11,0.9)"
               fontSize={8.5} fontFamily="monospace" fontWeight="bold">
               ⏱ ENTRY OUTSIDE CURRENT RANGE
+            </text>
+          </g>
+        )}
+
+        {/* Closed-trade banner — makes clear this is a finished trade, not a live setup,
+            so the current "Big Dipper" indicators elsewhere on the page aren't mistaken
+            for activity on THIS trade. */}
+        {signalResult && (
+          <g>
+            <rect x={pad.left + 4} y={pad.top + 4} width={signalResult === "won" ? 168 : 150} height={18} rx={3}
+              fill={signalResult === "won" ? "rgba(16,185,129,0.14)" : "rgba(239,68,68,0.14)"}
+              stroke={signalResult === "won" ? "rgba(16,185,129,0.5)" : "rgba(239,68,68,0.5)"} strokeWidth={0.8} />
+            <text x={pad.left + 10} y={pad.top + 15}
+              fill={signalResult === "won" ? "rgba(16,185,129,0.95)" : "rgba(239,68,68,0.95)"}
+              fontSize={8.5} fontFamily="monospace" fontWeight="bold">
+              {signalResult === "won" ? "✓ TRADE CLOSED · TARGET HIT" : "✕ TRADE CLOSED · STOPPED"}
             </text>
           </g>
         )}
@@ -893,10 +921,29 @@ export default function TickerDetail() {
   const activeSignalRecord = ticker?.recentSignals?.find(s => s.status === "active" && s.source !== "backtest");
   const isPrime = activeSignalRecord?.rsiAtEntry != null && ticker?.config.oversoldLevel != null
     && activeSignalRecord.rsiAtEntry <= (ticker.config.oversoldLevel - 5);
-  // Most recent completed LIVE signal — shown on the chart when no active trade
-  const completedSignal = ticker?.signalStatus !== "active"
-    ? (ticker?.recentSignals?.find(s => (s.status === "won" || s.status === "lost") && s.source !== "backtest") ?? null)
-    : null;
+  // Most recent completed LIVE trade on record.
+  const completedSignal = ticker?.recentSignals?.find(s => (s.status === "won" || s.status === "lost") && s.source !== "backtest") ?? null;
+  // The signal the chart is built around — mirrors the backend candle anchor EXACTLY
+  // (active live trade, else most recent completed live trade) so the entry candle the
+  // server fetched is always the one the chart marks.
+  const chartSignal = activeSignalRecord ?? completedSignal;
+
+  // The chart's bar size scales with the trade span (15m → 30m → 1h → daily). Derive a
+  // human label from the actual spacing between candles so the header stays accurate.
+  const barTimeframeLabel = (() => {
+    if (!candles || candles.length < 2) return "PRICE ACTION";
+    const deltas: number[] = [];
+    for (let i = 1; i < candles.length; i++) {
+      const d = new Date(candles[i].time).getTime() - new Date(candles[i - 1].time).getTime();
+      if (d > 0) deltas.push(d);
+    }
+    if (!deltas.length) return "PRICE ACTION";
+    deltas.sort((a, b) => a - b);
+    const mins = Math.round((deltas[Math.floor(deltas.length / 2)] || 0) / 60000);
+    if (mins >= 1440) return "DAILY BARS";
+    if (mins >= 60) return `${Math.round(mins / 60)} HOUR BARS`;
+    return `${mins} MIN BARS`;
+  })();
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 pb-20">
@@ -1043,8 +1090,8 @@ export default function TickerDetail() {
           <Card>
             <CardHeader className="py-2 px-4 border-b border-border">
               <CardTitle className="text-xs font-mono flex justify-between items-center">
-                <span className="text-foreground font-bold tracking-widest">15 MIN BARS</span>
-                <span className="text-[10px] text-muted-foreground/60 tracking-wide">~15-MIN DELAYED</span>
+                <span className="text-foreground font-bold tracking-widest">{barTimeframeLabel}</span>
+                <span className="text-[10px] text-muted-foreground/60 tracking-wide">DELAYED QUOTES</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0 h-[360px]">
@@ -1055,11 +1102,11 @@ export default function TickerDetail() {
               ) : (
                 <CandlestickChart
                   data={candles ?? []}
-                  entryPrice={ticker?.signalStatus === "active" ? ticker.entryPrice : (completedSignal?.entryPrice ?? null)}
-                  stopLoss={ticker?.signalStatus === "active" ? ticker.stopLoss : (completedSignal?.stopLoss ?? null)}
-                  takeProfit={ticker?.signalStatus === "active" ? ticker.takeProfit : (completedSignal?.takeProfit ?? null)}
-                  entryTime={ticker?.signalStatus === "active" ? (activeSignalRecord?.entryTime ?? null) : (completedSignal?.entryTime ?? null)}
-                  signalResult={completedSignal ? (completedSignal.status as "won" | "lost") : null}
+                  entryPrice={chartSignal?.entryPrice ?? null}
+                  stopLoss={chartSignal?.stopLoss ?? null}
+                  takeProfit={chartSignal?.takeProfit ?? null}
+                  entryTime={chartSignal?.entryTime ?? null}
+                  signalResult={chartSignal && (chartSignal.status === "won" || chartSignal.status === "lost") ? (chartSignal.status as "won" | "lost") : null}
                 />
               )}
             </CardContent>

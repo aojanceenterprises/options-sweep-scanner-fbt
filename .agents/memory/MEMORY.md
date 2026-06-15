@@ -9,3 +9,4 @@
 - [Win-rate-first reopt](backtest-honesty.md) — reoptimize.ts VARIANT=E maximizes WR among configs clearing PF≥1.4/exp≥0.8 with stops capped -12% (1x)/-15% (lev); every kept ticker ≥70% WR.
 - [Prod data reconciliation](prod-data-reconciliation.md) — publish syncs code+schema, NOT row data; refresh prod signals via guarded POST /snapback/backtest/run force:true (x-bdt-admin) after deploy.
 - [Telegram alert freshness](telegram-alert-freshness.md) — gate sendSignalAlert on 24h freshness (lockstep with /signals/hot); detectCurrentSignal carries old in-trade signals forward, else stale "just fired" spam.
+- [Full-trade ticker chart](full-trade-chart.md) — chart shows whole trade (entry→now), granularity scales with span; backend+frontend MUST share anchor (active else latest completed live); hourly keeps 9:00 ET open bucket.

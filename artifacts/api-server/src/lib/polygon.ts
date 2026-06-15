@@ -34,7 +34,8 @@ async function polygonGet(path: string): Promise<unknown> {
 
 // Returns true if a UTC timestamp falls within regular US market hours (9:30–16:00 ET).
 // ET = UTC-5 (EST) or UTC-4 (EDT). We use a simple minute-of-day check after converting.
-function isRegularHours(ts: number): boolean {
+// Minute-of-day in US Eastern time for a UTC timestamp (DST-aware).
+function etMinuteOfDay(ts: number): number {
   // Determine ET offset: EDT (UTC-4) Mar 2nd Sun – Nov 1st Sun, otherwise EST (UTC-5)
   const d = new Date(ts);
   const year = d.getUTCFullYear();
@@ -49,8 +50,12 @@ function isRegularHours(ts: number): boolean {
   const isDST = ts >= dstStart.getTime() && ts < dstEnd.getTime();
   const etOffsetMs = isDST ? -4 * 60 * 60 * 1000 : -5 * 60 * 60 * 1000;
   const etTime = new Date(ts + etOffsetMs);
-  const minuteOfDay = etTime.getUTCHours() * 60 + etTime.getUTCMinutes();
+  return etTime.getUTCHours() * 60 + etTime.getUTCMinutes();
+}
+
+function isRegularHours(ts: number): boolean {
   // 9:30 = 570 min, 16:00 = 960 min (bar opens AT 9:30, last 30m bar opens at 15:30)
+  const minuteOfDay = etMinuteOfDay(ts);
   return minuteOfDay >= 570 && minuteOfDay < 960;
 }
 
@@ -328,6 +333,53 @@ export async function fetch15mBars(symbol: string, limit = 200): Promise<RawCand
     }));
   } catch (err) {
     logger.error({ err, symbol }, "Failed to fetch 15m bars from Polygon");
+    return [];
+  }
+}
+
+/**
+ * Fetch bars for a symbol within an explicit date range at an arbitrary granularity.
+ * Used by the ticker-detail "full trade" chart, which scales bar size to the trade span
+ * (15m for recent trades → daily for very old ones) so the entry candle is always in view.
+ *
+ * Single-page fetch (limit=50000) — the bounded spans here never exceed Polygon's page cap.
+ * Session filter is granularity-aware: minute bars use 9:30–16:00 ET; hourly bars also keep
+ * the 9:00 ET bucket that contains the market open (otherwise the opening session bar is lost);
+ * daily bars are kept as-is (their timestamps land at midnight ET).
+ */
+export async function fetchBarsRange(
+  symbol: string,
+  multiplier: number,
+  timespan: "minute" | "hour" | "day",
+  fromDate: string, // YYYY-MM-DD
+  toDate: string,   // YYYY-MM-DD
+): Promise<RawCandle[]> {
+  const path = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/${multiplier}/${timespan}/${fromDate}/${toDate}?adjusted=true&sort=asc&limit=50000`;
+
+  try {
+    const json = (await polygonGet(path)) as { results?: PolygonBar[] };
+    if (!json.results?.length) {
+      logger.warn({ symbol, multiplier, timespan }, "No Polygon bars returned for range");
+      return [];
+    }
+    const bars =
+      timespan === "day"
+        ? json.results
+        : json.results.filter((bar) => {
+            const m = etMinuteOfDay(bar.t);
+            const lower = timespan === "hour" ? 540 : 570; // hourly keeps the 9:00 ET open bucket
+            return m >= lower && m < 960;
+          });
+    return bars.map((bar) => ({
+      time: new Date(bar.t),
+      open: bar.o,
+      high: bar.h,
+      low: bar.l,
+      close: bar.c,
+      volume: bar.v,
+    }));
+  } catch (err) {
+    logger.error({ err, symbol, multiplier, timespan }, "Failed to fetch ranged bars from Polygon");
     return [];
   }
 }

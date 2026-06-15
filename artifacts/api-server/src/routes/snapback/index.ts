@@ -9,7 +9,8 @@ import {
   ListSignalsQueryParams,
 } from "@workspace/api-zod";
 import { z } from "zod";
-import { fetch30mBars, fetch15mBars, fetchLastQuote, fetch30mBarsRange } from "../../lib/polygon";
+import { fetch30mBars, fetch15mBars, fetchLastQuote, fetch30mBarsRange, fetchBarsRange } from "../../lib/polygon";
+import type { RawCandle } from "../../lib/polygon";
 import { computeIndicators, detectCurrentSignal, runBacktest } from "../../lib/strategy";
 import {
   WATCHLIST,
@@ -267,7 +268,48 @@ router.get("/snapback/tickers/:symbol/candles", async (req, res): Promise<void> 
   const { symbol } = params.data;
   const config = getTickerConfig(symbol);
 
-  const candles = await fetch15mBars(symbol, 200);
+  // Find the signal that drives the chart, mirroring the frontend's selection:
+  // the active live trade, else the most recent completed live trade.
+  const liveSignals = await db.select().from(signalsTable)
+    .where(and(eq(signalsTable.symbol, symbol), ne(signalsTable.source, "backtest")))
+    .orderBy(desc(signalsTable.entryTime))
+    .limit(20);
+  const anchorSignal =
+    liveSignals.find((s) => s.status === "active") ??
+    liveSignals.find((s) => s.status === "won" || s.status === "lost") ??
+    null;
+
+  // "Full trade view": fetch every bar from the entry candle forward so the trade is always
+  // visible. Bar size scales with the trade span to keep the candle count readable.
+  let candles: RawCandle[] = [];
+  if (anchorSignal) {
+    const entryMs = anchorSignal.entryTime.getTime();
+    const isClosed = anchorSignal.status === "won" || anchorSignal.status === "lost";
+    // Active trades run to now; closed trades end shortly after the exit so the chart stays
+    // focused on the trade itself rather than weeks of unrelated post-exit drift.
+    const endMs = isClosed && anchorSignal.exitTime
+      ? Math.min(Date.now(), anchorSignal.exitTime.getTime() + 2 * 86_400_000)
+      : Date.now();
+    const spanDays = (endMs - entryMs) / 86_400_000;
+
+    let multiplier: number;
+    let timespan: "minute" | "hour" | "day";
+    let leadDays: number;
+    if (spanDays <= 6)        { multiplier = 15; timespan = "minute"; leadDays = 2; }
+    else if (spanDays <= 13)  { multiplier = 30; timespan = "minute"; leadDays = 3; }
+    else if (spanDays <= 45)  { multiplier = 1;  timespan = "hour";   leadDays = 5; }
+    else                      { multiplier = 1;  timespan = "day";    leadDays = 20; }
+
+    const fromStr = new Date(entryMs - leadDays * 86_400_000).toISOString().slice(0, 10);
+    const toStr = new Date(endMs).toISOString().slice(0, 10);
+    candles = await fetchBarsRange(symbol, multiplier, timespan, fromStr, toStr);
+  }
+
+  // Fallback: no trade on record (or the ranged fetch came back empty) → recent intraday window.
+  if (candles.length === 0) {
+    candles = await fetch15mBars(symbol, 200);
+  }
+
   const chartConfig = { ...config, rsiPeriod: config.rsiPeriod * 2 };
   const computed = computeIndicators(candles, chartConfig);
 
@@ -285,7 +327,20 @@ router.get("/snapback/tickers/:symbol/candles", async (req, res): Promise<void> 
     takeProfit: null,
   }));
 
-  res.json(result);
+  // Safety cap for pathologically long spans (e.g. a trade open for years): uniformly
+  // downsample so the hand-rolled SVG chart stays responsive. Always keep the latest bar.
+  // The frontend derives bar spacing from the returned data, so anchoring still works.
+  const MAX_CANDLES = 800;
+  let payload = result;
+  if (result.length > MAX_CANDLES) {
+    const step = Math.ceil(result.length / MAX_CANDLES);
+    payload = result.filter((_, i) => i % step === 0);
+    if (payload[payload.length - 1] !== result[result.length - 1]) {
+      payload.push(result[result.length - 1]);
+    }
+  }
+
+  res.json(payload);
 });
 
 router.get("/snapback/signals", async (req, res): Promise<void> => {
