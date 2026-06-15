@@ -39,11 +39,18 @@ import { formatPercent, formatPrice, formatWinRate, cn } from "@/lib/utils";
 import { TierBadge } from "@/components/tier-badge";
 import { StatusIndicator } from "@/components/status-indicator";
 import { dipLabelForRsi, rsiToDip, dipZoneFor } from "@/components/dip-meter";
-import { BarChart2, Activity, ChevronLeft, TrendingUp, ChevronDown, Zap, Lock } from "lucide-react";
-import { useIsVip } from "@/lib/auth";
+import { BarChart2, Activity, ChevronLeft, TrendingUp, ChevronDown, Zap, Lock, Trash2 } from "lucide-react";
+import { useIsVip, useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceArea, BarChart, Bar, Cell } from "recharts";
 import { useRef, useEffect, useState, useCallback } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+const ADMIN_EMAIL = import.meta.env.VITE_ADMIN_EMAIL as string;
+function adminHeader(): HeadersInit {
+  const token = localStorage.getItem("bdt_session_token");
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 // Format timestamp in Eastern Time with 12-hour AM/PM
 function formatET(d: Date | string | null | undefined, includeDate = true): string {
   if (!d) return "—";
@@ -904,6 +911,20 @@ export default function TickerDetail() {
   });
 
   const isVip = useIsVip();
+  const { user } = useAuth();
+  const isAdmin = user?.email === ADMIN_EMAIL;
+  const qc = useQueryClient();
+
+  const deleteSignal = useMutation({
+    mutationFn: async (id: string) => {
+      const r = await fetch(`/api/admin/signals/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: adminHeader(),
+      });
+      if (!r.ok) throw new Error("Failed");
+    },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: getGetTickerDetailQueryKey(safeSymbol) }); },
+  });
 
   const { data: aiInsight } = useGetAiInsight(safeSymbol, {
     query: { enabled: !!safeSymbol && ticker?.signalStatus === "active" && isVip, queryKey: getGetAiInsightQueryKey(safeSymbol) }
@@ -1412,7 +1433,7 @@ export default function TickerDetail() {
               <div className="divide-y divide-border">
                 {ticker?.recentSignals.map(sig => (
                   <div key={sig.id} className={cn(
-                    "px-3 py-2.5 flex justify-between items-center text-sm font-mono",
+                    "px-3 py-2.5 flex justify-between items-center text-sm font-mono group",
                     sig.source === "backtest" && "opacity-60"
                   )}>
                     <div>
@@ -1432,15 +1453,26 @@ export default function TickerDetail() {
                         {sig.status}
                       </div>
                     </div>
-                    <div className="text-right">
-                      {sig.pnlPercent != null ? (
-                        <div className={cn("font-bold", sig.pnlPercent > 0 ? "text-green-500" : "text-destructive")}>
-                          {sig.pnlPercent > 0 ? "+" : ""}{sig.pnlPercent.toFixed(2)}%
-                        </div>
-                      ) : (
-                        sig.status === "active" && sig.currentPrice ? (
-                          <div className="text-primary text-xs">${sig.currentPrice.toFixed(2)}</div>
-                        ) : "—"
+                    <div className="flex items-center gap-2">
+                      <div className="text-right">
+                        {sig.pnlPercent != null ? (
+                          <div className={cn("font-bold", sig.pnlPercent > 0 ? "text-green-500" : "text-destructive")}>
+                            {sig.pnlPercent > 0 ? "+" : ""}{sig.pnlPercent.toFixed(2)}%
+                          </div>
+                        ) : (
+                          sig.status === "active" && sig.currentPrice ? (
+                            <div className="text-primary text-xs">${sig.currentPrice.toFixed(2)}</div>
+                          ) : "—"
+                        )}
+                      </div>
+                      {isAdmin && (
+                        <button
+                          onClick={() => { if (confirm("Delete this signal record?")) deleteSignal.mutate(sig.id); }}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-destructive/20 text-destructive/60 hover:text-destructive"
+                          title="Delete signal (admin)"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
                       )}
                     </div>
                   </div>

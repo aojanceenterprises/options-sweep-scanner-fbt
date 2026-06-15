@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { randomUUID } from "crypto";
 import { eq, desc, or, ilike, sql, isNotNull } from "drizzle-orm";
-import { db, usersTable, webhookEventsTable } from "@workspace/db";
+import { db, usersTable, webhookEventsTable, signalsTable } from "@workspace/db";
 import type { UserTier } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -180,6 +180,14 @@ router.post("/admin/simulate", requireAdmin, async (req, res) => {
 router.delete("/admin/users/:email", requireAdmin, async (req, res) => {
   const email = decodeURIComponent(String(req.params.email)).toLowerCase().trim();
   await db.delete(usersTable).where(eq(usersTable.email, email));
+  res.json({ ok: true });
+});
+
+// ─── DELETE /api/admin/signals/:id ───────────────────────────────────────────
+
+router.delete("/admin/signals/:id", requireAdmin, async (req, res) => {
+  const id = String(req.params.id);
+  await db.delete(signalsTable).where(eq(signalsTable.id, id));
   res.json({ ok: true });
 });
 
