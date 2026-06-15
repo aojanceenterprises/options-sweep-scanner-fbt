@@ -68,34 +68,12 @@ export async function fetch30mBars(symbol: string, limit = 150): Promise<RawCand
   const fromStr = from.toISOString().slice(0, 10);
   const toStr = to.toISOString().slice(0, 10);
 
-  const path = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/30/minute/${fromStr}/${toStr}?adjusted=true&sort=asc&limit=5000`;
-
-  try {
-    const data = polygonGet(path) as Promise<{ results?: PolygonBar[]; status?: string }>;
-    const json = await data;
-
-    if (!json.results || json.results.length === 0) {
-      logger.warn({ symbol }, "No Polygon bars returned");
-      return [];
-    }
-
-    // Filter to regular market hours only (9:30–16:00 ET) — options trades require this window.
-    const regularBars = json.results.filter((bar) => isRegularHours(bar.t));
-
-    const bars = regularBars.slice(-limit).map((bar) => ({
-      time: new Date(bar.t),
-      open: bar.o,
-      high: bar.h,
-      low: bar.l,
-      close: bar.c,
-      volume: bar.v,
-    }));
-
-    return bars;
-  } catch (err) {
-    logger.error({ err, symbol }, "Failed to fetch bars from Polygon");
-    return [];
-  }
+  // Delegate to the paginated range fetcher. A single-page fetch silently returned only the
+  // FIRST (oldest) page when Polygon paginated the aggregates, serving bars that were days
+  // stale — which made live RSI/price/pullback read as a "deep dip" while the ticker was
+  // actually near its highs. fetch30mBarsRange follows next_url so the latest bar is included.
+  const bars = await fetch30mBarsRange(symbol, fromStr, toStr);
+  return bars.slice(-limit);
 }
 
 export interface OptionSnapshot {
@@ -314,7 +292,10 @@ export async function fetch15mBars(symbol: string, limit = 200): Promise<RawCand
   const from = new Date(to.getTime() - 1000 * 60 * 15 * limit * 4);
   const fromStr = from.toISOString().slice(0, 10);
   const toStr = to.toISOString().slice(0, 10);
-  const path = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/15/minute/${fromStr}/${toStr}?adjusted=true&sort=asc&limit=5000`;
+  // limit=50000 (not 5000): Polygon paginates 30/15m aggregates at a low page size when
+  // `limit` is small and returns only the FIRST (oldest) page, which silently serves stale
+  // bars. A high limit returns the whole bounded range in one page → freshest bars included.
+  const path = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/15/minute/${fromStr}/${toStr}?adjusted=true&sort=asc&limit=50000`;
 
   try {
     const json = (await polygonGet(path)) as { results?: PolygonBar[] };
