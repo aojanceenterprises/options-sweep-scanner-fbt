@@ -7,6 +7,11 @@ import { buildOptionRecommendation } from "./options";
 import { sendSignalAlert } from "./telegram";
 import type { Logger } from "pino";
 
+// A signal is only "fresh" enough to alert on if its trigger bar fired within
+// this window — kept in lockstep with the dashboard's "Today's Signals" 24h
+// filter so every Telegram alert maps to a signal the user actually sees.
+const ALERT_FRESHNESS_MS = 24 * 60 * 60 * 1000;
+
 export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
   const activeSignals = await db
     .select()
@@ -229,11 +234,27 @@ export async function runScan(log: Logger): Promise<{ newSignals: number; totalS
         // Non-fatal — option entry price is optional
       }
 
-      sendSignalAlert({
-        symbol,
-        signalType: signal.signalType,
-        tierName,
-      }).catch(() => {});
+      // Only alert for signals whose trigger bar is genuinely fresh — matching
+      // the dashboard's "Today's Signals" 24h window. detectCurrentSignal carries
+      // an in-trade setup forward, so a signal that fired days ago still reports
+      // isSignal=true with its ORIGINAL (old) entryTime. Inserting it keeps the
+      // track record honest, but firing a "just fired" alert on it is misleading
+      // spam (and never matches what the user sees on the dashboard).
+      const ageMs = Date.now() - signalEntryTime.getTime();
+      const isFreshSignal = ageMs <= ALERT_FRESHNESS_MS;
+
+      if (isFreshSignal) {
+        sendSignalAlert({
+          symbol,
+          signalType: signal.signalType,
+          tierName,
+        }).catch(() => {});
+      } else {
+        log.info(
+          { symbol, entryTime: signalEntryTime, ageHours: (ageMs / 3_600_000).toFixed(1) },
+          "Inserted stale carried-forward signal — alert suppressed (entry bar older than 24h)"
+        );
+      }
 
       newSignals++;
       return id;

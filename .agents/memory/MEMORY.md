@@ -8,3 +8,4 @@
 - [Backtest honesty rules](backtest-honesty.md) — intrabar TP/SL collisions resolve stop-first (no WR mirage); no-seed tickers (SPCX) are forward-only, never seeded/erased.
 - [Win-rate-first reopt](backtest-honesty.md) — reoptimize.ts VARIANT=E maximizes WR among configs clearing PF≥1.4/exp≥0.8 with stops capped -12% (1x)/-15% (lev); every kept ticker ≥70% WR.
 - [Prod data reconciliation](prod-data-reconciliation.md) — publish syncs code+schema, NOT row data; refresh prod signals via guarded POST /snapback/backtest/run force:true (x-bdt-admin) after deploy.
+- [Telegram alert freshness](telegram-alert-freshness.md) — gate sendSignalAlert on 24h freshness (lockstep with /signals/hot); detectCurrentSignal carries old in-trade signals forward, else stale "just fired" spam.
