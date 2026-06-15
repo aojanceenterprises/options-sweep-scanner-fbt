@@ -90,7 +90,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 {trialDaysLeft !== null && (
                   <div className="text-[10px] text-amber-400/80">{trialDaysLeft}d trial remaining</div>
                 )}
-                <div className="text-[10px] opacity-60 truncate">{user.email}</div>
+                {!isVip && (
+                  <a
+                    href="https://bigdippertrades.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[10px] text-amber-400/70 hover:text-amber-400 transition-colors"
+                  >
+                    Get Access →
+                  </a>
+                )}
               </div>
               <span className={cn(
                 "w-2 h-2 rounded-full shrink-0",

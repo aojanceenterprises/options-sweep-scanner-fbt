@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { Shield, Zap, Check, RotateCcw, Trash2, RefreshCw } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
-const ADMIN_EMAIL = "blosier218@gmail.com";
+const ADMIN_EMAIL = import.meta.env.VITE_ADMIN_EMAIL as string;
 
 type SimResult = { ok: boolean; email: string; tier: string; expiresAt: string | null; action: string };
 type UserRow = { id: string; email: string; tier: string; tierExpiresAt: string | null; createdAt: string };
