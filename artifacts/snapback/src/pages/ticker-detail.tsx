@@ -413,7 +413,7 @@ function CandlestickChart({ data, entryPrice, stopLoss, takeProfit, entryTime, s
               fill="rgba(245,158,11,0.12)" stroke="rgba(245,158,11,0.4)" strokeWidth={0.8} />
             <text x={pad.left + 10} y={pad.top + 15} fill="rgba(245,158,11,0.9)"
               fontSize={8.5} fontFamily="monospace" fontWeight="bold">
-              ⏱ ENTRY CANDLE PENDING · ~15-MIN POLYGON DELAY
+              ⏱ ENTRY OUTSIDE CURRENT RANGE
             </text>
           </g>
         )}
@@ -821,7 +821,7 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
 
         <div className="text-[9px] font-mono text-muted-foreground/40">
           {isPolygon
-            ? "ATM CALL · Polygon Options Starter · 15-min delayed · 25–65 DTE"
+            ? "ATM CALL · Options Starter · 15-min delayed · 25–65 DTE"
             : "ATM CALL · ~30 DTE · Black-Scholes model"}
         </div>
 
@@ -1044,7 +1044,7 @@ export default function TickerDetail() {
             <CardHeader className="py-2 px-4 border-b border-border">
               <CardTitle className="text-xs font-mono flex justify-between items-center">
                 <span className="text-foreground font-bold tracking-widest">15 MIN BARS</span>
-                <span className="text-[10px] text-muted-foreground/60 tracking-wide">~15-MIN DELAYED · POLYGON</span>
+                <span className="text-[10px] text-muted-foreground/60 tracking-wide">~15-MIN DELAYED</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0 h-[360px]">
