@@ -183,6 +183,20 @@ router.delete("/admin/users/:email", requireAdmin, async (req, res) => {
   res.json({ ok: true });
 });
 
+// ─── DELETE /api/admin/users (wipe ALL non-admin users) ──────────────────────
+
+router.delete("/admin/users", requireAdmin, async (req, res) => {
+  const { confirm } = req.body as { confirm?: string };
+  if (confirm !== "WIPE ALL USERS") {
+    res.status(400).json({ error: "Must send confirm: 'WIPE ALL USERS'" });
+    return;
+  }
+  // Delete everyone except the admin account itself
+  const result = await db.delete(usersTable).where(sql`${usersTable.email} != ${ADMIN_EMAIL}`);
+  await db.delete(webhookEventsTable);
+  res.json({ ok: true, deleted: result.rowCount ?? 0 });
+});
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function addDays(d: Date, n: number) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import {
   Shield, Zap, Check, RotateCcw, RefreshCw, Search,
   ChevronDown, ChevronUp, Phone, Mail, Calendar, Clock,
-  Package, AlertTriangle, Ban, UserCheck, Trash2,
+  Package, AlertTriangle, Ban, UserCheck, Trash2, AlertOctagon,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -167,33 +167,33 @@ function UserRowCard({ user, qc }: { user: UserRow; qc: ReturnType<typeof useQue
 
       {/* ── Collapsed row ── */}
       <div
-        className="px-4 py-3 flex items-center gap-3 cursor-pointer hover:bg-muted/5 transition-colors"
+        className="px-4 py-4 flex items-center gap-3 cursor-pointer hover:bg-muted/5 transition-colors"
         onClick={() => setExpanded(v => !v)}
       >
         {/* Avatar */}
         <div className={cn(
-          "w-8 h-8 rounded-full flex items-center justify-center shrink-0 border text-[11px] font-bold font-mono",
+          "w-10 h-10 rounded-full flex items-center justify-center shrink-0 border text-sm font-bold font-mono",
           isBanned
             ? "bg-destructive/10 border-destructive/30 text-destructive"
             : "bg-primary/10 border-primary/20 text-primary"
         )}>
-          {isBanned ? <Ban className="w-3.5 h-3.5" /> : (user.firstName?.[0] ?? user.email[0]!).toUpperCase()}
+          {isBanned ? <Ban className="w-4 h-4" /> : (user.firstName?.[0] ?? user.email[0]!).toUpperCase()}
         </div>
 
         {/* Name + email + phone */}
         <div className="flex-1 min-w-0">
-          {displayName && <div className="font-mono text-sm font-semibold truncate">{displayName}</div>}
-          <div className={cn("font-mono truncate", displayName ? "text-xs text-muted-foreground" : "text-sm")}>
+          {displayName && <div className="font-mono text-base font-semibold truncate">{displayName}</div>}
+          <div className={cn("font-mono truncate", displayName ? "text-sm text-muted-foreground" : "text-base")}>
             {user.email}
           </div>
           <div className="flex items-center gap-3 mt-0.5">
             {user.phone && (
-              <span className="font-mono text-[10px] text-muted-foreground/70 flex items-center gap-1">
-                <Phone className="w-2.5 h-2.5" />{user.phone}
+              <span className="font-mono text-xs text-muted-foreground/70 flex items-center gap-1">
+                <Phone className="w-3 h-3" />{user.phone}
               </span>
             )}
-            <span className="font-mono text-[10px] text-muted-foreground/50 flex items-center gap-1">
-              <Clock className="w-2.5 h-2.5" />
+            <span className="font-mono text-xs text-muted-foreground/50 flex items-center gap-1">
+              <Clock className="w-3 h-3" />
               {user.lastLoginAt ? fmtDate(user.lastLoginAt) : "Never logged in"}
             </span>
           </div>
@@ -202,11 +202,11 @@ function UserRowCard({ user, qc }: { user: UserRow; qc: ReturnType<typeof useQue
         {/* Tier badge + expiry */}
         <div className="flex flex-col items-end gap-0.5 shrink-0">
           {isBanned ? (
-            <span className="px-2 py-0.5 rounded border text-[10px] font-bold font-mono text-destructive bg-destructive/10 border-destructive/30">
+            <span className="px-2.5 py-1 rounded border text-xs font-bold font-mono text-destructive bg-destructive/10 border-destructive/30">
               BANNED
             </span>
           ) : (
-            <span className={cn("px-2 py-0.5 rounded border text-[10px] font-bold font-mono", tierColor(user.tier))}>
+            <span className={cn("px-2.5 py-1 rounded border text-xs font-bold font-mono", tierColor(user.tier))}>
               {tierLabel(user.tier)}
             </span>
           )}
@@ -391,6 +391,21 @@ export default function AdminPanel() {
     return acc;
   }, {}) ?? {};
 
+  // ── Wipe all users ─────────────────────────────────────────────────────────
+  const wipeAll = useMutation({
+    mutationFn: async () => {
+      const r = await fetch("/api/admin/users", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json", ...authHeader() },
+        body: JSON.stringify({ confirm: "WIPE ALL USERS" }),
+      });
+      const data = await r.json() as { ok: boolean; deleted: number; error?: string };
+      if (!r.ok) throw new Error(data.error ?? "Failed");
+      return data;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-users"] }); },
+  });
+
   // ── Grant / simulate ───────────────────────────────────────────────────────
   const simulate = useMutation({
     mutationFn: async ({ email, tier, event }: { email: string; tier: UserTier; event: "purchase" | "reset" }) => {
@@ -415,6 +430,22 @@ export default function AdminPanel() {
         <Shield className="w-6 h-6 text-amber-400" />
         <h1 className="text-3xl font-mono font-bold tracking-tighter">ADMIN</h1>
         <span className="font-mono text-[10px] text-muted-foreground px-2 py-1 border border-border rounded">EYES ONLY</span>
+        <div className="ml-auto">
+          <button
+            onClick={() => {
+              if (confirm(`WIPE ALL USERS?\n\nThis will permanently delete all ${allUsers?.length ?? ""} users (except your account) and all webhook history. This cannot be undone.`)) {
+                wipeAll.mutate();
+              }
+            }}
+            disabled={wipeAll.isPending || !allUsers?.length}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-destructive/40 bg-destructive/10 text-destructive font-mono text-xs hover:bg-destructive/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {wipeAll.isPending
+              ? <RefreshCw className="w-3 h-3 animate-spin" />
+              : <AlertOctagon className="w-3 h-3" />}
+            WIPE ALL USERS
+          </button>
+        </div>
       </div>
 
       {/* ── Stats strip ── */}
