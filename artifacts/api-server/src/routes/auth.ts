@@ -31,15 +31,20 @@ router.post("/auth/login", async (req, res) => {
     const now = new Date();
     const freeExpiry = new Date(now);
     freeExpiry.setDate(freeExpiry.getDate() + 30);
-    const newUser = {
+    await db.insert(usersTable).values({
       id: randomUUID(),
       email,
       tier: "free" as const,
       tierExpiresAt: freeExpiry,
-    };
-    await db.insert(usersTable).values(newUser);
+    });
     [user] = await db.select().from(usersTable).where(eq(usersTable.email, email));
     req.log.info({ email, tier: "free", expiresAt: freeExpiry }, "Auto-created free trial account");
+  }
+
+  // Banned check
+  if (user.bannedAt) {
+    res.status(403).json({ error: "Your account has been suspended. Please contact support." });
+    return;
   }
 
   if (user.tier === "none") {
@@ -56,21 +61,21 @@ router.post("/auth/login", async (req, res) => {
     return;
   }
 
-  const token    = randomUUID();
+  const token     = randomUUID();
   const expiresAt = addDays(new Date(), TOKEN_TTL_DAYS);
 
   await db.update(usersTable)
-    .set({ sessionToken: token, sessionExpiresAt: expiresAt, updatedAt: new Date() })
+    .set({ sessionToken: token, sessionExpiresAt: expiresAt, lastLoginAt: new Date(), updatedAt: new Date() })
     .where(eq(usersTable.email, email));
 
   req.log.info({ email, tier: user.tier }, "User logged in");
 
   res.json({
     token,
-    expiresAt:       expiresAt.toISOString(),
-    email:           user.email,
-    tier:            user.tier,
-    tierExpiresAt:   user.tierExpiresAt?.toISOString() ?? null,
+    expiresAt:     expiresAt.toISOString(),
+    email:         user.email,
+    tier:          user.tier,
+    tierExpiresAt: user.tierExpiresAt?.toISOString() ?? null,
   });
 });
 
@@ -95,7 +100,12 @@ router.get("/auth/me", async (req, res) => {
     return;
   }
 
-  // If tier has expired since last login, reflect that
+  // Banned — revoke session immediately
+  if (user.bannedAt) {
+    res.status(403).json({ error: "Your account has been suspended. Please contact support." });
+    return;
+  }
+
   const tierExpired = user.tierExpiresAt && user.tierExpiresAt < new Date();
 
   res.json({
