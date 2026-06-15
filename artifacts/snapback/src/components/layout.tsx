@@ -1,8 +1,7 @@
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { Activity, LayoutDashboard, List, Target, RefreshCw, FlaskConical, Zap, Lock, LogOut, BarChart2 } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useTriggerScan, useGetDashboardSummary } from "@workspace/api-client-react";
-import { Button } from "@/components/ui/button";
+import { Activity, LayoutDashboard, List, Target, FlaskConical, Zap, Lock, LogOut, BarChart2 } from "lucide-react";
+import { useGetDashboardSummary } from "@workspace/api-client-react";
 import { cn, formatDate } from "@/lib/utils";
 import { useAuth, useIsVip, useTrialDaysLeft } from "@/lib/auth";
 import type { UserTier } from "@/lib/auth";
@@ -17,22 +16,32 @@ function tierLabel(tier: UserTier): string {
   }
 }
 
+// Minutes until the next auto-scan (:00 or :30 of every market hour).
+function getNextScanCountdown(): string {
+  const now = new Date();
+  const m = now.getMinutes();
+  const s = now.getSeconds();
+  const secsToNext = m < 30 ? (30 - m) * 60 - s : (60 - m) * 60 - s;
+  const minsLeft = Math.ceil(secsToNext / 60);
+  return minsLeft <= 1 ? "<1m" : `${minsLeft}m`;
+}
+
+function useNextScanCountdown(): string {
+  const [countdown, setCountdown] = useState(getNextScanCountdown);
+  useEffect(() => {
+    const id = setInterval(() => setCountdown(getNextScanCountdown()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  return countdown;
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
-  const queryClient = useQueryClient();
-  const scan = useTriggerScan();
   const { data: summary } = useGetDashboardSummary();
   const { user, logout } = useAuth();
   const isVip = useIsVip();
   const trialDaysLeft = useTrialDaysLeft();
-
-  const handleScan = () => {
-    scan.mutate(undefined, {
-      onSuccess: () => {
-        queryClient.invalidateQueries();
-      }
-    });
-  };
+  const nextScan = useNextScanCountdown();
 
   const navItems = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard, vip: false },
@@ -108,18 +117,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </div>
           )}
 
+          {/* System status — auto-scan cadence, no manual trigger */}
           <div className="text-xs font-mono text-muted-foreground flex flex-col gap-1">
             <span>SYS.STATUS: <span className="text-green-500">ONLINE</span></span>
             <span>LAST_SCAN: {summary ? formatDate(summary.lastScanned) : "WAIT"}</span>
+            <span>NEXT_SCAN: <span className="text-primary/80">{nextScan}</span></span>
           </div>
-          <Button
-            onClick={handleScan}
-            disabled={scan.isPending}
-            className="w-full font-mono bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-0 focus-visible:outline-none"
-          >
-            <RefreshCw className={cn("w-4 h-4 mr-2", scan.isPending && "animate-spin")} />
-            FORCE SCAN
-          </Button>
 
           {/* Logout */}
           {user && (
@@ -144,18 +147,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <span className="font-mono font-bold text-lg tracking-tighter">B.D.T</span>
           </Link>
           <div className="flex items-center gap-3">
-            <span className="text-xs font-mono text-muted-foreground hidden sm:block">
-              {summary ? formatDate(summary.lastScanned) : ""}
-            </span>
-            <Button
-              size="sm"
-              onClick={handleScan}
-              disabled={scan.isPending}
-              className="font-mono text-xs bg-primary text-primary-foreground hover:bg-primary/90 h-8 px-3"
-            >
-              <RefreshCw className={cn("w-3 h-3 mr-1.5", scan.isPending && "animate-spin")} />
-              SCAN
-            </Button>
+            <div className="flex flex-col items-end font-mono text-[10px] text-muted-foreground leading-tight">
+              <span className="text-green-500">● ONLINE</span>
+              <span>SCAN: {nextScan}</span>
+            </div>
           </div>
         </header>
 
