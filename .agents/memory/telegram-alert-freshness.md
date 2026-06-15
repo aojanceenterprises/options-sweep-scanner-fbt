@@ -24,5 +24,25 @@ few (entry that day) showed under "Today's Signals".
 `sendSignalAlert` when `Date.now() - signalEntryTime <= ALERT_FRESHNESS_MS`
 (24h). Keep `ALERT_FRESHNESS_MS` in lockstep with the `/signals/hot` 24h filter —
 if one window changes, change both or alerts and the dashboard will disagree
-again. The fix lives in the published app's cron scanner, so it only takes
-effect in production after a re-publish.
+again.
+
+## Two additional dedup layers added after duplicate-alert incidents
+
+### 1. Concurrency guard (`_scanActive` flag in scanner.ts)
+The cron auto-scan (`:00` and `:30` of every market hour) and the Force Scan
+button both call `runScan`. If they fire at the same time, both pass the
+non-atomic `existing`/`sameCandle` DB checks before either inserts → both
+insert + alert for the same ticker. Fix: `runScan` is now a thin wrapper that
+checks/sets `_scanActive`; the second caller returns `{newSignals:0}` immediately.
+The real work lives in `_runScanImpl`.
+
+### 2. Per-ticker 24h alert dedup (DB query before `sendSignalAlert`)
+Before alerting, scanner checks if ANY live (`source ≠ 'backtest'`) signal for
+the same ticker already exists with `entryTime >= now−24h`. If yes → suppress
+alert (but still INSERT the record). This catches:
+- Residual race slipping past the concurrency guard (entryTimes differ)
+- Server restart with fresh Polygon bars shifting detected entryTime (same trade,
+  different bar reference) — the `sameCandle` exact-match check would miss this
+
+**Rule:** a ticker can only send ONE Telegram alert per 24-hour window, regardless
+of how many concurrent scans run or how many times its signal is re-detected.

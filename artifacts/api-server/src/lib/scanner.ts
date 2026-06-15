@@ -1,4 +1,4 @@
-import { eq, desc, and, isNull } from "drizzle-orm";
+import { eq, desc, and, isNull, gte, ne } from "drizzle-orm";
 import { db, signalsTable } from "@workspace/db";
 import { fetch30mBars, fetch30mBarsRange, fetchLastQuote } from "./polygon";
 import { detectCurrentSignal } from "./strategy";
@@ -11,6 +11,13 @@ import type { Logger } from "pino";
 // this window — kept in lockstep with the dashboard's "Today's Signals" 24h
 // filter so every Telegram alert maps to a signal the user actually sees.
 const ALERT_FRESHNESS_MS = 24 * 60 * 60 * 1000;
+
+// ── Concurrency guard ─────────────────────────────────────────────────────────
+// Prevents duplicate alerts when the cron auto-scan and the Force Scan button
+// fire at the same time. Both calls share this process-level flag; the second
+// caller bails out immediately rather than running a parallel scan that races
+// the DB check-then-insert and produces duplicate inserts + duplicate Telegrams.
+let _scanActive = false;
 
 export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
   const activeSignals = await db
@@ -136,6 +143,19 @@ async function backfillNullSnapshots(log: Logger) {
 }
 
 export async function runScan(log: Logger): Promise<{ newSignals: number; totalScanned: number }> {
+  if (_scanActive) {
+    log.info("runScan already in progress — skipping concurrent trigger");
+    return { newSignals: 0, totalScanned: 0 };
+  }
+  _scanActive = true;
+  try {
+    return await _runScanImpl(log);
+  } finally {
+    _scanActive = false;
+  }
+}
+
+async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalScanned: number }> {
   log.info("Running auto-scan");
   const scannedAt = new Date();
 
@@ -243,12 +263,43 @@ export async function runScan(log: Logger): Promise<{ newSignals: number; totalS
       const ageMs = Date.now() - signalEntryTime.getTime();
       const isFreshSignal = ageMs <= ALERT_FRESHNESS_MS;
 
+      // Per-ticker 24h dedup: suppress the alert if ANY live signal for this ticker
+      // was already inserted today (within ALERT_FRESHNESS_MS). The sameCandle check
+      // above covers exact-bar duplicates; this covers two extra cases:
+      //   1. Concurrent scans (auto-scan cron + Force Scan button) that both pass the
+      //      non-atomic DB check and race to insert — the second insert's entryTime
+      //      could match or differ, so we gate the ALERT separately from the record.
+      //   2. Fresh Polygon bars shifting the detected entryTime slightly: a signal
+      //      alerted this morning at bar T1 gets re-detected at bar T2 (same trade,
+      //      different bar reference) after a server restart with updated data.
+      let suppressAlert = false;
       if (isFreshSignal) {
+        const since24h = new Date(Date.now() - ALERT_FRESHNESS_MS);
+        const recentForTicker = await db
+          .select({ id: signalsTable.id })
+          .from(signalsTable)
+          .where(
+            and(
+              eq(signalsTable.symbol, symbol),
+              gte(signalsTable.entryTime, since24h),
+              ne(signalsTable.source, "backtest"),
+            )
+          )
+          .limit(1);
+        suppressAlert = recentForTicker.length > 0;
+      }
+
+      if (isFreshSignal && !suppressAlert) {
         sendSignalAlert({
           symbol,
           signalType: signal.signalType,
           tierName,
         }).catch(() => {});
+      } else if (isFreshSignal) {
+        log.info(
+          { symbol, entryTime: signalEntryTime },
+          "Alert suppressed — ticker already alerted within 24h"
+        );
       } else {
         log.info(
           { symbol, entryTime: signalEntryTime, ageHours: (ageMs / 3_600_000).toFixed(1) },
