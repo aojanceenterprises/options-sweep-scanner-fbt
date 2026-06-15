@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { randomUUID } from "crypto";
-import { eq, desc } from "drizzle-orm";
-import { db, usersTable } from "@workspace/db";
+import { eq, desc, or, ilike, sql } from "drizzle-orm";
+import { db, usersTable, webhookEventsTable } from "@workspace/db";
 import type { UserTier } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -20,24 +20,55 @@ async function requireAdmin(req: Request, res: Response, next: NextFunction): Pr
 }
 
 // ─── GET /api/admin/users ─────────────────────────────────────────────────────
+// Optional ?q=<search> filters by email, name, or phone (case-insensitive)
 
-router.get("/admin/users", requireAdmin, async (_req, res) => {
-  const users = await db
+router.get("/admin/users", requireAdmin, async (req, res) => {
+  const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+
+  const baseQuery = db
     .select({
-      id: usersTable.id,
-      email: usersTable.email,
-      tier: usersTable.tier,
+      id:           usersTable.id,
+      email:        usersTable.email,
+      firstName:    usersTable.firstName,
+      lastName:     usersTable.lastName,
+      phone:        usersTable.phone,
+      tier:         usersTable.tier,
       tierExpiresAt: usersTable.tierExpiresAt,
-      createdAt: usersTable.createdAt,
+      createdAt:    usersTable.createdAt,
+      updatedAt:    usersTable.updatedAt,
     })
     .from(usersTable)
-    .orderBy(desc(usersTable.createdAt))
-    .limit(50);
+    .orderBy(desc(usersTable.createdAt));
+
+  const users = q
+    ? await baseQuery.where(
+        or(
+          ilike(usersTable.email, `%${q}%`),
+          ilike(sql`coalesce(${usersTable.firstName}, '')`, `%${q}%`),
+          ilike(sql`coalesce(${usersTable.lastName},  '')`, `%${q}%`),
+          ilike(sql`coalesce(${usersTable.phone},     '')`, `%${q}%`),
+        )
+      )
+    : await baseQuery;
+
   res.json(users);
 });
 
+// ─── GET /api/admin/users/:email/events ──────────────────────────────────────
+// Full webhook event history for a single user
+
+router.get("/admin/users/:email/events", requireAdmin, async (req, res) => {
+  const email = decodeURIComponent(String(req.params.email)).toLowerCase().trim();
+  const events = await db
+    .select()
+    .from(webhookEventsTable)
+    .where(eq(webhookEventsTable.email, email))
+    .orderBy(desc(webhookEventsTable.createdAt))
+    .limit(50);
+  res.json(events);
+});
+
 // ─── POST /api/admin/simulate ─────────────────────────────────────────────────
-// Fires a fake webhook event directly against the DB — no HTTP round-trip needed.
 
 function addDays(d: Date, n: number) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
 function addYears(d: Date, n: number) { const r = new Date(d); r.setFullYear(r.getFullYear() + n); return r; }
@@ -72,6 +103,14 @@ router.post("/admin/simulate", requireAdmin, async (req, res) => {
     await db.update(usersTable)
       .set({ tier: "none", tierExpiresAt: null, sessionToken: null, sessionExpiresAt: null, updatedAt: new Date() })
       .where(eq(usersTable.email, normalizedEmail));
+
+    await db.insert(webhookEventsTable).values({
+      id: randomUUID(),
+      email: normalizedEmail,
+      event: "reset",
+      source: "admin",
+    });
+
     res.json({ ok: true, email: normalizedEmail, tier: "none", action: "reset" });
     return;
   }
@@ -86,11 +125,19 @@ router.post("/admin/simulate", requireAdmin, async (req, res) => {
       tier,
       tierExpiresAt: expiry,
     });
+
+    await db.insert(webhookEventsTable).values({
+      id: randomUUID(),
+      email: normalizedEmail,
+      event: "purchase",
+      tier,
+      source: "admin",
+    });
+
     res.json({ ok: true, email: normalizedEmail, tier, expiresAt: expiry?.toISOString() ?? null, action: "created" });
     return;
   }
 
-  // For purchase: upgrade only. For direct set: always apply.
   const isForcedSet = event !== "purchase";
   const existingTier = existing.tier as UserTier;
   const newTier = isForcedSet
@@ -107,7 +154,41 @@ router.post("/admin/simulate", requireAdmin, async (req, res) => {
     .set({ tier: newTier, tierExpiresAt: newExpiry, updatedAt: new Date() })
     .where(eq(usersTable.email, normalizedEmail));
 
+  await db.insert(webhookEventsTable).values({
+    id: randomUUID(),
+    email: normalizedEmail,
+    event: "purchase",
+    tier: newTier,
+    source: "admin",
+  });
+
   res.json({ ok: true, email: normalizedEmail, tier: newTier, expiresAt: newExpiry?.toISOString() ?? null, action: "updated" });
+});
+
+// ─── PATCH /api/admin/users/:email/tier ──────────────────────────────────────
+// Direct tier set (no upgrade-only logic — admin can set anything)
+
+router.patch("/admin/users/:email/tier", requireAdmin, async (req, res) => {
+  const email = decodeURIComponent(String(req.params.email)).toLowerCase().trim();
+  const { tier } = req.body as { tier?: UserTier };
+
+  if (!tier) { res.status(400).json({ error: "tier required" }); return; }
+
+  const expiry = tierExpiry(tier);
+
+  await db.update(usersTable)
+    .set({ tier, tierExpiresAt: expiry, updatedAt: new Date() })
+    .where(eq(usersTable.email, email));
+
+  await db.insert(webhookEventsTable).values({
+    id: randomUUID(),
+    email,
+    event: "admin-tier-change",
+    tier,
+    source: "admin",
+  });
+
+  res.json({ ok: true, email, tier, expiresAt: expiry?.toISOString() ?? null });
 });
 
 // ─── DELETE /api/admin/users/:email ──────────────────────────────────────────

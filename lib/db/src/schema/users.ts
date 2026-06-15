@@ -5,6 +5,9 @@ import { z } from "zod/v4";
 export const usersTable = pgTable("users", {
   id:               text("id").primaryKey(),
   email:            text("email").notNull().unique(),
+  firstName:        text("first_name"),
+  lastName:         text("last_name"),
+  phone:            text("phone"),
   // none | free | standard | pro | lifetime
   tier:             text("tier").notNull().default("none"),
   tierExpiresAt:    timestamp("tier_expires_at", { withTimezone: true }),

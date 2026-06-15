@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request } from "express";
 import { randomUUID, createHmac, timingSafeEqual } from "crypto";
 import { eq } from "drizzle-orm";
-import { db, usersTable, TIER_RANK } from "@workspace/db";
+import { db, usersTable, webhookEventsTable, TIER_RANK } from "@workspace/db";
 import type { UserTier } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -32,10 +32,6 @@ function tierExpiry(tier: UserTier): Date | null {
 }
 
 // ─── Product name → tier mapping ─────────────────────────────────────────────
-// Exact matches (current CF product names) are checked first.
-// Fallback keyword matching is scoped to "big dipper" products only so that
-// other products (e.g. "VIP Coaching", "Lifetime Mastermind") never accidentally
-// get mapped to a BDT tier.
 
 const EXACT_PRODUCT_TIERS: Record<string, UserTier> = {
   "big dipper signals lifetime": "lifetime",
@@ -45,25 +41,15 @@ const EXACT_PRODUCT_TIERS: Record<string, UserTier> = {
 
 function productToTier(productName: string): UserTier | null {
   const lower = productName.toLowerCase().trim();
-
-  // 1. Exact match — fastest and safest
   if (EXACT_PRODUCT_TIERS[lower]) return EXACT_PRODUCT_TIERS[lower]!;
-
-  // 2. Scoped keyword fallback — only fires for "big dipper" products
   if (!lower.includes("big dipper")) return null;
-  if (lower.includes("lifetime"))            return "lifetime";
-  if (lower.includes("vip") || lower.includes("pro")) return "pro";
+  if (lower.includes("lifetime"))                             return "lifetime";
+  if (lower.includes("vip") || lower.includes("pro"))        return "pro";
   if (lower.includes("2-year") || lower.includes("standard") || lower.includes("signal")) return "standard";
-
   return null;
 }
 
 // ─── Verify request authenticity ──────────────────────────────────────────────
-// Two supported paths:
-//   1. CF native webhook (V2): CF-Signature-SHA256 header = "sha256=<hmac_hex>"
-//      computed as HMAC-SHA256(CF_WEBHOOK_SECRET, rawBody)
-//   2. Make.com / direct curl: x-webhook-secret header or ?secret= query param
-//      must equal WEBHOOK_SECRET
 
 function timingSafeCompare(a: string, b: string): boolean {
   try {
@@ -77,16 +63,12 @@ function timingSafeCompare(a: string, b: string): boolean {
 }
 
 function verifySecret(req: Request): boolean {
-  // Path 1 — ClickFunnels V2 HMAC signature
-  // CF sends: x-webhook-clickfunnels-signature: <hex_hmac>
-  // Formula:  HMAC-SHA256(CF_WEBHOOK_SECRET, timestamp + "." + rawBody)
   const cfSecret = process.env.CF_WEBHOOK_SECRET;
   const cfSig = req.headers["x-webhook-clickfunnels-signature"] as string | undefined;
   const cfTimestamp = req.headers["x-webhook-clickfunnels-timestamp"] as string | undefined;
   if (cfSecret && cfSig) {
     const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
     if (!rawBody) return false;
-    // CF V2 signs as: HMAC-SHA256(secret, timestamp + "." + rawBody)
     const computed = createHmac("sha256", cfSecret)
       .update(cfTimestamp ?? "")
       .update(".")
@@ -95,9 +77,8 @@ function verifySecret(req: Request): boolean {
     return timingSafeCompare(cfSig, computed);
   }
 
-  // Path 2 — simple secret header (Make.com / direct test curl)
   const appSecret = process.env.WEBHOOK_SECRET;
-  if (!appSecret) return true; // neither configured → open (dev only)
+  if (!appSecret) return true;
   const fromHeader = req.headers["x-webhook-secret"] as string | undefined;
   const fromQuery  = req.query["secret"] as string | undefined;
   return (fromHeader !== undefined && timingSafeCompare(fromHeader, appSecret))
@@ -105,15 +86,20 @@ function verifySecret(req: Request): boolean {
 }
 
 // ─── Normalize payload ────────────────────────────────────────────────────────
-// Supports:
-//   CF2 native:  { event_type: "order/purchase"|"order/refund"|"contact/subscribed", data: { contact: { email }, product: { name } } }
-//   Make.com:    { event: "purchase"|"refund"|"optin", email, product }
-//   Direct test: same as Make.com
+
+function detectSource(req: Request): string {
+  if (req.headers["x-webhook-clickfunnels-signature"]) return "clickfunnels";
+  if (req.headers["x-webhook-secret"]) return "make";
+  return "direct";
+}
 
 interface NormalizedEvent {
   event: "purchase" | "refund" | "optin" | "unknown";
   email: string | null;
   productName: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  phone: string | null;
 }
 
 function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
@@ -122,8 +108,11 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
     const data = (body.data ?? body.resource_data ?? {}) as Record<string, unknown>;
 
     let email: string | null = null;
+    let firstName: string | null = null;
+    let lastName: string | null = null;
+    let phone: string | null = null;
+
     const contact = data.contact as Record<string, unknown> | undefined;
-    // CF V2 uses email_address; older formats use email
     const rawEmail = contact?.email_address ?? contact?.email;
     if (rawEmail) {
       email = String(rawEmail).toLowerCase().trim();
@@ -133,12 +122,14 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
       if (pe) email = String(pe).toLowerCase().trim();
     }
 
+    if (contact) {
+      if (contact.first_name) firstName = String(contact.first_name).trim() || null;
+      if (contact.last_name)  lastName  = String(contact.last_name).trim()  || null;
+      const rawPhone = contact.phone_number ?? contact.phone ?? contact.phone1;
+      if (rawPhone) phone = String(rawPhone).trim() || null;
+    }
+
     let productName: string | null = null;
-    // Check paths in priority order:
-    // 1. CF V2 real payload: line_items[0].original_product.name (confirmed from live webhook)
-    // 2. CF V2 alt:          line_items[0].products_variant.name
-    // 3. Older CF format:    data.product.name
-    // 4. Older CF format:    data.products[0].name
     const lineItems = data.line_items as Array<Record<string, unknown>> | undefined;
     const firstItem = lineItems?.[0] as Record<string, unknown> | undefined;
     const origProduct = firstItem?.original_product as Record<string, unknown> | undefined;
@@ -157,8 +148,6 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
       }
     }
 
-    // CF V2 event names: one-time-order.completed, one_time_order.refunded,
-    // order.created, order.completed, subscription.activated, contact.subscribed
     const event =
       eventType.includes("refund")                              ? "refund"
       : eventType.includes("completed") || eventType.includes("purchase") || eventType.includes("activated") ? "purchase"
@@ -166,19 +155,22 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
       : eventType.includes("subscribed") || eventType.includes("optin") || eventType.includes("contact") ? "optin"
       : "unknown";
 
-    return { event, email, productName };
+    return { event, email, productName, firstName, lastName, phone };
   }
 
-  const email       = typeof body.email   === "string" ? body.email.toLowerCase().trim() : null;
-  const productName = typeof body.product === "string" ? body.product : null;
-  const rawEvent    = typeof body.event   === "string" ? body.event.toLowerCase() : "";
+  const email       = typeof body.email     === "string" ? body.email.toLowerCase().trim() : null;
+  const productName = typeof body.product   === "string" ? body.product : null;
+  const firstName   = typeof body.firstName === "string" ? body.firstName.trim() || null : null;
+  const lastName    = typeof body.lastName  === "string" ? body.lastName.trim()  || null : null;
+  const phone       = typeof body.phone     === "string" ? body.phone.trim()     || null : null;
+  const rawEvent    = typeof body.event     === "string" ? body.event.toLowerCase() : "";
   const event =
     rawEvent.includes("refund")                                   ? "refund"
     : rawEvent.includes("purchase") || rawEvent.includes("order") ? "purchase"
     : rawEvent.includes("optin") || rawEvent.includes("free")     ? "optin"
     : "unknown";
 
-  return { event, email, productName };
+  return { event, email, productName, firstName, lastName, phone };
 }
 
 // ─── POST /api/webhooks/clickfunnels ──────────────────────────────────────────
@@ -191,7 +183,8 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
   }
 
   const normalized = normalizePayload(req.body as Record<string, unknown>);
-  req.log.info({ ...normalized }, "Webhook received");
+  const source = detectSource(req);
+  req.log.info({ ...normalized, source }, "Webhook received");
 
   if (!normalized.email) {
     res.status(400).json({ error: "No email in payload" });
@@ -208,14 +201,18 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
 
     const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, email));
 
+    // Build profile update (always freshen name/phone if provided)
+    const profilePatch: Record<string, unknown> = { updatedAt: new Date() };
+    if (normalized.firstName) profilePatch.firstName = normalized.firstName;
+    if (normalized.lastName)  profilePatch.lastName  = normalized.lastName;
+    if (normalized.phone)     profilePatch.phone     = normalized.phone;
+
     if (existing) {
-      // Only upgrade tier, never downgrade
       const existingTier = existing.tier as UserTier;
       const newTier = (TIER_RANK[grantedTier] ?? 0) > (TIER_RANK[existingTier] ?? 0)
         ? grantedTier
         : existingTier;
 
-      // For lifetime, clear expiry; otherwise use whichever is later
       let newExpiry: Date | null = null;
       if (newTier !== "lifetime") {
         const existingExpiry = existing.tierExpiresAt;
@@ -227,7 +224,7 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
       }
 
       await db.update(usersTable)
-        .set({ tier: newTier, tierExpiresAt: newExpiry, updatedAt: new Date() })
+        .set({ ...profilePatch, tier: newTier, tierExpiresAt: newExpiry })
         .where(eq(usersTable.email, email));
 
       req.log.info({ email, tier: newTier, expiresAt: newExpiry }, "User tier updated");
@@ -235,11 +232,25 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
       await db.insert(usersTable).values({
         id: randomUUID(),
         email,
+        firstName: normalized.firstName ?? undefined,
+        lastName:  normalized.lastName  ?? undefined,
+        phone:     normalized.phone     ?? undefined,
         tier: grantedTier,
         tierExpiresAt: expiry,
       });
       req.log.info({ email, tier: grantedTier, expiresAt: expiry }, "New user created");
     }
+
+    // Log webhook event
+    await db.insert(webhookEventsTable).values({
+      id: randomUUID(),
+      email,
+      event: normalized.event,
+      productName: normalized.productName ?? undefined,
+      tier: grantedTier,
+      source,
+      rawPayload: JSON.stringify(req.body),
+    });
 
     res.json({ ok: true, email, tier: grantedTier, expiresAt: expiry?.toISOString() ?? null });
     return;
@@ -256,8 +267,6 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
     }
 
     const existingTier = existing.tier as UserTier;
-
-    // Downgrade one level based on what was refunded
     let newTier: UserTier = "none";
     if (revokedTier === "lifetime") {
       newTier = existingTier === "lifetime" ? "pro" : existingTier;
@@ -281,13 +290,33 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
       })
       .where(eq(usersTable.email, email));
 
+    await db.insert(webhookEventsTable).values({
+      id: randomUUID(),
+      email,
+      event: "refund",
+      productName: normalized.productName ?? undefined,
+      tier: newTier,
+      source,
+      rawPayload: JSON.stringify(req.body),
+    });
+
     req.log.info({ email, revokedTier, newTier }, "User tier revoked (refund)");
     res.json({ ok: true, email, tier: newTier });
     return;
   }
 
-  req.log.warn({ event: normalized.event }, "Unknown webhook event — ignored");
-  res.json({ ok: true, note: "Event ignored" });
+  // Log unknown events too — useful for debugging new CF event types
+  await db.insert(webhookEventsTable).values({
+    id: randomUUID(),
+    email,
+    event: normalized.event,
+    productName: normalized.productName ?? undefined,
+    source,
+    rawPayload: JSON.stringify(req.body),
+  });
+
+  req.log.warn({ event: normalized.event }, "Unknown webhook event — logged");
+  res.json({ ok: true, note: "Event logged" });
 });
 
 export default router;
