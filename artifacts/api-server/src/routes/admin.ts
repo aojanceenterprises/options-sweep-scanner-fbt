@@ -183,6 +183,15 @@ router.delete("/admin/users/:email", requireAdmin, async (req, res) => {
   res.json({ ok: true });
 });
 
+// ─── DELETE /api/admin/users/inactive (never-logged-in, non-admin) ───────────
+
+router.delete("/admin/users/inactive", requireAdmin, async (req, res) => {
+  const result = await db
+    .delete(usersTable)
+    .where(sql`${usersTable.email} != ${ADMIN_EMAIL} AND ${usersTable.lastLoginAt} IS NULL`);
+  res.json({ ok: true, deleted: result.rowCount ?? 0 });
+});
+
 // ─── DELETE /api/admin/signals/:id ───────────────────────────────────────────
 
 router.delete("/admin/signals/:id", requireAdmin, async (req, res) => {

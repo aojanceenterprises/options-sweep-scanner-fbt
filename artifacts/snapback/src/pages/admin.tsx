@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import {
   Shield, Zap, Check, RotateCcw, RefreshCw, Search,
   ChevronDown, ChevronUp, Phone, Mail, Calendar, Clock,
-  Package, AlertTriangle, Ban, UserCheck, Trash2,
+  Package, AlertTriangle, Ban, UserCheck, Trash2, UserX,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -391,6 +391,20 @@ export default function AdminPanel() {
     return acc;
   }, {}) ?? {};
 
+  // ── Remove never-logged-in users ───────────────────────────────────────────
+  const removeInactive = useMutation({
+    mutationFn: async () => {
+      const r = await fetch("/api/admin/users/inactive", {
+        method: "DELETE",
+        headers: authHeader(),
+      });
+      const data = await r.json() as { ok: boolean; deleted: number };
+      if (!r.ok) throw new Error("Failed");
+      return data;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-users"] }); },
+  });
+
   // ── Grant / simulate ───────────────────────────────────────────────────────
   const simulate = useMutation({
     mutationFn: async ({ email, tier, event }: { email: string; tier: UserTier; event: "purchase" | "reset" }) => {
@@ -411,10 +425,32 @@ export default function AdminPanel() {
     <div className="space-y-6 animate-in fade-in duration-500">
 
       {/* ── Header ── */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 flex-wrap">
         <Shield className="w-6 h-6 text-amber-400" />
         <h1 className="text-3xl font-mono font-bold tracking-tighter">ADMIN</h1>
         <span className="font-mono text-[10px] text-muted-foreground px-2 py-1 border border-border rounded">EYES ONLY</span>
+        <div className="ml-auto">
+          {(() => {
+            const neverLoggedIn = allUsers?.filter(u => !u.lastLoginAt && u.email !== ADMIN_EMAIL).length ?? 0;
+            return (
+              <button
+                onClick={() => {
+                  if (neverLoggedIn === 0) return;
+                  if (confirm(`Remove ${neverLoggedIn} user${neverLoggedIn !== 1 ? "s" : ""} who have never logged in?\n\nThis only removes accounts that were auto-created by webhooks but never actually signed in. Real customers who have logged in are safe.`)) {
+                    removeInactive.mutate();
+                  }
+                }}
+                disabled={removeInactive.isPending || neverLoggedIn === 0}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-orange-500/40 bg-orange-500/10 text-orange-400 font-mono text-xs hover:bg-orange-500/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {removeInactive.isPending
+                  ? <RefreshCw className="w-3 h-3 animate-spin" />
+                  : <UserX className="w-3 h-3" />}
+                REMOVE INACTIVE ({neverLoggedIn})
+              </button>
+            );
+          })()}
+        </div>
       </div>
 
       {/* ── Stats strip ── */}

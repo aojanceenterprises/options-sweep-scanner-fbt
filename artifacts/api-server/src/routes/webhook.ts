@@ -195,8 +195,28 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
 
   // ── PURCHASE or OPTIN ─────────────────────────────────────────────────────
   if (normalized.event === "purchase" || normalized.event === "optin") {
-    const defaultTier: UserTier = normalized.event === "optin" ? "free" : "standard";
-    const grantedTier: UserTier = (normalized.productName ? productToTier(normalized.productName) : null) ?? defaultTier;
+    // For purchases: only grant access when the product explicitly maps to a BDT tier.
+    // If the product is unrecognized (someone bought a different product from our funnel),
+    // log the event but do NOT create a user or grant any access.
+    const resolvedTier: UserTier | null = normalized.productName
+      ? productToTier(normalized.productName)
+      : null;
+
+    if (normalized.event === "purchase" && !resolvedTier) {
+      req.log.warn({ email, productName: normalized.productName }, "Purchase webhook ignored — product not recognized as a BDT product");
+      await db.insert(webhookEventsTable).values({
+        id: randomUUID(),
+        email,
+        event: "unknown",
+        productName: normalized.productName ?? undefined,
+        source,
+        rawPayload: JSON.stringify(req.body),
+      });
+      res.json({ ok: true, note: "Product not recognized — no access granted" });
+      return;
+    }
+
+    const grantedTier: UserTier = resolvedTier ?? "free"; // optin with no product → free trial
     const expiry = tierExpiry(grantedTier);
 
     const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, email));
