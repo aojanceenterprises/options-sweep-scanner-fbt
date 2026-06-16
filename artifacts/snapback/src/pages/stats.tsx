@@ -565,20 +565,38 @@ export default function StatsPage() {
                     >
                       ‹
                     </button>
-                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                      <button
-                        key={page}
-                        onClick={() => setTradePage(page)}
-                        className={cn(
-                          "w-7 h-7 font-mono text-[11px] rounded border transition-colors",
-                          page === tradePage
-                            ? "border-primary bg-primary/10 text-primary"
-                            : "border-border/40 text-muted-foreground hover:border-primary/40 hover:text-primary"
-                        )}
-                      >
-                        {page}
-                      </button>
-                    ))}
+                    {(() => {
+                      const pages: (number | "…")[] = [];
+                      const delta = 2;
+                      const left  = tradePage - delta;
+                      const right = tradePage + delta;
+                      let last = 0;
+                      for (let p = 1; p <= totalPages; p++) {
+                        if (p === 1 || p === totalPages || (p >= left && p <= right)) {
+                          if (last && p - last > 1) pages.push("…");
+                          pages.push(p);
+                          last = p;
+                        }
+                      }
+                      return pages.map((p, i) =>
+                        p === "…" ? (
+                          <span key={`ellipsis-${i}`} className="w-6 text-center font-mono text-xs text-muted-foreground/40">…</span>
+                        ) : (
+                          <button
+                            key={p}
+                            onClick={() => setTradePage(p)}
+                            className={cn(
+                              "w-7 h-7 font-mono text-[11px] rounded border transition-colors",
+                              p === tradePage
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "border-border/40 text-muted-foreground hover:border-primary/40 hover:text-primary"
+                            )}
+                          >
+                            {p}
+                          </button>
+                        )
+                      );
+                    })()}
                     <button
                       onClick={() => setTradePage(p => Math.min(totalPages, p + 1))}
                       disabled={tradePage === totalPages}
