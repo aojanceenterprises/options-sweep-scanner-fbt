@@ -10,6 +10,7 @@ import {
   ChevronDown, ChevronUp, Phone, Mail, Calendar, Clock,
   Package, AlertTriangle, Ban, UserCheck, Trash2, UserX,
   Star, Copy, ClipboardCheck, TrendingUp,
+  CheckCircle2, FlaskConical, XCircle, ThumbsUp,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -58,6 +59,7 @@ type TickerRequestRow = {
   firstName: string | null;
   symbol: string;
   notes: string | null;
+  approvedAt: string | null;
   createdAt: string;
 };
 
@@ -452,8 +454,11 @@ function FeedbackSection() {
 
 // ─── Ticker Request Section ───────────────────────────────────────────────────
 
+type CheckResult = { winRate: number; totalTrades: number } | "loading" | "error";
+
 function TickerRequestSection() {
   const queryClient = useQueryClient();
+  const [checks, setChecks] = useState<Record<string, CheckResult>>({});
 
   const { data: requests = [] } = useQuery<TickerRequestRow[]>({
     queryKey: ["admin-ticker-requests"],
@@ -471,39 +476,160 @@ function TickerRequestSection() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-ticker-requests"] }),
   });
 
+  const approveRequest = useMutation({
+    mutationFn: async (id: string) => {
+      await fetch(`/api/admin/ticker-requests/${id}/approve`, { method: "PATCH", headers: authHeader() });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-ticker-requests"] }),
+  });
+
+  async function runCheck(symbol: string) {
+    setChecks(c => ({ ...c, [symbol]: "loading" }));
+    try {
+      const res = await fetch("/api/snapback/backtest/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeader() },
+        body: JSON.stringify({
+          symbol,
+          months: 24,
+          rsiPeriod: 14,
+          oversoldLevel: 45,
+          takeProfitPct: 3.0,
+          stopLossPct: 12.0,
+        }),
+      });
+      if (!res.ok) throw new Error("failed");
+      const data = await res.json();
+      setChecks(c => ({
+        ...c,
+        [symbol]: {
+          winRate: data.winRate ?? 0,
+          totalTrades: data.totalTrades ?? data.trades?.length ?? 0,
+        },
+      }));
+    } catch {
+      setChecks(c => ({ ...c, [symbol]: "error" }));
+    }
+  }
+
+  const pending   = requests.filter(r => !r.approvedAt);
+  const approved  = requests.filter(r => r.approvedAt);
+
   return (
     <Card>
       <CardHeader>
         <CardTitle className="font-mono text-sm flex items-center gap-2">
           <TrendingUp className="w-4 h-4 text-primary" />
           VIP TICKER REQUESTS
-          <span className="text-muted-foreground font-normal">({requests.length})</span>
+          <span className="text-muted-foreground font-normal">
+            ({pending.length} pending{approved.length > 0 ? ` · ${approved.length} approved` : ""})
+          </span>
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="space-y-3">
         {requests.length === 0 && (
           <p className="font-mono text-xs text-muted-foreground text-center py-8">No ticker requests yet</p>
         )}
-        {requests.map(r => (
-          <div key={r.id} className="border border-border/40 rounded-lg p-3 flex items-center gap-3">
-            <div className="font-mono font-black text-xl text-primary w-24 shrink-0 tracking-tight">{r.symbol}</div>
-            <div className="flex-1 min-w-0">
-              <div className="font-mono text-xs text-muted-foreground truncate">
-                {r.email}{r.firstName ? ` (${r.firstName})` : ""}
+
+        {/* Pending */}
+        {pending.map(r => {
+          const check = checks[r.symbol];
+          const hasResult = check && check !== "loading" && check !== "error";
+          const wrNum = hasResult ? (check as { winRate: number; totalTrades: number }).winRate : 0;
+          const wrColor = wrNum >= 80 ? "text-green-400" : wrNum >= 70 ? "text-yellow-400" : "text-red-400";
+          const wrBg    = wrNum >= 80 ? "bg-green-500/10 border-green-500/30" : wrNum >= 70 ? "bg-yellow-500/10 border-yellow-500/30" : "bg-red-500/10 border-red-500/30";
+          return (
+            <div key={r.id} className="border border-border/40 rounded-lg p-3 space-y-2">
+              <div className="flex items-center gap-3">
+                <div className="font-mono font-black text-xl text-primary w-20 shrink-0 tracking-tight">{r.symbol}</div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-mono text-xs text-muted-foreground truncate">
+                    {r.email}{r.firstName ? ` (${r.firstName})` : ""}
+                  </div>
+                  {r.notes && (
+                    <div className="font-mono text-[10px] text-muted-foreground/50 italic">"{r.notes}"</div>
+                  )}
+                </div>
+                <div className="font-mono text-[10px] text-muted-foreground/40 shrink-0">{fmtDate(r.createdAt)}</div>
+                <button
+                  onClick={() => deleteRequest.mutate(r.id)}
+                  className="p-1 text-muted-foreground/30 hover:text-destructive transition-colors shrink-0"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
               </div>
-              {r.notes && (
-                <div className="font-mono text-[10px] text-muted-foreground/50 mt-0.5 italic truncate">"{r.notes}"</div>
-              )}
+
+              {/* BDT Check row */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  onClick={() => runCheck(r.symbol)}
+                  disabled={check === "loading"}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded font-mono text-[10px] font-bold border border-border/40 text-muted-foreground hover:border-primary/40 hover:text-primary disabled:opacity-50 transition-colors"
+                >
+                  <FlaskConical className="w-3 h-3" />
+                  {check === "loading" ? "CHECKING..." : "BDT CHECK"}
+                </button>
+
+                {hasResult && (
+                  <div className={cn("flex items-center gap-2 px-2.5 py-1.5 rounded border font-mono text-[10px] font-bold", wrBg, wrColor)}>
+                    <span className="font-black text-sm">{wrNum.toFixed(1)}% WR</span>
+                    <span className="opacity-60">·</span>
+                    <span>{(check as { winRate: number; totalTrades: number }).totalTrades} trades</span>
+                    {wrNum >= 70
+                      ? <CheckCircle2 className="w-3 h-3 ml-0.5" />
+                      : <XCircle className="w-3 h-3 ml-0.5" />}
+                  </div>
+                )}
+
+                {check === "error" && (
+                  <span className="font-mono text-[10px] text-destructive flex items-center gap-1">
+                    <XCircle className="w-3 h-3" /> No data available
+                  </span>
+                )}
+
+                {hasResult && wrNum >= 70 && (
+                  <button
+                    onClick={() => approveRequest.mutate(r.id)}
+                    disabled={approveRequest.isPending}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded font-mono text-[10px] font-bold border border-green-500/40 bg-green-500/10 text-green-400 hover:bg-green-500/20 disabled:opacity-50 transition-colors ml-auto"
+                  >
+                    <ThumbsUp className="w-3 h-3" />
+                    APPROVE
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="font-mono text-[10px] text-muted-foreground/40 shrink-0">{fmtDate(r.createdAt)}</div>
-            <button
-              onClick={() => deleteRequest.mutate(r.id)}
-              className="p-1 text-muted-foreground/30 hover:text-destructive transition-colors shrink-0"
-            >
-              <Trash2 className="w-3 h-3" />
-            </button>
-          </div>
-        ))}
+          );
+        })}
+
+        {/* Approved */}
+        {approved.length > 0 && (
+          <>
+            <div className="pt-2 pb-1 font-mono text-[10px] text-muted-foreground/50 tracking-widest border-t border-border/20">
+              APPROVED
+            </div>
+            {approved.map(r => (
+              <div key={r.id} className="border border-green-500/20 bg-green-950/10 rounded-lg p-3 flex items-center gap-3">
+                <div className="font-mono font-black text-xl text-green-400 w-20 shrink-0 tracking-tight">{r.symbol}</div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-mono text-xs text-muted-foreground truncate">
+                    {r.email}{r.firstName ? ` (${r.firstName})` : ""}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 font-mono text-[10px] text-green-400">
+                  <CheckCircle2 className="w-3 h-3" />
+                  APPROVED {fmtDate(r.approvedAt ?? "")}
+                </div>
+                <button
+                  onClick={() => deleteRequest.mutate(r.id)}
+                  className="p-1 text-muted-foreground/30 hover:text-destructive transition-colors shrink-0"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+          </>
+        )}
       </CardContent>
     </Card>
   );

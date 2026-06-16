@@ -3,12 +3,13 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
 export const tickerRequestsTable = pgTable("ticker_requests", {
-  id:        text("id").primaryKey(),
-  email:     text("email").notNull(),
-  firstName: text("first_name"),
-  symbol:    text("symbol").notNull(),
-  notes:     text("notes"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  id:         text("id").primaryKey(),
+  email:      text("email").notNull(),
+  firstName:  text("first_name"),
+  symbol:     text("symbol").notNull(),
+  notes:      text("notes"),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  createdAt:  timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const insertTickerRequestSchema = createInsertSchema(tickerRequestsTable);

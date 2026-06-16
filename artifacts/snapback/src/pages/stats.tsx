@@ -63,17 +63,20 @@ function tileColor(wr: number): string {
   return "border-red-500/30 bg-red-950/20 text-red-400";
 }
 
+const PAGE_SIZE = 50;
+
 export default function StatsPage() {
   const [activeTab, setActiveTab] = useState<"breakdown" | "trades">("breakdown");
   const [tickerFilter, setTickerFilter] = useState("");
+  const [tradePage, setTradePage] = useState(1);
 
   const { data, isLoading } = useGetPerformanceStats({
     query: { queryKey: getGetPerformanceStatsQueryKey(), staleTime: 2 * 60 * 1000 },
   });
 
   const { data: trades, isLoading: tradesLoading } = useGetBacktestTrades(
-    { limit: 2500 },
-    { query: { queryKey: getGetBacktestTradesQueryKey({ limit: 2500 }), staleTime: 5 * 60 * 1000 } }
+    { limit: 500 },
+    { query: { queryKey: getGetBacktestTradesQueryKey({ limit: 500 }), staleTime: 5 * 60 * 1000 } }
   );
 
   const streak = data?.streak;
@@ -104,6 +107,13 @@ export default function StatsPage() {
     if (!trades) return 0;
     return new Set(trades.map((t) => t.symbol)).size;
   }, [trades]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredTrades.length / PAGE_SIZE));
+
+  const pagedTrades = useMemo(() => {
+    const start = (tradePage - 1) * PAGE_SIZE;
+    return filteredTrades.slice(start, start + PAGE_SIZE);
+  }, [filteredTrades, tradePage]);
 
   // Monthly chart: floor Y at 60 so the line looks steady, not volatile
   const monthlyMin = useMemo(() => {
@@ -474,12 +484,13 @@ export default function StatsPage() {
                     type="text"
                     placeholder="Filter ticker..."
                     value={tickerFilter}
-                    onChange={(e) => setTickerFilter(e.target.value)}
+                    onChange={(e) => { setTickerFilter(e.target.value); setTradePage(1); }}
                     className="w-full pl-8 pr-3 py-2 rounded-lg bg-background/60 border border-border/40 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 transition-colors"
                   />
                 </div>
                 <span className="font-mono text-[10px] text-muted-foreground whitespace-nowrap shrink-0">
                   {uniqueTickers} tickers · {filteredTrades.length.toLocaleString()} trades
+                  {totalPages > 1 && ` · pg ${tradePage}/${totalPages}`}
                 </span>
               </div>
 
@@ -499,7 +510,7 @@ export default function StatsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/15">
-                      {filteredTrades.map((trade) => {
+                      {pagedTrades.map((trade) => {
                         const pnl = trade.pnlPercent ?? 0;
                         return (
                           <tr
@@ -537,6 +548,45 @@ export default function StatsPage() {
                       No trades found for "{tickerFilter}"
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* Pagination */}
+              {totalPages > 1 && !tradesLoading && (
+                <div className="flex items-center justify-between mt-4 pt-4 border-t border-border/20">
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    {((tradePage - 1) * PAGE_SIZE) + 1}–{Math.min(tradePage * PAGE_SIZE, filteredTrades.length)} of {filteredTrades.length.toLocaleString()}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => setTradePage(p => Math.max(1, p - 1))}
+                      disabled={tradePage === 1}
+                      className="px-2 py-1 font-mono text-xs rounded border border-border/40 text-muted-foreground hover:border-primary/40 hover:text-primary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                    >
+                      ‹
+                    </button>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                      <button
+                        key={page}
+                        onClick={() => setTradePage(page)}
+                        className={cn(
+                          "w-7 h-7 font-mono text-[11px] rounded border transition-colors",
+                          page === tradePage
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border/40 text-muted-foreground hover:border-primary/40 hover:text-primary"
+                        )}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => setTradePage(p => Math.min(totalPages, p + 1))}
+                      disabled={tradePage === totalPages}
+                      className="px-2 py-1 font-mono text-xs rounded border border-border/40 text-muted-foreground hover:border-primary/40 hover:text-primary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                    >
+                      ›
+                    </button>
+                  </div>
                 </div>
               )}
             </>

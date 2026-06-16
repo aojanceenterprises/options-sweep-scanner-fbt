@@ -250,6 +250,17 @@ router.delete("/admin/ticker-requests/:id", requireAdmin, async (req, res) => {
   res.json({ ok: true });
 });
 
+// ─── PATCH /api/admin/ticker-requests/:id/approve ────────────────────────────
+
+router.patch("/admin/ticker-requests/:id/approve", requireAdmin, async (req, res) => {
+  const id = String(req.params.id);
+  await db
+    .update(tickerRequestsTable)
+    .set({ approvedAt: new Date() })
+    .where(eq(tickerRequestsTable.id, id));
+  res.json({ ok: true });
+});
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function addDays(d: Date, n: number) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
