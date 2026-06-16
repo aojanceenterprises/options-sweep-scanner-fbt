@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Activity, Zap, Lock, Mail, ArrowRight, ChevronRight } from "lucide-react";
+import { Zap, Lock, Mail, ArrowRight, ChevronRight } from "lucide-react";
+import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 import { useAuth } from "@/lib/auth";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -56,9 +57,8 @@ export default function Login() {
       <StarfieldBg />
 
       {/* Header */}
-      <header className="relative z-10 flex items-center gap-3 p-6 text-primary">
-        <Activity className="w-8 h-8" />
-        <span className="font-mono font-black text-2xl tracking-tighter">B.D.T</span>
+      <header className="relative z-10 flex items-center p-6">
+        <img src={bdtLogoWide} alt="Big Dipper Trades" className="h-12 w-auto" />
       </header>
 
       <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-12">

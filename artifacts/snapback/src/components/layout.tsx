@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { Activity, LayoutDashboard, List, Target, FlaskConical, Zap, Lock, LogOut, BarChart2, Shield, MessageSquare, Star, X } from "lucide-react";
+import { LayoutDashboard, List, Target, FlaskConical, Zap, Lock, LogOut, BarChart2, Shield, MessageSquare, Star, X } from "lucide-react";
+import bdtLogoSquare from "@assets/bigdipper_trades_square_1781626267274.png";
+import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 import { useGetDashboardSummary } from "@workspace/api-client-react";
 import { cn, formatDate } from "@/lib/utils";
 import { useAuth, useIsVip, useTrialDaysLeft } from "@/lib/auth";
@@ -93,10 +95,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* ── Desktop sidebar (hidden on mobile) ── */}
       <aside className="hidden md:flex w-64 bg-sidebar border-r border-sidebar-border flex-col shrink-0">
-        <div className="p-6">
-          <Link href="/" className="flex items-center gap-3 text-primary">
-            <Activity className="w-8 h-8" />
-            <span className="font-mono font-bold text-xl tracking-tighter">B.D.T</span>
+        <div className="px-5 py-4">
+          <Link href="/">
+            <img src={bdtLogoSquare} alt="Big Dipper Trades" className="h-16 w-auto" />
           </Link>
         </div>
 
@@ -196,10 +197,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
 
         {/* ── Mobile top header (hidden on desktop) ── */}
-        <header className="md:hidden flex items-center justify-between px-4 py-3 bg-sidebar border-b border-sidebar-border shrink-0">
-          <Link href="/" className="flex items-center gap-2 text-primary">
-            <Activity className="w-6 h-6" />
-            <span className="font-mono font-bold text-lg tracking-tighter">B.D.T</span>
+        <header className="md:hidden flex items-center justify-between px-4 py-2.5 bg-sidebar border-b border-sidebar-border shrink-0">
+          <Link href="/">
+            <img src={bdtLogoWide} alt="Big Dipper Trades" className="h-9 w-auto" />
           </Link>
           <div className="flex items-center gap-3">
             <div className="flex flex-col items-end font-mono text-[10px] text-muted-foreground leading-tight">
