@@ -82,7 +82,7 @@ export function ProPaywall({ feature }: { feature: string }) {
       <div className="space-y-3 w-full max-w-sm">
         <Button
           className="w-full font-mono font-bold bg-amber-500 hover:bg-amber-400 text-black h-12 text-sm tracking-wide"
-          onClick={() => window.open("https://bigdippertrades.com", "_blank")}
+          onClick={() => window.open("http://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-upgrade-page-pro-gate&utm_medium=sup", "_blank")}
         >
           <Zap className="w-4 h-4 mr-2" />
           UPGRADE TO PRO VIP
