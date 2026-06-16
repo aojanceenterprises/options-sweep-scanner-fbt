@@ -1,0 +1,14 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "wQeXLSeJpbxOA4jZ6krqx"
+uri = "file://attached_assets/bigdipper_trades_square_1781626267274.png"
+type = "image"
+title = "BDT Square Logo"
+
+[[outputs]]
+id = "kH9k-NxtGm51JcbF_YvWP"
+uri = "file://attached_assets/big_dipper_trades_transparent_1781626261837.png"
+type = "image"
+title = "BDT Wide Logo (transparent)"
