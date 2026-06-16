@@ -12,3 +12,9 @@ id = "kH9k-NxtGm51JcbF_YvWP"
 uri = "file://attached_assets/big_dipper_trades_transparent_1781626261837.png"
 type = "image"
 title = "BDT Wide Logo (transparent)"
+
+[[outputs]]
+id = "aXiZ_Dfc9aPFyVzeEnAuc"
+uri = "file://attached_assets/bdt-background.svg"
+type = "image"
+title = "BDT Starfield Background (SVG)"
