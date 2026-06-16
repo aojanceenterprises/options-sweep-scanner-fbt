@@ -102,14 +102,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 {trialDaysLeft !== null && (
                   <div className="text-[10px] text-amber-400/80">{trialDaysLeft}d trial remaining</div>
                 )}
-                {!isVip && (
+                {user.tier === "free" && (
                   <a
                     href="http://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-upgrade-page-sidebar&utm_medium=sup"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="block mt-1 text-xs font-black text-amber-400 hover:text-amber-300 transition-colors tracking-wide"
                   >
-                    ⚡ UPGRADE NOW →
+                    ⚡ GET 2 YEARS NOW →
+                  </a>
+                )}
+                {user.tier === "standard" && (
+                  <a
+                    href="http://www.findbettertrades.com/vipupgrade?utm_campaign=bigdipper&utm_source=big-dipper-upgrade-page-sidebar-vip&utm_medium=sup"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block mt-1 text-xs font-black text-amber-400 hover:text-amber-300 transition-colors tracking-wide"
+                  >
+                    ⚡ UPGRADE TO VIP →
                   </a>
                 )}
               </div>

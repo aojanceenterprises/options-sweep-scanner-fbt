@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import { Lock, Zap, ChevronRight } from "lucide-react";
 import { useProTier } from "@/lib/pro-tier";
+import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 
 // ─── What Pro unlocks ─────────────────────────────────────────────────────────
@@ -45,6 +46,18 @@ export function ProBlur({
 // ─── Full-page Pro paywall ─────────────────────────────────────────────────────
 
 export function ProPaywall({ feature }: { feature: string }) {
+  const { user } = useAuth();
+  const isFree = !user || user.tier === "free" || user.tier === "none";
+
+  const upgradeUrl = isFree
+    ? "http://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-upgrade-page-pro-gate-free&utm_medium=sup"
+    : "http://www.findbettertrades.com/vipupgrade?utm_campaign=bigdipper&utm_source=big-dipper-upgrade-page-pro-gate-vip&utm_medium=sup";
+
+  const badgeLabel  = isFree ? "BIG DIPPER 2-YEAR ACCESS" : "BIG DIPPER VIP";
+  const tierWord    = isFree ? "2-YEAR" : "VIP";
+  const ctaLabel    = isFree ? "GET 2 YEARS ACCESS" : "UPGRADE TO VIP";
+  const subLabel    = isFree ? "2-year access — granted to your email instantly" : "One-time purchase — access granted to your email instantly";
+
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] px-6 py-16 text-center space-y-8 animate-in fade-in duration-500">
       {/* Icon */}
@@ -59,9 +72,9 @@ export function ProPaywall({ feature }: { feature: string }) {
 
       {/* Headline */}
       <div className="space-y-2">
-        <div className="font-mono text-xs text-amber-400 tracking-widest">BIG DIPPER VIP</div>
+        <div className="font-mono text-xs text-amber-400 tracking-widest">{badgeLabel}</div>
         <h2 className="font-mono font-black text-3xl tracking-tighter">
-          {feature} IS A <span className="text-amber-400">VIP</span> FEATURE
+          {feature} IS A <span className="text-amber-400">{tierWord}</span> FEATURE
         </h2>
         <p className="font-mono text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
           Upgrade to access every ticker, the full signal history, Outlook, the Lab, and more.
@@ -82,13 +95,13 @@ export function ProPaywall({ feature }: { feature: string }) {
       <div className="space-y-3 w-full max-w-sm">
         <Button
           className="w-full font-mono font-bold bg-amber-500 hover:bg-amber-400 text-black h-12 text-sm tracking-wide"
-          onClick={() => window.open("http://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-upgrade-page-pro-gate&utm_medium=sup", "_blank")}
+          onClick={() => window.open(upgradeUrl, "_blank")}
         >
           <Zap className="w-4 h-4 mr-2" />
-          UPGRADE TO VIP
+          {ctaLabel}
         </Button>
         <p className="font-mono text-[10px] text-muted-foreground/50">
-          One-time purchase — access granted to your email instantly
+          {subLabel}
         </p>
       </div>
     </div>
