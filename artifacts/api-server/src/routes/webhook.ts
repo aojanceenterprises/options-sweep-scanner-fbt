@@ -202,8 +202,8 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
       ? productToTier(normalized.productName)
       : null;
 
-    if (normalized.event === "purchase" && !resolvedTier) {
-      req.log.warn({ email, productName: normalized.productName }, "Purchase webhook ignored — product not recognized as a BDT product");
+    if (!resolvedTier) {
+      req.log.warn({ email, productName: normalized.productName, event: normalized.event }, "Webhook ignored — product not recognized as a BDT product");
       await db.insert(webhookEventsTable).values({
         id: randomUUID(),
         email,
@@ -216,7 +216,7 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
       return;
     }
 
-    const grantedTier: UserTier = resolvedTier ?? "free"; // optin with no product → free trial
+    const grantedTier: UserTier = resolvedTier;
     const expiry = tierExpiry(grantedTier);
 
     const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, email));

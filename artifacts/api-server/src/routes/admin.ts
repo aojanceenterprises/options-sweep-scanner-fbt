@@ -175,21 +175,35 @@ router.post("/admin/simulate", requireAdmin, async (req, res) => {
   res.json({ ok: true, email: normalizedEmail, tier: newTier, expiresAt: newExpiry?.toISOString() ?? null, action: "updated" } as SimResult);
 });
 
+// ─── DELETE /api/admin/users/inactive (never-logged-in, non-admin) ───────────
+// MUST be registered before /:email or Express will swallow "inactive" as a param.
+// Accepts either admin session token OR x-bdt-admin secret (for curl/server use).
+
+router.delete("/admin/users/inactive", async (req, res) => {
+  const adminSecret = process.env.BDT_ADMIN_SECRET;
+  const headerSecret = req.headers["x-bdt-admin"] as string | undefined;
+  const bySecret = adminSecret && headerSecret && headerSecret === adminSecret;
+
+  if (!bySecret) {
+    const auth = req.headers.authorization;
+    if (!auth?.startsWith("Bearer ")) { res.status(401).json({ error: "Unauthorized" }); return; }
+    const token = auth.slice(7);
+    const [user] = await db.select().from(usersTable).where(eq(usersTable.sessionToken, token));
+    if (!user || user.email !== ADMIN_EMAIL) { res.status(403).json({ error: "Admin only" }); return; }
+  }
+
+  const result = await db
+    .delete(usersTable)
+    .where(sql`${usersTable.email} != ${ADMIN_EMAIL} AND ${usersTable.lastLoginAt} IS NULL`);
+  res.json({ ok: true, deleted: result.rowCount ?? 0 });
+});
+
 // ─── DELETE /api/admin/users/:email ──────────────────────────────────────────
 
 router.delete("/admin/users/:email", requireAdmin, async (req, res) => {
   const email = decodeURIComponent(String(req.params.email)).toLowerCase().trim();
   await db.delete(usersTable).where(eq(usersTable.email, email));
   res.json({ ok: true });
-});
-
-// ─── DELETE /api/admin/users/inactive (never-logged-in, non-admin) ───────────
-
-router.delete("/admin/users/inactive", requireAdmin, async (req, res) => {
-  const result = await db
-    .delete(usersTable)
-    .where(sql`${usersTable.email} != ${ADMIN_EMAIL} AND ${usersTable.lastLoginAt} IS NULL`);
-  res.json({ ok: true, deleted: result.rowCount ?? 0 });
 });
 
 // ─── DELETE /api/admin/signals/:id ───────────────────────────────────────────
