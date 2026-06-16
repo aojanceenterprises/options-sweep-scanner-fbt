@@ -456,9 +456,24 @@ function FeedbackSection() {
 
 type CheckResult = { winRate: number; totalTrades: number } | "loading" | "error";
 
+type DynTicker = { id: string; symbol: string; name: string; rsiPeriod: number; oversoldLevel: number; bigDipperLevel: number; takeProfitPct: number; stopLossPct: number };
+
+type AddForm = { symbol: string; name: string; rsiPeriod: string; oversoldLevel: string; bigDipperLevel: string; takeProfitPct: string; stopLossPct: string };
+
 function TickerRequestSection() {
   const queryClient = useQueryClient();
   const [checks, setChecks] = useState<Record<string, CheckResult>>({});
+  const [addForms, setAddForms] = useState<Record<string, AddForm | null>>({});
+  const [adding, setAdding] = useState<Record<string, boolean>>({});
+
+  const { data: dynTickers = [] } = useQuery<DynTicker[]>({
+    queryKey: ["admin-dyn-tickers"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/tickers", { headers: authHeader() });
+      return res.json();
+    },
+  });
+  const dynSet = new Set(dynTickers.map(t => t.symbol));
 
   const { data: requests = [] } = useQuery<TickerRequestRow[]>({
     queryKey: ["admin-ticker-requests"],
@@ -483,6 +498,51 @@ function TickerRequestSection() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-ticker-requests"] }),
   });
 
+  async function addTicker(symbol: string, form: AddForm) {
+    setAdding(a => ({ ...a, [symbol]: true }));
+    try {
+      const res = await fetch("/api/admin/tickers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeader() },
+        body: JSON.stringify({
+          symbol: form.symbol,
+          name: form.name,
+          rsiPeriod: Number(form.rsiPeriod),
+          oversoldLevel: Number(form.oversoldLevel),
+          bigDipperLevel: Number(form.bigDipperLevel),
+          takeProfitPct: Number(form.takeProfitPct),
+          stopLossPct: Number(form.stopLossPct),
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error ?? "Failed to add ticker");
+      } else {
+        queryClient.invalidateQueries({ queryKey: ["admin-dyn-tickers"] });
+        setAddForms(f => ({ ...f, [symbol]: null }));
+      }
+    } finally {
+      setAdding(a => ({ ...a, [symbol]: false }));
+    }
+  }
+
+  function openAddForm(r: TickerRequestRow, check: CheckResult) {
+    const hasResult = check && check !== "loading" && check !== "error";
+    const cr = hasResult ? (check as { winRate: number; totalTrades: number }) : null;
+    setAddForms(f => ({
+      ...f,
+      [r.symbol]: {
+        symbol: r.symbol,
+        name: r.notes?.slice(0, 60) || r.symbol,
+        rsiPeriod: "14",
+        oversoldLevel: cr ? (cr.winRate >= 70 ? "40" : "45") : "40",
+        bigDipperLevel: "36",
+        takeProfitPct: "3.0",
+        stopLossPct: "8.0",
+      },
+    }));
+  }
+
   async function runCheck(symbol: string) {
     setChecks(c => ({ ...c, [symbol]: "loading" }));
     try {
@@ -503,8 +563,8 @@ function TickerRequestSection() {
       setChecks(c => ({
         ...c,
         [symbol]: {
-          winRate: data.winRate ?? 0,
-          totalTrades: data.totalTrades ?? data.trades?.length ?? 0,
+          winRate: data.stats?.winRate ?? 0,
+          totalTrades: data.stats?.totalTrades ?? 0,
         },
       }));
     } catch {
@@ -608,26 +668,100 @@ function TickerRequestSection() {
             <div className="pt-2 pb-1 font-mono text-[10px] text-muted-foreground/50 tracking-widest border-t border-border/20">
               APPROVED
             </div>
-            {approved.map(r => (
-              <div key={r.id} className="border border-green-500/20 bg-green-950/10 rounded-lg p-3 flex items-center gap-3">
-                <div className="font-mono font-black text-xl text-green-400 w-20 shrink-0 tracking-tight">{r.symbol}</div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-mono text-xs text-muted-foreground truncate">
-                    {r.email}{r.firstName ? ` (${r.firstName})` : ""}
+            {approved.map(r => {
+              const inWatchlist = dynSet.has(r.symbol);
+              const form = addForms[r.symbol];
+              return (
+                <div key={r.id} className="border border-green-500/20 bg-green-950/10 rounded-lg p-3 space-y-2">
+                  <div className="flex items-center gap-3">
+                    <div className="font-mono font-black text-xl text-green-400 w-20 shrink-0 tracking-tight">{r.symbol}</div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-mono text-xs text-muted-foreground truncate">
+                        {r.email}{r.firstName ? ` (${r.firstName})` : ""}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 font-mono text-[10px] text-green-400 shrink-0">
+                      <CheckCircle2 className="w-3 h-3" />
+                      {fmtDate(r.approvedAt ?? "")}
+                    </div>
+                    {inWatchlist ? (
+                      <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 shrink-0">
+                        IN WATCHLIST
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => openAddForm(r, checks[r.symbol])}
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded font-mono text-[10px] font-bold border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 transition-colors shrink-0"
+                      >
+                        <TrendingUp className="w-3 h-3" />
+                        ADD TO WATCHLIST
+                      </button>
+                    )}
+                    <button
+                      onClick={() => deleteRequest.mutate(r.id)}
+                      className="p-1 text-muted-foreground/30 hover:text-destructive transition-colors shrink-0"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
                   </div>
+
+                  {/* Inline add form */}
+                  {form && !inWatchlist && (
+                    <div className="mt-1 p-3 bg-background/60 rounded-lg border border-border/40 space-y-2">
+                      <div className="font-mono text-[10px] text-primary/60 tracking-widest mb-2">CONFIGURE TICKER</div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="font-mono text-[9px] text-muted-foreground/50 tracking-widest">NAME</label>
+                          <input value={form.name} onChange={e => setAddForms(f => ({ ...f, [r.symbol]: { ...form, name: e.target.value } }))}
+                            className="w-full bg-background border border-border/40 rounded px-2 py-1 font-mono text-xs focus:outline-none focus:border-primary/50 mt-0.5" />
+                        </div>
+                        <div>
+                          <label className="font-mono text-[9px] text-muted-foreground/50 tracking-widest">RSI PERIOD</label>
+                          <input type="number" value={form.rsiPeriod} onChange={e => setAddForms(f => ({ ...f, [r.symbol]: { ...form, rsiPeriod: e.target.value } }))}
+                            className="w-full bg-background border border-border/40 rounded px-2 py-1 font-mono text-xs focus:outline-none focus:border-primary/50 mt-0.5" />
+                        </div>
+                        <div>
+                          <label className="font-mono text-[9px] text-muted-foreground/50 tracking-widest">OVERSOLD (LITTLE DIPPER)</label>
+                          <input type="number" value={form.oversoldLevel} onChange={e => setAddForms(f => ({ ...f, [r.symbol]: { ...form, oversoldLevel: e.target.value } }))}
+                            className="w-full bg-background border border-border/40 rounded px-2 py-1 font-mono text-xs focus:outline-none focus:border-primary/50 mt-0.5" />
+                        </div>
+                        <div>
+                          <label className="font-mono text-[9px] text-muted-foreground/50 tracking-widest">DEEP DIP (BIG DIPPER)</label>
+                          <input type="number" value={form.bigDipperLevel} onChange={e => setAddForms(f => ({ ...f, [r.symbol]: { ...form, bigDipperLevel: e.target.value } }))}
+                            className="w-full bg-background border border-border/40 rounded px-2 py-1 font-mono text-xs focus:outline-none focus:border-primary/50 mt-0.5" />
+                        </div>
+                        <div>
+                          <label className="font-mono text-[9px] text-muted-foreground/50 tracking-widest">TAKE PROFIT %</label>
+                          <input type="number" step="0.1" value={form.takeProfitPct} onChange={e => setAddForms(f => ({ ...f, [r.symbol]: { ...form, takeProfitPct: e.target.value } }))}
+                            className="w-full bg-background border border-border/40 rounded px-2 py-1 font-mono text-xs focus:outline-none focus:border-primary/50 mt-0.5" />
+                        </div>
+                        <div>
+                          <label className="font-mono text-[9px] text-muted-foreground/50 tracking-widest">STOP LOSS %</label>
+                          <input type="number" step="0.1" value={form.stopLossPct} onChange={e => setAddForms(f => ({ ...f, [r.symbol]: { ...form, stopLossPct: e.target.value } }))}
+                            className="w-full bg-background border border-border/40 rounded px-2 py-1 font-mono text-xs focus:outline-none focus:border-primary/50 mt-0.5" />
+                        </div>
+                      </div>
+                      <div className="flex gap-2 pt-1">
+                        <button
+                          onClick={() => addTicker(r.symbol, form)}
+                          disabled={adding[r.symbol] || !form.name}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded font-mono text-[10px] font-bold bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 transition-opacity"
+                        >
+                          <CheckCircle2 className="w-3 h-3" />
+                          {adding[r.symbol] ? "ADDING..." : "CONFIRM ADD"}
+                        </button>
+                        <button
+                          onClick={() => setAddForms(f => ({ ...f, [r.symbol]: null }))}
+                          className="px-3 py-1.5 rounded font-mono text-[10px] text-muted-foreground hover:text-foreground border border-border/40 transition-colors"
+                        >
+                          CANCEL
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <div className="flex items-center gap-1 font-mono text-[10px] text-green-400">
-                  <CheckCircle2 className="w-3 h-3" />
-                  APPROVED {fmtDate(r.approvedAt ?? "")}
-                </div>
-                <button
-                  onClick={() => deleteRequest.mutate(r.id)}
-                  className="p-1 text-muted-foreground/30 hover:text-destructive transition-colors shrink-0"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </>
         )}
       </CardContent>

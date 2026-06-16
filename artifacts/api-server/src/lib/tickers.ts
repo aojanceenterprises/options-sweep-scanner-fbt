@@ -1,3 +1,6 @@
+import { eq } from "drizzle-orm";
+import { db, dynamicTickersTable } from "@workspace/db";
+
 export interface TickerConfig {
   rsiPeriod: number;
   oversoldLevel: number;    // Little Dipper threshold (shallower dip, VIP signal)
@@ -118,6 +121,49 @@ export const WATCHLIST = Object.keys(TICKER_CONFIGS);
 
 export function getTickerConfig(symbol: string): TickerConfig {
   return TICKER_CONFIGS[symbol] ?? { ...DEFAULT_CONFIG, name: symbol };
+}
+
+// ── Dynamic tickers (DB-backed, admin-added at runtime) ───────────────────────
+
+export interface DynamicTickerRow {
+  id: string;
+  symbol: string;
+  name: string;
+  rsiPeriod: number;
+  oversoldLevel: number;
+  bigDipperLevel: number;
+  takeProfitPct: number;
+  stopLossPct: number;
+  addedAt: Date;
+}
+
+export async function getDynamicTickers(): Promise<DynamicTickerRow[]> {
+  return db.select().from(dynamicTickersTable);
+}
+
+export async function getFullWatchlist(): Promise<string[]> {
+  const dynamic = await getDynamicTickers();
+  const extra = dynamic.map((d) => d.symbol).filter((s) => !TICKER_CONFIGS[s]);
+  return [...WATCHLIST, ...extra];
+}
+
+export async function getFullTickerConfig(symbol: string): Promise<TickerConfig> {
+  if (TICKER_CONFIGS[symbol]) return TICKER_CONFIGS[symbol];
+  const [row] = await db
+    .select()
+    .from(dynamicTickersTable)
+    .where(eq(dynamicTickersTable.symbol, symbol));
+  if (row) {
+    return {
+      rsiPeriod:      row.rsiPeriod,
+      oversoldLevel:  row.oversoldLevel,
+      bigDipperLevel: row.bigDipperLevel,
+      takeProfitPct:  row.takeProfitPct,
+      stopLossPct:    row.stopLossPct,
+      name:           row.name,
+    };
+  }
+  return { ...DEFAULT_CONFIG, name: symbol };
 }
 
 export interface TierInfo {

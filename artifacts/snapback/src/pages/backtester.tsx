@@ -1,8 +1,10 @@
 import { useState, useMemo, useRef } from "react";
 import { useProTier } from "@/lib/pro-tier";
+import { useAuth } from "@/lib/auth";
 import { ProPaywall } from "@/components/pro-gate";
 import { useSimulateBacktest } from "@workspace/api-client-react";
 import type { BacktestSimulateResult } from "@workspace/api-client-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -11,9 +13,162 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, ReferenceLine,
 } from "recharts";
-import { FlaskConical, Play, Search, RefreshCw, ExternalLink, Send, CheckCircle2 } from "lucide-react";
+import { FlaskConical, Play, Search, RefreshCw, ExternalLink, Send, CheckCircle2, Plus, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { useLocation } from "wouter";
+
+const ADMIN_EMAIL = import.meta.env.VITE_ADMIN_EMAIL as string;
+
+function authHeader() {
+  return { Authorization: `Bearer ${localStorage.getItem("bdt_session_token") ?? ""}` };
+}
+
+type DynTicker = { id: string; symbol: string; name: string; rsiPeriod: number; oversoldLevel: number; bigDipperLevel: number; takeProfitPct: number; stopLossPct: number };
+
+const BLANK_FORM = { symbol: "", name: "", rsiPeriod: "14", oversoldLevel: "40", bigDipperLevel: "36", takeProfitPct: "3.0", stopLossPct: "8.0" };
+
+function AdminWatchlistSection() {
+  const qc = useQueryClient();
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ ...BLANK_FORM });
+  const [addErr, setAddErr] = useState<string | null>(null);
+
+  const { data: tickers = [], isLoading } = useQuery<DynTicker[]>({
+    queryKey: ["lab-dyn-tickers"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/tickers", { headers: authHeader() });
+      return res.json();
+    },
+  });
+
+  const removeTicker = useMutation({
+    mutationFn: async (symbol: string) => {
+      await fetch(`/api/admin/tickers/${symbol}`, { method: "DELETE", headers: authHeader() });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["lab-dyn-tickers"] }),
+  });
+
+  const [adding, setAdding] = useState(false);
+  async function submitAdd() {
+    const sym = form.symbol.trim().toUpperCase();
+    if (!sym || !form.name.trim()) { setAddErr("Symbol and name are required"); return; }
+    setAdding(true);
+    setAddErr(null);
+    try {
+      const res = await fetch("/api/admin/tickers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeader() },
+        body: JSON.stringify({
+          symbol: sym,
+          name: form.name.trim(),
+          rsiPeriod: Number(form.rsiPeriod),
+          oversoldLevel: Number(form.oversoldLevel),
+          bigDipperLevel: Number(form.bigDipperLevel),
+          takeProfitPct: Number(form.takeProfitPct),
+          stopLossPct: Number(form.stopLossPct),
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setAddErr(err.error ?? "Failed");
+      } else {
+        qc.invalidateQueries({ queryKey: ["lab-dyn-tickers"] });
+        setForm({ ...BLANK_FORM });
+        setShowForm(false);
+      }
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  return (
+    <Card className="bg-card/40 border-primary/20 mt-4">
+      <CardContent className="p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="font-mono text-[10px] text-primary/70 tracking-widest mb-0.5">ADMIN ONLY</div>
+            <div className="font-mono font-black text-base tracking-tight">MANAGE WATCHLIST</div>
+            <p className="font-mono text-xs text-muted-foreground mt-1">
+              Add any ticker to the live scanner. It will appear on the watchlist and receive signals immediately.
+            </p>
+          </div>
+          <button
+            onClick={() => { setShowForm(s => !s); setAddErr(null); }}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg font-mono font-bold text-xs border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 transition-colors shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            ADD TICKER
+          </button>
+        </div>
+
+        {/* Add form */}
+        {showForm && (
+          <div className="p-3 bg-background/60 rounded-lg border border-border/40 space-y-3">
+            <div className="font-mono text-[10px] text-primary/60 tracking-widest">NEW TICKER CONFIG</div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                { key: "symbol",       label: "SYMBOL",           type: "text" },
+                { key: "name",         label: "COMPANY NAME",     type: "text" },
+                { key: "rsiPeriod",    label: "RSI PERIOD",       type: "number" },
+                { key: "oversoldLevel",label: "LITTLE DIP LEVEL", type: "number" },
+                { key: "bigDipperLevel", label: "BIG DIP LEVEL",  type: "number" },
+                { key: "takeProfitPct",  label: "TAKE PROFIT %",  type: "number" },
+                { key: "stopLossPct",    label: "STOP LOSS %",    type: "number" },
+              ].map(({ key, label, type }) => (
+                <div key={key} className={key === "name" ? "col-span-2 sm:col-span-2" : ""}>
+                  <label className="font-mono text-[9px] text-muted-foreground/50 tracking-widest">{label}</label>
+                  <input
+                    type={type}
+                    step={key.includes("Pct") ? "0.1" : "1"}
+                    value={form[key as keyof typeof form]}
+                    onChange={e => setForm(f => ({ ...f, [key]: key === "symbol" ? e.target.value.toUpperCase() : e.target.value }))}
+                    className="w-full bg-background border border-border/40 rounded px-2 py-1.5 font-mono text-xs focus:outline-none focus:border-primary/50 mt-0.5"
+                  />
+                </div>
+              ))}
+            </div>
+            {addErr && <p className="font-mono text-xs text-destructive">{addErr}</p>}
+            <div className="flex gap-2">
+              <button onClick={submitAdd} disabled={adding}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded font-mono text-xs font-bold bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50">
+                <CheckCircle2 className="w-3 h-3" />
+                {adding ? "ADDING..." : "ADD TO WATCHLIST"}
+              </button>
+              <button onClick={() => { setShowForm(false); setAddErr(null); setForm({ ...BLANK_FORM }); }}
+                className="px-3 py-1.5 rounded font-mono text-xs text-muted-foreground border border-border/40 hover:text-foreground">
+                CANCEL
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Current dynamic tickers */}
+        {isLoading && <div className="font-mono text-xs text-muted-foreground/50">Loading...</div>}
+        {!isLoading && tickers.length === 0 && !showForm && (
+          <p className="font-mono text-xs text-muted-foreground/50 text-center py-4">No custom tickers added yet</p>
+        )}
+        {tickers.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="font-mono text-[10px] text-muted-foreground/40 tracking-widest">CUSTOM TICKERS ({tickers.length})</div>
+            {tickers.map(t => (
+              <div key={t.id} className="flex items-center gap-3 px-2.5 py-1.5 rounded border border-border/30 bg-card/30">
+                <span className="font-mono font-black text-sm text-primary w-16 shrink-0">{t.symbol}</span>
+                <span className="font-mono text-xs text-muted-foreground flex-1 truncate">{t.name}</span>
+                <span className="font-mono text-[10px] text-muted-foreground/40">
+                  RSI{t.rsiPeriod} · OB{t.oversoldLevel}/{t.bigDipperLevel} · TP{t.takeProfitPct}% SL{t.stopLossPct}%
+                </span>
+                <button onClick={() => removeTicker.mutate(t.symbol)}
+                  className="p-1 text-muted-foreground/30 hover:text-destructive transition-colors shrink-0">
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 // BDT default params — same engine used across the watchlist
 const DEFAULT_PARAMS = { rsiPeriod: 14, oversoldLevel: 45, takeProfitPct: 3.0, stopLossPct: 12.0, months: 12 };
@@ -60,6 +215,8 @@ function EquityTooltip({ active, payload }: { active?: boolean; payload?: Array<
 
 export default function Backtester() {
   const { isPro } = useProTier();
+  const { user } = useAuth();
+  const isAdmin = !!user && user.email === ADMIN_EMAIL;
   if (!isPro) return <ProPaywall feature="THE LAB" />;
 
   const [, navigate] = useLocation();
@@ -375,6 +532,9 @@ export default function Backtester() {
           )}
         </CardContent>
       </Card>
+
+      {/* Admin-only watchlist manager */}
+      {isAdmin && <AdminWatchlistSection />}
 
     </div>
   );

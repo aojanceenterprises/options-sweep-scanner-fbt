@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { randomUUID } from "crypto";
 import { eq, desc, or, ilike, sql, isNotNull } from "drizzle-orm";
-import { db, usersTable, webhookEventsTable, signalsTable, feedbackTable, tickerRequestsTable } from "@workspace/db";
+import { db, usersTable, webhookEventsTable, signalsTable, feedbackTable, tickerRequestsTable, dynamicTickersTable } from "@workspace/db";
 import type { UserTier } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -275,5 +275,40 @@ function tierExpiry(tier: UserTier): Date | null {
     default:         return null;
   }
 }
+
+// ─── GET /api/admin/tickers ───────────────────────────────────────────────────
+
+router.get("/admin/tickers", requireAdmin, async (req, res) => {
+  const tickers = await db.select().from(dynamicTickersTable).orderBy(desc(dynamicTickersTable.addedAt));
+  res.json(tickers);
+});
+
+// ─── POST /api/admin/tickers ──────────────────────────────────────────────────
+
+router.post("/admin/tickers", requireAdmin, async (req, res): Promise<void> => {
+  const { symbol, name, rsiPeriod, oversoldLevel, bigDipperLevel, takeProfitPct, stopLossPct } = req.body;
+  if (!symbol || !name) { res.status(400).json({ error: "symbol and name are required" }); return; }
+  const sym = String(symbol).trim().toUpperCase();
+  const [existing] = await db.select({ id: dynamicTickersTable.id }).from(dynamicTickersTable).where(eq(dynamicTickersTable.symbol, sym));
+  if (existing) { res.status(409).json({ error: `${sym} is already in the dynamic watchlist` }); return; }
+  const [row] = await db.insert(dynamicTickersTable).values({
+    symbol:         sym,
+    name:           String(name).trim(),
+    rsiPeriod:      Number(rsiPeriod)      || 14,
+    oversoldLevel:  Number(oversoldLevel)  || 40,
+    bigDipperLevel: Number(bigDipperLevel) || 36,
+    takeProfitPct:  Number(takeProfitPct)  || 3.0,
+    stopLossPct:    Number(stopLossPct)    || 8.0,
+  }).returning();
+  res.status(201).json(row);
+});
+
+// ─── DELETE /api/admin/tickers/:symbol ───────────────────────────────────────
+
+router.delete("/admin/tickers/:symbol", requireAdmin, async (req, res): Promise<void> => {
+  const sym = String(req.params.symbol).toUpperCase();
+  await db.delete(dynamicTickersTable).where(eq(dynamicTickersTable.symbol, sym));
+  res.json({ ok: true });
+});
 
 export default router;

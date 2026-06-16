@@ -3,3 +3,4 @@ export * from "./users";
 export * from "./webhookEvents";
 export * from "./feedback";
 export * from "./tickerRequests";
+export * from "./dynamicTickers";

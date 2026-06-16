@@ -2,7 +2,7 @@ import { eq, desc, and, isNull, gte, ne } from "drizzle-orm";
 import { db, signalsTable } from "@workspace/db";
 import { fetch30mBars, fetch30mBarsRange, fetchLastQuote } from "./polygon";
 import { detectCurrentSignal } from "./strategy";
-import { WATCHLIST, getTickerConfig, calculateTier } from "./tickers";
+import { WATCHLIST, getTickerConfig, getFullWatchlist, getFullTickerConfig, calculateTier } from "./tickers";
 import { buildOptionRecommendation } from "./options";
 import { sendSignalAlert, sendTradeCloseAlert } from "./telegram";
 import type { Logger } from "pino";
@@ -171,9 +171,11 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
   await backfillNullSnapshots(log);
   let newSignals = 0;
 
+  const watchlist = await getFullWatchlist();
+
   const results = await Promise.allSettled(
-    WATCHLIST.map(async (symbol) => {
-      const config = getTickerConfig(symbol);
+    watchlist.map(async (symbol) => {
+      const config = await getFullTickerConfig(symbol);
       const candles = await fetch30mBars(symbol, 150);
       if (candles.length < config.rsiPeriod + 2) return null;
 
@@ -325,8 +327,8 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
   const failed = results.filter((r) => r.status === "rejected").length;
   if (failed > 0) log.warn({ failed }, "Some tickers failed during scan");
 
-  log.info({ newSignals, totalScanned: WATCHLIST.length, durationMs: Date.now() - scannedAt.getTime() },
+  log.info({ newSignals, totalScanned: watchlist.length, durationMs: Date.now() - scannedAt.getTime() },
     "Auto-scan complete");
 
-  return { newSignals, totalScanned: WATCHLIST.length };
+  return { newSignals, totalScanned: watchlist.length };
 }
