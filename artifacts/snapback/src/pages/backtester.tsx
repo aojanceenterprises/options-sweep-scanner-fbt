@@ -11,7 +11,7 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, ReferenceLine,
 } from "recharts";
-import { FlaskConical, Play, Search, RefreshCw, ExternalLink } from "lucide-react";
+import { FlaskConical, Play, Search, RefreshCw, ExternalLink, Send, CheckCircle2 } from "lucide-react";
 import { format } from "date-fns";
 import { useLocation } from "wouter";
 
@@ -68,6 +68,37 @@ export default function Backtester() {
   const [result, setResult] = useState<BacktestSimulateResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const [reqSymbol, setReqSymbol]   = useState("");
+  const [reqNotes, setReqNotes]     = useState("");
+  const [reqSending, setReqSending] = useState(false);
+  const [reqDone, setReqDone]       = useState(false);
+  const [reqError, setReqError]     = useState<string | null>(null);
+
+  async function submitTickerRequest() {
+    const sym = reqSymbol.trim().toUpperCase();
+    if (!sym || reqSending) return;
+    setReqSending(true);
+    setReqError(null);
+    try {
+      const res = await fetch("/api/ticker-requests", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("bdt_session_token") ?? ""}`,
+        },
+        body: JSON.stringify({ symbol: sym, notes: reqNotes.trim() || undefined }),
+      });
+      if (!res.ok) throw new Error("Failed to submit");
+      setReqDone(true);
+      setReqSymbol("");
+      setReqNotes("");
+    } catch {
+      setReqError("Could not submit. Try again.");
+    } finally {
+      setReqSending(false);
+    }
+  }
 
   const simulate = useSimulateBacktest();
 
@@ -293,6 +324,57 @@ export default function Backtester() {
           <p className="font-mono text-[10px] text-muted-foreground/30 mt-1">Works on any US stock or ETF</p>
         </div>
       )}
+
+      {/* ─── Request a Ticker ─────────────────────────────────────────── */}
+      <Card className="bg-card/40 border-border/50 mt-4">
+        <CardContent className="p-5 space-y-4">
+          <div>
+            <div className="font-mono text-[10px] text-primary/70 tracking-widest mb-0.5">VIP EXCLUSIVE</div>
+            <div className="font-mono font-black text-base tracking-tight">REQUEST A TICKER</div>
+            <p className="font-mono text-xs text-muted-foreground mt-1">
+              Found a setup that looks promising? Request it and we'll evaluate adding it to the BDT watchlist.
+            </p>
+          </div>
+
+          {reqDone ? (
+            <div className="flex items-center gap-2 bg-green-500/10 border border-green-500/30 rounded-lg px-4 py-3 font-mono text-xs text-green-400">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              Request submitted! We'll evaluate it and be in touch.
+              <button onClick={() => setReqDone(false)} className="ml-auto text-muted-foreground hover:text-foreground">+</button>
+            </div>
+          ) : (
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                value={reqSymbol}
+                onChange={e => setReqSymbol(e.target.value.toUpperCase())}
+                onKeyDown={e => e.key === "Enter" && submitTickerRequest()}
+                placeholder="TICKER"
+                maxLength={10}
+                className="w-full sm:w-32 bg-background border border-border rounded-lg px-3 py-2 font-mono text-sm font-bold uppercase focus:outline-none focus:border-primary/50 placeholder:text-muted-foreground/30 transition-colors"
+              />
+              <input
+                value={reqNotes}
+                onChange={e => setReqNotes(e.target.value)}
+                placeholder="Why is it a good fit? (optional)"
+                maxLength={300}
+                className="flex-1 bg-background border border-border rounded-lg px-3 py-2 font-mono text-xs focus:outline-none focus:border-primary/50 placeholder:text-muted-foreground/30 transition-colors"
+              />
+              <button
+                onClick={submitTickerRequest}
+                disabled={!reqSymbol.trim() || reqSending}
+                className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg font-mono font-bold text-xs tracking-wide disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90 transition-opacity shrink-0"
+              >
+                <Send className="w-3.5 h-3.5" />
+                {reqSending ? "SENDING..." : "REQUEST"}
+              </button>
+            </div>
+          )}
+
+          {reqError && (
+            <p className="font-mono text-xs text-destructive">{reqError}</p>
+          )}
+        </CardContent>
+      </Card>
 
     </div>
   );

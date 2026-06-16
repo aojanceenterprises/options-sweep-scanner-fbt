@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { Activity, LayoutDashboard, List, Target, FlaskConical, Zap, Lock, LogOut, BarChart2, Shield } from "lucide-react";
+import { Activity, LayoutDashboard, List, Target, FlaskConical, Zap, Lock, LogOut, BarChart2, Shield, MessageSquare, Star, X } from "lucide-react";
 import { useGetDashboardSummary } from "@workspace/api-client-react";
 import { cn, formatDate } from "@/lib/utils";
 import { useAuth, useIsVip, useTrialDaysLeft } from "@/lib/auth";
@@ -42,6 +42,37 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const isVip = useIsVip();
   const trialDaysLeft = useTrialDaysLeft();
   const nextScan = useNextScanCountdown();
+
+  const [supportOpen, setSupportOpen]       = useState(false);
+  const [supportRating, setSupportRating]   = useState(0);
+  const [supportMsg, setSupportMsg]         = useState("");
+  const [supportSubmitting, setSupportSubmitting] = useState(false);
+  const [supportDone, setSupportDone]       = useState(false);
+
+  async function submitFeedback() {
+    if (!supportRating || !supportMsg.trim() || supportSubmitting) return;
+    setSupportSubmitting(true);
+    try {
+      await fetch("/api/feedback", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("bdt_session_token") ?? ""}`,
+        },
+        body: JSON.stringify({ rating: supportRating, message: supportMsg.trim() }),
+      });
+      setSupportDone(true);
+    } finally {
+      setSupportSubmitting(false);
+    }
+  }
+
+  function closeSupport() {
+    setSupportOpen(false);
+    setSupportDone(false);
+    setSupportRating(0);
+    setSupportMsg("");
+  }
 
   const isAdmin = user?.email === import.meta.env.VITE_ADMIN_EMAIL;
 
@@ -137,6 +168,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <span>NEXT_SCAN: <span className="text-primary/80">{nextScan}</span></span>
           </div>
 
+          {/* Support / Feedback */}
+          {user && (
+            <button
+              onClick={() => setSupportOpen(true)}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-md font-mono text-xs border border-border text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>SUPPORT / FEEDBACK</span>
+            </button>
+          )}
+
           {/* Logout */}
           {user && (
             <button
@@ -192,6 +234,73 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </nav>
 
       </div>
+
+      {/* ── Support / Feedback Modal ── */}
+      {supportOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-card border border-border rounded-xl w-full max-w-md p-6 space-y-5 font-mono shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-[10px] text-muted-foreground tracking-widest mb-0.5">B.D.T</div>
+                <h2 className="font-black text-lg tracking-tight">SUPPORT & FEEDBACK</h2>
+              </div>
+              <button onClick={closeSupport} className="text-muted-foreground hover:text-foreground transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="bg-primary/5 border border-primary/20 rounded-lg p-3 text-xs">
+              <div className="text-muted-foreground mb-1">Questions or issues? Email us at:</div>
+              <a href="mailto:support@findbettertrades.com" className="text-primary font-bold hover:underline">
+                support@findbettertrades.com
+              </a>
+            </div>
+
+            {supportDone ? (
+              <div className="text-center py-8 space-y-2">
+                <div className="text-3xl">⭐</div>
+                <div className="font-black text-green-400 tracking-widest">THANK YOU!</div>
+                <div className="text-xs text-muted-foreground">Your feedback has been submitted.</div>
+                <button onClick={closeSupport} className="mt-4 px-6 py-2 border border-border rounded-lg text-xs hover:border-primary/40 transition-colors">
+                  CLOSE
+                </button>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <div className="text-[10px] text-muted-foreground tracking-widest mb-3">RATE YOUR EXPERIENCE</div>
+                  <div className="flex gap-2">
+                    {[1,2,3,4,5].map(star => (
+                      <button key={star} onClick={() => setSupportRating(star)} className="transition-transform hover:scale-110 active:scale-95">
+                        <Star className={cn("w-8 h-8 transition-colors", star <= supportRating ? "text-amber-400 fill-amber-400" : "text-muted-foreground/20")} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[10px] text-muted-foreground tracking-widest mb-2">YOUR MESSAGE</div>
+                  <textarea
+                    value={supportMsg}
+                    onChange={e => setSupportMsg(e.target.value)}
+                    placeholder="Tell us about your experience, report an issue, or share a win..."
+                    rows={4}
+                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-xs resize-none focus:outline-none focus:border-primary/50 placeholder:text-muted-foreground/30 transition-colors"
+                  />
+                </div>
+
+                <button
+                  onClick={submitFeedback}
+                  disabled={!supportRating || !supportMsg.trim() || supportSubmitting}
+                  className="w-full py-3 bg-primary text-primary-foreground rounded-lg font-black text-xs tracking-widest disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90 transition-opacity"
+                >
+                  {supportSubmitting ? "SENDING..." : "SUBMIT FEEDBACK"}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

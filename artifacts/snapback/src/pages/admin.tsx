@@ -9,6 +9,7 @@ import {
   Shield, Zap, Check, RotateCcw, RefreshCw, Search,
   ChevronDown, ChevronUp, Phone, Mail, Calendar, Clock,
   Package, AlertTriangle, Ban, UserCheck, Trash2, UserX,
+  Star, Copy, ClipboardCheck, TrendingUp,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -41,6 +42,24 @@ type WebhookEventRow = {
 };
 
 type SimResult = { ok: boolean; email: string; tier: string; expiresAt: string | null; action: string };
+
+type FeedbackRow = {
+  id: string;
+  email: string;
+  firstName: string | null;
+  rating: number;
+  message: string;
+  createdAt: string;
+};
+
+type TickerRequestRow = {
+  id: string;
+  email: string;
+  firstName: string | null;
+  symbol: string;
+  notes: string | null;
+  createdAt: string;
+};
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -340,6 +359,156 @@ function UserRowCard({ user, qc }: { user: UserRow; qc: ReturnType<typeof useQue
   );
 }
 
+// ─── Feedback Section ─────────────────────────────────────────────────────────
+
+function FeedbackSection() {
+  const queryClient = useQueryClient();
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const { data: feedback = [] } = useQuery<FeedbackRow[]>({
+    queryKey: ["admin-feedback"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/feedback", { headers: authHeader() });
+      return res.json();
+    },
+    refetchInterval: 30_000,
+  });
+
+  const deleteFeedback = useMutation({
+    mutationFn: async (id: string) => {
+      await fetch(`/api/admin/feedback/${id}`, { method: "DELETE", headers: authHeader() });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-feedback"] }),
+  });
+
+  function copyHtml(row: FeedbackRow) {
+    const stars = "★".repeat(row.rating) + "☆".repeat(5 - row.rating);
+    const name  = row.firstName || row.email.split("@")[0];
+    const msg   = row.message.replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const html = [
+      `<div style="font-family:sans-serif;max-width:420px;padding:24px;background:#ffffff;border-radius:12px;border:1px solid #e5e7eb;box-shadow:0 1px 3px rgba(0,0,0,0.1)">`,
+      `  <div style="color:#f59e0b;font-size:22px;letter-spacing:2px;margin-bottom:12px">${stars}</div>`,
+      `  <p style="color:#111827;font-size:15px;line-height:1.7;margin:0 0 16px;font-style:italic">&ldquo;${msg}&rdquo;</p>`,
+      `  <div style="color:#6b7280;font-size:13px">&mdash; ${name}, Big Dipper Trades Member</div>`,
+      `</div>`,
+    ].join("\n");
+    navigator.clipboard.writeText(html);
+    setCopiedId(row.id);
+    setTimeout(() => setCopiedId(null), 2500);
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="font-mono text-sm flex items-center gap-2">
+          <Star className="w-4 h-4 text-amber-400 fill-amber-400/20" />
+          FEEDBACK
+          <span className="text-muted-foreground font-normal">({feedback.length})</span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {feedback.length === 0 && (
+          <p className="font-mono text-xs text-muted-foreground text-center py-8">No feedback yet</p>
+        )}
+        {feedback.map(f => (
+          <div key={f.id} className="border border-border/40 rounded-lg p-3 space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex">
+                  {[1,2,3,4,5].map(s => (
+                    <Star key={s} className={cn("w-3.5 h-3.5", s <= f.rating ? "text-amber-400 fill-amber-400" : "text-muted-foreground/15 fill-none")} />
+                  ))}
+                </div>
+                <span className="font-mono text-xs text-muted-foreground">{f.email}</span>
+                {f.firstName && <span className="font-mono text-xs text-primary/70">({f.firstName})</span>}
+                <span className="font-mono text-[10px] text-muted-foreground/40">{fmtDate(f.createdAt)}</span>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {f.rating >= 4 && (
+                  <button
+                    onClick={() => copyHtml(f)}
+                    className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-colors"
+                    title="Copy embeddable testimonial HTML"
+                  >
+                    {copiedId === f.id ? <ClipboardCheck className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    {copiedId === f.id ? "COPIED!" : "COPY HTML"}
+                  </button>
+                )}
+                <button
+                  onClick={() => deleteFeedback.mutate(f.id)}
+                  className="p-1 text-muted-foreground/30 hover:text-destructive transition-colors"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+            <p className="font-mono text-xs text-muted-foreground/70 leading-relaxed italic">"{f.message}"</p>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ─── Ticker Request Section ───────────────────────────────────────────────────
+
+function TickerRequestSection() {
+  const queryClient = useQueryClient();
+
+  const { data: requests = [] } = useQuery<TickerRequestRow[]>({
+    queryKey: ["admin-ticker-requests"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/ticker-requests", { headers: authHeader() });
+      return res.json();
+    },
+    refetchInterval: 30_000,
+  });
+
+  const deleteRequest = useMutation({
+    mutationFn: async (id: string) => {
+      await fetch(`/api/admin/ticker-requests/${id}`, { method: "DELETE", headers: authHeader() });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-ticker-requests"] }),
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="font-mono text-sm flex items-center gap-2">
+          <TrendingUp className="w-4 h-4 text-primary" />
+          VIP TICKER REQUESTS
+          <span className="text-muted-foreground font-normal">({requests.length})</span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {requests.length === 0 && (
+          <p className="font-mono text-xs text-muted-foreground text-center py-8">No ticker requests yet</p>
+        )}
+        {requests.map(r => (
+          <div key={r.id} className="border border-border/40 rounded-lg p-3 flex items-center gap-3">
+            <div className="font-mono font-black text-xl text-primary w-24 shrink-0 tracking-tight">{r.symbol}</div>
+            <div className="flex-1 min-w-0">
+              <div className="font-mono text-xs text-muted-foreground truncate">
+                {r.email}{r.firstName ? ` (${r.firstName})` : ""}
+              </div>
+              {r.notes && (
+                <div className="font-mono text-[10px] text-muted-foreground/50 mt-0.5 italic truncate">"{r.notes}"</div>
+              )}
+            </div>
+            <div className="font-mono text-[10px] text-muted-foreground/40 shrink-0">{fmtDate(r.createdAt)}</div>
+            <button
+              onClick={() => deleteRequest.mutate(r.id)}
+              className="p-1 text-muted-foreground/30 hover:text-destructive transition-colors shrink-0"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
 // ─── Main admin page ──────────────────────────────────────────────────────────
 
 export default function AdminPanel() {
@@ -617,6 +786,9 @@ export default function AdminPanel() {
           </CardContent>
         )}
       </Card>
+
+      <FeedbackSection />
+      <TickerRequestSection />
 
     </div>
   );

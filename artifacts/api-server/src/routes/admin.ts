@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { randomUUID } from "crypto";
 import { eq, desc, or, ilike, sql, isNotNull } from "drizzle-orm";
-import { db, usersTable, webhookEventsTable, signalsTable } from "@workspace/db";
+import { db, usersTable, webhookEventsTable, signalsTable, feedbackTable, tickerRequestsTable } from "@workspace/db";
 import type { UserTier } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -214,6 +214,41 @@ router.delete("/admin/signals/:id", requireAdmin, async (req, res) => {
   res.json({ ok: true });
 });
 
+// ─── GET /api/admin/feedback ──────────────────────────────────────────────────
+
+router.get("/admin/feedback", requireAdmin, async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(feedbackTable)
+    .orderBy(desc(feedbackTable.createdAt));
+  res.json(rows);
+});
+
+// ─── GET /api/admin/ticker-requests ──────────────────────────────────────────
+
+router.get("/admin/ticker-requests", requireAdmin, async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(tickerRequestsTable)
+    .orderBy(desc(tickerRequestsTable.createdAt));
+  res.json(rows);
+});
+
+// ─── DELETE /api/admin/feedback/:id ──────────────────────────────────────────
+
+router.delete("/admin/feedback/:id", requireAdmin, async (req, res) => {
+  const id = String(req.params.id);
+  await db.delete(feedbackTable).where(eq(feedbackTable.id, id));
+  res.json({ ok: true });
+});
+
+// ─── DELETE /api/admin/ticker-requests/:id ───────────────────────────────────
+
+router.delete("/admin/ticker-requests/:id", requireAdmin, async (req, res) => {
+  const id = String(req.params.id);
+  await db.delete(tickerRequestsTable).where(eq(tickerRequestsTable.id, id));
+  res.json({ ok: true });
+});
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
