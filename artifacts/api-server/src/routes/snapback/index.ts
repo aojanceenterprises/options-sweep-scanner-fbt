@@ -981,7 +981,7 @@ router.get("/snapback/backtest/results", async (req, res): Promise<void> => {
 
 router.get("/snapback/backtest/trades", async (req, res): Promise<void> => {
   const symbol = typeof req.query.symbol === "string" ? req.query.symbol.toUpperCase() : null;
-  const limit = Math.min(2500, parseInt(String(req.query.limit ?? "500"), 10) || 500);
+  const limit = Math.min(10000, parseInt(String(req.query.limit ?? "5000"), 10) || 5000);
 
   const conditions = [eq(signalsTable.source, "backtest")];
   if (symbol) conditions.push(eq(signalsTable.symbol, symbol));

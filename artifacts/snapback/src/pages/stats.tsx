@@ -75,8 +75,8 @@ export default function StatsPage() {
   });
 
   const { data: trades, isLoading: tradesLoading } = useGetBacktestTrades(
-    { limit: 500 },
-    { query: { queryKey: getGetBacktestTradesQueryKey({ limit: 500 }), staleTime: 5 * 60 * 1000 } }
+    { limit: 5000 },
+    { query: { queryKey: getGetBacktestTradesQueryKey({ limit: 5000 }), staleTime: 5 * 60 * 1000 } }
   );
 
   const streak = data?.streak;
