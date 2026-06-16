@@ -17,7 +17,7 @@ const TIERS = [
     ],
   },
   {
-    name: "Big Dipper Pro VIP",
+    name: "Big Dipper VIP",
     highlight: true,
     features: [
       "All 40+ tickers — more dips, more opportunities",

@@ -59,9 +59,9 @@ export function ProPaywall({ feature }: { feature: string }) {
 
       {/* Headline */}
       <div className="space-y-2">
-        <div className="font-mono text-xs text-amber-400 tracking-widest">BIG DIPPER PRO VIP</div>
+        <div className="font-mono text-xs text-amber-400 tracking-widest">BIG DIPPER VIP</div>
         <h2 className="font-mono font-black text-3xl tracking-tighter">
-          {feature} IS A <span className="text-amber-400">PRO</span> FEATURE
+          {feature} IS A <span className="text-amber-400">VIP</span> FEATURE
         </h2>
         <p className="font-mono text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
           Upgrade to access every ticker, the full signal history, Outlook, the Lab, and more.
@@ -85,7 +85,7 @@ export function ProPaywall({ feature }: { feature: string }) {
           onClick={() => window.open("http://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-upgrade-page-pro-gate&utm_medium=sup", "_blank")}
         >
           <Zap className="w-4 h-4 mr-2" />
-          UPGRADE TO PRO VIP
+          UPGRADE TO VIP
         </Button>
         <p className="font-mono text-[10px] text-muted-foreground/50">
           One-time purchase — access granted to your email instantly

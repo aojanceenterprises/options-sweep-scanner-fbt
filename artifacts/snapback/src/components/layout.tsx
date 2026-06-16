@@ -104,12 +104,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 )}
                 {!isVip && (
                   <a
-                    href="https://bigdippertrades.com"
+                    href="http://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-upgrade-page-sidebar&utm_medium=sup"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[10px] text-amber-400/70 hover:text-amber-400 transition-colors"
+                    className="block mt-1 text-xs font-black text-amber-400 hover:text-amber-300 transition-colors tracking-wide"
                   >
-                    Get Access →
+                    ⚡ UPGRADE NOW →
                   </a>
                 )}
               </div>
