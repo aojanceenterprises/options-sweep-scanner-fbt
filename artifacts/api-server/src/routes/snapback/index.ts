@@ -21,6 +21,7 @@ import {
 import { generateInsight } from "../../lib/gemini";
 import { buildOptionRecommendation } from "../../lib/options";
 import { runScan, updateActiveSignals } from "../../lib/scanner";
+import { sendSignalAlert, sendTradeCloseAlert } from "../../lib/telegram";
 
 const router: IRouter = Router();
 
@@ -1169,6 +1170,35 @@ router.get("/snapback/sector-overview", async (req, res): Promise<void> => {
     .sort((a: any, b: any) => b.dipScore - a.dipScore);
 
   res.json({ sectors, updatedAt: new Date().toISOString() });
+});
+
+// ── Telegram test ──────────────────────────────────────────────────────────────
+
+router.post("/snapback/telegram/test", async (req, res): Promise<void> => {
+  const results: Record<string, string> = {};
+
+  try {
+    await sendSignalAlert({ symbol: "AAPL", signalType: "big", tierName: "Apex" });
+    results.entry = "sent";
+  } catch {
+    results.entry = "error";
+  }
+
+  try {
+    await sendTradeCloseAlert({ symbol: "AAPL", outcome: "tp", pnlPercent: 3.21, signalType: "big", tierName: "Apex" });
+    results.tp = "sent";
+  } catch {
+    results.tp = "error";
+  }
+
+  try {
+    await sendTradeCloseAlert({ symbol: "AAPL", outcome: "sl", pnlPercent: -8.5, signalType: "little", tierName: "Snap" });
+    results.sl = "sent";
+  } catch {
+    results.sl = "error";
+  }
+
+  res.json({ ok: true, results });
 });
 
 export default router;

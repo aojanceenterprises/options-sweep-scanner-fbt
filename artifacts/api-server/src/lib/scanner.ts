@@ -4,7 +4,7 @@ import { fetch30mBars, fetch30mBarsRange, fetchLastQuote } from "./polygon";
 import { detectCurrentSignal } from "./strategy";
 import { WATCHLIST, getTickerConfig, calculateTier } from "./tickers";
 import { buildOptionRecommendation } from "./options";
-import { sendSignalAlert } from "./telegram";
+import { sendSignalAlert, sendTradeCloseAlert } from "./telegram";
 import type { Logger } from "pino";
 
 // A signal is only "fresh" enough to alert on if its trigger bar fired within
@@ -104,6 +104,14 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
         { symbol: signal.symbol, status: hitTP ? "won" : "lost", pnlPercent, exitTime },
         "Signal auto-closed"
       );
+
+      sendTradeCloseAlert({
+        symbol:     signal.symbol,
+        outcome:    hitTP ? "tp" : "sl",
+        pnlPercent,
+        signalType: signal.signalType as "big" | "little" | null,
+        tierName:   signal.tierName,
+      }).catch(() => {});
     })
   );
 }
