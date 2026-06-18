@@ -67,9 +67,9 @@ async function buildTickerStatus(symbol: string) {
       .where(and(eq(signalsTable.symbol, symbol), eq(signalsTable.source, "backtest"))),
   ]);
 
-  // SL cooldown: if this ticker's last live close was a stop-loss within 6h,
+  // SL cooldown: if this ticker's last live close was a stop-loss within 2h,
   // suppress the live "active" status so the UI matches what the scanner does.
-  const SL_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+  const SL_COOLDOWN_MS = 2 * 60 * 60 * 1000;
   const recentLostSignal = storedSignals.find(
     (s) =>
       s.status === "lost" &&

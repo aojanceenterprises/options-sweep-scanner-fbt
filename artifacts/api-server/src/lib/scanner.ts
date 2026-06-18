@@ -222,11 +222,11 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
 
       if (sameCandle.length > 0) return null;
 
-      // SL cooldown: don't re-enter a ticker within 6 hours of a stop-loss close.
+      // SL cooldown: don't re-enter a ticker within 2 hours of a stop-loss close.
       // Prevents the confusing case where an SL alert fires and the dashboard
       // immediately shows a new active signal for the same ticker.
-      const slCooldownMs = 6 * 60 * 60 * 1000;
-      const since6h = new Date(Date.now() - slCooldownMs);
+      const slCooldownMs = 2 * 60 * 60 * 1000;
+      const since2h = new Date(Date.now() - slCooldownMs);
       const recentSL = await db
         .select({ id: signalsTable.id })
         .from(signalsTable)
@@ -235,7 +235,7 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
             eq(signalsTable.symbol, symbol),
             eq(signalsTable.status, "lost"),
             ne(signalsTable.source, "backtest"),
-            gte(signalsTable.exitTime, since6h),
+            gte(signalsTable.exitTime, since2h),
           )
         )
         .limit(1);
