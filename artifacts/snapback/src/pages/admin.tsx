@@ -11,8 +11,12 @@ import {
   Package, AlertTriangle, Ban, UserCheck, Trash2, UserX,
   Star, Copy, ClipboardCheck, TrendingUp,
   CheckCircle2, FlaskConical, XCircle, ThumbsUp,
+  ChevronLeft, ChevronRight, BarChart2,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+} from "recharts";
 
 const ADMIN_EMAIL = import.meta.env.VITE_ADMIN_EMAIL as string;
 
@@ -769,19 +773,191 @@ function TickerRequestSection() {
   );
 }
 
+// ─── Signup Analytics Chart ───────────────────────────────────────────────────
+
+type SignupStats = {
+  series: { date: string; free: number; standard: number; pro: number; lifetime: number }[];
+  breakdown: { free: number; standard: number; pro: number; lifetime: number; total: number };
+};
+
+const RANGE_OPTIONS = [
+  { key: "30d", label: "30D" },
+  { key: "60d", label: "60D" },
+  { key: "1y",  label: "1Y"  },
+] as const;
+
+type Range = typeof RANGE_OPTIONS[number]["key"];
+
+const TIER_LINES = [
+  { key: "free",     label: "Free Trial", color: "#4ade80" },
+  { key: "standard", label: "2-Year",     color: "#60a5fa" },
+  { key: "pro",      label: "VIP",        color: "#a78bfa" },
+  { key: "lifetime", label: "Lifetime",   color: "#fbbf24" },
+] as const;
+
+function SignupChartSection() {
+  const [range, setRange] = useState<Range>("30d");
+
+  const { data, isLoading } = useQuery<SignupStats>({
+    queryKey: ["admin-signup-stats", range],
+    queryFn: async () => {
+      const r = await fetch(`/api/admin/stats/signups?range=${range}`, { headers: authHeader() });
+      if (!r.ok) throw new Error("Failed");
+      return r.json() as Promise<SignupStats>;
+    },
+    staleTime: 60_000,
+  });
+
+  const bd = data?.breakdown;
+  const total = bd?.total ?? 0;
+
+  // Format x-axis labels — fewer ticks for long ranges
+  function fmtTick(dateStr: string) {
+    const d = new Date(dateStr + "T12:00:00");
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  }
+
+  // Only show every N-th tick to avoid crowding
+  const tickInterval = range === "1y" ? 29 : range === "60d" ? 9 : 4;
+
+  return (
+    <Card>
+      <CardHeader className="py-3 px-4 border-b border-border">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-sm font-mono text-muted-foreground flex items-center gap-2">
+            <BarChart2 className="w-4 h-4 text-primary" /> SIGNUP TRENDS
+          </CardTitle>
+          <div className="flex gap-1">
+            {RANGE_OPTIONS.map(opt => (
+              <button
+                key={opt.key}
+                onClick={() => setRange(opt.key)}
+                className={cn(
+                  "font-mono text-[10px] px-2.5 py-1 rounded border transition-all",
+                  range === opt.key
+                    ? "border-primary/50 bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:border-muted-foreground/40"
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="pt-4 pb-2 px-2">
+        {isLoading ? (
+          <div className="h-44 flex items-center justify-center font-mono text-xs text-muted-foreground">
+            LOADING…
+          </div>
+        ) : (
+          <>
+            {/* Area chart */}
+            <ResponsiveContainer width="100%" height={160}>
+              <AreaChart data={data?.series} margin={{ top: 4, right: 8, bottom: 0, left: -28 }}>
+                <defs>
+                  {TIER_LINES.map(t => (
+                    <linearGradient key={t.key} id={`grad-${t.key}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%"  stopColor={t.color} stopOpacity={0.25} />
+                      <stop offset="95%" stopColor={t.color} stopOpacity={0.02} />
+                    </linearGradient>
+                  ))}
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
+                <XAxis
+                  dataKey="date"
+                  tickFormatter={fmtTick}
+                  interval={tickInterval}
+                  tick={{ fontSize: 9, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fontSize: 9, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  contentStyle={{
+                    background: "hsl(var(--card))",
+                    border: "1px solid hsl(var(--border))",
+                    borderRadius: 6,
+                    fontFamily: "monospace",
+                    fontSize: 11,
+                  }}
+                  labelFormatter={fmtTick}
+                  formatter={(val: number, name: string) => [val, name]}
+                />
+                {TIER_LINES.map(t => (
+                  <Area
+                    key={t.key}
+                    type="monotone"
+                    dataKey={t.key}
+                    name={t.label}
+                    stroke={t.color}
+                    strokeWidth={1.5}
+                    fill={`url(#grad-${t.key})`}
+                    dot={false}
+                    activeDot={{ r: 3, strokeWidth: 0 }}
+                  />
+                ))}
+              </AreaChart>
+            </ResponsiveContainer>
+
+            {/* Breakdown percentages */}
+            {total > 0 && (
+              <div className="mt-3 px-2 pb-1 space-y-2">
+                {/* Stacked bar */}
+                <div className="flex h-2 rounded-full overflow-hidden gap-px">
+                  {TIER_LINES.map(t => {
+                    const count = bd![t.key as keyof typeof bd] as number;
+                    const pct   = total > 0 ? (count / total) * 100 : 0;
+                    return pct > 0 ? (
+                      <div key={t.key} style={{ width: `${pct}%`, background: t.color }} />
+                    ) : null;
+                  })}
+                </div>
+                {/* Legend */}
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {TIER_LINES.map(t => {
+                    const count = bd![t.key as keyof typeof bd] as number;
+                    const pct   = total > 0 ? ((count / total) * 100).toFixed(0) : "0";
+                    return count > 0 ? (
+                      <div key={t.key} className="flex items-center gap-1.5 font-mono text-[10px]">
+                        <div className="w-2 h-2 rounded-full shrink-0" style={{ background: t.color }} />
+                        <span className="text-muted-foreground">{t.label}</span>
+                        <span className="font-bold" style={{ color: t.color }}>{count}</span>
+                        <span className="text-muted-foreground/50">({pct}%)</span>
+                      </div>
+                    ) : null;
+                  })}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 // ─── Main admin page ──────────────────────────────────────────────────────────
+
+const PAGE_SIZE = 50;
 
 export default function AdminPanel() {
   const { user } = useAuth();
   const qc = useQueryClient();
 
-  const [search, setSearch]           = useState("");
+  const [search, setSearch]             = useState("");
   const [activeFilter, setActiveFilter] = useState("");
-  const [grantEmail, setGrantEmail]   = useState("");
+  const [page, setPage]                 = useState(1);
+  const [grantEmail, setGrantEmail]     = useState("");
   const [selectedTier, setSelectedTier] = useState<UserTier>("standard");
-  const [result, setResult]           = useState<SimResult | null>(null);
-  const [resultErr, setResultErr]     = useState("");
-  const [showGrant, setShowGrant]     = useState(false);
+  const [result, setResult]             = useState<SimResult | null>(null);
+  const [resultErr, setResultErr]       = useState("");
+  const [showGrant, setShowGrant]       = useState(false);
 
   if (!user || user.email !== ADMIN_EMAIL) {
     return (
@@ -800,9 +976,13 @@ export default function AdminPanel() {
       if (activeFilter) params.set("tier", activeFilter);
       const r = await fetch(`/api/admin/users?${params}`, { headers: authHeader() });
       if (!r.ok) throw new Error("Failed");
+      setPage(1); // reset to first page whenever results change
       return r.json() as Promise<UserRow[]>;
     },
   });
+
+  const totalPages  = Math.max(1, Math.ceil((users?.length ?? 0) / PAGE_SIZE));
+  const pagedUsers  = users?.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) ?? [];
 
   // ── Tier summary counts (from full unfiltered list) ────────────────────────
   const { data: allUsers } = useQuery<UserRow[]>({
@@ -882,6 +1062,9 @@ export default function AdminPanel() {
         </div>
       </div>
 
+      {/* ── Signup chart ── */}
+      <SignupChartSection />
+
       {/* ── Stats strip ── */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {[
@@ -907,6 +1090,11 @@ export default function AdminPanel() {
             <div className="flex items-center gap-2">
               <CardTitle className="text-sm font-mono text-muted-foreground shrink-0">
                 USERS {users ? `(${users.length})` : ""}
+                {users && users.length > PAGE_SIZE && (
+                  <span className="ml-1 text-muted-foreground/50 font-normal text-[10px]">
+                    p{page}/{totalPages}
+                  </span>
+                )}
               </CardTitle>
               <div className="relative flex-1">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
@@ -957,9 +1145,50 @@ export default function AdminPanel() {
               {search || activeFilter ? "NO RESULTS" : "NO USERS YET"}
             </div>
           ) : (
-            <div>
-              {users.map(u => <UserRowCard key={u.id} user={u} qc={qc} />)}
-            </div>
+            <>
+              <div>
+                {pagedUsers.map(u => <UserRowCard key={u.id} user={u} qc={qc} />)}
+              </div>
+
+              {/* Pagination controls */}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between px-4 py-3 border-t border-border">
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, users.length)} of {users.length}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => setPage(p => Math.max(1, p - 1))}
+                      disabled={page === 1}
+                      className="p-1.5 rounded border border-border text-muted-foreground hover:text-foreground hover:border-muted-foreground/40 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
+                      <button
+                        key={p}
+                        onClick={() => setPage(p)}
+                        className={cn(
+                          "w-7 h-7 rounded border font-mono text-[10px] transition-all",
+                          p === page
+                            ? "border-primary/50 bg-primary/10 text-primary"
+                            : "border-border text-muted-foreground hover:border-muted-foreground/40"
+                        )}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                      disabled={page === totalPages}
+                      className="p-1.5 rounded border border-border text-muted-foreground hover:text-foreground hover:border-muted-foreground/40 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </CardContent>
       </Card>

@@ -347,8 +347,8 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
         );
       } else {
         log.info(
-          { symbol, entryTime: signalEntryTime, ageHours: (ageMs / 3_600_000).toFixed(1) },
-          "Inserted stale carried-forward signal — alert suppressed (entry bar older than 24h)"
+          { symbol, entryTime: signalEntryTime },
+          "Inserted carried-forward signal — alert suppressed (entry bar from a prior calendar day)"
         );
       }
 

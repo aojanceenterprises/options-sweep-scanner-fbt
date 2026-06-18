@@ -261,6 +261,76 @@ router.patch("/admin/ticker-requests/:id/approve", requireAdmin, async (req, res
   res.json({ ok: true });
 });
 
+// ─── GET /api/admin/stats/signups ─────────────────────────────────────────────
+// ?range=30d|60d|1y  (default 30d)
+
+router.get("/admin/stats/signups", requireAdmin, async (req, res) => {
+  const range = typeof req.query.range === "string" ? req.query.range : "30d";
+  const days  = range === "1y" ? 365 : range === "60d" ? 60 : 30;
+
+  const since = new Date();
+  since.setDate(since.getDate() - days);
+
+  const [dailyRows, breakdownRows] = await Promise.all([
+    db.execute(sql`
+      SELECT
+        (created_at AT TIME ZONE 'America/New_York')::date AS day,
+        tier,
+        count(*)::int AS cnt
+      FROM users
+      WHERE created_at >= ${since}
+      GROUP BY 1, 2
+      ORDER BY 1
+    `),
+    db.execute(sql`
+      SELECT tier, count(*)::int AS cnt
+      FROM users
+      WHERE banned_at IS NULL
+      GROUP BY tier
+    `),
+  ]);
+
+  const dateMap: Record<string, Record<string, number>> = {};
+  for (const row of dailyRows.rows as Record<string, unknown>[]) {
+    const dayStr = row.day instanceof Date
+      ? row.day.toISOString().split("T")[0]!
+      : String(row.day).split("T")[0]!;
+    if (!dateMap[dayStr]) dateMap[dayStr] = {};
+    dateMap[dayStr]![String(row.tier)] = Number(row.cnt);
+  }
+
+  const series: { date: string; free: number; standard: number; pro: number; lifetime: number }[] = [];
+  for (let i = days; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const dayStr = d.toISOString().split("T")[0]!;
+    series.push({
+      date:     dayStr,
+      free:     dateMap[dayStr]?.["free"]     ?? 0,
+      standard: dateMap[dayStr]?.["standard"] ?? 0,
+      pro:      dateMap[dayStr]?.["pro"]      ?? 0,
+      lifetime: dateMap[dayStr]?.["lifetime"] ?? 0,
+    });
+  }
+
+  const bdMap: Record<string, number> = {};
+  for (const row of breakdownRows.rows as Record<string, unknown>[]) {
+    bdMap[String(row.tier)] = Number(row.cnt);
+  }
+  const total = Object.values(bdMap).reduce((a, b) => a + b, 0);
+
+  res.json({
+    series,
+    breakdown: {
+      free:     bdMap["free"]     ?? 0,
+      standard: bdMap["standard"] ?? 0,
+      pro:      bdMap["pro"]      ?? 0,
+      lifetime: bdMap["lifetime"] ?? 0,
+      total,
+    },
+  });
+});
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function addDays(d: Date, n: number) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
