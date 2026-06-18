@@ -68,6 +68,10 @@ function buildCloseMessage(payload: TradeCloseAlertPayload): string {
 }
 
 async function sendTelegramMessage(text: string, context: string): Promise<void> {
+  if (process.env.NODE_ENV !== "production") {
+    logger.info({ context }, "Telegram alert suppressed in dev (NODE_ENV != production)");
+    return;
+  }
   if (!BOT_TOKEN || !CHANNEL_ID) {
     logger.warn("Telegram not configured — skipping alert");
     return;
