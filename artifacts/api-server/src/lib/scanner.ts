@@ -1,4 +1,4 @@
-import { eq, desc, and, isNull, gte, ne } from "drizzle-orm";
+import { eq, desc, and, isNull, gte, ne, lte } from "drizzle-orm";
 import { db, signalsTable } from "@workspace/db";
 import { fetch30mBars, fetch30mBarsRange, fetchLastQuote } from "./polygon";
 import { detectCurrentSignal } from "./strategy";
@@ -221,6 +221,29 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
         .limit(1);
 
       if (sameCandle.length > 0) return null;
+
+      // SL cooldown: don't re-enter a ticker within 6 hours of a stop-loss close.
+      // Prevents the confusing case where an SL alert fires and the dashboard
+      // immediately shows a new active signal for the same ticker.
+      const slCooldownMs = 6 * 60 * 60 * 1000;
+      const since6h = new Date(Date.now() - slCooldownMs);
+      const recentSL = await db
+        .select({ id: signalsTable.id })
+        .from(signalsTable)
+        .where(
+          and(
+            eq(signalsTable.symbol, symbol),
+            eq(signalsTable.status, "lost"),
+            ne(signalsTable.source, "backtest"),
+            gte(signalsTable.exitTime, since6h),
+          )
+        )
+        .limit(1);
+
+      if (recentSL.length > 0) {
+        log.info({ symbol }, "New signal suppressed — ticker in SL cooldown (6h)");
+        return null;
+      }
 
       const liveQuote = await fetchLastQuote(symbol);
       if (liveQuote && liveQuote.dayHigh >= signal.takeProfit) {
