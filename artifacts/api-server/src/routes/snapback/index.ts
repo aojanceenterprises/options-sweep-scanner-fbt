@@ -56,7 +56,6 @@ async function buildTickerStatus(symbol: string) {
   const lastQuote = await fetchLastQuote(symbol);
 
   const signal = detectCurrentSignal(candles, config);
-  const signalStatus = getSignalStatus(signal.isSignal, signal.isSetupWarning);
 
   // Always fetch both live and backtest stats in parallel
   const [storedSignals, btSignals] = await Promise.all([
@@ -67,6 +66,22 @@ async function buildTickerStatus(symbol: string) {
     db.select().from(signalsTable)
       .where(and(eq(signalsTable.symbol, symbol), eq(signalsTable.source, "backtest"))),
   ]);
+
+  // SL cooldown: if this ticker's last live close was a stop-loss within 6h,
+  // suppress the live "active" status so the UI matches what the scanner does.
+  const SL_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+  const recentLostSignal = storedSignals.find(
+    (s) =>
+      s.status === "lost" &&
+      s.exitTime !== null &&
+      Date.now() - new Date(s.exitTime).getTime() < SL_COOLDOWN_MS
+  );
+  const inSlCooldown = recentLostSignal !== undefined;
+
+  // Derive signal status — suppressed to "none" during SL cooldown
+  const signalStatus = inSlCooldown
+    ? "none"
+    : getSignalStatus(signal.isSignal, signal.isSetupWarning);
 
   const completedSignals = storedSignals.filter((s) => s.status === "won" || s.status === "lost");
   const liveWins = completedSignals.filter((s) => s.status === "won").length;
@@ -105,14 +120,14 @@ async function buildTickerStatus(symbol: string) {
     rsi: signal.currentRsi,
     lastPrice: lastQuote?.price ?? (candles[candles.length - 1]?.close ?? 0),
     changePercent: lastQuote?.changePercent ?? 0,
-    entryPrice: signal.isSignal ? signal.entryPrice : null,
-    stopLoss: signal.isSignal ? signal.stopLoss : null,
-    takeProfit: signal.isSignal ? signal.takeProfit : null,
+    entryPrice: (!inSlCooldown && signal.isSignal) ? signal.entryPrice : null,
+    stopLoss: (!inSlCooldown && signal.isSignal) ? signal.stopLoss : null,
+    takeProfit: (!inSlCooldown && signal.isSignal) ? signal.takeProfit : null,
     signalTime: null as string | null,
-    setupWarning: signal.isSetupWarning,
-    littleDipForming: signal.isLittleDipForming,
-    averageDown: signal.isAverageDown,
-    signalType: signal.signalType,
+    setupWarning: !inSlCooldown && signal.isSetupWarning,
+    littleDipForming: !inSlCooldown && signal.isLittleDipForming,
+    averageDown: !inSlCooldown && signal.isAverageDown,
+    signalType: inSlCooldown ? null : signal.signalType,
   };
 }
 
