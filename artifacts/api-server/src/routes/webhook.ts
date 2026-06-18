@@ -118,7 +118,12 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
     let lastName: string | null = null;
     let phone: string | null = null;
 
-    const contact = data.contact as Record<string, unknown> | undefined;
+    // form_submission.created nests submission data one level deeper: body.data.data
+    const innerData = (data.data ?? {}) as Record<string, unknown>;
+
+    // contact lives at data.contact (contact.created) OR data.data.contact (form_submission.created)
+    const contact = (data.contact ?? innerData.contact) as Record<string, unknown> | undefined;
+
     const rawEmail = contact?.email_address ?? contact?.email;
     if (rawEmail) {
       email = String(rawEmail).toLowerCase().trim();
@@ -131,7 +136,9 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
     if (contact) {
       if (contact.first_name) firstName = String(contact.first_name).trim() || null;
       if (contact.last_name)  lastName  = String(contact.last_name).trim()  || null;
-      const rawPhone = contact.phone_number ?? contact.phone ?? contact.phone1;
+      // phone can be inside contact OR at the data.data level (form_submission)
+      const rawPhone = contact.phone_number ?? contact.phone ?? contact.phone1
+                    ?? innerData.phone_number ?? innerData.phone;
       if (rawPhone) phone = String(rawPhone).trim() || null;
     }
 
