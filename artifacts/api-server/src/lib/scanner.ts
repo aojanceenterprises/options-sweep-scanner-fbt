@@ -263,6 +263,37 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
       const winRate = totalTrades > 0 ? (wins / totalTrades) * 100 : 0;
       const { tier, tierName } = calculateTier(winRate, totalTrades);
 
+      // ── Alert gating (evaluated BEFORE insert so the query doesn't find the
+      // signal we're about to add, which would suppress every single alert) ──────
+      //
+      // Only alert for signals whose trigger bar is genuinely fresh — matching
+      // the dashboard's "Today's Signals" 24h window. detectCurrentSignal carries
+      // an in-trade setup forward, so a signal that fired days ago still reports
+      // isSignal=true with its ORIGINAL (old) entryTime. Inserting it keeps the
+      // track record honest, but firing a "just fired" alert on it is misleading.
+      const ageMs = Date.now() - signalEntryTime.getTime();
+      const isFreshSignal = ageMs <= ALERT_FRESHNESS_MS;
+
+      // Per-ticker 24h dedup: suppress if a PRIOR live signal for this ticker was
+      // already inserted today. Must run before the insert so we don't find the
+      // record we're about to write.
+      let suppressAlert = false;
+      if (isFreshSignal) {
+        const since24h = new Date(Date.now() - ALERT_FRESHNESS_MS);
+        const recentForTicker = await db
+          .select({ id: signalsTable.id })
+          .from(signalsTable)
+          .where(
+            and(
+              eq(signalsTable.symbol, symbol),
+              gte(signalsTable.entryTime, since24h),
+              ne(signalsTable.source, "backtest"),
+            )
+          )
+          .limit(1);
+        suppressAlert = recentForTicker.length > 0;
+      }
+
       const id = `${symbol}_${Date.now()}`;
 
       const snapshotPayload = candles.map((c) => ({
@@ -296,47 +327,12 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
         // Non-fatal — option entry price is optional
       }
 
-      // Only alert for signals whose trigger bar is genuinely fresh — matching
-      // the dashboard's "Today's Signals" 24h window. detectCurrentSignal carries
-      // an in-trade setup forward, so a signal that fired days ago still reports
-      // isSignal=true with its ORIGINAL (old) entryTime. Inserting it keeps the
-      // track record honest, but firing a "just fired" alert on it is misleading
-      // spam (and never matches what the user sees on the dashboard).
-      const ageMs = Date.now() - signalEntryTime.getTime();
-      const isFreshSignal = ageMs <= ALERT_FRESHNESS_MS;
-
-      // Per-ticker 24h dedup: suppress the alert if ANY live signal for this ticker
-      // was already inserted today (within ALERT_FRESHNESS_MS). The sameCandle check
-      // above covers exact-bar duplicates; this covers two extra cases:
-      //   1. Concurrent scans (auto-scan cron + Force Scan button) that both pass the
-      //      non-atomic DB check and race to insert — the second insert's entryTime
-      //      could match or differ, so we gate the ALERT separately from the record.
-      //   2. Fresh Polygon bars shifting the detected entryTime slightly: a signal
-      //      alerted this morning at bar T1 gets re-detected at bar T2 (same trade,
-      //      different bar reference) after a server restart with updated data.
-      let suppressAlert = false;
-      if (isFreshSignal) {
-        const since24h = new Date(Date.now() - ALERT_FRESHNESS_MS);
-        const recentForTicker = await db
-          .select({ id: signalsTable.id })
-          .from(signalsTable)
-          .where(
-            and(
-              eq(signalsTable.symbol, symbol),
-              gte(signalsTable.entryTime, since24h),
-              ne(signalsTable.source, "backtest"),
-            )
-          )
-          .limit(1);
-        suppressAlert = recentForTicker.length > 0;
-      }
-
       if (isFreshSignal && !suppressAlert) {
         sendSignalAlert({
           symbol,
           signalType: signal.signalType,
           tierName,
-        }).catch(() => {});
+        }).catch((err) => { log.error({ err, symbol }, "Telegram sendSignalAlert error"); });
       } else if (isFreshSignal) {
         log.info(
           { symbol, entryTime: signalEntryTime },
