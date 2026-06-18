@@ -63,18 +63,24 @@ function timingSafeCompare(a: string, b: string): boolean {
 }
 
 function verifySecret(req: Request): boolean {
-  const cfSecret = process.env.CF_WEBHOOK_SECRET;
   const cfSig = req.headers["x-webhook-clickfunnels-signature"] as string | undefined;
   const cfTimestamp = req.headers["x-webhook-clickfunnels-timestamp"] as string | undefined;
-  if (cfSecret && cfSig) {
+  if (cfSig) {
     const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
     if (!rawBody) return false;
-    const computed = createHmac("sha256", cfSecret)
-      .update(cfTimestamp ?? "")
-      .update(".")
-      .update(rawBody)
-      .digest("hex");
-    return timingSafeCompare(cfSig, computed);
+    const secrets = [
+      process.env.CF_WEBHOOK_SECRET,
+      process.env.CF_WEBHOOK_SECRET_2,
+    ].filter(Boolean) as string[];
+    for (const cfSecret of secrets) {
+      const computed = createHmac("sha256", cfSecret)
+        .update(cfTimestamp ?? "")
+        .update(".")
+        .update(rawBody)
+        .digest("hex");
+      if (timingSafeCompare(cfSig, computed)) return true;
+    }
+    return false;
   }
 
   const appSecret = process.env.WEBHOOK_SECRET;
