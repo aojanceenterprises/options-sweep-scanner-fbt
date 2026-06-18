@@ -90,7 +90,10 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
       const exitPrice  = hitTP ? signal.takeProfit : signal.stopLoss;
       const pnlPercent = ((exitPrice - signal.entryPrice) / signal.entryPrice) * 100;
 
-      await db
+      // Atomic close: the WHERE includes status='active' so a concurrent call
+      // (e.g. cron scan + ticker page view both running at the same time) that
+      // already closed this signal will get 0 rows back and skip the alert.
+      const closed = await db
         .update(signalsTable)
         .set({
           status:    hitTP ? "won" : "lost",
@@ -98,7 +101,13 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
           exitTime:  exitTime ?? new Date(),
           pnlPercent,
         })
-        .where(eq(signalsTable.id, signal.id));
+        .where(and(eq(signalsTable.id, signal.id), eq(signalsTable.status, "active")))
+        .returning({ id: signalsTable.id });
+
+      if (closed.length === 0) {
+        log.info({ symbol: signal.symbol }, "Close skipped — signal already closed by concurrent call");
+        return;
+      }
 
       log.info(
         { symbol: signal.symbol, status: hitTP ? "won" : "lost", pnlPercent, exitTime },
