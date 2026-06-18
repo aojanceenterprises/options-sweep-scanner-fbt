@@ -153,6 +153,7 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
       : eventType.includes("completed") || eventType.includes("purchase") || eventType.includes("activated") ? "purchase"
       : eventType.includes("order.created")                     ? "purchase"
       : eventType.includes("subscribed") || eventType.includes("optin") || eventType.includes("contact") ? "optin"
+      : eventType.includes("form_submission") || eventType.includes("form.submission") ? "optin"
       : "unknown";
 
     return { event, email, productName, firstName, lastName, phone };
