@@ -1,0 +1,82 @@
+Delivery of event 66057 to Big Dipper Free Trial Optin 30 days
+Webhook delivery details
+Below are the available details for the event we've attempted to deliver.
+
+Event UUID
+660571b9-22d4-4e7b-bc27-59d593f2bc96
+Event type
+form_submission.created
+JSON payload
+{
+  "data": {
+    "id": 69239584,
+    "data": {
+      "contact": {
+        "email": "blosier218+1@gmail.com",
+        "last_name": "losier",
+        "first_name": "ben"
+      },
+      "preview": "true",
+      "ip_address": "2601:541:800:abf0:d895:7be5:4a4d:ac42",
+      "phone_number": "+17249949692"
+    },
+    "page": {
+      "id": 24553405,
+      "sdk": null,
+      "url": "https://www.findbettertrades.com/vote-now-bdt-page--2bc88",
+      "name": "Big Dipper Landing Pages for Free 30 day access ",
+      "type": "funnel_page",
+      "funnel": {
+        "id": 951632,
+        "name": "Big Dipper Trades | FREE ACCESS FUNNEL | Created 6/18/26 | FBT products",
+        "public_id": "jAvmmK"
+      },
+      "theme_id": null,
+      "public_id": "WOgRNB",
+      "seo_index": false,
+      "seo_title": "Big Dipper Trades 30 day FREE TRIAL ",
+      "created_at": "2026-06-18T15:29:50.240Z",
+      "updated_at": "2026-06-18T16:17:34.367Z",
+      "description": "",
+      "current_path": "/vote-now-bdt-page--2bc88",
+      "workspace_id": 280691,
+      "show_page_step": {
+        "id": 3008799,
+        "name": "Big Dipper Landing Pages for Free 30 day access ",
+        "products": [
+
+        ],
+        "public_id": "ZWDlRr",
+        "sort_order": 0,
+        "current_path": "/bdt-30-day-trial"
+      },
+      "seo_description": ""
+    },
+    "page_id": 24553405,
+    "public_id": "EDbVwrK",
+    "contact_id": 1404192067,
+    "created_at": "2026-06-18T16:22:32.897Z",
+    "updated_at": "2026-06-18T16:22:32.925Z",
+    "workspace_id": 280691
+  },
+  "page": {
+    "id": 24553405,
+    "name": "Big Dipper Landing Pages for Free 30 day access ",
+    "public_id": "WOgRNB"
+  },
+  "funnel": {
+    "id": 951632,
+    "name": "Big Dipper Trades | FREE ACCESS FUNNEL | Created 6/18/26 | FBT products",
+    "public_id": "jAvmmK"
+  },
+  "event_id": "660571b9-22d4-4e7b-bc27-59d593f2bc96",
+  "created_at": "2026-06-18T16:22:33.060Z",
+  "event_type": "form_submission.created",
+  "subject_id": 69239584,
+  "api_version": 2,
+  "subject_type": "FormSubmission",
+  "workspace_id": 280691
+}
+Status
+Endpoint URL
+https://bdt.findbettertrades.com/api/webhooks/clickfunnels
