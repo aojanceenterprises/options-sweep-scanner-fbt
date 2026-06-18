@@ -195,12 +195,16 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
 
   // ── PURCHASE or OPTIN ─────────────────────────────────────────────────────
   if (normalized.event === "purchase" || normalized.event === "optin") {
-    // For purchases: only grant access when the product explicitly maps to a BDT tier.
-    // If the product is unrecognized (someone bought a different product from our funnel),
-    // log the event but do NOT create a user or grant any access.
-    const resolvedTier: UserTier | null = normalized.productName
+    // Optin with no product = free trial sign-up via the CF lead form.
+    // Purchase must map to a recognized BDT product; unrecognized products are ignored.
+    let resolvedTier: UserTier | null = normalized.productName
       ? productToTier(normalized.productName)
       : null;
+
+    if (!resolvedTier && normalized.event === "optin") {
+      // Bare optin (no product name) → grant free 30-day trial
+      resolvedTier = "free";
+    }
 
     if (!resolvedTier) {
       req.log.warn({ email, productName: normalized.productName, event: normalized.event }, "Webhook ignored — product not recognized as a BDT product");

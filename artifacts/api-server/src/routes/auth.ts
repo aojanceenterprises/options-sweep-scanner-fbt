@@ -26,19 +26,14 @@ router.post("/auth/login", async (req, res) => {
   const email = parsed.data.email.toLowerCase().trim();
   let [user] = await db.select().from(usersTable).where(eq(usersTable.email, email));
 
-  // Auto-create a 30-day free account for brand-new emails only (never overwrites existing users)
+  // No auto-registration — accounts are created only via the ClickFunnels opt-in form.
+  // If the email isn't in the DB, reject with a friendly message pointing them to the funnel.
   if (!user) {
-    const now = new Date();
-    const freeExpiry = new Date(now);
-    freeExpiry.setDate(freeExpiry.getDate() + 30);
-    await db.insert(usersTable).values({
-      id: randomUUID(),
-      email,
-      tier: "free" as const,
-      tierExpiresAt: freeExpiry,
+    res.status(401).json({
+      error: "This email isn't registered. Sign up at findbettertrades.com to get access.",
+      notRegistered: true,
     });
-    [user] = await db.select().from(usersTable).where(eq(usersTable.email, email));
-    req.log.info({ email, tier: "free", expiresAt: freeExpiry }, "Auto-created free trial account");
+    return;
   }
 
   // Banned check

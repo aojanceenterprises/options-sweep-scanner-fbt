@@ -115,7 +115,7 @@ export default function Login() {
           <div className="text-center space-y-1">
             <h2 className="font-mono font-bold text-xl tracking-tight">ENTER YOUR EMAIL</h2>
             <p className="font-mono text-xs text-muted-foreground">
-              Enter the email you used to sign up — first time? You'll get 30 days free.
+              Enter the email you used to sign up.
             </p>
           </div>
 
@@ -159,7 +159,15 @@ export default function Login() {
           </form>
 
           <p className="font-mono text-[10px] text-muted-foreground/40 text-center">
-            Paid members: use the email from your purchase confirmation
+            Don't have an account?{" "}
+            <a
+              href="https://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-upgrade-page--trialexpired&utm_medium=sup"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary/60 underline underline-offset-2 hover:text-primary"
+            >
+              Sign up here
+            </a>
           </p>
         </div>
       </div>
