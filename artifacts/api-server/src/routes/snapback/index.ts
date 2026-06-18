@@ -416,15 +416,28 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
   res.json(result);
 });
 
+/** Midnight ET today (DST-aware). Signals must fire on or after this time to appear in Today's Signals. */
+function getEtMidnightToday(): Date {
+  const etDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+  const [y, m, d] = etDate.split("-").map(Number);
+  for (const offsetH of [4, 5]) {
+    const candidate = new Date(Date.UTC(y, m - 1, d, offsetH, 0, 0));
+    if (new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(candidate) === etDate) {
+      return candidate;
+    }
+  }
+  return new Date(Date.UTC(y, m - 1, d, 4, 0, 0));
+}
+
 router.get("/snapback/signals/hot", async (req, res): Promise<void> => {
-  const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const sinceEtMidnight = getEtMidnightToday();
   const rows = await db
     .select()
     .from(signalsTable)
     .where(
       and(
         eq(signalsTable.status, "active"),
-        gte(signalsTable.entryTime, since24h),
+        gte(signalsTable.entryTime, sinceEtMidnight),
         ne(signalsTable.source, "backtest")
       )
     )
@@ -513,9 +526,9 @@ router.get("/snapback/dashboard", async (req, res): Promise<void> => {
     totalTradesDisplay = btCompleted.length;
   }
   const activeSignals = allSignals.filter((s) => s.status === "active").length;
-  const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const etMidnight = getEtMidnightToday();
   const hotSetups = allSignals.filter(
-    (s) => s.status === "active" && s.entryTime >= since24h
+    (s) => s.status === "active" && s.entryTime >= etMidnight
   ).length;
   const recentActivity = allSignals.slice(0, 10);
 

@@ -7,10 +7,18 @@ import { buildOptionRecommendation } from "./options";
 import { sendSignalAlert, sendTradeCloseAlert } from "./telegram";
 import type { Logger } from "pino";
 
-// A signal is only "fresh" enough to alert on if its trigger bar fired within
-// this window — kept in lockstep with the dashboard's "Today's Signals" 24h
-// filter so every Telegram alert maps to a signal the user actually sees.
-const ALERT_FRESHNESS_MS = 24 * 60 * 60 * 1000;
+/** Midnight ET today (DST-aware) — kept in lockstep with the dashboard's Today's Signals filter. */
+function getEtMidnightToday(): Date {
+  const etDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+  const [y, m, d] = etDate.split("-").map(Number);
+  for (const offsetH of [4, 5]) {
+    const candidate = new Date(Date.UTC(y, m - 1, d, offsetH, 0, 0));
+    if (new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(candidate) === etDate) {
+      return candidate;
+    }
+  }
+  return new Date(Date.UTC(y, m - 1, d, 4, 0, 0));
+}
 
 // ── Concurrency guard ─────────────────────────────────────────────────────────
 // Prevents duplicate alerts when the cron auto-scan and the Force Scan button
@@ -266,27 +274,26 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
       // ── Alert gating (evaluated BEFORE insert so the query doesn't find the
       // signal we're about to add, which would suppress every single alert) ──────
       //
-      // Only alert for signals whose trigger bar is genuinely fresh — matching
-      // the dashboard's "Today's Signals" 24h window. detectCurrentSignal carries
-      // an in-trade setup forward, so a signal that fired days ago still reports
-      // isSignal=true with its ORIGINAL (old) entryTime. Inserting it keeps the
-      // track record honest, but firing a "just fired" alert on it is misleading.
-      const ageMs = Date.now() - signalEntryTime.getTime();
-      const isFreshSignal = ageMs <= ALERT_FRESHNESS_MS;
+      // Only alert for signals whose trigger bar fired TODAY (ET calendar day) —
+      // kept in lockstep with the dashboard's "Today's Signals" filter.
+      // detectCurrentSignal carries an in-trade setup forward, so a signal that
+      // fired yesterday still reports isSignal=true with its ORIGINAL entryTime.
+      // Inserting it keeps the track record honest, but alerting on it is spam.
+      const etMidnight = getEtMidnightToday();
+      const isFreshSignal = signalEntryTime >= etMidnight;
 
-      // Per-ticker 24h dedup: suppress if a PRIOR live signal for this ticker was
-      // already inserted today. Must run before the insert so we don't find the
+      // Per-ticker today-dedup: suppress if a PRIOR live signal for this ticker
+      // already fired today. Must run BEFORE the insert so we don't find the
       // record we're about to write.
       let suppressAlert = false;
       if (isFreshSignal) {
-        const since24h = new Date(Date.now() - ALERT_FRESHNESS_MS);
         const recentForTicker = await db
           .select({ id: signalsTable.id })
           .from(signalsTable)
           .where(
             and(
               eq(signalsTable.symbol, symbol),
-              gte(signalsTable.entryTime, since24h),
+              gte(signalsTable.entryTime, etMidnight),
               ne(signalsTable.source, "backtest"),
             )
           )

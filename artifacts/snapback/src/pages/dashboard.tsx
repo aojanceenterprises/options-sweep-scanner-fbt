@@ -375,7 +375,7 @@ export default function Dashboard() {
         <StatCard
           title="TODAY'S SIGNALS"
           value={summary?.hotSetups}
-          sub="Fired in last 24h"
+          sub="Fired today (ET)"
           icon={Zap}
           loading={loadingSummary}
           accent="amber"
