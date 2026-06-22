@@ -264,9 +264,10 @@ function SignalCard({ signal }: { signal: any }) {
 // ─── Top Performer Card ───────────────────────────────────────────────────────
 
 function PerformerCard({ ticker, rank }: { ticker: any; rank: number }) {
-  const changePositive = ticker.changePercent >= 0;
-  const isActive = ticker.signalStatus === "signal";
+  const isActive  = ticker.signalStatus === "signal";
   const isWarning = ticker.signalStatus === "warning";
+  const wr        = ticker.btTrades > 0 ? ticker.btWinRate : ticker.winRate;
+  const tradeCount = ticker.btTrades > 0 ? ticker.btTrades : ticker.totalTrades;
 
   return (
     <Link href={`/tickers/${ticker.symbol}`}>
@@ -279,43 +280,32 @@ function PerformerCard({ ticker, rank }: { ticker: any; rank: number }) {
         {/* Logo */}
         <TickerLogo symbol={ticker.symbol} size={38} />
 
-        {/* Name + Status */}
+        {/* Name + signal badge */}
         <div className="flex-1 min-w-0">
           <div className="font-mono font-bold text-base leading-tight">{ticker.symbol}</div>
           <div className="flex items-center gap-1.5 mt-0.5">
-            <div className={cn(
-              "w-1.5 h-1.5 rounded-full shrink-0",
-              isActive ? "bg-green-400" : isWarning ? "bg-yellow-400" : "bg-muted-foreground/30"
-            )} />
+            {(isActive || isWarning) && (
+              <div className={cn(
+                "w-1.5 h-1.5 rounded-full shrink-0 animate-pulse",
+                isActive ? "bg-green-400" : "bg-yellow-400"
+              )} />
+            )}
             <span className={cn(
               "font-mono text-[10px]",
-              isActive ? "text-green-400" : isWarning ? "text-yellow-400" : "text-muted-foreground/50"
+              isActive ? "text-green-400" : isWarning ? "text-yellow-400" : "text-muted-foreground/40"
             )}>
-              {isActive ? "ACTIVE SIGNAL" : isWarning ? "WATCH" : "NO SIGNAL"}
+              {isActive ? "ACTIVE SIGNAL" : isWarning ? "WATCH" : ticker.tierName ?? ""}
             </span>
           </div>
         </div>
 
-        {/* Stats */}
+        {/* Win rate hero + trade count */}
         <div className="text-right shrink-0">
-          <div className={cn(
-            "font-mono text-sm font-bold tabular-nums",
-            changePositive ? "text-green-400" : "text-red-400"
-          )}>
-            {changePositive ? "+" : ""}{ticker.changePercent.toFixed(2)}%
-          </div>
-          <div className="flex items-center justify-end gap-1 mt-0.5">
-            <span className="font-mono text-xs font-bold text-amber-400">
-              {(ticker.btTrades > 0 ? ticker.btWinRate : ticker.winRate).toFixed(1)}%
-            </span>
-            {ticker.btTrades > 0 && (
-              <span className="font-mono text-[9px] text-muted-foreground/40 border border-muted-foreground/20 rounded px-1 py-0 leading-4">
-                BT
-              </span>
-            )}
+          <div className="font-mono text-sm font-bold tabular-nums text-amber-400">
+            {wr.toFixed(1)}%
           </div>
           <div className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
-            {ticker.btTrades > 0 ? ticker.btTrades : ticker.totalTrades} trades
+            {tradeCount} wins
           </div>
         </div>
       </div>
