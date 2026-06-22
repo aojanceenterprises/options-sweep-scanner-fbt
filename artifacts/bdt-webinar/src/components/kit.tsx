@@ -141,7 +141,7 @@ export function Slide({
   className = "",
   pad = true,
   showDipper = true,
-  showCamera = true,
+  showCamera = false,
 }: {
   children: ReactNode;
   className?: string;
@@ -511,7 +511,6 @@ export function DipChart({
   const pmax = Math.max(...prices);
   const entryIdx = prices.indexOf(pmin);
   const entry = pmin;
-  const stop = pmin - (3 + rnd() * 3);
   const span = pmax - pmin || 1;
   // Proprietary "Dip" oscillator: fills toward DEEP DIP as price falls, empties on recovery.
   const dipOsc = prices.map((p) => (pmax - p) / span);
@@ -524,7 +523,7 @@ export function DipChart({
   const dTop = 196; // dip panel top
   const dBot = 256; // dip panel bottom
 
-  const vMin = Math.min(pmin, stop);
+  const vMin = pmin;
   const vMax = Math.max(pmax, target);
   const xx = (i: number) => padX + (i * (W - 2 * padX)) / (n - 1);
   const py = (v: number) => pTop + (pBot - pTop) * (1 - (v - vMin) / (vMax - vMin));
@@ -540,7 +539,6 @@ export function DipChart({
   const hlines = [
     { v: target, color: "#22c55e", label: "TARGET" },
     { v: entry, color: "#22d3ee", label: "ENTRY" },
-    { v: stop, color: "#ef4444", label: "STOP" },
   ];
 
   const gid = `dipgrad-${seedFrom(seed)}`;
