@@ -25,6 +25,23 @@ By Nate Tucci & Graham Lindman (Prosperity Pub), ~669 slides. Full readable extr
 - Story angle: e.g. "back in April/May when the market tanked, the Big Dipper fired a fast-action alert on AMZN/SPY/QQQ → target hit 3 days later."
 - Ben can supply **real historical options entry/take-profit prices** for specific dates (give him the dates) to plug into slides for authenticity. Options prices are NOT auto-fetchable — Ben provides them.
 
+## Deck content locked from Ben (Lead + Body)
+- **Three trades on ONE signal = the "Choose Your Path" core offer** (mirrors Income Machine's Conservative/Balanced/Aggressive):
+  - Standard = the **stock trade** (conservative).
+  - Aggressive = the **"Blitz" option trade**.
+  - A **middle/balanced** trade type still needs defining (gap).
+- **Big promise / core angle:** convenience — when a dip happens you don't have to scroll social media or stare at watchlists all day (esp. while at work/busy); the system catches the stock *as it recovers into a solid trade*. Ben uses this "you don't have to sit and stare" angle a lot and it fits well here.
+- **Ben's credibility:** 7+ years trading dips; lifelong chart nerd known for loving pullbacks/breakouts; this is his top pullback strategy; thousands of traders have been through his systems and love them; he's built several known/loved systems; his own trading has been on point the last several months centered on this system.
+- **Opportunity framing:** NOT a trade every day — but when signals come they're high-quality, worth paying attention to.
+- **Super Problem:** pullbacks that keep pulling back (knife-catching). System's edge = it waits for the recovery/"Rip" confirmation.
+- **Keep the mechanism SIMPLE — do NOT reveal the bones.** Never say "RSI" (see dashboard rule — it's "the Dip"). Frame as: we made something complex simple; you can't replicate this on your own.
+- **"Winter is coming" / why-it's-worse beat = the Microsoft rejection story.** Ben wanted MSFT in; the system said no because the track record didn't clear the bar (MSFT/MSFU both failed PF≥1.4 & exp≥0.8 — it grinds, doesn't snap). Use this to prove the system has *standards* and rejects bad setups — that discipline is the differentiator.
+- **Demonstrate pattern Ben loves:** show a setup ("back in May/June, this is what you'd have seen" — chart screenshot) → "a couple days later, boom, here's the result." Pair with real news headlines (e.g. "SPY dipped on [headline] → we nailed the trade"), like Nate did.
+- **Honesty edge over Nate:** his proof is "20/20 hindsight"; BDT has a live time-stamped track record. Lean on "a scoreboard, not hindsight."
+
+## Build sequencing
+- **Build the SLIDE DECK first, webinar page later.** Ben will keep feeding offer-section detail; the Lead/Body are well-defined but the **OFFER section is not dialed in yet** (deliverables, USP/promise, value stack, price/free framing) — wait for Ben before finalizing the close.
+
 ## Working rules
 - **PLAN/ideate first — do NOT build the deck immediately** when Ben is still feeding info.
 - **Never delete anything from the dashboard.** Dashboard is ~feature-complete; Ben may still request small updates.
