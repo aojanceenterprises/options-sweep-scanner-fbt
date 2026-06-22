@@ -507,11 +507,11 @@ router.get("/snapback/dashboard", async (req, res): Promise<void> => {
 
   const completed = allSignals.filter((s) => s.status === "won" || s.status === "lost");
   const wins = completed.filter((s) => s.status === "won").length;
-  // When live completed history is thin (<200 trades), supplement with backtest win rate
+  // When live completed history is thin (<50 trades), supplement with backtest win rate
   // so the dashboard always shows a meaningful signal quality figure.
   let overallWinRate = completed.length > 0 ? (wins / completed.length) * 100 : 0;
   let totalTradesDisplay = completed.length;
-  if (completed.length < 200) {
+  if (completed.length < 50) {
     const btCompleted = await db
       .select()
       .from(signalsTable)
@@ -1076,11 +1076,21 @@ router.get("/snapback/stats", async (req, res): Promise<void> => {
     ? parseFloat((Math.abs(avgWinPct) / Math.abs(avgLossPct)).toFixed(2))
     : 0;
 
-  // Current streak — most recent trades first
-  const sorted = [...completed].sort((a, b) => b.entryTime.getTime() - a.entryTime.getTime());
-  let streakType = sorted[0]?.status ?? "won";
+  // Current streak — use live signals only, sorted by exitTime so today's losses show immediately
+  const liveCompleted = await db
+    .select()
+    .from(signalsTable)
+    .where(
+      and(
+        ne(signalsTable.source, "backtest"),
+        or(eq(signalsTable.status, "won"), eq(signalsTable.status, "lost")),
+      ),
+    )
+    .orderBy(desc(signalsTable.exitTime));
+
+  let streakType = liveCompleted[0]?.status ?? "won";
   let streakCount = 0;
-  for (const t of sorted) {
+  for (const t of liveCompleted) {
     if (t.status === streakType) streakCount++;
     else break;
   }
