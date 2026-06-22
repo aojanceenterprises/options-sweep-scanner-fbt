@@ -710,3 +710,52 @@ export function NewsWall({
     </div>
   );
 }
+
+/* =========================================================================
+   CHAT WALL — simulated live webinar chat (engagement device)
+   ========================================================================= */
+
+export function ChatWall({
+  messages,
+  title = "● LIVE CHAT",
+  className = "",
+}: {
+  messages: { name: string; text: string; host?: boolean }[];
+  title?: string;
+  className?: string;
+}) {
+  const palette = ["#22d3ee", "#8b5cf6", "#22c55e", "#f59e0b", "#38bdf8", "#e879f9"];
+  return (
+    <div
+      className={`rounded-2xl bg-card/70 border border-white/10 overflow-hidden ${className}`}
+      style={{ boxShadow: "0 0 40px rgba(34,211,238,0.10)" }}
+    >
+      <div className="flex items-center justify-between px-[2vw] py-[1.6vh] border-b border-white/10">
+        <span className="font-mono text-[1.1vw] font-bold tracking-[0.25em] text-green">{title}</span>
+        <span className="w-[0.9vw] h-[0.9vw] rounded-full bg-green" style={{ boxShadow: "0 0 14px #22c55e" }} />
+      </div>
+      <div className="p-[2vh] flex flex-col gap-[1.5vh]">
+        {messages.map((m, i) => {
+          const hex = m.host ? "#22d3ee" : palette[seedFrom(m.name) % palette.length];
+          return (
+            <div key={i} className="flex items-start gap-[1vw]">
+              <span
+                className="flex-none flex items-center justify-center rounded-full font-mono font-bold text-[1.1vw] w-[2.4vw] h-[2.4vw]"
+                style={{ background: `${hex}22`, color: hex, border: `1px solid ${hex}55` }}
+              >
+                {m.name.charAt(0)}
+              </span>
+              <div className="min-w-0 leading-tight">
+                <span className="font-mono text-[1.1vw] font-bold mr-[0.7vw]" style={{ color: hex }}>
+                  {m.name}
+                  {m.host ? " · HOST" : ""}
+                </span>
+                <span className="text-[1.5vw] text-text [overflow-wrap:anywhere]">{m.text}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

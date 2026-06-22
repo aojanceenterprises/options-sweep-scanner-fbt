@@ -1,4 +1,4 @@
-import { Slide, Fill } from "@/components/kit";
+import { Slide } from "@/components/kit";
 
 export default function Slide114() {
   return (
@@ -7,7 +7,7 @@ export default function Slide114() {
         <div className="font-mono text-[1.6vw] font-bold tracking-[0.3em] text-accent mb-[2vh]">BONUS</div>
         <h1 className="font-display font-black text-[5vw] leading-[1.05] tracking-tight text-text [text-wrap:balance]">the 3-Trade Playbook</h1>
         <div className="mt-[3vh] text-[2.2vw] text-muted space-y-[1vh]">
-          <p>Exactly how to take each path. Value: $<Fill>[X]</Fill></p>
+          <p>Exactly how to take each path. Value: <span className="text-accent font-semibold">$497</span></p>
         </div>
       </div>
     </Slide>

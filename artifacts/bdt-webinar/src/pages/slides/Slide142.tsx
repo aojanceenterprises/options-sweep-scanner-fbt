@@ -1,4 +1,4 @@
-import { BigDipper, Slide, Fill } from "@/components/kit";
+import { BigDipper, Slide } from "@/components/kit";
 
 export default function Slide142() {
   return (
@@ -10,7 +10,7 @@ export default function Slide142() {
         <div className="mt-[5vh] inline-flex items-center gap-[1.2vw] rounded-full bg-primary px-[4vw] py-[2.4vh] font-display font-black text-[2.6vw] text-bg" style={{ boxShadow: "0 0 60px rgba(34,211,238,0.5)" }}>
           CLAIM FREE ACCESS <span>→</span>
         </div>
-        <div className="mt-[3vh]"><Fill>[ webinar link ]</Fill></div>
+        <div className="mt-[3vh] font-mono text-[2vw] tracking-[0.12em] text-primary">www.findbettertrades.com/big</div>
       </div>
     </Slide>
   );

@@ -68,10 +68,23 @@ By Nate Tucci & Graham Lindman (Prosperity Pub), ~669 slides. Full readable extr
 - Ben is the guru/presenter; he'll provide a bio and a photo to feature in the deck.
 
 ## Build status (deck shipped)
-- 142-slide deck built in artifact `bdt-webinar`, BEATS arc (LEAD 1-28 / BODY 29-94 / OFFER 95-142). Typecheck + validate-slides pass; architect review PASS.
-- **Slide files are now the source of truth.** The one-time generator (`scripts/gen-slides.cjs`) and `.outline.json` were DELETED — edit `src/pages/slides/SlideNNN.tsx` directly; do NOT regenerate.
+- **145-slide deck** in artifact `bdt-webinar`, BEATS arc. Typecheck + validate-slides pass; architect review PASS.
+- **Slide files are the source of truth.** The one-time generator (`scripts/gen-slides.cjs`) and `.outline.json` were DELETED — edit slide `.tsx` files directly; do NOT regenerate.
 - Shared visual kit in `src/components/kit.tsx`; palette/fonts in `src/index.css` + `index.html` (favicon uses `%BASE_URL%`).
-- Intentional amber `<Fill>` placeholder chips await Ben: 8 Blitz option #s, value-stack $ amounts, compliance line, Ben photo/name, webinar link, dashboard screen placeholders.
+- **filename ≠ position (since the chat-slide inserts).** `slideLoader.ts` loads modules by manifest `filepath` and routes by manifest `position`; positions are independent of filenames. After inserting slides we renumbered manifest `position` only and did NOT rename the 142 `SlideNNN.tsx` files, so e.g. `Slide118.tsx` now sits at position 120. **The manifest is the lookup — always re-read `src/data/slides-manifest.json` to map a requested slide number to its file.** validate-slides is the integrity check.
+- **Inserting a slide:** add a descriptively-named `.tsx` file, then in the sandbox splice a manifest entry (fresh `crypto.randomUUID()` id, `speakerNotes:""`) after the target position and renumber all positions contiguous. Restart the `artifacts/bdt-webinar: web` workflow before screenshotting (HMR unreliable on manifest/bulk edits).
+
+## Resolved fills (Ben's confirmed answers — DONE)
+- Compliance (Slide002): standard "trading is risky / not advice / past≠future" disclaimer.
+- Founder: "Ben Losier — founder of the Big Dipper system and FindBetterTrades.com" (Slide014, photo still a Fill).
+- Claim link: `www.findbettertrades.com/big` (Slide132/142 + chat-link slide).
+- Free-now + **$497 for 2 years** framing (Slide125); value stack $999/$497/$497/$1,491/$497 = **$3,981 total** (Slide118 + bonus slides $497 each).
+- **ChatWall** component added to kit (simulated live webinar chat; `host` flag highlights Michael; avatar colors via `seedFrom`). 3 chat slides: opener "who's fired up", mid "recent winner", offer "drop the link". **Simulated chat = no fabricated profit/testimonial claims — generic enthusiasm only; flag to Ben he may want a "simulated" disclaimer.**
+
+## Still-open intentional `<Fill>` chips (await Ben)
+- Blitz option #s (Slide006/026/079/103 + TradeCard `blitz` prop) — real options prices, Ben supplies.
+- Dashboard screenshots (Slide064/094/096) — Ben supplies images.
+- Slide117 reserve bonus slot. Ben's photo (Slide014).
 
 ## Refinement-pass lessons (durable)
 - **CSS animation-shorthand collision:** two `.anim-*` utility classes that each set the `animation` shorthand (e.g. `anim-fade` + `anim-glow`) clobber each other — last-defined rule wins, so a fade-in element with `opacity:0` start gets stuck invisible. **Fix:** nest them on separate elements (outer does fade, inner does glow), never stack on one node. `index.css` has a `prefers-reduced-motion` guard that resets all `.anim-*`/`.bd-*` to resting state.
