@@ -197,6 +197,19 @@ export function CameraReserve() {
    DEVICE FRAME — wraps a real product screenshot in a device bezel
    ========================================================================= */
 
+function ScreenGloss() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-0 z-[6]"
+      style={{
+        background:
+          "linear-gradient(118deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.07) 11%, rgba(255,255,255,0) 32%, rgba(255,255,255,0) 84%, rgba(0,0,0,0.22) 100%)",
+      }}
+    />
+  );
+}
+
 export function DeviceFrame({
   src,
   kind = "browser",
@@ -208,16 +221,20 @@ export function DeviceFrame({
   alt?: string;
   className?: string;
 }) {
-  const glow = { boxShadow: "0 0 60px rgba(34,211,238,0.18)" };
-  const metal = "bg-gradient-to-b from-[#33405c] via-[#1b2336] to-[#0c1220]";
+  const glow = {
+    boxShadow:
+      "0 0 55px rgba(34,211,238,0.22), inset 0 1px 0 rgba(255,255,255,0.24), inset 0 -2px 6px rgba(0,0,0,0.45)",
+  };
+  const metal = "bg-gradient-to-b from-[#3b4a6b] via-[#1b2336] to-[#090e16]";
 
   if (kind === "plain") {
     return (
       <div
-        className={`mx-auto w-full rounded-[0.8vw] overflow-hidden border border-primary/30 bg-[#0b1320] ${className}`}
+        className={`relative mx-auto w-full rounded-[0.8vw] overflow-hidden border border-primary/30 bg-[#0b1320] ${className}`}
         style={glow}
       >
         <img src={src} alt={alt} className="block w-full h-auto" />
+        <ScreenGloss />
       </div>
     );
   }
@@ -237,6 +254,7 @@ export function DeviceFrame({
             {/* dynamic island */}
             <div className="absolute top-[1vw] left-1/2 -translate-x-1/2 h-[1.1vw] w-[5vw] rounded-full bg-black z-10 ring-1 ring-white/10" />
             <img src={src} alt={alt} className="block w-full h-auto" />
+            <ScreenGloss />
           </div>
         </div>
       </div>
@@ -251,8 +269,9 @@ export function DeviceFrame({
       >
         {/* front camera */}
         <div className="absolute top-[0.95vw] left-1/2 -translate-x-1/2 h-[0.3vw] w-[0.3vw] rounded-full bg-white/30 z-10" />
-        <div className="rounded-[1vw] overflow-hidden bg-black ring-1 ring-black/60">
+        <div className="relative rounded-[1vw] overflow-hidden bg-black ring-1 ring-black/60">
           <img src={src} alt={alt} className="block w-full h-auto" />
+          <ScreenGloss />
         </div>
       </div>
     );
@@ -267,8 +286,9 @@ export function DeviceFrame({
         >
           {/* webcam */}
           <div className="absolute top-[0.25vw] left-1/2 -translate-x-1/2 h-[0.25vw] w-[0.25vw] rounded-full bg-white/25 z-10" />
-          <div className="rounded-[0.45vw] overflow-hidden bg-black ring-1 ring-black/60">
+          <div className="relative rounded-[0.45vw] overflow-hidden bg-black ring-1 ring-black/60">
             <img src={src} alt={alt} className="block w-full h-auto" />
+            <ScreenGloss />
           </div>
         </div>
         {/* base / deck */}
@@ -286,8 +306,9 @@ export function DeviceFrame({
           className={`relative rounded-[0.9vw] p-[0.5vw] pb-[1.8vw] ${metal} ring-1 ring-white/10`}
           style={glow}
         >
-          <div className="rounded-[0.4vw] overflow-hidden bg-black ring-1 ring-black/60">
+          <div className="relative rounded-[0.4vw] overflow-hidden bg-black ring-1 ring-black/60">
             <img src={src} alt={alt} className="block w-full h-auto" />
+            <ScreenGloss />
           </div>
           {/* chin brand dot */}
           <div className="absolute bottom-[0.65vw] left-1/2 -translate-x-1/2 h-[0.45vw] w-[0.45vw] rounded-full bg-primary/70" />
@@ -312,7 +333,10 @@ export function DeviceFrame({
         <span className="h-[0.7vw] w-[0.7vw] rounded-full bg-[#28c840]" />
         <div className="ml-[1vw] h-[1.1vw] flex-1 max-w-[55%] rounded-full bg-white/5" />
       </div>
-      <img src={src} alt={alt} className="block w-full h-auto" />
+      <div className="relative">
+        <img src={src} alt={alt} className="block w-full h-auto" />
+        <ScreenGloss />
+      </div>
     </div>
   );
 }
@@ -374,41 +398,71 @@ export function DeviceStackHero({
 }) {
   return (
     <div className={`relative mx-auto w-full max-w-[86vw] aspect-[16/8] ${className}`}>
-      {/* glow behind the stack */}
+      {/* layered premium backdrop: key light + ambient + vignette */}
       <div
         className="absolute inset-0 -z-10"
         style={{
           background:
-            "radial-gradient(ellipse 60% 55% at 50% 45%, rgba(34,211,238,0.20), transparent 70%)",
+            "radial-gradient(ellipse 36% 28% at 50% 30%, rgba(34,211,238,0.32), transparent 72%), radial-gradient(ellipse 72% 66% at 50% 50%, rgba(34,211,238,0.12), transparent 76%), radial-gradient(ellipse 130% 95% at 50% 52%, transparent 54%, rgba(2,6,16,0.6) 100%)",
         }}
+      />
+      {/* on-brand Big Dipper woven behind the devices */}
+      <BigDipper className="absolute left-1/2 top-[4%] -translate-x-1/2 w-[62%] opacity-[0.16] -z-[5]" />
+
+      {/* soft floor under the whole stack to ground it */}
+      <div
+        aria-hidden
+        className="absolute left-1/2 -translate-x-1/2 bottom-[2%] w-[58%] h-[8%] -z-[4] rounded-[50%] blur-[1.2vw]"
+        style={{ background: "rgba(0,0,0,0.55)" }}
       />
 
       {/* center desktop monitor — the Big Dipper Dashboard */}
-      <div className="absolute left-1/2 top-0 -translate-x-1/2 w-[40%] z-20">
+      <div
+        className="absolute left-1/2 top-0 -translate-x-1/2 w-[40%] z-20"
+        style={{ filter: "drop-shadow(0 26px 30px rgba(0,0,0,0.55))" }}
+      >
         <DeviceFrame kind="desktop" src={dashShot} alt="Big Dipper Dashboard" />
       </div>
 
       {/* flanking laptops */}
-      <div className="absolute left-[4%] top-[24%] w-[31%] z-30">
+      <div
+        className="absolute left-[4%] top-[24%] w-[31%] z-30"
+        style={{ filter: "drop-shadow(0 22px 26px rgba(0,0,0,0.5))" }}
+      >
         <DeviceFrame kind="laptop" src={perfShot} alt="Live track record" />
       </div>
-      <div className="absolute right-[4%] top-[24%] w-[31%] z-30">
+      <div
+        className="absolute right-[4%] top-[24%] w-[31%] z-30"
+        style={{ filter: "drop-shadow(0 22px 26px rgba(0,0,0,0.5))" }}
+      >
         <DeviceFrame kind="laptop" src={labShot} alt="The Lab — Little Dipper VIP" />
       </div>
 
       {/* front tablets */}
-      <div className="absolute left-[19%] bottom-[1%] w-[19%] z-40">
+      <div
+        className="absolute left-[19%] bottom-[1%] w-[19%] z-40"
+        style={{ filter: "drop-shadow(0 18px 22px rgba(0,0,0,0.55))" }}
+      >
         <DeviceFrame kind="tablet" src={radarShot} alt="Sector Radar" />
       </div>
-      <div className="absolute right-[19%] bottom-[1%] w-[19%] z-40">
+      <div
+        className="absolute right-[19%] bottom-[1%] w-[19%] z-40"
+        style={{ filter: "drop-shadow(0 18px 22px rgba(0,0,0,0.55))" }}
+      >
         <DeviceFrame kind="tablet" src={dipShot} alt="The Dip meter" />
       </div>
 
       {/* outer phones */}
-      <div className="absolute left-[1%] bottom-[7%] w-[11%] z-50">
+      <div
+        className="absolute left-[1%] bottom-[7%] w-[11%] z-50"
+        style={{ filter: "drop-shadow(0 16px 20px rgba(0,0,0,0.6))" }}
+      >
         <DeviceFrame kind="phone" src={alertShot} alt="Fast-Action Alerts" />
       </div>
-      <div className="absolute right-[1%] bottom-[7%] w-[11%] z-50">
+      <div
+        className="absolute right-[1%] bottom-[7%] w-[11%] z-50"
+        style={{ filter: "drop-shadow(0 16px 20px rgba(0,0,0,0.6))" }}
+      >
         <DeviceFrame kind="phone" src={optionShot} alt="Blitz options play" />
       </div>
 
@@ -416,8 +470,8 @@ export function DeviceStackHero({
       {freeAccess && (
         <div className="absolute -top-[3%] left-[1%] z-[60] -rotate-[9deg]">
           <div
-            className="rounded-[1vw] bg-gradient-to-br from-primary to-accent px-[2vw] py-[1.2vh] font-display font-black text-[2.4vw] leading-none text-bg"
-            style={{ boxShadow: "0 0 50px rgba(34,211,238,0.6)" }}
+            className="rounded-[1vw] bg-gradient-to-br from-primary to-accent px-[2vw] py-[1.2vh] font-display font-black text-[2.4vw] leading-none text-bg ring-2 ring-white/30"
+            style={{ boxShadow: "0 12px 40px rgba(0,0,0,0.5), 0 0 50px rgba(34,211,238,0.6)" }}
           >
             FREE ACCESS!
           </div>

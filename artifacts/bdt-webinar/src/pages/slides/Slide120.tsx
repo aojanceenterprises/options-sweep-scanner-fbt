@@ -2,7 +2,7 @@ import { Slide, DeviceStackHero } from "@/components/kit";
 
 export default function Slide120() {
   return (
-    <Slide className="justify-center">
+    <Slide showDipper={false} className="justify-center">
       <div className="w-full flex flex-col items-center text-center">
         <div className="font-mono text-[1.4vw] font-bold tracking-[0.3em] text-accent mb-[1.5vh]">
           EVERYTHING YOU GET
