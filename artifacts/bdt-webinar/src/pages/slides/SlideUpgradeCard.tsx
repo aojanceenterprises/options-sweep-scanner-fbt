@@ -20,7 +20,7 @@ export default function SlideUpgradeCard() {
             <span className="text-[2vw] text-muted">one-time</span>
           </div>
           <div className="mt-[1.5vh] text-[1.9vw] text-muted">
-            The going rate is {OFFER.annualRate}/year. This is two full years — for less than one year costs.
+            The planned rate is {OFFER.annualRate}/year. If that's where we land, this locks in two full years for less than one planned year.
           </div>
           <div className="mt-[3.5vh] flex flex-col gap-[1.6vh] text-left">
             <div className="flex items-center gap-[1.2vw] text-[1.9vw] text-text">
