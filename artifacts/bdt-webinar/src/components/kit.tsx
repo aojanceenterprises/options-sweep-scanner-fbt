@@ -465,7 +465,7 @@ function seedFrom(s: string) {
   return h >>> 0;
 }
 
-export function CandleChart({
+export function DipChart({
   seed = "BDT",
   className = "",
   win = true,
@@ -474,80 +474,115 @@ export function CandleChart({
   className?: string;
   win?: boolean;
 }) {
-  const n = 34;
+  const n = 50;
   const rnd = mulberry32(seedFrom(seed));
-  const candles: { o: number; h: number; l: number; c: number }[] = [];
-  let p = 100;
+
+  // Per-ticker shape params — every chart reads uniquely, not stamped.
+  const dipAt = 0.34 + rnd() * 0.24; // where the bottom lands
+  const dipDepth = 15 + rnd() * 15; // how far it falls
+  const preDrift = (rnd() - 0.5) * 7; // slope before the dip
+  const targetGain = 3 + rnd() * 8; // how far past start it recovers
+  const recovEase = 1.4 + rnd() * 0.9; // snap-back curvature
+  const fallEase = 1.1 + rnd() * 0.6; // descent curvature
+  const wiggle = 0.5 + rnd() * 1.0; // intrabar noise
+
+  const base = 100;
+  const dipIdx = Math.max(7, Math.round(dipAt * (n - 1)));
+  const bottom = base - dipDepth;
+  const target = win ? base + targetGain : bottom + dipDepth * 0.2;
+
+  const prices: number[] = [];
   for (let i = 0; i < n; i++) {
-    let drift: number;
-    if (i < 8) drift = (rnd() - 0.5) * 1.6;
-    else if (i < 15) drift = -2.7 + (rnd() - 0.5) * 1.8;
-    else if (i < 18) drift = -0.5 + (rnd() - 0.5) * 1.6;
-    else drift = (win ? 2.8 : -0.4) + (rnd() - 0.5) * 1.8;
-    const o = p;
-    p = p + drift;
-    const c = p;
-    const h = Math.max(o, c) + rnd() * 1.4;
-    const l = Math.min(o, c) - rnd() * 1.4;
-    candles.push({ o, h, l, c });
+    let v: number;
+    if (i <= dipIdx) {
+      const f = i / dipIdx;
+      v = base + preDrift * (1 - f) - dipDepth * Math.pow(f, fallEase);
+    } else {
+      const f = (i - dipIdx) / (n - 1 - dipIdx);
+      const ease = 1 - Math.pow(1 - f, recovEase);
+      v = bottom + (target - bottom) * ease;
+    }
+    const edge = Math.min(i, n - 1 - i) / 5;
+    v += (rnd() - 0.5) * wiggle * Math.min(1, edge);
+    prices.push(v);
   }
 
-  const lows = candles.map((c) => c.l);
-  const entryIdx = lows.indexOf(Math.min(...lows));
-  const entry = candles[entryIdx].c;
-  const target = candles[n - 1].c;
-  const stop = Math.min(...lows) - 4;
+  const pmin = Math.min(...prices);
+  const pmax = Math.max(...prices);
+  const entryIdx = prices.indexOf(pmin);
+  const entry = pmin;
+  const stop = pmin - (3 + rnd() * 3);
+  const span = pmax - pmin || 1;
+  // Proprietary "Dip" oscillator: fills toward DEEP DIP as price falls, empties on recovery.
+  const dipOsc = prices.map((p) => (pmax - p) / span);
 
-  const allMin = Math.min(...lows, stop);
-  const allMax = Math.max(...candles.map((c) => c.h), target);
-  const W = 440;
-  const H = 240;
-  const padX = 10;
-  const padTop = 12;
-  const padBot = 12;
-  const x = (i: number) => padX + (i * (W - 2 * padX)) / (n - 1);
-  const y = (v: number) => padTop + (H - padTop - padBot) * (1 - (v - allMin) / (allMax - allMin));
-  const cw = ((W - 2 * padX) / n) * 0.62;
+  const W = 600;
+  const H = 268;
+  const padX = 14;
+  const pTop = 6;
+  const pBot = 150; // price panel bottom
+  const dTop = 196; // dip panel top
+  const dBot = 256; // dip panel bottom
 
-  const lines = [
+  const vMin = Math.min(pmin, stop);
+  const vMax = Math.max(pmax, target);
+  const xx = (i: number) => padX + (i * (W - 2 * padX)) / (n - 1);
+  const py = (v: number) => pTop + (pBot - pTop) * (1 - (v - vMin) / (vMax - vMin));
+  const dy = (v: number) => dBot - (dBot - dTop) * v;
+
+  const linePts = prices.map((p, i) => `${xx(i)},${py(p)}`).join(" ");
+  const areaPath =
+    `M ${xx(0)},${py(prices[0])} ` +
+    prices.map((p, i) => `L ${xx(i)},${py(p)}`).join(" ") +
+    ` L ${xx(n - 1)},${pBot} L ${xx(0)},${pBot} Z`;
+  const dipPts = dipOsc.map((d, i) => `${xx(i)},${dy(d)}`).join(" ");
+
+  const hlines = [
     { v: target, color: "#22c55e", label: "TARGET" },
     { v: entry, color: "#22d3ee", label: "ENTRY" },
     { v: stop, color: "#ef4444", label: "STOP" },
   ];
 
+  const gid = `dipgrad-${seedFrom(seed)}`;
+
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className={className} preserveAspectRatio="none" aria-hidden>
-      {lines.map((ln, i) => (
-        <g key={i}>
-          <line
-            x1={padX}
-            x2={W - padX}
-            y1={y(ln.v)}
-            y2={y(ln.v)}
-            stroke={ln.color}
-            strokeWidth={1}
-            strokeDasharray="5 4"
-            opacity={0.7}
-          />
-          <text x={W - padX - 2} y={y(ln.v) - 4} textAnchor="end" fontSize={10} fontFamily="monospace" fontWeight={700} fill={ln.color} opacity={0.95}>
-            {ln.label}
-          </text>
-        </g>
-      ))}
-      {candles.map((cd, i) => {
-        const up = cd.c >= cd.o;
-        const color = up ? "#22c55e" : "#ef4444";
-        const top = y(Math.max(cd.o, cd.c));
-        const bot = y(Math.min(cd.o, cd.c));
+    <svg viewBox={`0 0 ${W} ${H}`} className={className} style={{ width: "100%", height: "auto", display: "block" }} aria-hidden>
+      <defs>
+        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+
+      {/* entry guide tying price bottom to the dip peak */}
+      <line x1={xx(entryIdx)} x2={xx(entryIdx)} y1={pTop} y2={dBot} stroke="#22d3ee" strokeWidth={1} strokeDasharray="3 5" opacity={0.32} />
+
+      {/* PRICE PANEL */}
+      <path d={areaPath} fill={`url(#${gid})`} />
+      {hlines.map((ln, i) => {
+        const ly = py(ln.v) - 4 < pTop + 11 ? py(ln.v) + 12 : py(ln.v) - 4;
         return (
           <g key={i}>
-            <line x1={x(i)} x2={x(i)} y1={y(cd.h)} y2={y(cd.l)} stroke={color} strokeWidth={1} opacity={0.85} />
-            <rect x={x(i) - cw / 2} y={top} width={cw} height={Math.max(1, bot - top)} fill={color} opacity={0.9} />
+            <line x1={padX} x2={W - padX} y1={py(ln.v)} y2={py(ln.v)} stroke={ln.color} strokeWidth={1} strokeDasharray="5 4" opacity={0.55} />
+            <text x={W - padX - 2} y={ly} textAnchor="end" fontSize={11} fontFamily="monospace" fontWeight={700} fill={ln.color} opacity={0.95}>
+              {ln.label}
+            </text>
           </g>
         );
       })}
-      <circle cx={x(entryIdx)} cy={y(entry)} r={4.5} fill="#22d3ee" stroke="#081019" strokeWidth={1.5} />
-      <circle cx={x(n - 1)} cy={y(target)} r={4.5} fill="#22c55e" stroke="#081019" strokeWidth={1.5} />
+      <polyline points={linePts} fill="none" stroke="#e8eef7" strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={xx(entryIdx)} cy={py(entry)} r={5} fill="#22d3ee" stroke="#081019" strokeWidth={2} />
+      <circle cx={xx(n - 1)} cy={py(target)} r={5} fill="#22c55e" stroke="#081019" strokeWidth={2} />
+
+      {/* DIP PANEL — the proprietary indicator, the hero */}
+      <text x={padX} y={dTop - 7} fontSize={10} fontFamily="monospace" fontWeight={700} fill="#7c8aa0" letterSpacing="2">THE DIP</text>
+      <rect x={padX} y={dTop} width={W - 2 * padX} height={dBot - dTop} fill="#0b1320" opacity={0.55} rx={6} />
+      <rect x={padX} y={dy(1)} width={W - 2 * padX} height={dy(0.82) - dy(1)} fill="#22d3ee" opacity={0.16} />
+      <rect x={padX} y={dy(0.82)} width={W - 2 * padX} height={dy(0.6) - dy(0.82)} fill="#22c55e" opacity={0.12} />
+      <text x={W - padX - 6} y={dy(0.91) + 3} textAnchor="end" fontSize={9} fontFamily="monospace" fontWeight={700} fill="#22d3ee" opacity={0.9} letterSpacing="1">DEEP DIP</text>
+      <text x={W - padX - 6} y={dy(0.71) + 3} textAnchor="end" fontSize={9} fontFamily="monospace" fontWeight={700} fill="#22c55e" opacity={0.85} letterSpacing="1">DIP ZONE</text>
+      <polyline points={dipPts} fill="none" stroke="#22d3ee" strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={xx(entryIdx)} cy={dy(dipOsc[entryIdx])} r={4.5} fill="#22d3ee" stroke="#081019" strokeWidth={2} />
     </svg>
   );
 }
@@ -559,6 +594,7 @@ export function TradeCard({
   sharePct,
   live = false,
   blitz = "[ your # ]",
+  variant = "aggressive",
 }: {
   ticker: string;
   sector?: string;
@@ -566,6 +602,8 @@ export function TradeCard({
   sharePct: string;
   live?: boolean;
   blitz?: string;
+  /** "aggressive" shows Shares + the Blitz option play; "standard" shows the stock trade only. */
+  variant?: "aggressive" | "standard";
 }) {
   return (
     <div
@@ -588,20 +626,27 @@ export function TradeCard({
           {live ? "LIVE" : "BACKTEST"}
         </span>
       </div>
-      <CandleChart seed={ticker} win className="mt-[2vh] w-full h-[24vh]" />
+      <DipChart seed={ticker} win className="mt-[2vh] w-full" />
       <div className="mt-[1.5vh] font-mono text-[1.4vw] text-muted">{dates}</div>
-      <div className="mt-[2vh] grid grid-cols-2 gap-[2vw]">
-        <div className="rounded-xl bg-bg/60 border border-green/30 p-[2.2vh]">
-          <div className="font-mono text-[1.2vw] tracking-[0.2em] uppercase text-muted">Shares</div>
-          <div className="mt-[0.6vh] font-mono font-black text-[4.5vw] leading-none text-green">{sharePct}</div>
-        </div>
-        <div className="rounded-xl bg-bg/60 border border-accent/40 p-[2.2vh]">
-          <div className="font-mono text-[1.2vw] tracking-[0.2em] uppercase text-accent">Blitz option</div>
-          <div className="mt-[1.2vh]">
-            <Fill>{blitz}</Fill>
+      {variant === "aggressive" ? (
+        <div className="mt-[2vh] grid grid-cols-2 gap-[2vw]">
+          <div className="rounded-xl bg-bg/60 border border-green/30 p-[2.2vh]">
+            <div className="font-mono text-[1.2vw] tracking-[0.2em] uppercase text-muted">Shares</div>
+            <div className="mt-[0.6vh] font-mono font-black text-[4.5vw] leading-none text-green">{sharePct}</div>
+          </div>
+          <div className="rounded-xl bg-bg/60 border border-accent/40 p-[2.2vh]">
+            <div className="font-mono text-[1.2vw] tracking-[0.2em] uppercase text-accent">Blitz option</div>
+            <div className="mt-[1.2vh]">
+              <Fill>{blitz}</Fill>
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="mt-[2vh] rounded-xl bg-bg/60 border border-green/30 p-[2.2vh]">
+          <div className="font-mono text-[1.2vw] tracking-[0.2em] uppercase text-muted">Standard · Shares</div>
+          <div className="mt-[0.6vh] font-mono font-black text-[4.5vw] leading-none text-green">{sharePct}</div>
+        </div>
+      )}
     </div>
   );
 }

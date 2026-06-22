@@ -83,8 +83,13 @@ By Nate Tucci & Graham Lindman (Prosperity Pub), ~669 slides. Full readable extr
 
 ## Still-open intentional `<Fill>` chips (await Ben)
 - Blitz option #s (Slide006/026/079/103 + TradeCard `blitz` prop) — real options prices, Ben supplies.
-- Dashboard screenshots (Slide064/094/096) — Ben supplies images.
 - Slide117 reserve bonus slot. Ben's photo (Slide014).
+
+## Chart + imagery direction (Ben's feedback)
+- **The old candlestick chart looked fake/samey ("garbage candles") — REPLACED.** `kit.tsx` now exports `DipChart` (not CandleChart): a clean line/area **price** panel + a proprietary **"THE DIP" oscillator** panel beneath (shaded DEEP DIP / DIP ZONE bands). The Dip indicator is the hero — that's where Ben wants eyeballs. Shape is seeded per-ticker (dip location/depth/pre-drift/recovery curvature/noise) so no two charts look stamped. Oscillator = `(pmax - p)/(pmax - pmin)` (fills as price falls). Entry marker/guide anchor to the true price low (`entryIdx`), aligning with the dip peak. SVG uses `width:100% height:auto` + matching viewBox aspect (no stretch distortion); price-line labels clamp so TARGET doesn't clip at top.
+- **Trade-type mix:** `TradeCard` has `variant` — `"aggressive"` (Shares + Blitz option) vs `"standard"` (shares-only stock trade). Ben: don't take the Blitz every time; mix shares/standard/aggressive but keep MANY aggressive. Currently SHOP+ARM are standard, rest aggressive.
+- **Real dashboard image in deck:** `attached_assets/bdt_dashboard_1782154815409.png` (real UBER/QQQ/SOFI option cards) imported via `@assets` alias (configured in `vite.config.ts`) onto the dashboard-reveal slides (Slide094/096). Use real screenshots, never AI-fabricated dashboards.
+- **PENDING from Ben — device-mockup product images** (laptop/phone/tablet frames with the BDT logo, styled like his EFC 3.0 examples: `iPhone_showcasing_EFC_3.0_*`, `EFC_3.0_Masterclass_tablet_*`, `efc_3.0_logo_*`) for the OFFER/bonus slides (~pos 108+). BDT logo assets exist: `attached_assets/big_dipper_trades_transparent_*.png`, `bigdipper_trades_square_*.png`. Ben said he'll send more examples; confirm direction before generating. Composite real screenshots into device frames rather than AI-generating his specific dashboard.
 
 ## Refinement-pass lessons (durable)
 - **CSS animation-shorthand collision:** two `.anim-*` utility classes that each set the `animation` shorthand (e.g. `anim-fade` + `anim-glow`) clobber each other — last-defined rule wins, so a fade-in element with `opacity:0` start gets stuck invisible. **Fix:** nest them on separate elements (outer does fade, inner does glow), never stack on one node. `index.css` has a `prefers-reduced-motion` guard that resets all `.anim-*`/`.bd-*` to resting state.
