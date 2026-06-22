@@ -39,6 +39,25 @@ By Nate Tucci & Graham Lindman (Prosperity Pub), ~669 slides. Full readable extr
 - **Demonstrate pattern Ben loves:** show a setup ("back in May/June, this is what you'd have seen" — chart screenshot) → "a couple days later, boom, here's the result." Pair with real news headlines (e.g. "SPY dipped on [headline] → we nailed the trade"), like Nate did.
 - **Honesty edge over Nate:** his proof is "20/20 hindsight"; BDT has a live time-stamped track record. Lean on "a scoreboard, not hindsight."
 
+## Sector angle (big differentiator — Ben loves this)
+- The system watches **sectors** (AI, space/space-race, retail, etc.). When a whole sector crashes then starts to **revive**, the system is already watching for the dip-recovery and nails it.
+- "AI bubble" beat: every time the market looks like it's dying, BOOM it recovers — as long as it stays in bullish territory this system rocks.
+- Timely demo buckets: recent **AI trades**, recent **space-race trades**, **tariff-crash** trades. Hit all the big sector talking points.
+
+## Offer section direction (from Ben)
+- Model it on Nate's offer flow: present it as a **~$5,000 service given away for FREE**, then the **2-year access** reveal exactly the way Nate framed it, then strong bonuses mapped like Nate's.
+- **No testimonials — never fabricate them.** None exist (first time running this). Do not invent social proof.
+- **Premiums = turn every feature into a premium.** Each dashboard element becomes a stacked bonus: the **sector view**, the **3 trade types per signal** (stock / Blitz / middle), the card's data elements, tiers, the Dip meter, AI insights, Fast-Action alerts, etc.
+- Draft the full offer (deliverables list, USP/promise, value-stack $ line items, bonuses) **inside the outline** for Ben to edit — he refines rather than supplying final copy.
+- Still pending from Ben: real **options prices** for the 8 hero trades (for the leveraged "wow" numbers) — can build with placeholders and swap in.
+
+## Build params (FINAL — confirmed by Ben)
+- **Deck length: 100+ slides** (NOT ~700 like Nate). One idea per slide, big large text, don't overload each slide.
+- **Background = the dashboard's Big Dipper background.** Reuse the dashboard's look directly.
+- **Palette: white + teal** (dashboard colors). Big bold fonts.
+- Show **dashboard-style cards** representing the real data on slides (don't need literal screenshots — recreate the card look). Ben can supply images as needed.
+- Slides artifact = React + Vite (slides skill); slides in `src/pages/slides/`, manifest at `src/data/slides-manifest.json`. Static assets need `import.meta.env.BASE_URL` prefix.
+
 ## Build sequencing
 - **Build the SLIDE DECK first, webinar page later.** Ben will keep feeding offer-section detail; the Lead/Body are well-defined but the **OFFER section is not dialed in yet** (deliverables, USP/promise, value stack, price/free framing) — wait for Ben before finalizing the close.
 
