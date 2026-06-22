@@ -1,9 +1,8 @@
-import { Slide, Kicker, TradeCard } from "@/components/kit";
+import { Slide, TradeCard } from "@/components/kit";
 
 export default function Slide085() {
   return (
     <Slide>
-      <Kicker>THE BODY · 085</Kicker>
       <div className="flex-1 grid grid-cols-[1fr_1.1fr] gap-[4vw] items-center">
         <div>
           <h1 className="font-display font-black text-[4vw] leading-[1.05] tracking-tight text-text [text-wrap:balance]">AI chips — ARM: June 9 → June 11</h1>

@@ -1,11 +1,10 @@
-import { Slide, Kicker, Fill, ValueRow } from "@/components/kit";
+import { Slide, Fill, ValueRow } from "@/components/kit";
 
 export default function Slide118() {
   return (
     <Slide>
-      <Kicker color="text-accent">THE OFFER · 118</Kicker>
-      <div className="mt-[1vh]"><h1 className="font-display font-black text-[3.4vw] tracking-tight text-text">Let's add it all up</h1></div>
-      <div className="mt-auto space-y-[1.4vh]">
+      <div className="text-center"><h1 className="font-display font-black text-[3.4vw] tracking-tight text-text">Let's add it all up</h1></div>
+      <div className="mt-[4vh] space-y-[1.4vh]">
         <ValueRow label="Full Big Dipper Dashboard — 70+ tickers" value="$[ X ]" />
         <ValueRow label="Fast-Action Alerts + the Dip meter + Tiers" value="$[ X ]" />
         <ValueRow label="AI trade insights + Little Dipper VIP signals" value="$[ X ]" hex="#8b5cf6" />

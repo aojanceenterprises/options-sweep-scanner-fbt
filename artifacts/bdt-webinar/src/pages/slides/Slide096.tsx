@@ -1,9 +1,8 @@
-import { Slide, Kicker, Fill } from "@/components/kit";
+import { Slide, Fill } from "@/components/kit";
 
 export default function Slide096() {
   return (
     <Slide>
-      <Kicker>THE OFFER · 096</Kicker>
       <div className="flex-1 grid grid-cols-[1fr_1.2fr] gap-[4vw] items-center">
         <div>
           <h1 className="font-display font-black text-[4.4vw] leading-[1.05] tracking-tight text-text [text-wrap:balance]">Introducing: the Big Dipper Dashboard</h1>

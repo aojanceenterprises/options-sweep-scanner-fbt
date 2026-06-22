@@ -1,9 +1,8 @@
-import { Slide, Kicker, TradeCard } from "@/components/kit";
+import { Slide, TradeCard } from "@/components/kit";
 
 export default function Slide086() {
   return (
     <Slide>
-      <Kicker>THE BODY · 086</Kicker>
       <div className="flex-1 grid grid-cols-[1fr_1.1fr] gap-[4vw] items-center">
         <div>
           <h1 className="font-display font-black text-[4vw] leading-[1.05] tracking-tight text-text [text-wrap:balance]">TSLL (2x Tesla): June 9 → June 12</h1>

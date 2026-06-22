@@ -1,9 +1,8 @@
-import { Slide, Kicker, TradeCard } from "@/components/kit";
+import { Slide, TradeCard } from "@/components/kit";
 
 export default function Slide087() {
   return (
     <Slide>
-      <Kicker>THE BODY · 087</Kicker>
       <div className="flex-1 grid grid-cols-[1fr_1.1fr] gap-[4vw] items-center">
         <div>
           <h1 className="font-display font-black text-[4vw] leading-[1.05] tracking-tight text-text [text-wrap:balance]">AMD again, LIVE: May 19 → May 20</h1>

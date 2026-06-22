@@ -1,10 +1,9 @@
-import { Slide, Kicker, DipGauge } from "@/components/kit";
+import { Slide, DipGauge } from "@/components/kit";
 
 export default function Slide059() {
   return (
     <Slide>
-      <Kicker>THE BODY · 059</Kicker>
-      <div className="mt-auto">
+      <div className="w-full flex flex-col items-center text-center">
         <div className="font-display font-bold text-[2.6vw] text-muted mb-[3vh]">The five readings of the Dip</div>
         <div className="grid grid-cols-5 gap-[1.4vw]">
           <div className="rounded-xl border p-[3vh] text-center" style={{ borderColor: "#8da2be55", background: "#8da2be12" }}><div className="font-mono font-black text-[1.9vw]" style={{ color: "#8da2be" }}>NO DIP</div></div>

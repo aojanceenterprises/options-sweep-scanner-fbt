@@ -1,9 +1,8 @@
-import { Slide, Kicker, Fill } from "@/components/kit";
+import { Slide, Fill } from "@/components/kit";
 
 export default function Slide014() {
   return (
     <Slide>
-      <Kicker>THE LEAD · 014</Kicker>
       <div className="flex-1 grid grid-cols-[1.3fr_1fr] gap-[5vw] items-center">
         <div>
           <h1 className="font-display font-black text-[5.5vw] tracking-tight text-text">Hi, I'm Ben</h1>

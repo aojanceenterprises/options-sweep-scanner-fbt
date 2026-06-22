@@ -9,12 +9,23 @@ export function BigDipper({
   lineColor = "rgba(140,210,240,0.30)",
   starColor = "#dff3ff",
   accent = "#22d3ee",
+  animated = false,
 }: {
   className?: string;
   lineColor?: string;
   starColor?: string;
   accent?: string;
+  animated?: boolean;
 }) {
+  const stars: [number, number, number, string][] = [
+    [648, 72, 6.5, accent],
+    [622, 198, 5.5, starColor],
+    [418, 208, 5, starColor],
+    [432, 82, 5, starColor],
+    [308, 112, 5.5, starColor],
+    [188, 158, 4.5, starColor],
+    [72, 248, 6, accent],
+  ];
   return (
     <svg viewBox="0 0 820 320" className={className} aria-hidden>
       <defs>
@@ -26,7 +37,13 @@ export function BigDipper({
           </feMerge>
         </filter>
       </defs>
-      <g stroke={lineColor} strokeWidth="1.4" fill="none" strokeLinecap="round">
+      <g
+        stroke={lineColor}
+        strokeWidth="1.4"
+        fill="none"
+        strokeLinecap="round"
+        className={animated ? "bd-line" : undefined}
+      >
         <line x1="648" y1="72" x2="622" y2="198" />
         <line x1="622" y1="198" x2="418" y2="208" />
         <line x1="418" y1="208" x2="432" y2="82" />
@@ -36,13 +53,17 @@ export function BigDipper({
         <line x1="188" y1="158" x2="72" y2="248" />
       </g>
       <g filter="url(#bd-glow)">
-        <circle cx="648" cy="72" r="6.5" fill={accent} />
-        <circle cx="622" cy="198" r="5.5" fill={starColor} />
-        <circle cx="418" cy="208" r="5" fill={starColor} />
-        <circle cx="432" cy="82" r="5" fill={starColor} />
-        <circle cx="308" cy="112" r="5.5" fill={starColor} />
-        <circle cx="188" cy="158" r="4.5" fill={starColor} />
-        <circle cx="72" cy="248" r="6" fill={accent} />
+        {stars.map(([cx, cy, r, fill], i) => (
+          <circle
+            key={i}
+            cx={cx}
+            cy={cy}
+            r={r}
+            fill={fill}
+            className={animated ? "bd-star" : undefined}
+            style={animated ? { animationDelay: `${0.6 + i * 0.18}s` } : undefined}
+          />
+        ))}
       </g>
     </svg>
   );
@@ -120,25 +141,46 @@ export function Slide({
   className = "",
   pad = true,
   showDipper = true,
+  showCamera = true,
 }: {
   children: ReactNode;
   className?: string;
   pad?: boolean;
   showDipper?: boolean;
+  showCamera?: boolean;
 }) {
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-bg text-text font-body">
       <Starfield />
       {showDipper && (
-        <BigDipper className="absolute -top-[4vh] right-[2vw] w-[42vw] opacity-60" />
+        <BigDipper className="absolute bottom-[5vh] left-[4vw] w-[30vw] opacity-[0.16]" />
       )}
+      {showCamera && <CameraReserve />}
       <div
-        className={`relative z-10 w-full h-full flex flex-col ${
-          pad ? "px-[8vw] py-[8vh]" : ""
+        className={`relative z-10 w-full h-full flex flex-col justify-center ${
+          pad ? "px-[7vw] pt-[17vh] pb-[9vh]" : ""
         } ${className}`}
       >
         {children}
       </div>
+    </div>
+  );
+}
+
+/* =========================================================================
+   CAMERA RESERVE — keeps the top-right corner clear for the presenter's cam
+   ========================================================================= */
+
+export function CameraReserve() {
+  return (
+    <div
+      aria-hidden
+      className="absolute top-[4vh] right-[3vw] z-20 w-[19vw] aspect-video rounded-2xl border border-dashed border-primary/30 flex items-center justify-center pointer-events-none"
+      style={{ background: "rgba(34,211,238,0.03)" }}
+    >
+      <span className="font-mono text-[0.95vw] tracking-[0.3em] text-primary/35 uppercase">
+        ● You · Live
+      </span>
     </div>
   );
 }
@@ -401,8 +443,114 @@ export function SignalCard({
 }
 
 /* =========================================================================
-   TRADE CARD — proof reel (ticker, dates, share %, blitz placeholder)
+   CANDLE CHART — dashboard-style dip → snapback with entry/stop/target
    ========================================================================= */
+
+function mulberry32(seed: number) {
+  let a = seed >>> 0 || 1;
+  return function () {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function seedFrom(s: string) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export function CandleChart({
+  seed = "BDT",
+  className = "",
+  win = true,
+}: {
+  seed?: string;
+  className?: string;
+  win?: boolean;
+}) {
+  const n = 34;
+  const rnd = mulberry32(seedFrom(seed));
+  const candles: { o: number; h: number; l: number; c: number }[] = [];
+  let p = 100;
+  for (let i = 0; i < n; i++) {
+    let drift: number;
+    if (i < 8) drift = (rnd() - 0.5) * 1.6;
+    else if (i < 15) drift = -2.7 + (rnd() - 0.5) * 1.8;
+    else if (i < 18) drift = -0.5 + (rnd() - 0.5) * 1.6;
+    else drift = (win ? 2.8 : -0.4) + (rnd() - 0.5) * 1.8;
+    const o = p;
+    p = p + drift;
+    const c = p;
+    const h = Math.max(o, c) + rnd() * 1.4;
+    const l = Math.min(o, c) - rnd() * 1.4;
+    candles.push({ o, h, l, c });
+  }
+
+  const lows = candles.map((c) => c.l);
+  const entryIdx = lows.indexOf(Math.min(...lows));
+  const entry = candles[entryIdx].c;
+  const target = candles[n - 1].c;
+  const stop = Math.min(...lows) - 4;
+
+  const allMin = Math.min(...lows, stop);
+  const allMax = Math.max(...candles.map((c) => c.h), target);
+  const W = 440;
+  const H = 240;
+  const padX = 10;
+  const padTop = 12;
+  const padBot = 12;
+  const x = (i: number) => padX + (i * (W - 2 * padX)) / (n - 1);
+  const y = (v: number) => padTop + (H - padTop - padBot) * (1 - (v - allMin) / (allMax - allMin));
+  const cw = ((W - 2 * padX) / n) * 0.62;
+
+  const lines = [
+    { v: target, color: "#22c55e", label: "TARGET" },
+    { v: entry, color: "#22d3ee", label: "ENTRY" },
+    { v: stop, color: "#ef4444", label: "STOP" },
+  ];
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className={className} preserveAspectRatio="none" aria-hidden>
+      {lines.map((ln, i) => (
+        <g key={i}>
+          <line
+            x1={padX}
+            x2={W - padX}
+            y1={y(ln.v)}
+            y2={y(ln.v)}
+            stroke={ln.color}
+            strokeWidth={1}
+            strokeDasharray="5 4"
+            opacity={0.7}
+          />
+          <text x={W - padX - 2} y={y(ln.v) - 4} textAnchor="end" fontSize={10} fontFamily="monospace" fontWeight={700} fill={ln.color} opacity={0.95}>
+            {ln.label}
+          </text>
+        </g>
+      ))}
+      {candles.map((cd, i) => {
+        const up = cd.c >= cd.o;
+        const color = up ? "#22c55e" : "#ef4444";
+        const top = y(Math.max(cd.o, cd.c));
+        const bot = y(Math.min(cd.o, cd.c));
+        return (
+          <g key={i}>
+            <line x1={x(i)} x2={x(i)} y1={y(cd.h)} y2={y(cd.l)} stroke={color} strokeWidth={1} opacity={0.85} />
+            <rect x={x(i) - cw / 2} y={top} width={cw} height={Math.max(1, bot - top)} fill={color} opacity={0.9} />
+          </g>
+        );
+      })}
+      <circle cx={x(entryIdx)} cy={y(entry)} r={4.5} fill="#22d3ee" stroke="#081019" strokeWidth={1.5} />
+      <circle cx={x(n - 1)} cy={y(target)} r={4.5} fill="#22c55e" stroke="#081019" strokeWidth={1.5} />
+    </svg>
+  );
+}
 
 export function TradeCard({
   ticker,
@@ -421,16 +569,16 @@ export function TradeCard({
 }) {
   return (
     <div
-      className="rounded-2xl bg-card p-[3.5vh] w-full"
+      className="rounded-2xl bg-card p-[3vh] w-full"
       style={{ border: "1px solid rgba(34,211,238,0.40)", boxShadow: "0 0 50px rgba(34,211,238,0.15)" }}
     >
       <div className="flex items-start justify-between">
         <div>
-          <div className="font-mono font-black text-[6vw] leading-none text-text">{ticker}</div>
-          {sector && <div className="mt-[1vh] font-mono text-[1.4vw] tracking-[0.2em] uppercase text-muted">{sector}</div>}
+          <div className="font-mono font-black text-[4vw] leading-none text-text">{ticker}</div>
+          {sector && <div className="mt-[1vh] font-mono text-[1.2vw] tracking-[0.2em] uppercase text-muted">{sector}</div>}
         </div>
         <span
-          className="font-mono text-[1.2vw] font-bold tracking-[0.2em] px-[1.2vw] py-[0.6vh] rounded-md"
+          className="font-mono text-[1.1vw] font-bold tracking-[0.2em] px-[1.1vw] py-[0.6vh] rounded-md"
           style={
             live
               ? { color: "#22c55e", border: "1px solid #22c55e66", background: "#22c55e1a" }
@@ -440,8 +588,9 @@ export function TradeCard({
           {live ? "LIVE" : "BACKTEST"}
         </span>
       </div>
-      <div className="mt-[2.5vh] font-mono text-[1.6vw] text-muted">{dates}</div>
-      <div className="mt-[3vh] grid grid-cols-2 gap-[2vw]">
+      <CandleChart seed={ticker} win className="mt-[2vh] w-full h-[24vh]" />
+      <div className="mt-[1.5vh] font-mono text-[1.4vw] text-muted">{dates}</div>
+      <div className="mt-[2vh] grid grid-cols-2 gap-[2vw]">
         <div className="rounded-xl bg-bg/60 border border-green/30 p-[2.2vh]">
           <div className="font-mono text-[1.2vw] tracking-[0.2em] uppercase text-muted">Shares</div>
           <div className="mt-[0.6vh] font-mono font-black text-[4.5vw] leading-none text-green">{sharePct}</div>
@@ -510,6 +659,54 @@ export function ValueRow({
         <span className="text-[1.9vw] font-medium text-text">{label}</span>
       </div>
       {value && <span className="font-mono text-[1.8vw] font-bold text-accent whitespace-nowrap">{value}</span>}
+    </div>
+  );
+}
+
+/* =========================================================================
+   NEWS WALL — stacked "breaking" headline clippings (real April-2025 facts)
+   ========================================================================= */
+
+export function NewsWall({
+  className = "",
+  items,
+}: {
+  className?: string;
+  items?: { headline: string; source: string; date: string }[];
+}) {
+  const data = items ?? [
+    { headline: "Dow plunges over 1,500 points as sweeping new tariffs hit", source: "Financial press", date: "Apr 3, 2025" },
+    { headline: "Wall Street suffers its worst week since the 2020 crash", source: "Financial press", date: "Apr 4, 2025" },
+    { headline: "Trillions in market value erased in a two-day global rout", source: "Financial press", date: "Apr 4, 2025" },
+  ];
+  const tilt = [-1.3, 0.8, -0.6];
+  return (
+    <div className={`flex flex-col gap-[2vh] ${className}`}>
+      {data.map((it, i) => (
+        <div
+          key={i}
+          className="rounded-xl p-[2.4vh]"
+          style={{
+            background: "#160d0d",
+            border: "1px solid #ef444455",
+            boxShadow: "0 0 36px #ef444418",
+            transform: `rotate(${tilt[i % tilt.length]}deg)`,
+          }}
+        >
+          <div className="flex items-center gap-[0.9vw] mb-[1.1vh]">
+            <span
+              className="font-mono text-[0.95vw] font-bold tracking-[0.25em] px-[0.9vw] py-[0.4vh] rounded"
+              style={{ background: "#ef44441f", color: "#ef4444" }}
+            >
+              ● BREAKING
+            </span>
+            <span className="font-mono text-[0.95vw] tracking-[0.2em] uppercase text-muted">
+              {it.source} · {it.date}
+            </span>
+          </div>
+          <div className="font-display font-black text-[1.85vw] leading-tight text-text">{it.headline}</div>
+        </div>
+      ))}
     </div>
   );
 }

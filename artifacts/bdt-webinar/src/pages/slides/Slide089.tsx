@@ -1,10 +1,9 @@
-import { Slide, Kicker } from "@/components/kit";
+import { Slide } from "@/components/kit";
 
 export default function Slide089() {
   return (
     <Slide>
-      <Kicker>THE BODY · 089</Kicker>
-      <div className="mt-auto">
+      <div className="w-full flex flex-col items-center text-center">
         <h1 className="font-display font-black text-[3.8vw] tracking-tight text-text mb-[5vh] max-w-[70vw] [text-wrap:balance]">A sector dies → we watch → it revives → we strike</h1>
         <div className="flex items-center gap-[1.5vw]">
           <span className="rounded-xl border border-red/40 bg-red/10 px-[2.4vw] py-[2vh] font-mono text-[2vw] font-bold text-red">DIES</span>

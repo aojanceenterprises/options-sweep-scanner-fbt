@@ -1,9 +1,8 @@
-import { Slide, Kicker, ProofChart } from "@/components/kit";
+import { Slide, ProofChart } from "@/components/kit";
 
 export default function Slide048() {
   return (
     <Slide>
-      <Kicker>THE BODY · 048</Kicker>
       <div className="flex-1 grid grid-cols-2 gap-[4vw] items-center">
         <div>
           <h1 className="font-display font-black text-[4.6vw] leading-[1.05] tracking-tight text-text [text-wrap:balance]">And every time... BOOM, it recovers</h1>
