@@ -1,0 +1,515 @@
+import type { ReactNode } from "react";
+
+/* =========================================================================
+   BIG DIPPER — constellation mark (7 stars + bowl/handle lines)
+   ========================================================================= */
+
+export function BigDipper({
+  className,
+  lineColor = "rgba(140,210,240,0.30)",
+  starColor = "#dff3ff",
+  accent = "#22d3ee",
+}: {
+  className?: string;
+  lineColor?: string;
+  starColor?: string;
+  accent?: string;
+}) {
+  return (
+    <svg viewBox="0 0 820 320" className={className} aria-hidden>
+      <defs>
+        <filter id="bd-glow" x="-150%" y="-150%" width="400%" height="400%">
+          <feGaussianBlur stdDeviation="4" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+      <g stroke={lineColor} strokeWidth="1.4" fill="none" strokeLinecap="round">
+        <line x1="648" y1="72" x2="622" y2="198" />
+        <line x1="622" y1="198" x2="418" y2="208" />
+        <line x1="418" y1="208" x2="432" y2="82" />
+        <line x1="432" y1="82" x2="648" y2="72" />
+        <line x1="432" y1="82" x2="308" y2="112" />
+        <line x1="308" y1="112" x2="188" y2="158" />
+        <line x1="188" y1="158" x2="72" y2="248" />
+      </g>
+      <g filter="url(#bd-glow)">
+        <circle cx="648" cy="72" r="6.5" fill={accent} />
+        <circle cx="622" cy="198" r="5.5" fill={starColor} />
+        <circle cx="418" cy="208" r="5" fill={starColor} />
+        <circle cx="432" cy="82" r="5" fill={starColor} />
+        <circle cx="308" cy="112" r="5.5" fill={starColor} />
+        <circle cx="188" cy="158" r="4.5" fill={starColor} />
+        <circle cx="72" cy="248" r="6" fill={accent} />
+      </g>
+    </svg>
+  );
+}
+
+/* =========================================================================
+   STARFIELD — deep-space background (absolute, scales inside /allslides)
+   ========================================================================= */
+
+export function Starfield() {
+  return (
+    <div aria-hidden className="absolute inset-0 overflow-hidden pointer-events-none">
+      <div
+        className="absolute inset-0"
+        style={{
+          background: [
+            "radial-gradient(ellipse 70vw 50vh at 80% 10%, rgba(18,55,140,0.16) 0%, transparent 70%)",
+            "radial-gradient(ellipse 50vw 40vh at 15% 88%, rgba(60,18,110,0.12) 0%, transparent 70%)",
+            "radial-gradient(ellipse 40vw 30vh at 55% 0%, rgba(0,180,210,0.06) 0%, transparent 70%)",
+            "radial-gradient(ellipse 30vw 25vh at 95% 65%, rgba(20,80,160,0.08) 0%, transparent 70%)",
+          ].join(", "),
+        }}
+      />
+      <div
+        className="absolute inset-0"
+        style={{
+          backgroundImage: [
+            "radial-gradient(2px 2px at 8% 6%, rgba(255,255,255,0.95) 0%, transparent 100%)",
+            "radial-gradient(2.5px 2.5px at 62% 9%, rgba(255,255,255,0.90) 0%, transparent 100%)",
+            "radial-gradient(2px 2px at 79% 4%, rgba(220,240,255,0.92) 0%, transparent 100%)",
+            "radial-gradient(3px 3px at 85% 14%, rgba(255,255,255,0.88) 0%, transparent 100%)",
+            "radial-gradient(2.5px 2.5px at 72% 19%, rgba(200,225,255,0.82) 0%, transparent 100%)",
+            "radial-gradient(2px 2px at 17% 14%, rgba(255,255,255,0.80) 0%, transparent 100%)",
+            "radial-gradient(2.5px 2.5px at 30% 18%, rgba(255,255,255,0.75) 0%, transparent 100%)",
+            "radial-gradient(1.5px 1.5px at 15% 32%, rgba(255,255,255,0.60) 0%, transparent 100%)",
+            "radial-gradient(1.5px 1.5px at 42% 42%, rgba(200,225,255,0.55) 0%, transparent 100%)",
+            "radial-gradient(1.5px 1.5px at 91% 33%, rgba(255,255,255,0.58) 0%, transparent 100%)",
+            "radial-gradient(1.5px 1.5px at 96% 52%, rgba(255,255,255,0.50) 0%, transparent 100%)",
+            "radial-gradient(1.5px 1.5px at 48% 68%, rgba(255,255,255,0.45) 0%, transparent 100%)",
+            "radial-gradient(1.5px 1.5px at 22% 55%, rgba(200,225,255,0.48) 0%, transparent 100%)",
+            "radial-gradient(1.5px 1.5px at 73% 72%, rgba(255,255,255,0.42) 0%, transparent 100%)",
+            "radial-gradient(1.5px 1.5px at 5% 78%, rgba(255,255,255,0.38) 0%, transparent 100%)",
+            "radial-gradient(1.5px 1.5px at 38% 88%, rgba(200,220,255,0.38) 0%, transparent 100%)",
+            "radial-gradient(1.5px 1.5px at 82% 88%, rgba(255,255,255,0.35) 0%, transparent 100%)",
+            "radial-gradient(1px 1px at 3% 47%, rgba(255,255,255,0.30) 0%, transparent 100%)",
+            "radial-gradient(1px 1px at 67% 48%, rgba(255,255,255,0.28) 0%, transparent 100%)",
+            "radial-gradient(1px 1px at 25% 72%, rgba(200,220,255,0.26) 0%, transparent 100%)",
+            "radial-gradient(1px 1px at 88% 76%, rgba(255,255,255,0.25) 0%, transparent 100%)",
+            "radial-gradient(1px 1px at 11% 90%, rgba(255,255,255,0.22) 0%, transparent 100%)",
+            "radial-gradient(1px 1px at 55% 95%, rgba(255,255,255,0.20) 0%, transparent 100%)",
+            "radial-gradient(1px 1px at 93% 18%, rgba(255,255,255,0.28) 0%, transparent 100%)",
+          ].join(", "),
+        }}
+      />
+      <div
+        className="absolute inset-0"
+        style={{
+          backgroundImage: [
+            "linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px)",
+            "linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px)",
+          ].join(", "),
+          backgroundSize: "4vw 4vw",
+        }}
+      />
+    </div>
+  );
+}
+
+/* =========================================================================
+   SLIDE SHELL
+   ========================================================================= */
+
+export function Slide({
+  children,
+  className = "",
+  pad = true,
+  showDipper = true,
+}: {
+  children: ReactNode;
+  className?: string;
+  pad?: boolean;
+  showDipper?: boolean;
+}) {
+  return (
+    <div className="relative w-screen h-screen overflow-hidden bg-bg text-text font-body">
+      <Starfield />
+      {showDipper && (
+        <BigDipper className="absolute -top-[4vh] right-[2vw] w-[42vw] opacity-60" />
+      )}
+      <div
+        className={`relative z-10 w-full h-full flex flex-col ${
+          pad ? "px-[8vw] py-[8vh]" : ""
+        } ${className}`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/* =========================================================================
+   KICKER — mono section eyebrow
+   ========================================================================= */
+
+export function Kicker({
+  children,
+  color = "text-primary",
+}: {
+  children: ReactNode;
+  color?: string;
+}) {
+  return (
+    <div
+      className={`font-mono text-[1.5vw] font-bold tracking-[0.35em] uppercase ${color} flex items-center gap-[1vw]`}
+    >
+      <span className="inline-block w-[3vw] h-[2px] bg-primary/70" />
+      {children}
+    </div>
+  );
+}
+
+/* =========================================================================
+   PLACEHOLDER CHIP — amber "Ben to fill" marker
+   ========================================================================= */
+
+export function Fill({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center rounded-md border border-accent/50 bg-accent/10 px-[1.2vw] py-[0.4vh] font-mono text-[0.85em] font-semibold text-accent">
+      {children}
+    </span>
+  );
+}
+
+/* =========================================================================
+   DIP GAUGE — fuel-gauge meter (NO DIP -> DEEP DIP)
+   ========================================================================= */
+
+const DIP_ZONES = [
+  { label: "NO DIP", hex: "#8da2be" },
+  { label: "EASING", hex: "#eab308" },
+  { label: "DIPPING", hex: "#f59e0b" },
+  { label: "DIP ZONE", hex: "#22c55e" },
+  { label: "DEEP DIP", hex: "#22d3ee" },
+];
+
+export function DipGauge({
+  level = 92,
+  activeIndex = 4,
+  showZones = true,
+}: {
+  level?: number;
+  activeIndex?: number;
+  showZones?: boolean;
+}) {
+  const zone = DIP_ZONES[activeIndex] ?? DIP_ZONES[4];
+  return (
+    <div className="w-full">
+      <div className="flex items-end justify-between mb-[2vh]">
+        <div className="font-mono text-[1.4vw] tracking-[0.3em] text-muted">THE DIP</div>
+        <div
+          className="font-mono font-black text-[3.4vw] tracking-tight leading-none"
+          style={{ color: zone.hex }}
+        >
+          {zone.label}
+        </div>
+      </div>
+      <div className="relative h-[3.4vh] w-full rounded-full overflow-hidden bg-card border border-white/10">
+        <div
+          className="absolute inset-0 opacity-30"
+          style={{
+            background:
+              "linear-gradient(90deg, #8da2be 0%, #eab308 35%, #f59e0b 55%, #22c55e 78%, #22d3ee 100%)",
+          }}
+        />
+        <div
+          className="relative h-full rounded-full"
+          style={{
+            width: `${Math.min(100, Math.max(5, level))}%`,
+            background: `linear-gradient(90deg, ${zone.hex}66, ${zone.hex})`,
+            boxShadow: `0 0 24px ${zone.hex}aa`,
+          }}
+        />
+      </div>
+      {showZones && (
+        <div className="mt-[1.6vh] grid grid-cols-5 gap-[0.8vw]">
+          <div className={`font-mono text-[1.05vw] tracking-widest text-center ${activeIndex === 0 ? "" : "opacity-40"}`} style={{ color: activeIndex === 0 ? DIP_ZONES[0].hex : "#8da2be" }}>NO DIP</div>
+          <div className={`font-mono text-[1.05vw] tracking-widest text-center ${activeIndex === 1 ? "" : "opacity-40"}`} style={{ color: activeIndex === 1 ? DIP_ZONES[1].hex : "#8da2be" }}>EASING</div>
+          <div className={`font-mono text-[1.05vw] tracking-widest text-center ${activeIndex === 2 ? "" : "opacity-40"}`} style={{ color: activeIndex === 2 ? DIP_ZONES[2].hex : "#8da2be" }}>DIPPING</div>
+          <div className={`font-mono text-[1.05vw] tracking-widest text-center ${activeIndex === 3 ? "" : "opacity-40"}`} style={{ color: activeIndex === 3 ? DIP_ZONES[3].hex : "#8da2be" }}>DIP ZONE</div>
+          <div className={`font-mono text-[1.05vw] tracking-widest text-center ${activeIndex === 4 ? "" : "opacity-40"}`} style={{ color: activeIndex === 4 ? DIP_ZONES[4].hex : "#8da2be" }}>DEEP DIP</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* =========================================================================
+   PROOF CHART — stylized SVG price action
+   variants: crash | dip | knife | recovery | snapback
+   ========================================================================= */
+
+export function ProofChart({
+  variant = "snapback",
+  className = "",
+}: {
+  variant?: "crash" | "dip" | "knife" | "recovery" | "snapback";
+  className?: string;
+}) {
+  const paths: Record<string, { d: string; stroke: string; fill: string; marker?: [number, number]; target?: [number, number] }> = {
+    crash: {
+      d: "M0,40 L60,52 L120,48 L180,70 L240,110 L300,150 L360,210 L420,250",
+      stroke: "#ef4444",
+      fill: "rgba(239,68,68,0.12)",
+    },
+    dip: {
+      d: "M0,60 L70,80 L140,90 L210,140 L300,185 L380,205 L420,210",
+      stroke: "#f59e0b",
+      fill: "rgba(245,158,11,0.10)",
+    },
+    knife: {
+      d: "M0,55 L70,90 L150,150 L220,205 L300,250 L380,285 L420,295",
+      stroke: "#ef4444",
+      fill: "rgba(239,68,68,0.12)",
+    },
+    recovery: {
+      d: "M0,70 L70,130 L150,205 L210,235 L270,180 L340,110 L420,55",
+      stroke: "#22d3ee",
+      fill: "rgba(34,211,238,0.12)",
+    },
+    snapback: {
+      d: "M0,70 L60,120 L130,190 L190,225 L250,165 L330,95 L420,55",
+      stroke: "#22d3ee",
+      fill: "rgba(34,211,238,0.12)",
+      marker: [190, 225],
+      target: [420, 55],
+    },
+  };
+  const p = paths[variant];
+  return (
+    <svg viewBox="0 0 420 320" className={className} preserveAspectRatio="none">
+      <path d={`${p.d} L420,320 L0,320 Z`} fill={p.fill} stroke="none" />
+      <path d={p.d} fill="none" stroke={p.stroke} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      {p.marker && (
+        <g>
+          <circle cx={p.marker[0]} cy={p.marker[1]} r="9" fill="#22d3ee" />
+          <circle cx={p.marker[0]} cy={p.marker[1]} r="16" fill="none" stroke="#22d3ee" strokeWidth="2" opacity="0.5" />
+        </g>
+      )}
+      {p.target && <circle cx={p.target[0]} cy={p.target[1]} r="8" fill="#22c55e" />}
+    </svg>
+  );
+}
+
+/* =========================================================================
+   STAT — hero number
+   ========================================================================= */
+
+export function StatBig({
+  value,
+  unit,
+  label,
+  color = "#22d3ee",
+}: {
+  value: string;
+  unit?: string;
+  label?: string;
+  color?: string;
+}) {
+  return (
+    <div className="flex flex-col">
+      <div className="flex items-baseline gap-[1vw]">
+        <span className="font-mono font-black leading-none tracking-tighter text-[15vw]" style={{ color }}>
+          {value}
+        </span>
+        {unit && (
+          <span className="font-mono font-black text-[5vw] leading-none" style={{ color }}>
+            {unit}
+          </span>
+        )}
+      </div>
+      {label && (
+        <div className="mt-[2vh] font-mono text-[1.7vw] tracking-[0.25em] uppercase text-muted">
+          {label}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* =========================================================================
+   TIER BADGES
+   ========================================================================= */
+
+export function TierRow() {
+  return (
+    <div className="flex items-center gap-[1.4vw]">
+      <TierBadge name="COILED" hex="#8da2be" />
+      <span className="text-muted/50 text-[2vw]">→</span>
+      <TierBadge name="SNAP" hex="#eab308" />
+      <span className="text-muted/50 text-[2vw]">→</span>
+      <TierBadge name="LOCK" hex="#f59e0b" />
+      <span className="text-muted/50 text-[2vw]">→</span>
+      <TierBadge name="PRIME" hex="#22c55e" />
+      <span className="text-muted/50 text-[2vw]">→</span>
+      <TierBadge name="APEX" hex="#22d3ee" />
+    </div>
+  );
+}
+
+export function TierBadge({ name, hex }: { name: string; hex: string }) {
+  return (
+    <span
+      className="rounded-lg px-[1.6vw] py-[1vh] font-mono text-[1.5vw] font-bold tracking-widest"
+      style={{ color: hex, border: `1px solid ${hex}66`, background: `${hex}1a` }}
+    >
+      {name}
+    </span>
+  );
+}
+
+/* =========================================================================
+   SIGNAL CARD — Big / Little Dipper / Alert
+   ========================================================================= */
+
+export function SignalCard({
+  kind = "big",
+  ticker,
+  children,
+}: {
+  kind?: "big" | "little" | "alert";
+  ticker?: string;
+  children?: ReactNode;
+}) {
+  const conf = {
+    big: { hex: "#22d3ee", tag: "BIG DIPPER" },
+    little: { hex: "#8b5cf6", tag: "LITTLE DIPPER · VIP" },
+    alert: { hex: "#f59e0b", tag: "FAST-ACTION ALERT" },
+  }[kind];
+  return (
+    <div
+      className="rounded-2xl bg-card p-[3vh] w-full"
+      style={{ border: `1px solid ${conf.hex}55`, boxShadow: `0 0 40px ${conf.hex}22` }}
+    >
+      <div className="flex items-center justify-between">
+        <span className="font-mono text-[1.3vw] font-bold tracking-[0.25em]" style={{ color: conf.hex }}>
+          {conf.tag}
+        </span>
+        <span className="w-[1.4vw] h-[1.4vw] rounded-full" style={{ background: conf.hex, boxShadow: `0 0 18px ${conf.hex}` }} />
+      </div>
+      {ticker && (
+        <div className="mt-[1.5vh] font-mono font-black text-[5vw] leading-none text-text">{ticker}</div>
+      )}
+      {children}
+    </div>
+  );
+}
+
+/* =========================================================================
+   TRADE CARD — proof reel (ticker, dates, share %, blitz placeholder)
+   ========================================================================= */
+
+export function TradeCard({
+  ticker,
+  sector,
+  dates,
+  sharePct,
+  live = false,
+  blitz = "[ your # ]",
+}: {
+  ticker: string;
+  sector?: string;
+  dates: string;
+  sharePct: string;
+  live?: boolean;
+  blitz?: string;
+}) {
+  return (
+    <div
+      className="rounded-2xl bg-card p-[3.5vh] w-full"
+      style={{ border: "1px solid rgba(34,211,238,0.40)", boxShadow: "0 0 50px rgba(34,211,238,0.15)" }}
+    >
+      <div className="flex items-start justify-between">
+        <div>
+          <div className="font-mono font-black text-[6vw] leading-none text-text">{ticker}</div>
+          {sector && <div className="mt-[1vh] font-mono text-[1.4vw] tracking-[0.2em] uppercase text-muted">{sector}</div>}
+        </div>
+        <span
+          className="font-mono text-[1.2vw] font-bold tracking-[0.2em] px-[1.2vw] py-[0.6vh] rounded-md"
+          style={
+            live
+              ? { color: "#22c55e", border: "1px solid #22c55e66", background: "#22c55e1a" }
+              : { color: "#8da2be", border: "1px solid #8da2be55", background: "#8da2be14" }
+          }
+        >
+          {live ? "LIVE" : "BACKTEST"}
+        </span>
+      </div>
+      <div className="mt-[2.5vh] font-mono text-[1.6vw] text-muted">{dates}</div>
+      <div className="mt-[3vh] grid grid-cols-2 gap-[2vw]">
+        <div className="rounded-xl bg-bg/60 border border-green/30 p-[2.2vh]">
+          <div className="font-mono text-[1.2vw] tracking-[0.2em] uppercase text-muted">Shares</div>
+          <div className="mt-[0.6vh] font-mono font-black text-[4.5vw] leading-none text-green">{sharePct}</div>
+        </div>
+        <div className="rounded-xl bg-bg/60 border border-accent/40 p-[2.2vh]">
+          <div className="font-mono text-[1.2vw] tracking-[0.2em] uppercase text-accent">Blitz option</div>
+          <div className="mt-[1.2vh]">
+            <Fill>{blitz}</Fill>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* =========================================================================
+   PATH CARD — Conservative / Balanced / Aggressive
+   ========================================================================= */
+
+export function PathCard({
+  name,
+  desc,
+  hex,
+  highlight = false,
+}: {
+  name: string;
+  desc: string;
+  hex: string;
+  highlight?: boolean;
+}) {
+  return (
+    <div
+      className="rounded-2xl bg-card p-[3.5vh] flex-1"
+      style={{
+        border: `1px solid ${hex}${highlight ? "" : "55"}`,
+        boxShadow: highlight ? `0 0 50px ${hex}33` : "none",
+      }}
+    >
+      <div className="font-mono text-[1.3vw] font-bold tracking-[0.25em]" style={{ color: hex }}>
+        {name}
+      </div>
+      <div className="mt-[2vh] text-[2vw] font-semibold leading-tight text-text">{desc}</div>
+    </div>
+  );
+}
+
+/* =========================================================================
+   VALUE / DELIVERABLE ROW
+   ========================================================================= */
+
+export function ValueRow({
+  label,
+  value,
+  hex = "#22d3ee",
+}: {
+  label: string;
+  value?: string;
+  hex?: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-[2vw] rounded-xl bg-card/70 border border-white/8 px-[2.4vw] py-[1.8vh]">
+      <div className="flex items-center gap-[1.4vw]">
+        <span className="text-[1.8vw] font-bold" style={{ color: hex }}>
+          ✓
+        </span>
+        <span className="text-[1.9vw] font-medium text-text">{label}</span>
+      </div>
+      {value && <span className="font-mono text-[1.8vw] font-bold text-accent whitespace-nowrap">{value}</span>}
+    </div>
+  );
+}

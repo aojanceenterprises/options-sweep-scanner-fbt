@@ -66,3 +66,9 @@ By Nate Tucci & Graham Lindman (Prosperity Pub), ~669 slides. Full readable extr
 - **Never delete anything from the dashboard.** Dashboard is ~feature-complete; Ben may still request small updates.
 - Offer is pitched **100% free** (free 2-year access style), but the **value stack must be real**.
 - Ben is the guru/presenter; he'll provide a bio and a photo to feature in the deck.
+
+## Build status (deck shipped)
+- 142-slide deck built in artifact `bdt-webinar`, BEATS arc (LEAD 1-28 / BODY 29-94 / OFFER 95-142). Typecheck + validate-slides pass; architect review PASS.
+- **Slide files are now the source of truth.** The one-time generator (`scripts/gen-slides.cjs`) and `.outline.json` were DELETED — edit `src/pages/slides/SlideNNN.tsx` directly; do NOT regenerate.
+- Shared visual kit in `src/components/kit.tsx`; palette/fonts in `src/index.css` + `index.html` (favicon uses `%BASE_URL%`).
+- Intentional amber `<Fill>` placeholder chips await Ben: 8 Blitz option #s, value-stack $ amounts, compliance line, Ben photo/name, webinar link, dashboard screen placeholders.

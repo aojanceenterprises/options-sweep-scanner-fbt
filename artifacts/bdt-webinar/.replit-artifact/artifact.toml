@@ -1,0 +1,31 @@
+kind = "slides"
+previewPath = "/bdt-webinar/"
+title = "Big Dipper Webinar"
+version = "1.0.0"
+id = "artifacts/bdt-webinar"
+router = "path"
+
+[[integratedSkills]]
+name = "slides"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/bdt-webinar/" ]
+localPort = 18517
+
+[services.development]
+run = "pnpm --filter @workspace/bdt-webinar run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/bdt-webinar", "run", "build" ]
+publicDir = "artifacts/bdt-webinar/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18517"
+BASE_PATH = "/bdt-webinar/"
