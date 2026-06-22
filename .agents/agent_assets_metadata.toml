@@ -1,5 +1,16 @@
 uploads = []
-generated = []
+
+[[generated]]
+id = "j-GliqHD_SHi8qz3Xmw-9"
+uri = "file://attached_assets/generated_images/bonus_sector_radar.png"
+type = "image"
+title = "sector radar bonus"
+
+[[generated]]
+id = "aZ-8bhFR576FI5hlQNo1Q"
+uri = "file://attached_assets/generated_images/bonus_trade_playbook.png"
+type = "image"
+title = "trade playbook bonus"
 
 [[outputs]]
 id = "wQeXLSeJpbxOA4jZ6krqx"
@@ -18,3 +29,15 @@ id = "aXiZ_Dfc9aPFyVzeEnAuc"
 uri = "file://attached_assets/bdt-background.svg"
 type = "image"
 title = "BDT Starfield Background (SVG)"
+
+[[outputs]]
+id = "2aWkdbfodmlBVMK2bQHNP"
+uri = "file://attached_assets/generated_images/bonus_sector_radar.png"
+type = "image"
+title = "SAMPLE — Bonus: Sector Radar (BDT style)"
+
+[[outputs]]
+id = "1644bpdAljeP4-YevwH69"
+uri = "file://attached_assets/generated_images/bonus_trade_playbook.png"
+type = "image"
+title = "SAMPLE — Bonus: 3-Trade Playbook (BDT style)"
