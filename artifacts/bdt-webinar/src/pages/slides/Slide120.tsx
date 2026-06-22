@@ -8,7 +8,7 @@ export default function Slide120() {
           EVERYTHING YOU GET
         </div>
         <h1 className="font-display font-black text-[3.4vw] leading-[1.05] tracking-tight text-text [text-wrap:balance]">
-          The dashboard, alerts, AI, VIP signals, the bonuses... far more
+          The dashboard, alerts, Summary, VIP signals, the bonuses... far more
         </h1>
         <DeviceStackHero className="mt-[3vh]" />
       </div>

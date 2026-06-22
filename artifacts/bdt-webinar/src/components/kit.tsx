@@ -472,7 +472,7 @@ export function DeviceStackHero({
       />
       <img
         src={rAi}
-        alt="AI trade insights"
+        alt="Big Dipper Summary"
         className="absolute right-0 top-[15%] w-[36%] z-30"
         style={ground(20)}
       />

@@ -7,11 +7,11 @@ export default function Slide110() {
       <SplitFeature
         title={
           <>
-            <span className="text-primary">AI trade insights</span> on every signal
+            A plain-English <span className="text-primary">Summary</span> on every signal
           </>
         }
       >
-        <ProductRender src={render} alt="AI Trade Insights" className="max-w-[36vw]" />
+        <ProductRender src={render} alt="Big Dipper Summary" className="max-w-[36vw]" />
       </SplitFeature>
     </Slide>
   );
