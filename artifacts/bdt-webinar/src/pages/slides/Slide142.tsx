@@ -15,18 +15,15 @@ export default function Slide142() {
           Claim your <span className="text-primary">free access</span> now
         </h1>
 
-        <div className="mt-[5vh] w-full max-w-[62vw] grid grid-cols-3 gap-[1.6vw]">
-          <div className="rounded-2xl border border-primary/60 bg-primary/10 px-[1.5vw] py-[2.8vh]">
-            <div className="font-mono text-[1.05vw] tracking-[0.25em] text-muted uppercase">Today</div>
-            <div className="mt-[1.2vh] font-display font-black text-[2.8vw] text-primary">{OFFER.freeLabel}</div>
+        <div className="mt-[5vh] w-full max-w-[44vw] grid grid-cols-2 gap-[1.8vw]">
+          <div className="rounded-2xl border border-primary/60 bg-primary/10 px-[1.8vw] py-[3.2vh]">
+            <div className="font-mono text-[1.1vw] tracking-[0.25em] text-muted uppercase">Today</div>
+            <div className="mt-[1.2vh] font-display font-black text-[3vw] text-primary">{OFFER.freeLabel}</div>
           </div>
-          <div className="rounded-2xl border border-white/12 bg-card/70 px-[1.5vw] py-[2.8vh]">
-            <div className="font-mono text-[1.05vw] tracking-[0.25em] text-muted uppercase">Lock in 2 yrs</div>
-            <div className="mt-[1.2vh] font-display font-black text-[2.8vw] text-text">{OFFER.twoYearPrice}</div>
-          </div>
-          <div className="rounded-2xl border border-accent/50 bg-card/70 px-[1.5vw] py-[2.8vh]">
-            <div className="font-mono text-[1.05vw] tracking-[0.25em] text-muted uppercase">Lifetime</div>
-            <div className="mt-[1.2vh] font-display font-black text-[2.8vw] text-accent">{OFFER.lifetimePrice}</div>
+          <div className="rounded-2xl border border-white/12 bg-card/70 px-[1.8vw] py-[3.2vh]">
+            <div className="font-mono text-[1.1vw] tracking-[0.25em] text-muted uppercase">Lock in 2 years</div>
+            <div className="mt-[1.2vh] font-display font-black text-[3vw] text-text">{OFFER.twoYearPrice}</div>
+            <div className="mt-[0.4vh] font-mono text-[0.95vw] tracking-[0.18em] text-muted uppercase">one-time</div>
           </div>
         </div>
 

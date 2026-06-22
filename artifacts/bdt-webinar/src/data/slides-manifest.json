@@ -1176,32 +1176,8 @@
     "speakerNotes": ""
   },
   {
-    "id": "7c5b2878-c374-435a-b045-305d223b8895",
-    "position": 148,
-    "filepath": "src/pages/slides/SlideLifetimeIntro.tsx",
-    "title": "Want it for life?",
-    "description": "Want it for life?",
-    "speakerNotes": ""
-  },
-  {
-    "id": "d1203c5c-8ed4-4a8d-9762-31f4370e8b79",
-    "position": 149,
-    "filepath": "src/pages/slides/SlideLifetimeCard.tsx",
-    "title": "Lifetime — one payment, never renew again",
-    "description": "Lifetime — one payment, never renew again",
-    "speakerNotes": ""
-  },
-  {
-    "id": "cc6873c5-76cf-42c4-905b-83e477dea9da",
-    "position": 150,
-    "filepath": "src/pages/slides/SlideLifetimeUrgency.tsx",
-    "title": "Lifetime is offered once",
-    "description": "Lifetime is offered once",
-    "speakerNotes": ""
-  },
-  {
     "id": "f8968464-d706-482e-9aed-5a28a3083415",
-    "position": 151,
+    "position": 148,
     "filepath": "src/pages/slides/SlideProofReceipts.tsx",
     "title": "The receipts — no testimonials, just the track record",
     "description": "The receipts — no testimonials, just the track record",
@@ -1209,7 +1185,7 @@
   },
   {
     "id": "69cec588-9a6a-4082-8606-0ed80fa45560",
-    "position": 152,
+    "position": 149,
     "filepath": "src/pages/slides/Slide135.tsx",
     "title": "Quick Q&A",
     "description": "Quick Q&A",
@@ -1217,7 +1193,7 @@
   },
   {
     "id": "dc8de0a7-6422-48fc-9e7e-16ae3000f308",
-    "position": 153,
+    "position": 150,
     "filepath": "src/pages/slides/Slide136.tsx",
     "title": "'Do I need options experience?'",
     "description": "No — start with shares. Add the Blitz when you're ready.",
@@ -1225,7 +1201,7 @@
   },
   {
     "id": "5d4820f2-a95a-4bfc-a0b2-3fedd94fe028",
-    "position": 154,
+    "position": 151,
     "filepath": "src/pages/slides/Slide137.tsx",
     "title": "'What if I work full-time?'",
     "description": "Perfect — the dashboard watches the market for you.",
@@ -1233,7 +1209,7 @@
   },
   {
     "id": "35f1328f-dd61-4549-97de-e023cef06df7",
-    "position": 155,
+    "position": 152,
     "filepath": "src/pages/slides/Slide138.tsx",
     "title": "'Is this really free?'",
     "description": "Yes. Today.",
@@ -1241,7 +1217,7 @@
   },
   {
     "id": "53b9f472-e436-4705-8ebd-b7ca0084bdcd",
-    "position": 156,
+    "position": 153,
     "filepath": "src/pages/slides/Slide139.tsx",
     "title": "'How many trades will I get?'",
     "description": "Quality over quantity — only the best setups.",
@@ -1249,7 +1225,7 @@
   },
   {
     "id": "ceb50c58-b179-4f57-b914-2b57fb96cf18",
-    "position": 157,
+    "position": 154,
     "filepath": "src/pages/slides/Slide140.tsx",
     "title": "'What if a stock just keeps dipping?'",
     "description": "The system waits for the rip — and rejects the weak ones. Remember Microsoft.",
@@ -1257,7 +1233,7 @@
   },
   {
     "id": "387d2d50-7725-47ec-aae6-1af6b02d0f00",
-    "position": 158,
+    "position": 155,
     "filepath": "src/pages/slides/Slide141.tsx",
     "title": "Trade the Dip. Ride the Rip.",
     "description": "Trade the Dip. Ride the Rip.",
@@ -1265,7 +1241,7 @@
   },
   {
     "id": "11f01bb2-6974-4d8d-b660-d796b0827811",
-    "position": 159,
+    "position": 156,
     "filepath": "src/pages/slides/Slide142.tsx",
     "title": "Claim your free access now",
     "description": "Claim your free access now",

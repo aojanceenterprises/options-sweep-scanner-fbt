@@ -31,8 +31,6 @@ export const OFFER = {
   /** Next-page upgrade: one-time payment for two full years. */
   twoYearPrice: "$497",
   twoYearLabel: "2 full years",
-  /** Optional Lifetime tier (one-time). Flagged for Ben to confirm. */
-  lifetimePrice: "$997",
 
   /* ---- Value-stack line items (Slide118 "Let's add it all up") ---- */
   stack: {
