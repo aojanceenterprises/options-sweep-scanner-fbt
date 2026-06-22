@@ -1139,16 +1139,16 @@
     "id": "fecfddee-98a6-4655-83fd-26424d2e5fe5",
     "position": 143,
     "filepath": "src/pages/slides/SlideDontClose.tsx",
-    "title": "Once you claim it — don't close that page",
-    "description": "Once you claim it — don't close that page",
+    "title": "That's yours now. Free — just like I promised.",
+    "description": "That's yours now. Free — just like I promised.",
     "speakerNotes": ""
   },
   {
     "id": "56dc726b-226b-4c1b-9adf-94bf0f957ddb",
     "position": 144,
     "filepath": "src/pages/slides/SlideLockIn.tsx",
-    "title": "Free today. Yours to keep — if you want it.",
-    "description": "Free today. Yours to keep — if you want it.",
+    "title": "So I went ahead and built you an upgrade",
+    "description": "So I went ahead and built you an upgrade",
     "speakerNotes": ""
   },
   {

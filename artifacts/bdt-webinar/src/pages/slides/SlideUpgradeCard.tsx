@@ -20,11 +20,11 @@ export default function SlideUpgradeCard() {
             <span className="text-[2vw] text-muted">one-time</span>
           </div>
           <div className="mt-[1.5vh] text-[1.9vw] text-muted">
-            Normally {OFFER.annualRate}/yr — this is two full years.
+            The going rate is {OFFER.annualRate}/year. This is two full years — for less than one year costs.
           </div>
           <div className="mt-[3.5vh] flex flex-col gap-[1.6vh] text-left">
             <div className="flex items-center gap-[1.2vw] text-[1.9vw] text-text">
-              <span className="text-primary font-bold">✓</span> Every feature included
+              <span className="text-primary font-bold">✓</span> Everything you have today, kept
             </div>
             <div className="flex items-center gap-[1.2vw] text-[1.9vw] text-text">
               <span className="text-primary font-bold">✓</span> No renewals for two years
@@ -34,6 +34,9 @@ export default function SlideUpgradeCard() {
             </div>
           </div>
         </div>
+        <p className="mt-[2.5vh] text-[1.6vw] text-muted max-w-[46vw] [text-wrap:pretty]">
+          Completely optional. The access you claimed today is yours to use — this just locks it in for two full years at today's rate.
+        </p>
       </div>
     </Slide>
   );
