@@ -3,7 +3,7 @@ import { OFFER } from "@/data/offer";
 
 export default function SlideLifetimeCard() {
   return (
-    <Slide pad={false} showDipper={false} className="justify-center px-[6vw] py-[3vh]">
+    <Slide showClaim pad={false} showDipper={false} className="justify-center px-[6vw] py-[3vh]">
       <div className="w-full max-w-[60vw] mx-auto flex flex-col items-center text-center">
         <div className="font-mono text-[1.3vw] font-bold tracking-[0.4em] uppercase text-accent">
           LIFETIME ACCESS

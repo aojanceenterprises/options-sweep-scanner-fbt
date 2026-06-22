@@ -3,7 +3,7 @@ import { OFFER } from "@/data/offer";
 
 export default function Slide142() {
   return (
-    <Slide pad={false} showDipper={false} className="justify-center px-[6vw] py-[3vh]">
+    <Slide showClaim pad={false} showDipper={false} className="justify-center px-[6vw] py-[3vh]">
       <div className="w-full flex flex-col items-center text-center">
         <div className="font-mono text-[1.15vw] font-bold tracking-[0.4em] uppercase text-primary mb-[1.2vh]">
           Trade the Dip. Ride the Rip.

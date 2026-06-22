@@ -2,7 +2,7 @@ import { Slide, Kicker } from "@/components/kit";
 
 export default function SlideLifetimeIntro() {
   return (
-    <Slide>
+    <Slide showClaim>
       <div className="max-w-[80vw] mx-auto flex flex-col items-center text-center">
         <Kicker color="text-accent">AND ONE LAST OPTION</Kicker>
         <h1 className="mt-[3vh] font-display font-black text-[5.4vw] leading-[1.02] tracking-tight text-text [text-wrap:balance]">

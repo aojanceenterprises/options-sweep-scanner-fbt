@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { OFFER } from "@/data/offer";
+
 import rDashboard from "@assets/bdt_renders/dashboard.png";
 import rTrack from "@assets/bdt_renders/track.png";
 import rAi from "@assets/bdt_renders/ai.png";
@@ -150,12 +152,14 @@ export function Slide({
   pad = true,
   showDipper = true,
   showCamera = false,
+  showClaim = false,
 }: {
   children: ReactNode;
   className?: string;
   pad?: boolean;
   showDipper?: boolean;
   showCamera?: boolean;
+  showClaim?: boolean;
 }) {
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-bg text-text font-body">
@@ -164,6 +168,7 @@ export function Slide({
         <BigDipper className="absolute bottom-[5vh] left-[4vw] w-[30vw] opacity-[0.16]" />
       )}
       {showCamera && <CameraReserve />}
+      {showClaim && <ClaimReminder />}
       <div
         className={`relative z-10 w-full h-full flex flex-col justify-center ${
           pad ? "px-[7vw] pt-[17vh] pb-[9vh]" : ""
@@ -189,6 +194,40 @@ export function CameraReserve() {
       <span className="font-mono text-[0.95vw] tracking-[0.3em] text-primary/35 uppercase">
         ● You · Live
       </span>
+    </div>
+  );
+}
+
+/* =========================================================================
+   CLAIM REMINDER — persistent "go here / the link is in the chat" cue shown
+   on every slide AFTER the link drop. Anchored TOP-LEFT so it stays clear of
+   the presenter's camera (top-right). No phone number — Ben points to chat.
+   ========================================================================= */
+
+export function ClaimReminder() {
+  return (
+    <div
+      className="absolute top-[3.5vh] left-[3vw] z-30 max-w-[62vw] rounded-2xl border border-primary/30 bg-bg/70 px-[1.8vw] py-[1.2vh] text-left backdrop-blur-sm"
+      style={{ boxShadow: "0 0 40px rgba(34,211,238,0.15)" }}
+    >
+      <div className="flex items-baseline gap-[0.8vw]">
+        <span className="shrink-0 font-mono text-[0.9vw] font-bold tracking-[0.3em] text-muted uppercase">
+          Go to
+        </span>
+        <span className="font-display font-black text-[1.5vw] tracking-tight text-primary break-all">
+          {OFFER.url}
+        </span>
+      </div>
+      <div className="mt-[0.5vh] flex items-center gap-[0.7vw] text-[1.05vw] text-muted">
+        <span className="relative flex h-[0.8vw] w-[0.8vw]">
+          <span className="absolute inline-flex h-full w-full rounded-full bg-primary/60 animate-ping" />
+          <span className="relative inline-flex h-[0.8vw] w-[0.8vw] rounded-full bg-primary" />
+        </span>
+        <span>
+          or click the link in the chat now{" "}
+          <span className="font-semibold text-primary">→</span>
+        </span>
+      </div>
     </div>
   );
 }
