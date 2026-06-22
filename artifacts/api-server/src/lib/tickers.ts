@@ -98,11 +98,19 @@ export const TICKER_CONFIGS: Record<string, TickerConfig> = {
   TSLL: { rsiPeriod: 36, oversoldLevel: 40, bigDipperLevel: 36, takeProfitPct: 6, stopLossPct: 15, name: "Direxion Daily TSLA Bull 2X" },  // 84% WR
   GGLL: { rsiPeriod: 14, oversoldLevel: 38, bigDipperLevel: 34, takeProfitPct: 6, stopLossPct: 15, name: "Direxion Daily GOOGL Bull 2X" },  // 79% WR
   AMZU: { rsiPeriod: 36, oversoldLevel: 44, bigDipperLevel: 40, takeProfitPct: 4.8, stopLossPct: 12, name: "Direxion Daily AMZN Bull 2X" },  // 77% WR (best honest config; PF 1.37, exp +1.0%)
+  AAPU: { rsiPeriod: 14, oversoldLevel: 42, bigDipperLevel: 38, takeProfitPct: 4, stopLossPct: 18, name: "Direxion Daily AAPL Bull 2X" },  // 86.8% WR
 
   // ── 3x Leveraged (amplified ~3x → wider TP/SL) ───────────────────────────────
   SPXL: { rsiPeriod: 36, oversoldLevel: 38, bigDipperLevel: 34, takeProfitPct: 4, stopLossPct: 10, name: "Direxion Daily S&P500 Bull 3X" },  // 81% WR
   TQQQ: { rsiPeriod: 36, oversoldLevel: 42, bigDipperLevel: 38, takeProfitPct: 4, stopLossPct: 10, name: "ProShares UltraPro QQQ 3X" },  // 80% WR
   SOXL: { rsiPeriod: 36, oversoldLevel: 38, bigDipperLevel: 34, takeProfitPct: 4, stopLossPct: 10, name: "Direxion Daily Semiconductor Bull 3X" },  // 78% WR
+
+  // ── Optimizer-approved additions (all clear WR≥70%, PF≥1.4, exp≥0.8%) ─────
+  AMZN: { rsiPeriod: 28, oversoldLevel: 46, bigDipperLevel: 42, takeProfitPct: 2, stopLossPct: 18, name: "Amazon.com Inc." },  // 95.5% WR
+  NFLX: { rsiPeriod: 28, oversoldLevel: 38, bigDipperLevel: 34, takeProfitPct: 2.5, stopLossPct: 18, name: "Netflix Inc." },   // 96.0% WR
+  PGR:  { rsiPeriod: 28, oversoldLevel: 44, bigDipperLevel: 40, takeProfitPct: 1.5, stopLossPct: 15, name: "Progressive Corp." },  // 97.6% WR
+  LLY:  { rsiPeriod: 36, oversoldLevel: 38, bigDipperLevel: 34, takeProfitPct: 2.5, stopLossPct: 15, name: "Eli Lilly & Co." },    // 92.6% WR
+  BA:   { rsiPeriod: 14, oversoldLevel: 50, bigDipperLevel: 46, takeProfitPct: 2.5, stopLossPct: 15, name: "Boeing Co." },         // 90.7% WR
 
   // ── Forward-only (no seeded track record) ────────────────────────────────────
   // SPCX just started trading; we do NOT have a trustworthy price history for it, so

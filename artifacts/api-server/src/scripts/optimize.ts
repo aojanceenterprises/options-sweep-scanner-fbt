@@ -34,7 +34,7 @@ const THIN_HISTORY = new Set(["NASA", "UFO", "TSLL", "AMZU", "MSFU", "TQQQ", "NV
 // 3× leveraged ETFs that need much wider TP/SL
 const LEVERAGED_3X = new Set(["TQQQ", "SPXL", "SOXL"]);
 // 2× leveraged ETFs
-const LEVERAGED_2X = new Set(["TSLL", "AMZU", "MSFU", "NVDL"]);
+const LEVERAGED_2X = new Set(["TSLL", "AMZU", "MSFU", "NVDL", "AAPU"]);
 
 interface BarsFile { symbol: string; from: string; to: string; bars: RawCandle[]; }
 
