@@ -952,24 +952,8 @@
     "speakerNotes": ""
   },
   {
-    "id": "a916f7c7-1279-4213-8001-441f6e8c0504",
-    "position": 120,
-    "filepath": "src/pages/slides/Slide118.tsx",
-    "title": "Let's add it all up",
-    "description": "Let's add it all up",
-    "speakerNotes": ""
-  },
-  {
-    "id": "fe0f4e20-01c6-4f15-b72f-ea2c731c6f00",
-    "position": 121,
-    "filepath": "src/pages/slides/Slide119.tsx",
-    "title": "A dashboard like this? Easily $5,000 a year.",
-    "description": "A dashboard like this? Easily $5,000 a year.",
-    "speakerNotes": ""
-  },
-  {
     "id": "459f0173-1ba3-4b72-8c9e-7a251b025770",
-    "position": 122,
+    "position": 120,
     "filepath": "src/pages/slides/Slide120.tsx",
     "title": "The dashboard, alerts, Summary, VIP signals, the bonuses... far more",
     "description": "The dashboard, alerts, Summary, VIP signals, the bonuses... far more",
@@ -977,15 +961,71 @@
   },
   {
     "id": "96ea0f5c-c840-4d7a-8b0e-73dd71329c19",
-    "position": 123,
+    "position": 121,
     "filepath": "src/pages/slides/Slide121.tsx",
     "title": "Other services charge thousands for ONE of these",
     "description": "Other services charge thousands for ONE of these",
     "speakerNotes": ""
   },
   {
-    "id": "e8ac9fc9-bf62-46ed-9931-66d16b0e2d01",
+    "id": "a916f7c7-1279-4213-8001-441f6e8c0504",
+    "position": 122,
+    "filepath": "src/pages/slides/Slide118.tsx",
+    "title": "Let's add it all up",
+    "description": "Let's add it all up",
+    "speakerNotes": ""
+  },
+  {
+    "id": "fe0f4e20-01c6-4f15-b72f-ea2c731c6f00",
+    "position": 123,
+    "filepath": "src/pages/slides/Slide119.tsx",
+    "title": "A dashboard like this? Easily $5,000 a year.",
+    "description": "A dashboard like this? Easily $5,000 a year.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "e09e7e2e-0d1c-45ff-8386-4d2263e12715",
     "position": 124,
+    "filepath": "src/pages/slides/SlideCostBuild.tsx",
+    "title": "This wasn't cheap to build",
+    "description": "This wasn't cheap to build",
+    "speakerNotes": ""
+  },
+  {
+    "id": "78a8fbc4-86f6-4f2e-a2b4-cbf3536fb409",
+    "position": 125,
+    "filepath": "src/pages/slides/SlideCostData.tsx",
+    "title": "Live market data isn't free",
+    "description": "Live market data isn't free",
+    "speakerNotes": ""
+  },
+  {
+    "id": "7f20e6c4-c41c-4210-adc1-d715077980f1",
+    "position": 126,
+    "filepath": "src/pages/slides/SlideCostTime.tsx",
+    "title": "Months of tuning — one ticker at a time",
+    "description": "Months of tuning — one ticker at a time",
+    "speakerNotes": ""
+  },
+  {
+    "id": "3f061458-03a5-48bb-a0a9-8697fcf22e4d",
+    "position": 127,
+    "filepath": "src/pages/slides/SlideCostDiy.tsx",
+    "title": "Build this yourself? Thousands of dollars — and years",
+    "description": "Build this yourself? Thousands of dollars — and years",
+    "speakerNotes": ""
+  },
+  {
+    "id": "b58762d2-90b3-4d16-bf3a-2484ada2d1cb",
+    "position": 128,
+    "filepath": "src/pages/slides/SlidePriceLadder.tsx",
+    "title": "What you pay today",
+    "description": "What you pay today",
+    "speakerNotes": ""
+  },
+  {
+    "id": "e8ac9fc9-bf62-46ed-9931-66d16b0e2d01",
+    "position": 129,
     "filepath": "src/pages/slides/Slide122.tsx",
     "title": "Here's what it costs you today",
     "description": "Here's what it costs you today",
@@ -993,7 +1033,7 @@
   },
   {
     "id": "e12948ae-a6dd-42ea-add5-bd16526753e6",
-    "position": 125,
+    "position": 130,
     "filepath": "src/pages/slides/Slide123.tsx",
     "title": "FREE. 100% free. No credit card.",
     "description": "FREE. 100% free. No credit card.",
@@ -1001,7 +1041,7 @@
   },
   {
     "id": "8de8296c-cd69-4e1f-9095-ea47a76a2224",
-    "position": 126,
+    "position": 131,
     "filepath": "src/pages/slides/Slide124.tsx",
     "title": "Not a 30-day trial. Not a teaser.",
     "description": "Not a 30-day trial. Not a teaser.",
@@ -1009,15 +1049,15 @@
   },
   {
     "id": "e89b265b-249d-4547-b796-34dd7fd774c4",
-    "position": 127,
+    "position": 132,
     "filepath": "src/pages/slides/Slide125.tsx",
-    "title": "Full access — free",
-    "description": "[Ben: finalize the 2-year framing the way Nate did it]",
+    "title": "Full access. Nothing held back.",
+    "description": "Full access. Nothing held back.",
     "speakerNotes": ""
   },
   {
     "id": "dc72efb0-5079-482b-a241-15b5f89a4f4f",
-    "position": 128,
+    "position": 133,
     "filepath": "src/pages/slides/Slide126.tsx",
     "title": "Why free? Because once you see it work, you'll never leave.",
     "description": "Why free? Because once you see it work, you'll never leave.",
@@ -1025,7 +1065,7 @@
   },
   {
     "id": "f3bba22e-b331-41ef-be44-30f74768148e",
-    "position": 129,
+    "position": 134,
     "filepath": "src/pages/slides/Slide127.tsx",
     "title": "No risk. No catch. No card.",
     "description": "No risk. No catch. No card.",
@@ -1033,7 +1073,7 @@
   },
   {
     "id": "258b6237-1de7-4bb6-b939-87c26ce2a73f",
-    "position": 130,
+    "position": 135,
     "filepath": "src/pages/slides/Slide128.tsx",
     "title": "But I can only open this to a limited group",
     "description": "But I can only open this to a limited group",
@@ -1041,7 +1081,7 @@
   },
   {
     "id": "8f41f639-7502-4c41-bb3a-0ff824be943f",
-    "position": 131,
+    "position": 136,
     "filepath": "src/pages/slides/Slide129.tsx",
     "title": "When the spots are gone, this offer is gone",
     "description": "When the spots are gone, this offer is gone",
@@ -1049,7 +1089,7 @@
   },
   {
     "id": "0d9cf718-b3c2-40ce-b018-f2b5cadd7795",
-    "position": 132,
+    "position": 137,
     "filepath": "src/pages/slides/Slide130.tsx",
     "title": "This is the lowest it will ever be: free",
     "description": "This is the lowest it will ever be: free",
@@ -1057,7 +1097,7 @@
   },
   {
     "id": "94c40ea3-dd3a-44a1-8fbb-7d3cbfd7a6b3",
-    "position": 133,
+    "position": 138,
     "filepath": "src/pages/slides/Slide131.tsx",
     "title": "Don't watch from the sidelines on the next dip",
     "description": "Don't watch from the sidelines on the next dip",
@@ -1065,7 +1105,7 @@
   },
   {
     "id": "3fc5f3c7-8b79-4a36-9858-1ab11265795c",
-    "position": 134,
+    "position": 139,
     "filepath": "src/pages/slides/SlideChatLink.tsx",
     "title": "Drop the link now",
     "description": "Host drops the claim link; simulated chat responds.",
@@ -1073,7 +1113,7 @@
   },
   {
     "id": "5a696af5-69f3-4463-8495-8a12a72b8388",
-    "position": 135,
+    "position": 140,
     "filepath": "src/pages/slides/Slide132.tsx",
     "title": "Here's how to claim it",
     "description": "Here's how to claim it",
@@ -1081,7 +1121,7 @@
   },
   {
     "id": "fe1ec2ad-6334-491e-83f4-0305efb964cc",
-    "position": 136,
+    "position": 141,
     "filepath": "src/pages/slides/Slide133.tsx",
     "title": "Click the link. Get instant access.",
     "description": "Click the link. Get instant access.",
@@ -1089,15 +1129,79 @@
   },
   {
     "id": "a0378e19-5b1a-4825-accd-308eecac4f8c",
-    "position": 137,
+    "position": 142,
     "filepath": "src/pages/slides/Slide134.tsx",
     "title": "By the time we're done, you'll have your first signal",
     "description": "By the time we're done, you'll have your first signal",
     "speakerNotes": ""
   },
   {
+    "id": "fecfddee-98a6-4655-83fd-26424d2e5fe5",
+    "position": 143,
+    "filepath": "src/pages/slides/SlideDontClose.tsx",
+    "title": "Once you claim it — don't close that page",
+    "description": "Once you claim it — don't close that page",
+    "speakerNotes": ""
+  },
+  {
+    "id": "56dc726b-226b-4c1b-9adf-94bf0f957ddb",
+    "position": 144,
+    "filepath": "src/pages/slides/SlideLockIn.tsx",
+    "title": "Free today. Yours to keep — if you want it.",
+    "description": "Free today. Yours to keep — if you want it.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "7fb01e1d-93f9-4fde-9613-d45c1aa2ffac",
+    "position": 145,
+    "filepath": "src/pages/slides/SlideUpgradeCard.tsx",
+    "title": "Lock in 2 full years — one-time",
+    "description": "Lock in 2 full years — one-time",
+    "speakerNotes": ""
+  },
+  {
+    "id": "15cede67-5cda-408f-b992-5bf7c5fe2237",
+    "position": 146,
+    "filepath": "src/pages/slides/SlideUpgradeUrgency.tsx",
+    "title": "This price is only on that page",
+    "description": "This price is only on that page",
+    "speakerNotes": ""
+  },
+  {
+    "id": "7c5b2878-c374-435a-b045-305d223b8895",
+    "position": 147,
+    "filepath": "src/pages/slides/SlideLifetimeIntro.tsx",
+    "title": "Want it for life?",
+    "description": "Want it for life?",
+    "speakerNotes": ""
+  },
+  {
+    "id": "d1203c5c-8ed4-4a8d-9762-31f4370e8b79",
+    "position": 148,
+    "filepath": "src/pages/slides/SlideLifetimeCard.tsx",
+    "title": "Lifetime — one payment, never renew again",
+    "description": "Lifetime — one payment, never renew again",
+    "speakerNotes": ""
+  },
+  {
+    "id": "cc6873c5-76cf-42c4-905b-83e477dea9da",
+    "position": 149,
+    "filepath": "src/pages/slides/SlideLifetimeUrgency.tsx",
+    "title": "Lifetime is offered once",
+    "description": "Lifetime is offered once",
+    "speakerNotes": ""
+  },
+  {
+    "id": "f8968464-d706-482e-9aed-5a28a3083415",
+    "position": 150,
+    "filepath": "src/pages/slides/SlideProofReceipts.tsx",
+    "title": "The receipts — no testimonials, just the track record",
+    "description": "The receipts — no testimonials, just the track record",
+    "speakerNotes": ""
+  },
+  {
     "id": "69cec588-9a6a-4082-8606-0ed80fa45560",
-    "position": 138,
+    "position": 151,
     "filepath": "src/pages/slides/Slide135.tsx",
     "title": "Quick Q&A",
     "description": "Quick Q&A",
@@ -1105,7 +1209,7 @@
   },
   {
     "id": "dc8de0a7-6422-48fc-9e7e-16ae3000f308",
-    "position": 139,
+    "position": 152,
     "filepath": "src/pages/slides/Slide136.tsx",
     "title": "'Do I need options experience?'",
     "description": "No — start with shares. Add the Blitz when you're ready.",
@@ -1113,7 +1217,7 @@
   },
   {
     "id": "5d4820f2-a95a-4bfc-a0b2-3fedd94fe028",
-    "position": 140,
+    "position": 153,
     "filepath": "src/pages/slides/Slide137.tsx",
     "title": "'What if I work full-time?'",
     "description": "Perfect — the dashboard watches the market for you.",
@@ -1121,7 +1225,7 @@
   },
   {
     "id": "35f1328f-dd61-4549-97de-e023cef06df7",
-    "position": 141,
+    "position": 154,
     "filepath": "src/pages/slides/Slide138.tsx",
     "title": "'Is this really free?'",
     "description": "Yes. Today.",
@@ -1129,7 +1233,7 @@
   },
   {
     "id": "53b9f472-e436-4705-8ebd-b7ca0084bdcd",
-    "position": 142,
+    "position": 155,
     "filepath": "src/pages/slides/Slide139.tsx",
     "title": "'How many trades will I get?'",
     "description": "Quality over quantity — only the best setups.",
@@ -1137,7 +1241,7 @@
   },
   {
     "id": "ceb50c58-b179-4f57-b914-2b57fb96cf18",
-    "position": 143,
+    "position": 156,
     "filepath": "src/pages/slides/Slide140.tsx",
     "title": "'What if a stock just keeps dipping?'",
     "description": "The system waits for the rip — and rejects the weak ones. Remember Microsoft.",
@@ -1145,7 +1249,7 @@
   },
   {
     "id": "387d2d50-7725-47ec-aae6-1af6b02d0f00",
-    "position": 144,
+    "position": 157,
     "filepath": "src/pages/slides/Slide141.tsx",
     "title": "Trade the Dip. Ride the Rip.",
     "description": "Trade the Dip. Ride the Rip.",
@@ -1153,7 +1257,7 @@
   },
   {
     "id": "11f01bb2-6974-4d8d-b660-d796b0827811",
-    "position": 145,
+    "position": 158,
     "filepath": "src/pages/slides/Slide142.tsx",
     "title": "Claim your free access now",
     "description": "Claim your free access now",

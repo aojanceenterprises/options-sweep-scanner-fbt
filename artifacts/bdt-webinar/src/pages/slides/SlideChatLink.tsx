@@ -1,4 +1,5 @@
 import { Slide, LiveChatCue } from "@/components/kit";
+import { OFFER } from "@/data/offer";
 
 export default function SlideChatLink() {
   return (
@@ -11,7 +12,7 @@ export default function SlideChatLink() {
           Free access while we're live. Tap it and you're in.
         </p>
         <div className="mt-[4vh] font-mono text-[2.4vw] tracking-[0.12em] text-primary">
-          www.findbettertrades.com/big
+          {OFFER.url}
         </div>
         <div className="mt-[4vh]">
           <LiveChatCue label="LINK IN CHAT" />
