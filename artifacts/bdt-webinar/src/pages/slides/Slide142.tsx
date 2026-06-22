@@ -1,16 +1,30 @@
-import { BigDipper, Slide } from "@/components/kit";
+import { Slide, DeviceStackHero } from "@/components/kit";
 
 export default function Slide142() {
   return (
-    <Slide pad={false} showDipper={false}>
-      <div className="flex-1 flex flex-col items-center justify-center text-center px-[8vw]">
-        <BigDipper className="w-[40vw] mb-[4vh] opacity-90" />
-        <div className="font-mono text-[1.5vw] font-bold tracking-[0.4em] uppercase text-primary mb-[3vh]">Trade the Dip. Ride the Rip.</div>
-        <h1 className="font-display font-black text-[6vw] leading-[1.0] tracking-tight text-text [text-wrap:balance]">Claim your free access now</h1>
-        <div className="mt-[5vh] inline-flex items-center gap-[1.2vw] rounded-full bg-primary px-[4vw] py-[2.4vh] font-display font-black text-[2.6vw] text-bg" style={{ boxShadow: "0 0 60px rgba(34,211,238,0.5)" }}>
+    <Slide pad={false} showDipper={false} className="justify-center px-[6vw] py-[2vh]">
+      <div className="w-full flex flex-col items-center text-center">
+        <div className="font-mono text-[1.15vw] font-bold tracking-[0.4em] uppercase text-primary mb-[0.8vh]">
+          Trade the Dip. Ride the Rip.
+        </div>
+        <h1
+          className="font-display font-black text-[3.6vw] leading-[0.95] tracking-tight text-text [text-wrap:balance]"
+          style={{ textShadow: "0 0 60px rgba(34,211,238,0.35)" }}
+        >
+          Claim your <span className="text-primary">free access</span> now
+        </h1>
+
+        <DeviceStackHero freeAccess className="mt-[0.8vh] max-w-[43vw]" />
+
+        <div
+          className="mt-[1.2vh] inline-flex items-center gap-[1vw] rounded-full bg-primary px-[3vw] py-[1.4vh] font-display font-black text-[2vw] text-bg"
+          style={{ boxShadow: "0 0 60px rgba(34,211,238,0.5)" }}
+        >
           CLAIM FREE ACCESS <span>→</span>
         </div>
-        <div className="mt-[3vh] font-mono text-[2vw] tracking-[0.12em] text-primary">www.findbettertrades.com/big</div>
+        <div className="mt-[1vh] font-mono text-[1.6vw] tracking-[0.12em] text-primary">
+          www.findbettertrades.com/big
+        </div>
       </div>
     </Slide>
   );

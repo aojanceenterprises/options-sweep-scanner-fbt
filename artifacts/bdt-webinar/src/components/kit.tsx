@@ -1,5 +1,13 @@
 import type { ReactNode } from "react";
 
+import dashShot from "@assets/bdt_dashboard_1782154815409.png";
+import perfShot from "@assets/image_1782156244484.png";
+import labShot from "@assets/image_1782156241333.png";
+import radarShot from "@assets/image_1782156236233.png";
+import dipShot from "@assets/image_1782156247503.png";
+import alertShot from "@assets/image_1782156233587.png";
+import optionShot from "@assets/image_1782156238822.png";
+
 /* =========================================================================
    BIG DIPPER — constellation mark (7 stars + bowl/handle lines)
    ========================================================================= */
@@ -196,11 +204,12 @@ export function DeviceFrame({
   className = "",
 }: {
   src: string;
-  kind?: "browser" | "laptop" | "phone" | "tablet" | "plain";
+  kind?: "browser" | "laptop" | "phone" | "tablet" | "desktop" | "plain";
   alt?: string;
   className?: string;
 }) {
   const glow = { boxShadow: "0 0 60px rgba(34,211,238,0.18)" };
+  const metal = "bg-gradient-to-b from-[#33405c] via-[#1b2336] to-[#0c1220]";
 
   if (kind === "plain") {
     return (
@@ -215,13 +224,20 @@ export function DeviceFrame({
 
   if (kind === "phone") {
     return (
-      <div
-        className={`mx-auto w-full max-w-[20vw] rounded-[2.2vw] border-[0.55vw] border-[#222c40] bg-[#222c40] overflow-hidden ${className}`}
-        style={glow}
-      >
-        <div className="relative rounded-[1.7vw] overflow-hidden bg-black">
-          <div className="absolute top-[0.5vw] left-1/2 -translate-x-1/2 h-[0.5vw] w-[5vw] rounded-full bg-black/70 z-10" />
-          <img src={src} alt={alt} className="block w-full h-auto" />
+      <div className={`relative mx-auto w-full max-w-[18vw] ${className}`}>
+        {/* side buttons */}
+        <div className="absolute -left-[0.3vw] top-[20%] h-[6%] w-[0.3vw] rounded-l-[0.2vw] bg-[#2a3450]" />
+        <div className="absolute -left-[0.3vw] top-[30%] h-[9%] w-[0.3vw] rounded-l-[0.2vw] bg-[#2a3450]" />
+        <div className="absolute -right-[0.3vw] top-[26%] h-[11%] w-[0.3vw] rounded-r-[0.2vw] bg-[#2a3450]" />
+        <div
+          className={`rounded-[2.6vw] p-[0.45vw] ${metal} ring-1 ring-white/10`}
+          style={glow}
+        >
+          <div className="relative rounded-[2.2vw] overflow-hidden bg-black ring-1 ring-black/60">
+            {/* dynamic island */}
+            <div className="absolute top-[1vw] left-1/2 -translate-x-1/2 h-[1.1vw] w-[5vw] rounded-full bg-black z-10 ring-1 ring-white/10" />
+            <img src={src} alt={alt} className="block w-full h-auto" />
+          </div>
         </div>
       </div>
     );
@@ -230,10 +246,14 @@ export function DeviceFrame({
   if (kind === "tablet") {
     return (
       <div
-        className={`mx-auto w-full max-w-[32vw] rounded-[1.6vw] border-[0.8vw] border-[#222c40] bg-[#222c40] overflow-hidden ${className}`}
+        className={`relative mx-auto w-full max-w-[30vw] rounded-[1.5vw] p-[0.6vw] ${metal} ring-1 ring-white/10 ${className}`}
         style={glow}
       >
-        <img src={src} alt={alt} className="block w-full h-auto rounded-[0.7vw]" />
+        {/* front camera */}
+        <div className="absolute top-[0.95vw] left-1/2 -translate-x-1/2 h-[0.3vw] w-[0.3vw] rounded-full bg-white/30 z-10" />
+        <div className="rounded-[1vw] overflow-hidden bg-black ring-1 ring-black/60">
+          <img src={src} alt={alt} className="block w-full h-auto" />
+        </div>
       </div>
     );
   }
@@ -242,14 +262,40 @@ export function DeviceFrame({
     return (
       <div className={`mx-auto w-full ${className}`}>
         <div
-          className="rounded-t-[1vw] border border-b-0 border-[#222c40] bg-[#222c40] p-[0.4vw] overflow-hidden"
+          className={`relative rounded-[0.9vw] p-[0.4vw] pt-[0.7vw] ${metal} ring-1 ring-white/10`}
           style={glow}
         >
-          <img src={src} alt={alt} className="block w-full h-auto rounded-[0.4vw]" />
+          {/* webcam */}
+          <div className="absolute top-[0.25vw] left-1/2 -translate-x-1/2 h-[0.25vw] w-[0.25vw] rounded-full bg-white/25 z-10" />
+          <div className="rounded-[0.45vw] overflow-hidden bg-black ring-1 ring-black/60">
+            <img src={src} alt={alt} className="block w-full h-auto" />
+          </div>
         </div>
-        <div className="relative mx-auto h-[1vw] w-[112%] -ml-[6%] rounded-b-[0.8vw] bg-gradient-to-b from-[#2a3650] to-[#141c2c] border border-white/10">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 h-[0.35vw] w-[10%] rounded-b-[0.4vw] bg-[#0c1422]" />
+        {/* base / deck */}
+        <div className="relative mx-auto h-[1.2vw] w-[118%] -ml-[9%] rounded-b-[1vw] bg-gradient-to-b from-[#39455f] to-[#0b1119] ring-1 ring-white/10">
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 h-[0.45vw] w-[16%] rounded-b-[0.5vw] bg-[#070b12]" />
         </div>
+      </div>
+    );
+  }
+
+  if (kind === "desktop") {
+    return (
+      <div className={`mx-auto w-full ${className}`}>
+        <div
+          className={`relative rounded-[0.9vw] p-[0.5vw] pb-[1.8vw] ${metal} ring-1 ring-white/10`}
+          style={glow}
+        >
+          <div className="rounded-[0.4vw] overflow-hidden bg-black ring-1 ring-black/60">
+            <img src={src} alt={alt} className="block w-full h-auto" />
+          </div>
+          {/* chin brand dot */}
+          <div className="absolute bottom-[0.65vw] left-1/2 -translate-x-1/2 h-[0.45vw] w-[0.45vw] rounded-full bg-primary/70" />
+        </div>
+        {/* neck */}
+        <div className="mx-auto h-[2.4vw] w-[8%] bg-gradient-to-b from-[#39455f] to-[#161d2b]" />
+        {/* foot */}
+        <div className="mx-auto h-[0.9vw] w-[28%] rounded-[0.7vw] bg-gradient-to-b from-[#39455f] to-[#0b1119] ring-1 ring-white/10" />
       </div>
     );
   }
@@ -309,6 +355,74 @@ export function SplitFeature({
         </div>
       </div>
       <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+/* =========================================================================
+   DEVICE STACK HERO — "everything you get" composite of all real screenshots
+   in realistic devices, fanned out (desktop center, laptops, tablets, phones).
+   EFC "Income Machine" style. Optional FREE ACCESS badge.
+   ========================================================================= */
+
+export function DeviceStackHero({
+  freeAccess = false,
+  className = "",
+}: {
+  freeAccess?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={`relative mx-auto w-full max-w-[86vw] aspect-[16/8] ${className}`}>
+      {/* glow behind the stack */}
+      <div
+        className="absolute inset-0 -z-10"
+        style={{
+          background:
+            "radial-gradient(ellipse 60% 55% at 50% 45%, rgba(34,211,238,0.20), transparent 70%)",
+        }}
+      />
+
+      {/* center desktop monitor — the Big Dipper Dashboard */}
+      <div className="absolute left-1/2 top-0 -translate-x-1/2 w-[40%] z-20">
+        <DeviceFrame kind="desktop" src={dashShot} alt="Big Dipper Dashboard" />
+      </div>
+
+      {/* flanking laptops */}
+      <div className="absolute left-[4%] top-[24%] w-[31%] z-30">
+        <DeviceFrame kind="laptop" src={perfShot} alt="Live track record" />
+      </div>
+      <div className="absolute right-[4%] top-[24%] w-[31%] z-30">
+        <DeviceFrame kind="laptop" src={labShot} alt="The Lab — Little Dipper VIP" />
+      </div>
+
+      {/* front tablets */}
+      <div className="absolute left-[19%] bottom-[1%] w-[19%] z-40">
+        <DeviceFrame kind="tablet" src={radarShot} alt="Sector Radar" />
+      </div>
+      <div className="absolute right-[19%] bottom-[1%] w-[19%] z-40">
+        <DeviceFrame kind="tablet" src={dipShot} alt="The Dip meter" />
+      </div>
+
+      {/* outer phones */}
+      <div className="absolute left-[1%] bottom-[7%] w-[11%] z-50">
+        <DeviceFrame kind="phone" src={alertShot} alt="Fast-Action Alerts" />
+      </div>
+      <div className="absolute right-[1%] bottom-[7%] w-[11%] z-50">
+        <DeviceFrame kind="phone" src={optionShot} alt="Blitz options play" />
+      </div>
+
+      {/* FREE ACCESS badge (EFC style) */}
+      {freeAccess && (
+        <div className="absolute -top-[3%] left-[1%] z-[60] -rotate-[9deg]">
+          <div
+            className="rounded-[1vw] bg-gradient-to-br from-primary to-accent px-[2vw] py-[1.2vh] font-display font-black text-[2.4vw] leading-none text-bg"
+            style={{ boxShadow: "0 0 50px rgba(34,211,238,0.6)" }}
+          >
+            FREE ACCESS!
+          </div>
+        </div>
+      )}
     </div>
   );
 }
