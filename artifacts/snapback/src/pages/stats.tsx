@@ -527,7 +527,14 @@ export default function StatsPage() {
                               </div>
                             </td>
                             <td className="py-2 pr-4">
-                              <DipperBadge type={trade.signalType} />
+                              <div className="flex items-center gap-1.5">
+                                <DipperBadge type={trade.signalType} />
+                                {trade.source !== "backtest" && (
+                                  <span className="font-mono text-[9px] px-1 py-0.5 rounded border border-cyan-500/40 text-cyan-400 bg-cyan-500/10 leading-none">
+                                    LIVE
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td className="py-2 pr-4 text-center">
                               <OutcomeBadge status={trade.status} />

@@ -1005,13 +1005,13 @@ router.get("/snapback/backtest/results", async (req, res): Promise<void> => {
   res.json(summaries);
 });
 
-// ─── Backtest: Individual Trade Rows ─────────────────────────────────────────
+// ─── All Trade Rows (backtest + live completed) ───────────────────────────────
 
 router.get("/snapback/backtest/trades", async (req, res): Promise<void> => {
   const symbol = typeof req.query.symbol === "string" ? req.query.symbol.toUpperCase() : null;
   const limit = Math.min(10000, parseInt(String(req.query.limit ?? "5000"), 10) || 5000);
 
-  const conditions = [eq(signalsTable.source, "backtest")];
+  const conditions = [or(eq(signalsTable.status, "won"), eq(signalsTable.status, "lost"))!];
   if (symbol) conditions.push(eq(signalsTable.symbol, symbol));
 
   const rows = await db
