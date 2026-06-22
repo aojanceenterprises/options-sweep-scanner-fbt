@@ -1,15 +1,18 @@
-import { Slide } from "@/components/kit";
+import { Slide, SplitFeature, DeviceFrame } from "@/components/kit";
+import shot from "@assets/image_1782156241333.png";
 
 export default function Slide111() {
   return (
     <Slide>
-      <div className="flex items-start gap-[2.5vw] max-w-[78vw] mx-auto">
-        <span className="font-display font-black text-[6vw] leading-[0.9] text-primary">✓</span>
-        <div>
-          <h1 className="font-display font-black text-[4.6vw] leading-[1.06] tracking-tight text-text [text-wrap:balance]">Little Dipper VIP signals — the deepest, best setups</h1>
-          
-        </div>
-      </div>
+      <SplitFeature
+        title={
+          <>
+            <span className="text-primary">Little Dipper VIP</span> signals — the deepest, best setups
+          </>
+        }
+      >
+        <DeviceFrame kind="browser" src={shot} alt="The Lab — VIP ticker requests and backtesting" />
+      </SplitFeature>
     </Slide>
   );
 }

@@ -12,6 +12,12 @@ uri = "file://attached_assets/generated_images/bonus_trade_playbook.png"
 type = "image"
 title = "trade playbook bonus"
 
+[[generated]]
+id = "iOH8TvPxrsv6zqCyhreyt"
+uri = "file://attached_assets/generated_images/bonus_playbook_v2.png"
+type = "image"
+title = "playbook book cover"
+
 [[outputs]]
 id = "wQeXLSeJpbxOA4jZ6krqx"
 uri = "file://attached_assets/bigdipper_trades_square_1781626267274.png"

@@ -186,6 +186,134 @@ export function CameraReserve() {
 }
 
 /* =========================================================================
+   DEVICE FRAME — wraps a real product screenshot in a device bezel
+   ========================================================================= */
+
+export function DeviceFrame({
+  src,
+  kind = "browser",
+  alt = "",
+  className = "",
+}: {
+  src: string;
+  kind?: "browser" | "laptop" | "phone" | "tablet" | "plain";
+  alt?: string;
+  className?: string;
+}) {
+  const glow = { boxShadow: "0 0 60px rgba(34,211,238,0.18)" };
+
+  if (kind === "plain") {
+    return (
+      <div
+        className={`mx-auto w-full rounded-[0.8vw] overflow-hidden border border-primary/30 bg-[#0b1320] ${className}`}
+        style={glow}
+      >
+        <img src={src} alt={alt} className="block w-full h-auto" />
+      </div>
+    );
+  }
+
+  if (kind === "phone") {
+    return (
+      <div
+        className={`mx-auto w-full max-w-[20vw] rounded-[2.2vw] border-[0.55vw] border-[#222c40] bg-[#222c40] overflow-hidden ${className}`}
+        style={glow}
+      >
+        <div className="relative rounded-[1.7vw] overflow-hidden bg-black">
+          <div className="absolute top-[0.5vw] left-1/2 -translate-x-1/2 h-[0.5vw] w-[5vw] rounded-full bg-black/70 z-10" />
+          <img src={src} alt={alt} className="block w-full h-auto" />
+        </div>
+      </div>
+    );
+  }
+
+  if (kind === "tablet") {
+    return (
+      <div
+        className={`mx-auto w-full max-w-[32vw] rounded-[1.6vw] border-[0.8vw] border-[#222c40] bg-[#222c40] overflow-hidden ${className}`}
+        style={glow}
+      >
+        <img src={src} alt={alt} className="block w-full h-auto rounded-[0.7vw]" />
+      </div>
+    );
+  }
+
+  if (kind === "laptop") {
+    return (
+      <div className={`mx-auto w-full ${className}`}>
+        <div
+          className="rounded-t-[1vw] border border-b-0 border-[#222c40] bg-[#222c40] p-[0.4vw] overflow-hidden"
+          style={glow}
+        >
+          <img src={src} alt={alt} className="block w-full h-auto rounded-[0.4vw]" />
+        </div>
+        <div className="relative mx-auto h-[1vw] w-[112%] -ml-[6%] rounded-b-[0.8vw] bg-gradient-to-b from-[#2a3650] to-[#141c2c] border border-white/10">
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 h-[0.35vw] w-[10%] rounded-b-[0.4vw] bg-[#0c1422]" />
+        </div>
+      </div>
+    );
+  }
+
+  // browser
+  return (
+    <div
+      className={`mx-auto w-full rounded-[0.8vw] overflow-hidden border border-primary/30 bg-[#0b1320] ${className}`}
+      style={glow}
+    >
+      <div className="flex items-center gap-[0.6vw] px-[1vw] h-[2.2vw] bg-[#0e1626] border-b border-white/5">
+        <span className="h-[0.7vw] w-[0.7vw] rounded-full bg-[#ff5f57]" />
+        <span className="h-[0.7vw] w-[0.7vw] rounded-full bg-[#febc2e]" />
+        <span className="h-[0.7vw] w-[0.7vw] rounded-full bg-[#28c840]" />
+        <div className="ml-[1vw] h-[1.1vw] flex-1 max-w-[55%] rounded-full bg-white/5" />
+      </div>
+      <img src={src} alt={alt} className="block w-full h-auto" />
+    </div>
+  );
+}
+
+/* =========================================================================
+   SPLIT FEATURE — text on the left, framed product shot on the right
+   ========================================================================= */
+
+export function SplitFeature({
+  title,
+  sub,
+  check = true,
+  kicker,
+  children,
+}: {
+  title: ReactNode;
+  sub?: ReactNode;
+  check?: boolean;
+  kicker?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex-1 grid grid-cols-[1fr_1.15fr] gap-[3.5vw] items-center">
+      <div className="flex items-start gap-[1.6vw]">
+        {check && (
+          <span className="font-display font-black text-[4.2vw] leading-[0.9] text-primary">✓</span>
+        )}
+        <div>
+          {kicker && (
+            <div className="font-mono text-[1.4vw] font-bold tracking-[0.3em] text-accent mb-[1.5vh]">
+              {kicker}
+            </div>
+          )}
+          <h1 className="font-display font-black text-[3.6vw] leading-[1.07] tracking-tight text-text [text-wrap:balance]">
+            {title}
+          </h1>
+          {sub && (
+            <div className="mt-[2.2vh] text-[1.9vw] text-muted [text-wrap:pretty]">{sub}</div>
+          )}
+        </div>
+      </div>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+/* =========================================================================
    KICKER — mono section eyebrow
    ========================================================================= */
 

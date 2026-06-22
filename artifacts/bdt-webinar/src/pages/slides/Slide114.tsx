@@ -1,15 +1,28 @@
-import { Slide } from "@/components/kit";
+import { Slide, SplitFeature } from "@/components/kit";
+import shot from "@assets/generated_images/bonus_playbook_v2.png";
 
 export default function Slide114() {
   return (
     <Slide>
-      <div className="max-w-[76vw] mx-auto flex flex-col items-center text-center">
-        <div className="font-mono text-[1.6vw] font-bold tracking-[0.3em] text-accent mb-[2vh]">BONUS</div>
-        <h1 className="font-display font-black text-[5vw] leading-[1.05] tracking-tight text-text [text-wrap:balance]">the 3-Trade Playbook</h1>
-        <div className="mt-[3vh] text-[2.2vw] text-muted space-y-[1vh]">
-          <p>Exactly how to take each path. Value: <span className="text-accent font-semibold">$497</span></p>
+      <SplitFeature
+        kicker="BONUS"
+        check={false}
+        title={
+          <>
+            the <span className="text-primary">3-Trade Playbook</span>
+          </>
+        }
+        sub={
+          <>
+            Exactly how to take each path. Value:{" "}
+            <span className="text-accent font-semibold">$497</span>
+          </>
+        }
+      >
+        <div className="rounded-[0.8vw] overflow-hidden" style={{ boxShadow: "0 0 60px rgba(34,211,238,0.18)" }}>
+          <img src={shot} alt="The 3-Trade Playbook" className="block w-full h-auto" />
         </div>
-      </div>
+      </SplitFeature>
     </Slide>
   );
 }

@@ -1,15 +1,18 @@
-import { Slide } from "@/components/kit";
+import { Slide, SplitFeature, DeviceFrame } from "@/components/kit";
+import shot from "@assets/image_1782156244484.png";
 
 export default function Slide109() {
   return (
     <Slide>
-      <div className="flex items-start gap-[2.5vw] max-w-[78vw] mx-auto">
-        <span className="font-display font-black text-[6vw] leading-[0.9] text-primary">✓</span>
-        <div>
-          <h1 className="font-display font-black text-[4.6vw] leading-[1.06] tracking-tight text-text [text-wrap:balance]">Tier rankings — only the highest-win-rate setups</h1>
-          
-        </div>
-      </div>
+      <SplitFeature
+        title={
+          <>
+            Tier rankings — <span className="text-primary">only the highest-win-rate setups</span>
+          </>
+        }
+      >
+        <DeviceFrame kind="laptop" src={shot} alt="Performance stats — win rate by ticker" />
+      </SplitFeature>
     </Slide>
   );
 }

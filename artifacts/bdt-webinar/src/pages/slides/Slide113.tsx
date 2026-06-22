@@ -1,15 +1,31 @@
-import { Slide } from "@/components/kit";
+import { Slide, SplitFeature, DeviceFrame } from "@/components/kit";
+import shot from "@assets/image_1782156236233.png";
 
 export default function Slide113() {
   return (
     <Slide>
-      <div className="max-w-[76vw] mx-auto flex flex-col items-center text-center">
-        <div className="font-mono text-[1.6vw] font-bold tracking-[0.3em] text-accent mb-[2vh]">BONUS</div>
-        <h1 className="font-display font-black text-[5vw] leading-[1.05] tracking-tight text-text [text-wrap:balance]">the Sector Radar</h1>
-        <div className="mt-[3vh] text-[2.2vw] text-muted space-y-[1vh]">
-          <p>Catch entire industries reviving. Value: <span className="text-accent font-semibold">$497</span></p>
-        </div>
-      </div>
+      <SplitFeature
+        kicker="BONUS"
+        check={false}
+        title={
+          <>
+            the <span className="text-primary">Sector Radar</span>
+          </>
+        }
+        sub={
+          <>
+            Catch entire industries reviving. Value:{" "}
+            <span className="text-accent font-semibold">$497</span>
+          </>
+        }
+      >
+        <DeviceFrame
+          kind="browser"
+          src={shot}
+          alt="Sector Radar — Snapback readiness by sector"
+          className="max-w-[34vw]"
+        />
+      </SplitFeature>
     </Slide>
   );
 }
