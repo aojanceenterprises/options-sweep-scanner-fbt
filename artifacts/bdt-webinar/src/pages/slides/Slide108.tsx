@@ -1,5 +1,5 @@
-import { Slide, SplitFeature, DeviceFrame } from "@/components/kit";
-import shot from "@assets/image_1782156247503.png";
+import { Slide, SplitFeature, ProductRender } from "@/components/kit";
+import render from "@assets/bdt_renders/dipmeter.png";
 
 export default function Slide108() {
   return (
@@ -11,7 +11,7 @@ export default function Slide108() {
           </>
         }
       >
-        <DeviceFrame kind="tablet" src={shot} alt="Ticker detail with The Dip depth-over-time" />
+        <ProductRender src={render} alt="The Dip meter on every stock" className="max-w-[30vw]" />
       </SplitFeature>
     </Slide>
   );

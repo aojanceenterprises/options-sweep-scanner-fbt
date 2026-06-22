@@ -1,15 +1,18 @@
-import { Slide } from "@/components/kit";
+import { Slide, SplitFeature, ProductRender } from "@/components/kit";
+import render from "@assets/bdt_renders/ai.png";
 
 export default function Slide110() {
   return (
     <Slide>
-      <div className="flex items-start gap-[2.5vw] max-w-[78vw] mx-auto">
-        <span className="font-display font-black text-[6vw] leading-[0.9] text-primary">✓</span>
-        <div>
-          <h1 className="font-display font-black text-[4.6vw] leading-[1.06] tracking-tight text-text [text-wrap:balance]">AI trade insights on every signal</h1>
-          
-        </div>
-      </div>
+      <SplitFeature
+        title={
+          <>
+            <span className="text-primary">AI trade insights</span> on every signal
+          </>
+        }
+      >
+        <ProductRender src={render} alt="AI Trade Insights" className="max-w-[36vw]" />
+      </SplitFeature>
     </Slide>
   );
 }

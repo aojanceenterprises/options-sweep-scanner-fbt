@@ -1,5 +1,5 @@
-import { Slide, SplitFeature, DeviceFrame } from "@/components/kit";
-import shot from "@assets/image_1782156233587.png";
+import { Slide, SplitFeature, ProductRender } from "@/components/kit";
+import render from "@assets/bdt_renders/alerts.png";
 
 export default function Slide107() {
   return (
@@ -11,11 +11,10 @@ export default function Slide107() {
           </>
         }
       >
-        <DeviceFrame
-          kind="plain"
-          src={shot}
+        <ProductRender
+          src={render}
           alt="Fast-Action Alert — all four conditions confirmed"
-          className="max-w-[30vw]"
+          className="max-w-[26vw]"
         />
       </SplitFeature>
     </Slide>

@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 
-import dashShot from "@assets/bdt_dashboard_1782154815409.png";
-import perfShot from "@assets/image_1782156244484.png";
-import labShot from "@assets/image_1782156241333.png";
-import radarShot from "@assets/image_1782156236233.png";
-import dipShot from "@assets/image_1782156247503.png";
-import alertShot from "@assets/image_1782156233587.png";
-import optionShot from "@assets/image_1782156238822.png";
+import rDashboard from "@assets/bdt_renders/dashboard.png";
+import rTrack from "@assets/bdt_renders/track.png";
+import rAi from "@assets/bdt_renders/ai.png";
+import rRadar from "@assets/bdt_renders/radar.png";
+import rDip from "@assets/bdt_renders/dipmeter.png";
+import rAlerts from "@assets/bdt_renders/alerts.png";
+import rBlitz from "@assets/bdt_renders/blitz.png";
 
 /* =========================================================================
    BIG DIPPER — constellation mark (7 stars + bowl/handle lines)
@@ -384,6 +384,42 @@ export function SplitFeature({
 }
 
 /* =========================================================================
+   PRODUCT RENDER — premium pre-framed device mockup (transparent PNG) on a
+   soft teal glow with a grounding shadow. Use for the BDT device renders that
+   already include their own device frame (no DeviceFrame wrapper).
+   ========================================================================= */
+
+export function ProductRender({
+  src,
+  alt = "",
+  className = "",
+  glow = 0.22,
+}: {
+  src: string;
+  alt?: string;
+  className?: string;
+  glow?: number;
+}) {
+  return (
+    <div className={`relative mx-auto ${className}`}>
+      <div
+        aria-hidden
+        className="absolute inset-0 -z-10"
+        style={{
+          background: `radial-gradient(ellipse 62% 58% at 50% 46%, rgba(34,211,238,${glow}), transparent 70%)`,
+        }}
+      />
+      <img
+        src={src}
+        alt={alt}
+        className="block w-full h-auto"
+        style={{ filter: "drop-shadow(0 20px 30px rgba(0,0,0,0.5))" }}
+      />
+    </div>
+  );
+}
+
+/* =========================================================================
    DEVICE STACK HERO — "everything you get" composite of all real screenshots
    in realistic devices, fanned out (desktop center, laptops, tablets, phones).
    EFC "Income Machine" style. Optional FREE ACCESS badge.
@@ -396,75 +432,78 @@ export function DeviceStackHero({
   freeAccess?: boolean;
   className?: string;
 }) {
+  const ground = (d: number) => ({
+    filter: `drop-shadow(0 ${d}px ${Math.round(d * 1.15)}px rgba(0,0,0,0.55))`,
+  });
   return (
-    <div className={`relative mx-auto w-full max-w-[86vw] aspect-[16/8] ${className}`}>
+    <div className={`relative mx-auto w-full max-w-[90vw] aspect-[16/8] ${className}`}>
       {/* layered premium backdrop: key light + ambient + vignette */}
       <div
         className="absolute inset-0 -z-10"
         style={{
           background:
-            "radial-gradient(ellipse 36% 28% at 50% 30%, rgba(34,211,238,0.32), transparent 72%), radial-gradient(ellipse 72% 66% at 50% 50%, rgba(34,211,238,0.12), transparent 76%), radial-gradient(ellipse 130% 95% at 50% 52%, transparent 54%, rgba(2,6,16,0.6) 100%)",
+            "radial-gradient(ellipse 36% 30% at 50% 32%, rgba(34,211,238,0.30), transparent 72%), radial-gradient(ellipse 74% 68% at 50% 50%, rgba(34,211,238,0.10), transparent 76%), radial-gradient(ellipse 130% 95% at 50% 52%, transparent 54%, rgba(2,6,16,0.6) 100%)",
         }}
       />
       {/* on-brand Big Dipper woven behind the devices */}
-      <BigDipper className="absolute left-1/2 top-[4%] -translate-x-1/2 w-[62%] opacity-[0.16] -z-[5]" />
+      <BigDipper className="absolute left-1/2 top-[2%] -translate-x-1/2 w-[60%] opacity-[0.16] -z-[5]" />
 
       {/* soft floor under the whole stack to ground it */}
       <div
         aria-hidden
-        className="absolute left-1/2 -translate-x-1/2 bottom-[2%] w-[58%] h-[8%] -z-[4] rounded-[50%] blur-[1.2vw]"
-        style={{ background: "rgba(0,0,0,0.55)" }}
+        className="absolute left-1/2 -translate-x-1/2 bottom-[3%] w-[62%] h-[7%] -z-[4] rounded-[50%] blur-[1.3vw]"
+        style={{ background: "rgba(0,0,0,0.5)" }}
       />
 
       {/* center desktop monitor — the Big Dipper Dashboard */}
-      <div
-        className="absolute left-1/2 top-0 -translate-x-1/2 w-[40%] z-20"
-        style={{ filter: "drop-shadow(0 26px 30px rgba(0,0,0,0.55))" }}
-      >
-        <DeviceFrame kind="desktop" src={dashShot} alt="Big Dipper Dashboard" />
-      </div>
+      <img
+        src={rDashboard}
+        alt="Big Dipper Dashboard"
+        className="absolute left-1/2 -translate-x-1/2 top-[-7%] w-[47%] z-20"
+        style={ground(24)}
+      />
 
-      {/* flanking laptops */}
-      <div
-        className="absolute left-[4%] top-[24%] w-[31%] z-30"
-        style={{ filter: "drop-shadow(0 22px 26px rgba(0,0,0,0.5))" }}
-      >
-        <DeviceFrame kind="laptop" src={perfShot} alt="Live track record" />
-      </div>
-      <div
-        className="absolute right-[4%] top-[24%] w-[31%] z-30"
-        style={{ filter: "drop-shadow(0 22px 26px rgba(0,0,0,0.5))" }}
-      >
-        <DeviceFrame kind="laptop" src={labShot} alt="The Lab — Little Dipper VIP" />
-      </div>
+      {/* flanking — laptop (track record) + landscape tablet (AI) */}
+      <img
+        src={rTrack}
+        alt="Live track record"
+        className="absolute left-0 top-[15%] w-[36%] z-30"
+        style={ground(20)}
+      />
+      <img
+        src={rAi}
+        alt="AI trade insights"
+        className="absolute right-0 top-[15%] w-[36%] z-30"
+        style={ground(20)}
+      />
 
       {/* front tablets */}
-      <div
-        className="absolute left-[19%] bottom-[1%] w-[19%] z-40"
-        style={{ filter: "drop-shadow(0 18px 22px rgba(0,0,0,0.55))" }}
-      >
-        <DeviceFrame kind="tablet" src={radarShot} alt="Sector Radar" />
-      </div>
-      <div
-        className="absolute right-[19%] bottom-[1%] w-[19%] z-40"
-        style={{ filter: "drop-shadow(0 18px 22px rgba(0,0,0,0.55))" }}
-      >
-        <DeviceFrame kind="tablet" src={dipShot} alt="The Dip meter" />
-      </div>
+      <img
+        src={rRadar}
+        alt="Sector Radar"
+        className="absolute left-[13%] top-[28%] w-[27%] z-40"
+        style={ground(18)}
+      />
+      <img
+        src={rDip}
+        alt="The Dip meter"
+        className="absolute right-[13%] top-[28%] w-[27%] z-40"
+        style={ground(18)}
+      />
 
       {/* outer phones */}
-      <div
-        className="absolute left-[1%] bottom-[7%] w-[11%] z-50"
-        style={{ filter: "drop-shadow(0 16px 20px rgba(0,0,0,0.6))" }}
-      >
-        <DeviceFrame kind="phone" src={alertShot} alt="Fast-Action Alerts" />
-      </div>
-      <div
-        className="absolute right-[1%] bottom-[7%] w-[11%] z-50"
-        style={{ filter: "drop-shadow(0 16px 20px rgba(0,0,0,0.6))" }}
-      >
-        <DeviceFrame kind="phone" src={optionShot} alt="Blitz options play" />
-      </div>
+      <img
+        src={rAlerts}
+        alt="Fast-Action Alerts"
+        className="absolute left-[-3%] top-[37%] w-[24%] z-50"
+        style={ground(16)}
+      />
+      <img
+        src={rBlitz}
+        alt="Blitz options play"
+        className="absolute right-[-3%] top-[37%] w-[24%] z-50"
+        style={ground(16)}
+      />
 
       {/* FREE ACCESS badge (EFC style) */}
       {freeAccess && (

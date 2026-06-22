@@ -1,5 +1,5 @@
-import { Slide, SplitFeature, DeviceFrame } from "@/components/kit";
-import shot from "@assets/image_1782156244484.png";
+import { Slide, SplitFeature, ProductRender } from "@/components/kit";
+import render from "@assets/bdt_renders/track.png";
 
 export default function Slide116() {
   return (
@@ -19,7 +19,7 @@ export default function Slide116() {
           </>
         }
       >
-        <DeviceFrame kind="laptop" src={shot} alt="Performance stats — full backtest track record" />
+        <ProductRender src={render} alt="Live track record" className="max-w-[40vw]" />
       </SplitFeature>
     </Slide>
   );

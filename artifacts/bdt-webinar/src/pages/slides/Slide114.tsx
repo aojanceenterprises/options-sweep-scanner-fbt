@@ -1,5 +1,5 @@
-import { Slide, SplitFeature } from "@/components/kit";
-import shot from "@assets/generated_images/bonus_playbook_v2.png";
+import { Slide, SplitFeature, ProductRender } from "@/components/kit";
+import render from "@assets/bdt_renders/playbook.png";
 
 export default function Slide114() {
   return (
@@ -19,9 +19,7 @@ export default function Slide114() {
           </>
         }
       >
-        <div className="rounded-[0.8vw] overflow-hidden" style={{ boxShadow: "0 0 60px rgba(34,211,238,0.18)" }}>
-          <img src={shot} alt="The 3-Trade Playbook" className="block w-full h-auto" />
-        </div>
+        <ProductRender src={render} alt="The 3-Trade Playbook" className="max-w-[34vw]" />
       </SplitFeature>
     </Slide>
   );

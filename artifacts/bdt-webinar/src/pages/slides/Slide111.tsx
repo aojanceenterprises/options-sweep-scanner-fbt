@@ -1,5 +1,5 @@
-import { Slide, SplitFeature, DeviceFrame } from "@/components/kit";
-import shot from "@assets/image_1782156241333.png";
+import { Slide, SplitFeature, ProductRender } from "@/components/kit";
+import render from "@assets/bdt_renders/vip.png";
 
 export default function Slide111() {
   return (
@@ -11,7 +11,7 @@ export default function Slide111() {
           </>
         }
       >
-        <DeviceFrame kind="browser" src={shot} alt="The Lab — VIP ticker requests and backtesting" />
+        <ProductRender src={render} alt="Little Dipper VIP signals" className="max-w-[25vw]" />
       </SplitFeature>
     </Slide>
   );

@@ -1,5 +1,5 @@
-import { Slide, SplitFeature, DeviceFrame } from "@/components/kit";
-import shot from "@assets/image_1782156244484.png";
+import { Slide, SplitFeature, ProductRender } from "@/components/kit";
+import render from "@assets/bdt_renders/track.png";
 
 export default function Slide109() {
   return (
@@ -11,7 +11,7 @@ export default function Slide109() {
           </>
         }
       >
-        <DeviceFrame kind="laptop" src={shot} alt="Performance stats — win rate by ticker" />
+        <ProductRender src={render} alt="Tier rankings — highest win-rate setups" className="max-w-[40vw]" />
       </SplitFeature>
     </Slide>
   );

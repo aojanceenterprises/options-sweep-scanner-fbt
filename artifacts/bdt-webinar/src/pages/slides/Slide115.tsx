@@ -1,5 +1,5 @@
-import { Slide, SplitFeature, DeviceFrame } from "@/components/kit";
-import shot from "@assets/image_1782156238822.png";
+import { Slide, SplitFeature, ProductRender } from "@/components/kit";
+import render from "@assets/bdt_renders/blitz.png";
 
 export default function Slide115() {
   return (
@@ -19,7 +19,7 @@ export default function Slide115() {
           </>
         }
       >
-        <DeviceFrame kind="browser" src={shot} alt="Live trade with call option play" />
+        <ProductRender src={render} alt="Blitz Options Starter" className="max-w-[25vw]" />
       </SplitFeature>
     </Slide>
   );

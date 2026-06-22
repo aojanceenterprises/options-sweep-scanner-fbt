@@ -1,5 +1,5 @@
-import { Slide, SplitFeature, DeviceFrame } from "@/components/kit";
-import shot from "@assets/image_1782156236233.png";
+import { Slide, SplitFeature, ProductRender } from "@/components/kit";
+import render from "@assets/bdt_renders/radar.png";
 
 export default function Slide113() {
   return (
@@ -19,11 +19,10 @@ export default function Slide113() {
           </>
         }
       >
-        <DeviceFrame
-          kind="browser"
-          src={shot}
+        <ProductRender
+          src={render}
           alt="Sector Radar — Snapback readiness by sector"
-          className="max-w-[34vw]"
+          className="max-w-[30vw]"
         />
       </SplitFeature>
     </Slide>
