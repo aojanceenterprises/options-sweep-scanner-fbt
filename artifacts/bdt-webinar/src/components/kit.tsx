@@ -314,6 +314,26 @@ export function SplitFeature({
 }
 
 /* =========================================================================
+   LIVE CHAT CUE — a clean "the chat is live" nod (no scripted messages).
+   Ben reads the real audience chat out loud live, so we never fake messages.
+   ========================================================================= */
+
+export function LiveChatCue({ label = "LIVE CHAT" }: { label?: string }) {
+  return (
+    <div
+      className="inline-flex items-center gap-[1vw] rounded-full border border-primary/30 bg-primary/[0.06] px-[2.2vw] py-[1.4vh]"
+      style={{ boxShadow: "0 0 40px rgba(34,211,238,0.12)" }}
+    >
+      <span className="relative flex h-[1.1vw] w-[1.1vw]">
+        <span className="absolute inline-flex h-full w-full rounded-full bg-primary/60 animate-ping" />
+        <span className="relative inline-flex h-[1.1vw] w-[1.1vw] rounded-full bg-primary" />
+      </span>
+      <span className="font-mono text-[1.4vw] font-bold tracking-[0.3em] text-primary">{label}</span>
+    </div>
+  );
+}
+
+/* =========================================================================
    KICKER — mono section eyebrow
    ========================================================================= */
 
@@ -883,7 +903,10 @@ export function NewsWall({
 }
 
 /* =========================================================================
-   CHAT WALL — simulated live webinar chat (engagement device)
+   CHAT WALL — LEGACY / intentionally unused.
+   Ben reads the REAL audience chat live during the webinar, so the deck must
+   NOT render scripted chat bubbles. Slides use <LiveChatCue> instead. Kept for
+   reference only — do not reintroduce fabricated chat messages.
    ========================================================================= */
 
 export function ChatWall({

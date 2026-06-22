@@ -79,7 +79,7 @@ By Nate Tucci & Graham Lindman (Prosperity Pub), ~669 slides. Full readable extr
 - Founder: "Ben Losier — founder of the Big Dipper system and FindBetterTrades.com" (Slide014, photo still a Fill).
 - Claim link: `www.findbettertrades.com/big` (Slide132/142 + chat-link slide).
 - Free-now + **$497 for 2 years** framing (Slide125); value stack $999/$497/$497/$1,491/$497 = **$3,981 total** (Slide118 + bonus slides $497 each).
-- **ChatWall** component added to kit (simulated live webinar chat; `host` flag highlights Michael; avatar colors via `seedFrom`). 3 chat slides: opener "who's fired up", mid "recent winner", offer "drop the link". **Simulated chat = no fabricated profit/testimonial claims — generic enthusiasm only; flag to Ben he may want a "simulated" disclaimer.**
+- **No fake chat messages in the deck.** Ben reads the REAL audience chat live during the webinar, so slides must NEVER render scripted chat bubbles/names. Chat slides use a clean centered headline + the `LiveChatCue` pill (not the legacy `ChatWall`). Do not reintroduce fabricated chat/testimonials.
 
 ## Still-open intentional `<Fill>` chips (await Ben)
 - Blitz option #s (Slide006/026/079/103 + TradeCard `blitz` prop) — real options prices, Ben supplies.
