@@ -10,3 +10,4 @@
 - [Prod data reconciliation](prod-data-reconciliation.md) — publish syncs code+schema, NOT row data; refresh prod signals via guarded POST /snapback/backtest/run force:true (x-bdt-admin) after deploy.
 - [Telegram alert freshness](telegram-alert-freshness.md) — gate sendSignalAlert on 24h freshness (lockstep with /signals/hot); detectCurrentSignal carries old in-trade signals forward, else stale "just fired" spam.
 - [Full-trade ticker chart](full-trade-chart.md) — chart shows whole trade (entry→now), granularity scales with span; backend+frontend MUST share anchor (active else latest completed live); hourly keeps 9:00 ET open bucket.
+- [Webinar offer beats](webinar-beats-project.md) — free→paid bridge, grandfathered scope (term-only + conditional pricing), click-to-next-page is the real conversion; never fake testimonials/scarcity.
