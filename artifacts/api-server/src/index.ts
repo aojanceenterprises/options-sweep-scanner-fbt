@@ -35,8 +35,15 @@ app.listen(port, (err) => {
     const etMinute = now.getUTCMinutes();
     const etDecimal = etHour + etMinute / 60;
 
-    // Market hours: 9:30 AM (9.5) to 4:00 PM (16.0) ET
-    if (etDecimal < 9.5 || etDecimal >= 16.0) {
+    // Market hours: 9:30 AM (9.5) to 4:00 PM (16.0) ET, PLUS one post-close catch-up
+    // scan at 4:30 PM ET. The final 30m bar (3:30–4:00 PM ET) only completes at 4:00 PM,
+    // and the 4:00 tick is too early for Polygon to have finalized it — so without the
+    // 4:30 scan, any signal on the closing bar is never seen until the next morning,
+    // where detectCurrentSignal carries it forward and the alert is suppressed as a
+    // prior-day signal. That gap silently swallowed real same-day setups (e.g. MSTR).
+    const inMarketHours = etDecimal >= 9.5 && etDecimal < 16.0;
+    const postCloseCatchup = etHour === 16 && etMinute === 30;
+    if (!inMarketHours && !postCloseCatchup) {
       logger.info({ etHour, etMinute }, "Auto-scan skipped — outside market hours");
       return;
     }
@@ -48,7 +55,7 @@ app.listen(port, (err) => {
     }
   }, { timezone: "UTC" });
 
-  logger.info("Auto-scan scheduler started — runs every 30 min during market hours (9:30–16:00 ET, Mon–Fri)");
+  logger.info("Auto-scan scheduler started — runs every 30 min during market hours (9:30–16:00 ET) plus a 16:30 ET post-close catch-up, Mon–Fri");
 });
 
 // Rough DST check: second Sunday in March → first Sunday in November
