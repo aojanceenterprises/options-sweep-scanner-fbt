@@ -69,15 +69,20 @@ export default function Slide001() {
         </div>
 
         {/* BOTTOM BAND */}
-        <div className="anim-fade d2 border-t border-white/10 bg-black/55 px-[7vw] py-[2.8vh] text-center backdrop-blur-sm">
-          <p className="text-[1.75vw] leading-snug text-text [text-wrap:balance]">
-            See the dip-and-rip system that watches{" "}
-            <span className="font-black text-primary">70+ tickers</span> for you — so
-            you don't have to sit and stare at charts all day.
+        <div className="anim-fade d2 border-t border-white/10 bg-black/55 px-[5vw] py-[3vh] text-center backdrop-blur-sm">
+          <p className="text-[2.05vw] leading-snug text-text [text-wrap:balance]">
+            Come see the dip-and-rip system that watches{" "}
+            <span className="font-black text-primary">70+ tickers</span> for{" "}
+            <span className="font-black text-text underline decoration-primary decoration-2 underline-offset-[5px]">
+              YOU
+            </span>{" "}
+            — so it catches the setup the moment fear turns to a rip, and{" "}
+            <span className="font-black text-text">you</span> never have to sit and
+            stare at charts all day.
           </p>
-          <p className="mt-[1.2vh] text-[1.75vw] leading-snug text-muted [text-wrap:balance]">
-            <span className="font-black text-text">PLUS:</span> claim full access{" "}
-            <span className="font-black text-[#f59e0b]">today</span> —{" "}
+          <p className="mt-[1.6vh] text-[2.05vw] leading-snug text-muted [text-wrap:balance]">
+            <span className="font-black text-text">PLUS:</span> unlock full access —{" "}
+            <span className="font-black text-[#f59e0b]">today</span> — with{" "}
             <span className="underline decoration-[#f59e0b] decoration-2 underline-offset-4">
               no payment necessary
             </span>
