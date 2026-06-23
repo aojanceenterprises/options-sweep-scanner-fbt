@@ -1,9 +1,9 @@
 import { useState } from "react";
 import {
   useGetDashboardSummary,
-  useGetHotSignals,
+  useListSignals,
   getGetDashboardSummaryQueryKey,
-  getGetHotSignalsQueryKey,
+  getListSignalsQueryKey,
 } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SectorHeatmap } from "@/components/sector-heatmap";
@@ -48,12 +48,15 @@ function TickerLogo({ symbol, size = 36 }: { symbol: string; size?: number }) {
   );
 }
 
-function timeAgo(iso: string) {
-  const diff = Date.now() - new Date(iso).getTime();
-  const h = Math.floor(diff / 3600000);
-  const m = Math.floor((diff % 3600000) / 60000);
-  if (h > 0) return `${h}h ${m}m ago`;
-  return `${m}m ago`;
+function entryDate(iso: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(new Date(iso));
 }
 
 // ─── Telegram Signals Banner (VIP only) ──────────────────────────────────────
@@ -181,14 +184,16 @@ function StatCard({
   return inner;
 }
 
-// ─── Today's Signal Card ──────────────────────────────────────────────────────
+// ─── Recent Signal Card ──────────────────────────────────────────────────────
 
 function SignalCard({ signal }: { signal: any }) {
   const isBig = signal.signal_type === "big" || signal.signalType === "big";
+  const status = signal.status as string;
+  const isActive = status === "active";
+  const isWon = status === "won";
+  const isLost = status === "lost";
   const progress = signal.progressPercent ?? 0;
-  const pnl = signal.currentPrice && signal.entryPrice
-    ? ((signal.currentPrice - signal.entryPrice) / signal.entryPrice) * 100
-    : null;
+  const pnl = signal.pnlPercent ?? null;
   const pnlPositive = pnl !== null && pnl >= 0;
 
   return (
@@ -213,6 +218,21 @@ function SignalCard({ signal }: { signal: any }) {
               )}>
                 {isBig ? "◆ BIG DIPPER" : "✦ LITTLE DIPPER"}
               </span>
+              {/* Status pill */}
+              {isActive ? (
+                <span className="font-mono text-[9px] font-bold px-2 py-0.5 rounded-md border tracking-widest bg-green-500/15 text-green-300 border-green-500/40 inline-flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" /> ACTIVE
+                </span>
+              ) : (
+                <span className={cn(
+                  "font-mono text-[9px] font-bold px-2 py-0.5 rounded-md border tracking-widest",
+                  isWon ? "bg-green-500/15 text-green-300 border-green-500/40"
+                    : isLost ? "bg-red-500/15 text-red-300 border-red-500/40"
+                    : "bg-muted/20 text-muted-foreground border-border/40",
+                )}>
+                  {isWon ? "WON" : isLost ? "STOPPED" : status.toUpperCase()}
+                </span>
+              )}
             </div>
             {/* Entry → Target */}
             <div className="flex items-center gap-2 mt-2 font-mono text-xs text-muted-foreground/70">
@@ -222,8 +242,8 @@ function SignalCard({ signal }: { signal: any }) {
               <span className="text-muted-foreground/30">·</span>
               <span>SL <span className="text-red-400/70 font-semibold">${signal.stopLoss?.toFixed(2)}</span></span>
             </div>
-            {/* Progress bar */}
-            {signal.progressPercent !== null && (
+            {/* Progress bar (active only) */}
+            {isActive && signal.progressPercent !== null && (
               <div className="mt-2 space-y-1">
                 <div className="h-1.5 w-full rounded-full bg-muted/30 overflow-hidden">
                   <div
@@ -247,9 +267,9 @@ function SignalCard({ signal }: { signal: any }) {
             )}
             <div className="flex items-center gap-1 font-mono text-[10px] text-muted-foreground/50">
               <Clock className="w-3 h-3" />
-              {timeAgo(signal.entryTime)}
+              {entryDate(signal.entryTime)}
             </div>
-            {signal.progressPercent !== null && (
+            {isActive && signal.progressPercent !== null && (
               <div className="font-mono text-[10px] text-muted-foreground/50">
                 {Math.round(signal.progressPercent)}% to target
               </div>
@@ -319,9 +339,10 @@ export default function Dashboard() {
   const { data: summary, isLoading: loadingSummary } = useGetDashboardSummary({
     query: { refetchInterval: 60000, queryKey: getGetDashboardSummaryQueryKey() }
   });
-  const { data: hotSignals, isLoading: loadingHot } = useGetHotSignals({
-    query: { refetchInterval: 30000, queryKey: getGetHotSignalsQueryKey() }
-  });
+  const { data: recentSignals, isLoading: loadingRecent } = useListSignals(
+    { limit: 5 },
+    { query: { refetchInterval: 30000, queryKey: getListSignalsQueryKey({ limit: 5 }) } }
+  );
 
   const topPerformers = summary?.topTickers
     .slice()
@@ -396,12 +417,12 @@ export default function Dashboard() {
       {/* ── Signals + Performers ────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-        {/* Today's Signals — 2/3 width */}
+        {/* Recent Signals — 2/3 width */}
         <div className="col-span-1 lg:col-span-2 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Zap className="w-4 h-4 text-amber-400" />
-              <span className="font-mono font-bold text-base tracking-wide">TODAY'S SIGNALS</span>
+              <span className="font-mono font-bold text-base tracking-wide">RECENT SIGNALS</span>
             </div>
             <Link href="/signals">
               <span className="font-mono text-[10px] text-primary/70 hover:text-primary flex items-center gap-1 transition-colors">
@@ -410,19 +431,19 @@ export default function Dashboard() {
             </Link>
           </div>
 
-          {loadingHot ? (
+          {loadingRecent ? (
             <div className="space-y-3">
               {Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-28 w-full rounded-xl" />)}
             </div>
-          ) : !hotSignals?.length ? (
+          ) : !recentSignals?.length ? (
             <div className="rounded-xl border border-dashed border-border/40 bg-card/30 flex flex-col items-center justify-center h-36 text-muted-foreground font-mono gap-2">
               <Target className="w-7 h-7 opacity-30" />
-              <span className="text-sm">NO SIGNALS FIRED TODAY</span>
+              <span className="text-sm">NO SIGNALS YET</span>
               <span className="text-[10px] text-muted-foreground/50">The scanner checks every 30 min during market hours</span>
             </div>
           ) : (
             <div className="space-y-3">
-              {hotSignals.map(signal => (
+              {recentSignals.map(signal => (
                 <SignalCard key={signal.id} signal={signal} />
               ))}
             </div>
