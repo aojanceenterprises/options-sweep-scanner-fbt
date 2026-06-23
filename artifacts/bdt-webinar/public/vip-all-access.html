@@ -6,18 +6,19 @@
 <title>Big Dipper Trades VIP All Access Upgrade</title>
 <!--
   ============================================================================
-  B.D.T (Big Dipper Trades) VIP ALL ACCESS UPGRADE LETTER (copy only)
-  Transparent background (sits on top of your own Big Dipper background).
-  White text + gold VIP accents. Translucent panels so it stays readable
-  on any background. No order button just the letter + value stack.
+  B.D.T (Big Dipper Trades) VIP "ALL ACCESS" UPGRADE LETTER (copy only)
+  Modeled on Nate's "Unfiltered Version" VIP upsell, rebuilt for B.D.T.
+  Transparent background (sits on your own Big Dipper background).
+  All text white. No buttons (Ben adds the YES / No-thanks buttons).
   Paste into a ClickFunnels Custom HTML / Code element.
 
-  PRICE FIGURES:
-    standard annual rate = $997 / year
-    stack value          = $3,981 / year (real value-stack from offer.ts)
-    VIP ALL ACCESS one-time = $997   <-- PLACEHOLDER. BEN: set your real
-                                        one-time price (search "$997" in the
-                                        VIP price lines below).
+  FIGURES:
+    base annual rate        = $997 / year
+    All Access value anchor = $5,000 (offer.ts annualWorth)
+    5-yr run-rate example    = $3,488  (2yr deal $497 + 3yrs x $997)
+    VIP one-time (lifetime)  = $997    <-- PLACEHOLDER. BEN: set real price
+                                          (search "$997" in the VIP line below).
+  BEN TO CONFIRM: "Multi-Member Access — up to 5 logins" is a real offer term.
   ============================================================================
 -->
 <style>
@@ -40,143 +41,92 @@
 
   .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; }
 
-  .vip-pill {
-    display: block; width: fit-content; margin: 0 auto 16px;
-    padding: 7px 18px; border-radius: 999px;
-    border: 1px solid rgba(245,197,66,0.6);
-    background: rgba(245,197,66,0.10);
-    color: #f5c542; font-weight: 900; font-size: 13px;
-    letter-spacing: 0.22em; text-transform: uppercase;
-    text-shadow: none;
-  }
-
   .headline-main {
     text-align: center; color: #ffffff; font-weight: 900;
-    font-size: clamp(28px, 6.2vw, 44px); line-height: 1.05; letter-spacing: -0.01em;
-  }
-  .headline-main .gold { color: #f5c542; }
-
-  .subhead {
-    text-align: center; font-weight: 800; color: #ffffff;
-    font-size: clamp(18px, 4.2vw, 26px); margin-top: 12px; line-height: 1.2;
+    font-size: clamp(26px, 6vw, 42px); line-height: 1.05; letter-spacing: -0.01em;
   }
 
-  .hr { height: 1px; background: rgba(255,255,255,0.22); border: 0; margin: 28px 0; }
+  .hr { height: 1px; background: rgba(255,255,255,0.25); border: 0; margin: 28px 0; }
 
   p { color: #ffffff; font-size: 18px; margin: 0 0 16px; }
   strong { color: #ffffff; font-weight: 800; }
-  .gold { color: #f5c542; }
 
-  .wins { list-style: none; margin: 6px 0 22px; padding: 0; }
-  .wins li { color: #ffffff; font-size: 19px; font-weight: 700; padding: 6px 0; }
-
-  .section-title {
+  .callout {
     text-align: center; font-weight: 900; color: #ffffff;
-    font-size: clamp(22px, 5vw, 32px); letter-spacing: 0.01em; margin: 30px 0 18px;
+    font-size: clamp(22px, 5vw, 32px); line-height: 1.15;
+    letter-spacing: 0.01em; margin: 28px 0 18px;
   }
-  .section-title.gold { color: #f5c542; text-shadow: 0 1px 14px rgba(0,0,0,0.55), 0 0 26px rgba(245,197,66,0.25); }
 
-  /* Perks list */
-  .perks { list-style: none; margin: 8px 0 24px; padding: 22px 22px;
-    border: 1px solid rgba(255,255,255,0.14); border-radius: 16px;
-    background: rgba(0,0,0,0.28); }
-  .perks li { display: flex; align-items: baseline; gap: 12px;
-    color: #ffffff; font-size: 18px; font-weight: 600; padding: 9px 0; }
-  .perks li::before { content: "★"; color: #f5c542; font-weight: 900; flex: 0 0 auto; }
-  .perks li b { color: #ffffff; font-weight: 800; }
-
-  /* Value stack */
-  .stack { margin: 8px 0 10px; border: 1px solid rgba(245,197,66,0.35);
-    border-radius: 16px; overflow: hidden; background: rgba(0,0,0,0.28); }
-  .stack-row { display: flex; align-items: center; justify-content: space-between;
-    gap: 14px; padding: 14px 20px; border-bottom: 1px solid rgba(255,255,255,0.10); }
-  .stack-row:last-child { border-bottom: 0; }
-  .stack-row .name { color: #ffffff; font-size: 16px; font-weight: 600; }
-  .stack-row .val { color: #f5c542; font-weight: 900; font-size: 17px; white-space: nowrap; }
-  .stack-total { background: rgba(245,197,66,0.10); }
-  .stack-total .name { font-weight: 900; }
-  .stack-total .val { font-size: 20px; }
-
-  .price-line { text-align: center; font-weight: 900; color: #ffffff;
-    font-size: clamp(20px, 4.6vw, 28px); margin: 22px 0 6px; }
-  .price-line .gold { color: #f5c542; }
-  .strike { text-decoration: line-through; text-decoration-color: rgba(255,255,255,0.5); opacity: 0.8; }
-
-  .scarcity { text-align: center; font-style: italic; color: #ffffff;
-    font-weight: 700; font-size: 18px; margin: 8px 0 16px; }
+  .price { font-weight: 900; }
 
   @media (max-width: 560px) {
     .wrap { padding: 16px 12px 32px; }
-    p, .wins li, .perks li { font-size: 17px; }
-    .stack-row { padding: 12px 14px; }
-    .stack-row .name { font-size: 15px; }
+    p { font-size: 17px; }
   }
 </style>
 </head>
 <body>
   <div class="wrap">
 
-    <span class="vip-pill">★ VIP · All Access ★</span>
-
-    <h1 class="headline-main">Claim The <span class="gold">&ldquo;VIP ALL ACCESS&rdquo;</span> Upgrade Now</h1>
-    <h2 class="subhead">One Decision Unlocks Everything Big Dipper Trades Has To Offer &mdash; For Life</h2>
+    <h1 class="headline-main">Claim The &ldquo;VIP All Access&rdquo; Upgrade Now</h1>
 
     <hr class="hr" />
 
     <p>Hey &mdash; Ben here again&hellip;</p>
 
-    <p>Before you go&hellip; I want to offer you a one-time upgrade that will <strong>blow you away</strong>&hellip;</p>
+    <p>Before you go&hellip; I want to offer you a one-time upgrade&hellip;</p>
 
-    <p>You've already made a brilliant move grabbing your <strong>FREE</strong> access to Big Dipper Trades. You've seen the kind of momentum trades we track inside the group:</p>
+    <p>One that's valued at <strong>$5,000</strong> &mdash; and one that can seriously multiply your trade opportunities over the coming years&hellip;</p>
 
-    <ul class="wins">
-      <li>+253% On META</li>
-      <li>+191% On AMD</li>
-      <li>+148% On AVGO</li>
-      <li>+132% On MU</li>
-    </ul>
+    <p>You see, Big Dipper Trades might just be the most powerful trading tool I've ever built&hellip;</p>
 
-    <p>But here's the thing &mdash; what you've tasted so far is only a slice of what Big Dipper Trades can really do.</p>
+    <p>And that's because of the way it automatically hunts down high-conviction setups for us &mdash; without us ever needing to lift a finger&hellip;</p>
 
-    <p>So this page is your one shot to flip on <strong class="gold">VIP All Access</strong> &mdash; basically everything I use myself, with <strong>nothing held back.</strong></p>
+    <p>It scans the entire market in seconds, flagging the exact Dip setups worth your attention&hellip; something that would take you or me hours every single day to do by hand.</p>
 
-    <h3 class="section-title gold">HERE'S EVERYTHING VIP ALL ACCESS UNLOCKS&hellip;</h3>
+    <p>It then hands you the exact entry, stop and target on every setup &mdash; built around the right risk-to-reward for your goals &mdash; instead of boxing you into one rigid approach.</p>
 
-    <ul class="perks">
-      <li><span><b>The Little Dipper VIP signals</b> &mdash; the early, shallow-dip entries free members never even see.</span></li>
-      <li><span><b>The full 55+ ticker watchlist</b> &mdash; including the big movers like NVDA, TSLA &amp; COIN, not just the handful of free names.</span></li>
-      <li><span><b>The Lab</b> &mdash; backtest <em>any</em> ticker on demand and see its real win rate before you trade it.</span></li>
-      <li><span><b>AI trade insights</b> &mdash; an instant breakdown on every setup, so you always know the story behind the signal.</span></li>
-      <li><span><b>The private VIP Telegram channel</b> &mdash; live alerts the moment a setup fires.</span></li>
-      <li><span><b>Every future upgrade, tool &amp; feature we ever release &mdash; yours FREE, for life.</b></span></li>
-    </ul>
+    <p>Now at the current run rate&hellip; after only 5 years of using Big Dipper Trades &mdash; including the 2-year deal you just grabbed &mdash; you'll be at <span class="price">$3,488</span> in membership fees.</p>
 
-    <h3 class="section-title">LET'S ADD UP WHAT THAT'S WORTH&hellip;</h3>
+    <p>However, when you upgrade to VIP status today&hellip; it's not going to run you anything close to that&hellip;</p>
 
-    <div class="stack">
-      <div class="stack-row"><span class="name">Command Center Dashboard</span><span class="val">$999</span></div>
-      <div class="stack-row"><span class="name">Fast-Action Trade Alerts</span><span class="val">$497</span></div>
-      <div class="stack-row"><span class="name">VIP Summary &amp; Outlook</span><span class="val">$497</span></div>
-      <div class="stack-row"><span class="name">Full Track Record &amp; Trade Log</span><span class="val">$497</span></div>
-      <div class="stack-row"><span class="name">Bonus Suite &mdash; Sector Radar + Playbook + Blitz Options</span><span class="val">$1,491</span></div>
-      <div class="stack-row stack-total"><span class="name">Total Value</span><span class="val">$3,981 / yr</span></div>
-    </div>
+    <p>Please know that with this one-time charge today, you'll <strong>NEVER have to pay a renewal fee ever again</strong>&hellip; no maintenance charges&hellip; and no hidden fees of any kind&hellip;</p>
 
-    <p>A membership like this would normally run you <span class="strike">$997 every single year</span>&hellip; and the value stacked inside is worth nearly <strong class="gold">$3,981 a year.</strong></p>
+    <p>Just a one-time payment and you get VIP access to Big Dipper Trades for years and years to come&hellip;</p>
 
-    <p>But because you're upgrading right here, right now &mdash; you'll never pay a renewal again.</p>
+    <p><strong>PLUS:</strong> I'll even grant you Multi-Member Access.</p>
 
-    <p class="price-line">VIP All Access, for life &mdash; one payment of <span class="gold">$997</span></p>
+    <p>That means you can share your login with up to 5 family members or friends, and they get to enjoy lifetime access to Big Dipper Trades right alongside you.</p>
 
-    <p>No annual fees. No price hikes. No upsells. Just every edge Big Dipper Trades has &mdash; today, and every upgrade still to come.</p>
+    <p>And as a way of saying &ldquo;thank you&rdquo; for being one of the first in the world to unlock Big Dipper Trades for yourself&hellip;</p>
 
-    <p class="scarcity">This VIP All Access offer is strictly limited to this exact page&hellip;</p>
+    <h2 class="callout">I Want To Upgrade You To The Full &ldquo;All Access&rdquo; Version For FREE!</h2>
 
-    <p>Once you click away, the full arsenal &mdash; and this one-time price &mdash; comes off the table for good.</p>
+    <p>Right now with Big Dipper Trades, you can expect a handful of fresh setups each week&hellip;</p>
 
-    <p>If you're ready to stop watching from the sidelines and own <strong>everything</strong> Big Dipper Trades will ever offer&hellip;</p>
+    <p>But with the All Access upgrade&hellip; your dashboard unlocks a search bar where you can run the Dip system on <strong>ANY ticker in the entire market</strong>&hellip;</p>
 
-    <p>Go ahead and claim your <strong class="gold">VIP All Access</strong> upgrade below:</p>
+    <p>That means you can literally have double&hellip; even <strong>TRIPLE</strong> the opportunities each week&hellip;</p>
+
+    <p>These are designed to be setups that <strong>NO one outside of VIP All Access members will ever get.</strong></p>
+
+    <p>It simply opens the door to find more &mdash; maybe even better &mdash; opportunities than the base membership ever could&hellip;</p>
+
+    <p>Now my team did NOT want me to release this to the public just yet&hellip;</p>
+
+    <p>They wanted to launch it as its own separate product and charge upwards of <strong>$5,000</strong> for All Access&hellip;</p>
+
+    <p>However, if you take action here on this page&hellip;</p>
+
+    <p>I'm going to hand you the &ldquo;All Access&rdquo; upgrade for <strong>FREE</strong>.</p>
+
+    <p>All you have to do is grab one of the VIP &mdash; never-ending &mdash; memberships today&hellip;</p>
+
+    <p>And no, it's not going to run you $5,000 to claim VIP access&hellip;</p>
+
+    <p>Just one more payment of <strong>$997</strong>&hellip; meaning you can unlock VIP Never-Ending Access for less than what just ONE year of the base membership normally costs&hellip;</p>
+
+    <p>It's your call to make&hellip; click the button below to lock in the best VIP price you'll likely ever see and claim the &ldquo;All Access&rdquo; upgrade for free&hellip;</p>
 
   </div>
 </body>
