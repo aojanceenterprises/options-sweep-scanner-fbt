@@ -42,6 +42,16 @@
     font-size: clamp(22px, 5vw, 32px); line-height: 1.15;
     letter-spacing: 0.01em; margin: 28px 0 18px;
   }
+  .bdt-letter .perks { list-style: none; margin: 4px 0 20px; padding: 0; }
+  .bdt-letter .perks li {
+    color: #ffffff; font-size: 18px; line-height: 1.5; padding: 9px 0 9px 30px;
+    position: relative; border-top: 1px solid rgba(255,255,255,0.16);
+  }
+  .bdt-letter .perks li:first-child { border-top: 0; }
+  .bdt-letter .perks li::before {
+    content: "\2713"; position: absolute; left: 0; top: 9px;
+    font-weight: 900; color: #ffffff;
+  }
   .bdt-letter .price { font-weight: 900; }
 
   @media (max-width: 560px) {
@@ -95,6 +105,16 @@
   <p>These are designed to be setups that <strong>NO one outside of VIP All Access members will ever get.</strong></p>
 
   <p>It simply opens the door to find more &mdash; maybe even better &mdash; opportunities than the base membership ever could&hellip;</p>
+
+  <p>And that search bar is just the start. Going VIP also hands you the rest of the toolkit:</p>
+
+  <ul class="perks">
+    <li>The <strong>Little Dipper</strong> VIP signals &mdash; the early, shallow-dip entries free members never even get to see.</li>
+    <li>The full <strong>55+ ticker watchlist</strong> &mdash; including the big movers like NVDA, TSLA and COIN, not just the handful of free names.</li>
+    <li><strong>AI trade insights</strong> on every setup &mdash; so you always know the story behind the signal before you act on it.</li>
+    <li>Your own <strong>private VIP Telegram</strong> &mdash; live alerts the second a fresh setup fires, straight to your phone.</li>
+    <li>And <strong>every future tool, feature and upgrade</strong> we ever release &mdash; yours free, for life.</li>
+  </ul>
 
   <p>Now my team did NOT want me to release this to the public just yet&hellip;</p>
 
