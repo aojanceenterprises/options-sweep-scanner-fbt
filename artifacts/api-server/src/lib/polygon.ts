@@ -370,6 +370,7 @@ export interface LastQuote {
   changePercent: number;
   dayHigh: number;  // intraday high — used for TP-hit detection
   dayLow: number;   // intraday low  — used for SL-hit detection
+  hasLiveTrade: boolean; // true once the regular session has a real trade (not just a stale prevDay fallback)
 }
 
 export async function fetchLastQuote(symbol: string): Promise<LastQuote | null> {
@@ -389,11 +390,27 @@ export async function fetchLastQuote(symbol: string): Promise<LastQuote | null> 
     // Prefer last trade price, fall back to today's close, then prev day close
     const price = t.lastTrade?.p ?? t.day?.c ?? t.prevDay?.c;
     if (!price) return null;
+    // hasLiveTrade: did the regular session actually trade yet? Before the open
+    // (and in the first moments after it) Polygon has no lastTrade and `day` is all
+    // zeros, so `price` falls back to the STALE prevDay close. Exit (TP/SL) decisions
+    // must never be made off a stale price, so consumers gate on this flag.
+    const hasLiveTrade = (t.lastTrade?.p ?? 0) > 0 || (t.day?.c ?? 0) > 0;
     const changePercent = t.todaysChangePerc ?? 0;
-    // dayHigh/dayLow: use today's OHLC if available, fall back to current price
-    const dayHigh = t.day?.h ?? price;
-    const dayLow = t.day?.l ?? price;
-    return { price, changePercent, dayHigh, dayLow };
+    // dayHigh/dayLow drive TP/SL detection in the exit scanner. Polygon's snapshot
+    // `day` object reports 0 for o/h/l/c until the first consolidated trade of the
+    // regular session — i.e. right at/just after the 9:30 ET open, which is exactly
+    // when the first auto-scan of the day runs. A 0 low is NOT a real intraday low,
+    // but `?? price` does not catch 0 (nullish coalescing only guards null/undefined),
+    // so dayLow became 0 and `0 <= stopLoss` falsely stopped out EVERY active signal
+    // at the open (booking each at exactly -stopLossPct with no real price hit).
+    // Guard on `> 0` and fall back to the last trade price when the day range is
+    // not populated yet — `price` is the live last trade, so it can only trip a stop
+    // if the price genuinely sits at/below it.
+    const rawHigh = t.day?.h ?? 0;
+    const rawLow = t.day?.l ?? 0;
+    const dayHigh = rawHigh > 0 ? rawHigh : price;
+    const dayLow = rawLow > 0 ? rawLow : price;
+    return { price, changePercent, dayHigh, dayLow, hasLiveTrade };
   } catch {
     return null;
   }

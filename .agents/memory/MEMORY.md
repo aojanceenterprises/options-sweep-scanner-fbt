@@ -10,4 +10,5 @@
 - [Prod data reconciliation](prod-data-reconciliation.md) — publish syncs code+schema, NOT row data; refresh prod signals via guarded POST /snapback/backtest/run force:true (x-bdt-admin) after deploy.
 - [Telegram alert freshness](telegram-alert-freshness.md) — gate sendSignalAlert on 24h freshness (lockstep with /signals/hot); detectCurrentSignal carries old in-trade signals forward, else stale "just fired" spam.
 - [Full-trade ticker chart](full-trade-chart.md) — chart shows whole trade (entry→now), granularity scales with span; backend+frontend MUST share anchor (active else latest completed live); hourly keeps 9:00 ET open bucket.
+- [Open-time false stop](open-time-false-stop.md) — Polygon snapshot day.l=0 at 9:30 open + `?? price` not catching 0 falsely stopped every active signal; gate exit logic on `hasLiveTrade`, guard OHLC `> 0`.
 - [BDT webinar deck](webinar-beats-project.md) — 192-slide bdt-webinar sales deck (BEATS arc, honest close); manifest=lookup not filenames; free→paid bridge + grandfathered term-only; scarcity/pricing conditional & kept in lockstep; click-to-next-page is the real conversion; never fake testimonials/chat or show RSI.

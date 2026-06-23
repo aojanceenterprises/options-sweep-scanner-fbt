@@ -56,6 +56,9 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
       let exitTime: Date | null = null;
 
       for (const bar of postEntryBars) {
+        // Defensive: skip malformed bars. Polygon can return 0-value OHLC for an
+        // in-progress opening bar; a 0 low/open would falsely trip the stop.
+        if (bar.low <= 0 || bar.open <= 0 || bar.high <= 0) continue;
         // Gap-down open below SL → stop hit before any recovery
         if (bar.open <= signal.stopLoss) {
           hitSL    = true;
@@ -79,6 +82,10 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
       if (!hitTP && !hitSL) {
         const quote = await fetchLastQuote(signal.symbol);
         if (!quote) return;
+        // Never make a TP/SL decision from a non-real-time quote. Before the first
+        // session trade (at the open) there is no live price and the day range is
+        // unset — acting on it is what produced the false open-time stop cascade.
+        if (!quote.hasLiveTrade) return;
 
         if (quote.dayHigh >= signal.takeProfit) {
           hitTP    = true;
@@ -254,7 +261,7 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
       }
 
       const liveQuote = await fetchLastQuote(symbol);
-      if (liveQuote && liveQuote.dayHigh >= signal.takeProfit) {
+      if (liveQuote && liveQuote.hasLiveTrade && liveQuote.dayHigh >= signal.takeProfit) {
         log.info({ symbol, dayHigh: liveQuote.dayHigh, takeProfit: signal.takeProfit },
           "Skipping stale signal — TP already hit intraday");
         return null;
