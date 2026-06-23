@@ -1,5 +1,5 @@
 import { BigDipper, Slide } from "@/components/kit";
-import benPhoto from "@assets/BEN_LOSIER_1782155452647.png";
+import benPhoto from "@assets/headshot_1782217914577.png";
 import bdtLogo from "@assets/big_dipper_trades_transparent_1782156282988.png";
 
 export default function Slide001() {
@@ -42,13 +42,29 @@ export default function Slide001() {
             />
           </div>
 
-          <div className="relative flex items-center justify-center anim-rise d2">
+          <div className="relative flex flex-col items-center justify-center anim-rise d2">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(46% 46% at 50% 42%, rgba(34,211,238,0.28), transparent 70%)",
+              }}
+            />
             <img
               src={benPhoto}
               alt="Ben Losier, founder of FindBetterTrades"
-              className="w-[26vw] max-h-[52vh] aspect-square object-contain rounded-3xl border border-white/10 ring-1 ring-primary/25"
-              style={{ boxShadow: "0 0 70px rgba(34,211,238,0.22)" }}
+              className="relative w-[24vw] max-h-[52vh] object-contain"
+              style={{ filter: "drop-shadow(0 18px 40px rgba(0,0,0,0.55))" }}
             />
+            <div className="relative mt-[1.4vh] text-center">
+              <div className="font-display font-black text-[1.9vw] leading-tight text-text">
+                Ben Losier
+              </div>
+              <div className="font-mono text-[1vw] tracking-[0.28em] uppercase text-primary">
+                Founder · FindBetterTrades.com
+              </div>
+            </div>
           </div>
         </div>
 
