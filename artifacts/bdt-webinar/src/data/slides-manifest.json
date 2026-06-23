@@ -1272,8 +1272,15 @@
     "speakerNotes": ""
   },
   {
-    "id": "5f9e6755-562d-4b17-a49a-551cab8270b7",
+    "id": "e6d15284-9c07-4da4-931d-d3be2287c990",
     "position": 160,
+    "filepath": "src/pages/slides/SlideOfferReveal.tsx",
+    "title": "Before the link — free to get in, a deal to stay in",
+    "description": "Lay out the full offer before the link drops: FREE access to get in, plus the discounted two-year lock-in to stay in."
+  },
+  {
+    "id": "5f9e6755-562d-4b17-a49a-551cab8270b7",
+    "position": 161,
     "filepath": "src/pages/slides/SlideLinkComing.tsx",
     "title": "In a few seconds, I am dropping the link.",
     "description": "In a few seconds, I am dropping the link.",
@@ -1281,7 +1288,7 @@
   },
   {
     "id": "a8dce85c-a431-4a7a-bf93-e13a5b6245db",
-    "position": 161,
+    "position": 162,
     "filepath": "src/pages/slides/SlideDoNotClose.tsx",
     "title": "DO NOT CLOSE THE PAGE",
     "description": "DO NOT CLOSE THE PAGE",
@@ -1289,7 +1296,7 @@
   },
   {
     "id": "e33d9958-e473-4cbd-820a-883af414ed00",
-    "position": 162,
+    "position": 163,
     "filepath": "src/pages/slides/SlideStayWithMe.tsx",
     "title": "When the link drops, open it — and stay with me.",
     "description": "When the link drops, open it — and stay with me.",
@@ -1297,15 +1304,15 @@
   },
   {
     "id": "3fc5f3c7-8b79-4a36-9858-1ab11265795c",
-    "position": 163,
+    "position": 164,
     "filepath": "src/pages/slides/SlideChatLink.tsx",
-    "title": "Here's everything you get — free today",
-    "description": "The deal at a glance: FREE access today, plus the discounted two-year lock-in. Link in chat.",
+    "title": "There's your link — go claim it",
+    "description": "The link drops now. Audience clicks through to claim their free access after the deal has been laid out.",
     "speakerNotes": ""
   },
   {
     "id": "5a696af5-69f3-4463-8495-8a12a72b8388",
-    "position": 164,
+    "position": 165,
     "filepath": "src/pages/slides/Slide132.tsx",
     "title": "Step 1 — Click the link",
     "description": "Step 1 — Click the link",
@@ -1313,7 +1320,7 @@
   },
   {
     "id": "fe1ec2ad-6334-491e-83f4-0305efb964cc",
-    "position": 165,
+    "position": 166,
     "filepath": "src/pages/slides/Slide133.tsx",
     "title": "Step 2 — Claim your free access",
     "description": "Step 2 — Claim your free access",
@@ -1321,7 +1328,7 @@
   },
   {
     "id": "e2d3c9a2-903a-4929-b611-7a15b00bb0fa",
-    "position": 166,
+    "position": 167,
     "filepath": "src/pages/slides/SlideStep3.tsx",
     "title": "Step 3 — Do NOT close that page.",
     "description": "Step 3 — Do NOT close that page.",
@@ -1329,7 +1336,7 @@
   },
   {
     "id": "c9a855c8-0b64-4726-8aa5-fd2f42610d45",
-    "position": 167,
+    "position": 168,
     "filepath": "src/pages/slides/SlideTypeIn.tsx",
     "title": "Got it open? Type 'IN' in the chat.",
     "description": "Got it open? Type 'IN' in the chat.",
@@ -1337,7 +1344,7 @@
   },
   {
     "id": "a0378e19-5b1a-4825-accd-308eecac4f8c",
-    "position": 168,
+    "position": 169,
     "filepath": "src/pages/slides/Slide134.tsx",
     "title": "By the time we're done, you'll have your first signal",
     "description": "By the time we're done, you'll have your first signal",
@@ -1345,7 +1352,7 @@
   },
   {
     "id": "fecfddee-98a6-4655-83fd-26424d2e5fe5",
-    "position": 169,
+    "position": 170,
     "filepath": "src/pages/slides/SlideDontClose.tsx",
     "title": "That's yours now. Free — just like I promised.",
     "description": "That's yours now. Free — just like I promised.",
@@ -1353,7 +1360,7 @@
   },
   {
     "id": "b155994e-de83-480c-b696-96d422be6509",
-    "position": 170,
+    "position": 171,
     "filepath": "src/pages/slides/SlideWhatsWaiting.tsx",
     "title": "Here's what's actually on that page.",
     "description": "Here's what's actually on that page.",
@@ -1361,7 +1368,7 @@
   },
   {
     "id": "56dc726b-226b-4c1b-9adf-94bf0f957ddb",
-    "position": 171,
+    "position": 172,
     "filepath": "src/pages/slides/SlideLockIn.tsx",
     "title": "So I went ahead and built you an upgrade",
     "description": "So I went ahead and built you an upgrade",
@@ -1369,7 +1376,7 @@
   },
   {
     "id": "c12d88fb-713b-4866-8317-ff270323be6a",
-    "position": 172,
+    "position": 173,
     "filepath": "src/pages/slides/SlideNotFeatures.tsx",
     "title": "It doesn't unlock a single extra feature.",
     "description": "It doesn't unlock a single extra feature.",
@@ -1377,7 +1384,7 @@
   },
   {
     "id": "7fb01e1d-93f9-4fde-9613-d45c1aa2ffac",
-    "position": 173,
+    "position": 174,
     "filepath": "src/pages/slides/SlideUpgradeCard.tsx",
     "title": "Lock in 2 full years — one-time",
     "description": "Lock in 2 full years — one-time",
@@ -1385,7 +1392,7 @@
   },
   {
     "id": "0654bde5-867d-4e05-9f09-e3d50f568e37",
-    "position": 174,
+    "position": 175,
     "filepath": "src/pages/slides/SlideTwoYearMath.tsx",
     "title": "Two years, locked at today's rate",
     "description": "Two years, locked at today's rate",
@@ -1393,7 +1400,7 @@
   },
   {
     "id": "f4fc4e04-583a-436f-a644-105f0b64b5ff",
-    "position": 175,
+    "position": 176,
     "filepath": "src/pages/slides/SlideKeepItOpen.tsx",
     "title": "Keep that page open",
     "description": "Keep that page open",
@@ -1401,7 +1408,7 @@
   },
   {
     "id": "949e7a6e-a1ec-4795-a139-2034f249f802",
-    "position": 176,
+    "position": 177,
     "filepath": "src/pages/slides/SlideGrandfathered.tsx",
     "title": "Get in now — you're grandfathered in",
     "description": "Get in now — you're grandfathered in",
@@ -1409,7 +1416,7 @@
   },
   {
     "id": "5636a5e1-b198-489d-836b-0a29d5238526",
-    "position": 177,
+    "position": 178,
     "filepath": "src/pages/slides/SlidePeaceOfMind.tsx",
     "title": "Set the price once. Forget it for two years.",
     "description": "Set the price once. Forget it for two years.",
@@ -1417,7 +1424,7 @@
   },
   {
     "id": "15cede67-5cda-408f-b992-5bf7c5fe2237",
-    "position": 178,
+    "position": 179,
     "filepath": "src/pages/slides/SlideUpgradeUrgency.tsx",
     "title": "This price is only on that page",
     "description": "This price is only on that page",
@@ -1425,7 +1432,7 @@
   },
   {
     "id": "2bea935f-5fa6-40ea-a737-8801c54f6470",
-    "position": 179,
+    "position": 180,
     "filepath": "src/pages/slides/SlideFreeIsEnough.tsx",
     "title": "And if you only want the free version?",
     "description": "And if you only want the free version?",
@@ -1433,7 +1440,7 @@
   },
   {
     "id": "f8968464-d706-482e-9aed-5a28a3083415",
-    "position": 180,
+    "position": 181,
     "filepath": "src/pages/slides/SlideProofReceipts.tsx",
     "title": "A scoreboard, not hindsight",
     "description": "A scoreboard, not hindsight — the backtested track record (82% WR, 2,500+ signals, PF 1.4+).",
@@ -1441,7 +1448,7 @@
   },
   {
     "id": "137c816b-12a1-4749-9772-5bf83cc574ce",
-    "position": 181,
+    "position": 182,
     "filepath": "src/pages/slides/SlideMyPromise.tsx",
     "title": "Here's my promise.",
     "description": "Here's my promise.",
@@ -1449,7 +1456,7 @@
   },
   {
     "id": "69cec588-9a6a-4082-8606-0ed80fa45560",
-    "position": 182,
+    "position": 183,
     "filepath": "src/pages/slides/Slide135.tsx",
     "title": "Quick Q&A",
     "description": "Quick Q&A",
@@ -1457,7 +1464,7 @@
   },
   {
     "id": "dc8de0a7-6422-48fc-9e7e-16ae3000f308",
-    "position": 183,
+    "position": 184,
     "filepath": "src/pages/slides/Slide136.tsx",
     "title": "'Do I need options experience?'",
     "description": "No — start with shares. Add the Blitz when you're ready.",
@@ -1465,7 +1472,7 @@
   },
   {
     "id": "5d4820f2-a95a-4bfc-a0b2-3fedd94fe028",
-    "position": 184,
+    "position": 185,
     "filepath": "src/pages/slides/Slide137.tsx",
     "title": "'What if I work full-time?'",
     "description": "Perfect — the dashboard watches the market for you.",
@@ -1473,7 +1480,7 @@
   },
   {
     "id": "35f1328f-dd61-4549-97de-e023cef06df7",
-    "position": 185,
+    "position": 186,
     "filepath": "src/pages/slides/Slide138.tsx",
     "title": "'Is this really free?'",
     "description": "Yes. Today.",
@@ -1481,7 +1488,7 @@
   },
   {
     "id": "53b9f472-e436-4705-8ebd-b7ca0084bdcd",
-    "position": 186,
+    "position": 187,
     "filepath": "src/pages/slides/Slide139.tsx",
     "title": "'How many trades will I get?'",
     "description": "Quality over quantity — only the best setups.",
@@ -1489,7 +1496,7 @@
   },
   {
     "id": "ceb50c58-b179-4f57-b914-2b57fb96cf18",
-    "position": 187,
+    "position": 188,
     "filepath": "src/pages/slides/Slide140.tsx",
     "title": "'What if a stock just keeps dipping?'",
     "description": "The system waits for the rip — and rejects the weak ones. Remember Microsoft.",
@@ -1497,7 +1504,7 @@
   },
   {
     "id": "1b43cea9-075c-4d6f-a6e6-70ac8a32abf9",
-    "position": 188,
+    "position": 189,
     "filepath": "src/pages/slides/SlideThirtyDays.tsx",
     "title": "Picture 30 days from now.",
     "description": "Picture 30 days from now.",
@@ -1505,7 +1512,7 @@
   },
   {
     "id": "0f9070d3-f2ee-40f9-b0e7-3d38495dc12e",
-    "position": 189,
+    "position": 190,
     "filepath": "src/pages/slides/SlideNextDip.tsx",
     "title": "The next dip is coming.",
     "description": "The next dip is coming.",
@@ -1513,7 +1520,7 @@
   },
   {
     "id": "fdc3cef5-31cb-4122-a5ec-cceed4ad3a2e",
-    "position": 190,
+    "position": 191,
     "filepath": "src/pages/slides/SlideOneDecision.tsx",
     "title": "It comes down to one small decision.",
     "description": "It comes down to one small decision.",
@@ -1521,7 +1528,7 @@
   },
   {
     "id": "00999816-98e0-42cc-87f7-8a09ad866dd6",
-    "position": 191,
+    "position": 192,
     "filepath": "src/pages/slides/SlideLeaveItOpen.tsx",
     "title": "On that page you instantly save 50% or more",
     "description": "On that page you instantly save 50% or more — lock in the lowest two-year rate before the price goes up.",
@@ -1529,7 +1536,7 @@
   },
   {
     "id": "387d2d50-7725-47ec-aae6-1af6b02d0f00",
-    "position": 192,
+    "position": 193,
     "filepath": "src/pages/slides/Slide141.tsx",
     "title": "Trade the Dip. Ride the Rip.",
     "description": "Trade the Dip. Ride the Rip.",
@@ -1537,7 +1544,7 @@
   },
   {
     "id": "fa3a699e-986a-45e5-ad3b-deed7cfef3b2",
-    "position": 193,
+    "position": 194,
     "filepath": "src/pages/slides/SlideDontOverthink.tsx",
     "title": "Don't overthink it. The link's in the chat.",
     "description": "Don't overthink it. The link's in the chat.",
@@ -1545,7 +1552,7 @@
   },
   {
     "id": "11f01bb2-6974-4d8d-b660-d796b0827811",
-    "position": 194,
+    "position": 195,
     "filepath": "src/pages/slides/Slide142.tsx",
     "title": "Claim your free access now",
     "description": "Final CTA — the deal at a glance: FREE today, plus the discounted two-year lock-in.",

@@ -590,10 +590,14 @@ export function OfferSummary({
   eyebrow = "HERE'S THE DEAL",
   headline,
   showHero = true,
+  showUrl = true,
+  urlNote = "Your free link is seconds away — keep watching.",
 }: {
   eyebrow?: string;
   headline: ReactNode;
   showHero?: boolean;
+  showUrl?: boolean;
+  urlNote?: string;
 }) {
   return (
     <div
@@ -649,19 +653,32 @@ export function OfferSummary({
           </div>
         </div>
 
-        <div
-          className={`mt-[4vh] inline-flex items-center gap-[1vw] rounded-2xl border border-primary/50 bg-primary/[0.08] px-[2.4vw] py-[1.8vh] ${
-            showHero ? "" : "mx-auto"
-          }`}
-          style={{ boxShadow: "0 0 50px rgba(34,211,238,0.18)" }}
-        >
-          <span className="font-mono text-[1.3vw] tracking-[0.2em] uppercase text-muted">
-            Go to
-          </span>
-          <span className="font-mono font-black text-[1.9vw] tracking-[0.06em] text-primary">
-            {OFFER.url}
-          </span>
-        </div>
+        {showUrl ? (
+          <div
+            className={`mt-[4vh] inline-flex items-center gap-[1vw] rounded-2xl border border-primary/50 bg-primary/[0.08] px-[2.4vw] py-[1.8vh] ${
+              showHero ? "" : "mx-auto"
+            }`}
+            style={{ boxShadow: "0 0 50px rgba(34,211,238,0.18)" }}
+          >
+            <span className="font-mono text-[1.3vw] tracking-[0.2em] uppercase text-muted">
+              Go to
+            </span>
+            <span className="font-mono font-black text-[1.9vw] tracking-[0.06em] text-primary">
+              {OFFER.url}
+            </span>
+          </div>
+        ) : (
+          <div
+            className={`mt-[4vh] inline-flex items-center gap-[0.9vw] rounded-full border border-accent/40 bg-accent/[0.08] px-[2vw] py-[1.4vh] ${
+              showHero ? "" : "mx-auto"
+            }`}
+          >
+            <span className="h-[0.9vw] w-[0.9vw] rounded-full bg-accent animate-pulse" />
+            <span className="font-mono text-[1.3vw] font-bold tracking-[0.2em] uppercase text-accent">
+              {urlNote}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );
