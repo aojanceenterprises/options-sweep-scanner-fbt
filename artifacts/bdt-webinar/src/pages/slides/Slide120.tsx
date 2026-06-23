@@ -1,17 +1,15 @@
-import { Slide, DeviceStackHero } from "@/components/kit";
+import { Slide } from "@/components/kit";
+import everythingHero from "@assets/image_1782179042314.png";
 
 export default function Slide120() {
   return (
-    <Slide showDipper={false} className="justify-center">
-      <div className="w-full flex flex-col items-center text-center">
-        <div className="font-mono text-[1.4vw] font-bold tracking-[0.3em] text-accent mb-[1.5vh]">
-          EVERYTHING YOU GET
-        </div>
-        <h1 className="font-display font-black text-[3.4vw] leading-[1.05] tracking-tight text-text [text-wrap:balance]">
-          The dashboard, alerts, Summary, VIP signals, the bonuses... far more
-        </h1>
-        <DeviceStackHero className="mt-[3vh]" />
-      </div>
+    <Slide showDipper={false} pad={false} className="items-center justify-center px-[3vw] py-[3vh]">
+      <img
+        src={everythingHero}
+        alt="Everything you get — the Big Dipper dashboard, Fast-Action alerts, Summary, the Dip meter, VIP signals, Sector Radar, the Playbook, and Blitz Options bonuses"
+        className="max-w-[90vw] max-h-[88vh] w-auto h-auto object-contain"
+        style={{ filter: "drop-shadow(0 30px 80px rgba(0,0,0,0.55))" }}
+      />
     </Slide>
   );
 }
