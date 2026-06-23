@@ -20,7 +20,7 @@ import {
 } from "../../lib/tickers";
 import { generateInsight } from "../../lib/gemini";
 import { buildOptionRecommendation } from "../../lib/options";
-import { runScan, updateActiveSignals } from "../../lib/scanner";
+import { runScan, updateActiveSignals, reconcileLiveSignals } from "../../lib/scanner";
 import { sendSignalAlert, sendTradeCloseAlert } from "../../lib/telegram";
 
 const router: IRouter = Router();
@@ -962,6 +962,29 @@ router.post("/snapback/backtest/run", async (req, res): Promise<void> => {
   })().catch((err) => {
     req.log.error({ err }, "Backtest seed background job failed");
   });
+});
+
+// ─── Live signal reconciliation ───────────────────────────────────────────────
+// Replays every LIVE signal against real Polygon bars (honest stop-first) and
+// repairs phantom stops — losses booked when no live price existed (the market-open
+// snapshot-zero cascade). Admin-guarded like /backtest/run. Runs synchronously and
+// returns the correction summary so the operator can verify the result.
+router.post("/snapback/live/reconcile", async (req, res): Promise<void> => {
+  const adminSecret = process.env.BDT_ADMIN_SECRET;
+  const provided = req.headers["x-bdt-admin"] as string | undefined;
+  if (!adminSecret || provided !== adminSecret) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  req.log.info("Live signal reconciliation requested");
+  try {
+    const result = await reconcileLiveSignals(req.log);
+    res.json({ status: "reconciled", ...result });
+  } catch (err) {
+    req.log.error({ err }, "Live reconciliation failed");
+    res.status(500).json({ error: "Reconciliation failed" });
+  }
 });
 
 // ─── Backtest: Results Summary ────────────────────────────────────────────────

@@ -140,6 +140,116 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
   );
 }
 
+/**
+ * Reconcile EVERY live signal (won / lost / active) against real Polygon 30m bars
+ * using the honest stop-first rule, and correct any row whose stored outcome the
+ * real price action does not support. This repairs "phantom stops" — losses booked
+ * when no live price existed (e.g. the market-open snapshot-zero cascade) where the
+ * stop was never actually touched.
+ *
+ * Unlike updateActiveSignals (active-only, sends close alerts), this revisits closed
+ * rows too and sends NO Telegram alerts — it is a silent historical correction.
+ * Fetches once per symbol (sequential, rate-limit friendly) and SKIPS any signal
+ * whose bar fetch came back empty, so a transient Polygon failure can never
+ * fabricate a reopen.
+ */
+export async function reconcileLiveSignals(log: Logger): Promise<{
+  scanned: number;
+  changed: number;
+  toWon: number;
+  toActive: number;
+  toLost: number;
+  skippedNoBars: number;
+  details: Array<{ symbol: string; id: string; from: string; to: string; pnl: number | null }>;
+}> {
+  const live = await db
+    .select()
+    .from(signalsTable)
+    .where(ne(signalsTable.source, "backtest"));
+
+  // Fetch real bars once per symbol over the full needed range.
+  const today = new Date().toISOString().slice(0, 10);
+  const minEntryBySymbol = new Map<string, number>();
+  for (const s of live) {
+    const t = new Date(s.entryTime).getTime();
+    minEntryBySymbol.set(s.symbol, Math.min(minEntryBySymbol.get(s.symbol) ?? Infinity, t));
+  }
+  const barsBySymbol = new Map<string, Awaited<ReturnType<typeof fetch30mBarsRange>>>();
+  for (const [symbol, minEntry] of minEntryBySymbol) {
+    const from = new Date(minEntry - 24 * 3600 * 1000).toISOString().slice(0, 10);
+    try {
+      // strict:true → throws on any pagination interruption. We must NEVER reconcile
+      // from a partial history; a truncated series could falsely reopen a real loss
+      // or hide a real exit. On failure we leave the symbol's bars empty → skip.
+      barsBySymbol.set(symbol, await fetch30mBarsRange(symbol, from, today, { strict: true }));
+    } catch (err) {
+      log.warn({ symbol, err }, "Reconcile: bar fetch failed/truncated — skipping symbol");
+      barsBySymbol.set(symbol, []);
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+
+  let changed = 0, toWon = 0, toActive = 0, toLost = 0, skippedNoBars = 0;
+  const details: Array<{ symbol: string; id: string; from: string; to: string; pnl: number | null }> = [];
+
+  for (const signal of live) {
+    const bars = barsBySymbol.get(signal.symbol) ?? [];
+    if (bars.length === 0) { skippedNoBars++; continue; }
+
+    const entryDate = new Date(signal.entryTime);
+    let trueStatus: "won" | "lost" | "active" = "active";
+    let exitTime: Date | null = null;
+    // Honest stop-first walk: a bar that breaches the stop is a loss even if it also
+    // tagged the target (we can't know intrabar order). Mirrors runBacktest.
+    for (const bar of bars) {
+      if (bar.time <= entryDate) continue;
+      if (bar.low <= 0 || bar.high <= 0) continue;
+      if (bar.low <= signal.stopLoss) { trueStatus = "lost"; exitTime = bar.time; break; }
+      if (bar.high >= signal.takeProfit) { trueStatus = "won"; exitTime = bar.time; break; }
+    }
+
+    if (trueStatus === signal.status) continue;
+
+    if (trueStatus === "active") {
+      // Duplicate-active guard: if a scan already opened a replacement active trade
+      // for this symbol (possible in the window between the false close and reconcile),
+      // do NOT reopen this row — that would leave two live actives for one ticker.
+      const existingActive = await db
+        .select({ id: signalsTable.id })
+        .from(signalsTable)
+        .where(and(
+          eq(signalsTable.symbol, signal.symbol),
+          eq(signalsTable.status, "active"),
+          ne(signalsTable.source, "backtest"),
+          ne(signalsTable.id, signal.id),
+        ));
+      if (existingActive.length > 0) {
+        log.warn({ symbol: signal.symbol, id: signal.id }, "Reconcile: skip reopen — active replacement already exists");
+        continue;
+      }
+      await db.update(signalsTable).set({
+        status: "active", exitPrice: null, exitTime: null, pnlPercent: null,
+      }).where(eq(signalsTable.id, signal.id));
+      toActive++;
+    } else {
+      const exitPrice = trueStatus === "won" ? signal.takeProfit : signal.stopLoss;
+      const pnlPercent = ((exitPrice - signal.entryPrice) / signal.entryPrice) * 100;
+      await db.update(signalsTable).set({
+        status: trueStatus, exitPrice, exitTime: exitTime ?? new Date(), pnlPercent,
+      }).where(eq(signalsTable.id, signal.id));
+      if (trueStatus === "won") toWon++; else toLost++;
+      details.push({ symbol: signal.symbol, id: signal.id, from: signal.status, to: trueStatus, pnl: Math.round(pnlPercent * 100) / 100 });
+      changed++;
+      continue;
+    }
+    details.push({ symbol: signal.symbol, id: signal.id, from: signal.status, to: trueStatus, pnl: null });
+    changed++;
+  }
+
+  log.info({ scanned: live.length, changed, toWon, toActive, toLost, skippedNoBars }, "RECONCILE_SUMMARY live signals reconciled");
+  return { scanned: live.length, changed, toWon, toActive, toLost, skippedNoBars, details };
+}
+
 async function backfillNullSnapshots(log: Logger) {
   const nullSnapshotSignals = await db
     .select()
