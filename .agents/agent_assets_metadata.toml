@@ -65,3 +65,9 @@ id = "d9klREksJGeysuFIABDh_"
 uri = "file://dist/bdt-upgrade-page.zip"
 type = "unspecified"
 title = "Big Dipper Trades — Upgrade Letter (final)"
+
+[[outputs]]
+id = "eFINeactdVU2jYxBo1tIt"
+uri = "file://dist/bdt-lifetime-page.zip"
+type = "unspecified"
+title = "Big Dipper Trades — Lifetime Upgrade Letter"
