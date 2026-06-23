@@ -47,3 +47,9 @@ id = "1644bpdAljeP4-YevwH69"
 uri = "file://attached_assets/generated_images/bonus_trade_playbook.png"
 type = "image"
 title = "SAMPLE — Bonus: 3-Trade Playbook (BDT style)"
+
+[[outputs]]
+id = "HtwyM2xqhqBNStGuJvoIS"
+uri = "file://deliverables/bdt-option-plays.csv"
+type = "table"
+title = "BDT Webinar — Option Plays (Standard + Blitz)"
