@@ -53,3 +53,9 @@ id = "HtwyM2xqhqBNStGuJvoIS"
 uri = "file://deliverables/bdt-option-plays.csv"
 type = "table"
 title = "BDT Webinar — Option Plays (Standard + Blitz)"
+
+[[outputs]]
+id = "L12uxy_jVY84pAP2diat1"
+uri = "file://deliverables/bdt-featured-plays.csv"
+type = "table"
+title = "BDT Webinar — Featured Plays (curated: 4 Blitz crushers + 3 standard)"
