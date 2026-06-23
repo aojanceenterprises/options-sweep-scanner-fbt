@@ -366,7 +366,7 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
         .limit(1);
 
       if (recentSL.length > 0) {
-        log.info({ symbol }, "New signal suppressed — ticker in SL cooldown (6h)");
+        log.info({ symbol }, "New signal suppressed — ticker in SL cooldown (2h)");
         return null;
       }
 
