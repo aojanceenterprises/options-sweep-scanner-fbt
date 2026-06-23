@@ -3,254 +3,126 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Big Dipper Trades — Lock In 2 Years</title>
+<title>Big Dipper Trades — Upgrade</title>
 <!--
   ============================================================================
-  B.D.T (Big Dipper Trades) — 2-YEAR UPGRADE / ORDER PAGE
-  Modeled on Nate Tucci's Income Machine order page, rebuilt for B.D.T.
-  Self-contained (inline CSS) so it can be pasted into a ClickFunnels
-  Custom HTML / Code element. The order form fields (contact, billing, card)
-  are handled by ClickFunnels — this page is the SALES COPY + offer box + CTA.
+  B.D.T (Big Dipper Trades) — UPGRADE SALES LETTER (copy only)
+  Transparent background (sits on top of your own Big Dipper background).
+  All text white. No offer box, no buttons, no footer — just the letter.
+  Paste into a ClickFunnels Custom HTML / Code element.
 
-  PRICE FIGURES must stay in sync with artifacts/bdt-webinar/src/data/offer.ts:
+  PRICE FIGURES stay in sync with artifacts/bdt-webinar/src/data/offer.ts:
     regular annual rate = $997 / year
-    today (one-time)    = $497 for 2 full years
-  Wins below are the SAME real results shown in the webinar deck (TradeCards).
-  GUARANTEE + PHONE are placeholders — BEN: confirm exact terms before going live.
+    half off (one year) = $497  ->  + second year FREE = 2 years for $497
   ============================================================================
 -->
 <style>
-  :root {
-    --bg: #05070e;
-    --bg2: #0a0f1c;
-    --card: #0d1424;
-    --line: rgba(255,255,255,0.08);
-    --text: #eef3fb;
-    --muted: #93a1b8;
-    --primary: #22d3ee;
-    --amber: #f59e0b;
-    --green: #22c55e;
-    --red: #ef4444;
-  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { -webkit-text-size-adjust: 100%; }
   body {
+    background: transparent;
+    color: #ffffff;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background:
-      radial-gradient(1200px 600px at 50% -10%, rgba(34,211,238,0.10), transparent 60%),
-      radial-gradient(900px 500px at 100% 100%, rgba(245,158,11,0.06), transparent 60%),
-      var(--bg);
-    color: var(--text);
     line-height: 1.55;
-    padding: 24px 16px 56px;
+    padding: 24px 16px 40px;
+    text-shadow: 0 1px 14px rgba(0,0,0,0.55);
   }
   .wrap { max-width: 760px; margin: 0 auto; }
 
-  .card {
-    background: linear-gradient(180deg, var(--card), var(--bg2));
-    border: 1px solid var(--line);
-    border-radius: 22px;
-    padding: 36px 30px;
-    box-shadow: 0 30px 90px rgba(0,0,0,0.55);
-  }
-
-  .brandbar {
-    display: flex; align-items: center; justify-content: center; gap: 10px;
-    margin-bottom: 22px;
-  }
-  .brandbar .star { color: var(--primary); font-size: 20px; }
-  .brandbar .name {
-    font-weight: 800; letter-spacing: 0.22em; font-size: 13px;
-    text-transform: uppercase; color: var(--muted);
-  }
-
   .alert {
-    text-align: center; color: var(--red); font-weight: 900;
-    font-size: clamp(26px, 6vw, 40px); line-height: 1.05; letter-spacing: -0.01em;
-    text-shadow: 0 0 30px rgba(239,68,68,0.45);
+    text-align: center; color: #ffffff; font-weight: 900;
+    font-size: clamp(26px, 6vw, 42px); line-height: 1.05; letter-spacing: -0.01em;
   }
-  .alert .strike { text-decoration: line-through; text-decoration-color: rgba(239,68,68,0.7); }
   .subhead {
-    text-align: center; font-weight: 800; color: var(--text);
+    text-align: center; font-weight: 800; color: #ffffff;
     font-size: clamp(18px, 4.2vw, 26px); margin-top: 12px; line-height: 1.2;
   }
-  .subhead .hl { color: var(--primary); }
 
-  .hr { height: 1px; background: var(--line); border: 0; margin: 28px 0; }
+  .hr { height: 1px; background: rgba(255,255,255,0.25); border: 0; margin: 28px 0; }
 
-  p { color: #d7e0ee; font-size: 17px; margin: 0 0 16px; }
-  p.muted { color: var(--muted); }
-  strong { color: #fff; }
-  em { color: var(--primary); font-style: normal; font-weight: 700; }
+  p { color: #ffffff; font-size: 18px; margin: 0 0 16px; }
+  strong { color: #ffffff; font-weight: 800; }
 
-  .wins {
-    list-style: none; margin: 6px 0 20px; padding: 18px 20px;
-    background: rgba(34,211,238,0.05);
-    border: 1px solid rgba(34,211,238,0.18); border-radius: 14px;
-  }
+  .wins { list-style: none; margin: 6px 0 22px; padding: 0; }
   .wins li {
-    display: flex; align-items: baseline; gap: 12px;
-    font-size: 17px; padding: 7px 0; color: #e7eefb;
+    color: #ffffff; font-size: 19px; font-weight: 700; padding: 6px 0;
   }
-  .wins li::before { content: "✓"; color: var(--green); font-weight: 900; }
-  .wins .pct { color: var(--green); font-weight: 900; }
-  .wins .tk { font-weight: 800; color: #fff; }
-  .wins .meta { color: var(--muted); font-size: 14px; }
 
   .section-title {
-    text-align: center; font-weight: 900; color: #fff;
-    font-size: clamp(22px, 5vw, 32px); letter-spacing: 0.01em; margin: 6px 0 18px;
+    text-align: center; font-weight: 900; color: #ffffff;
+    font-size: clamp(22px, 5vw, 32px); letter-spacing: 0.01em; margin: 28px 0 18px;
   }
-  .section-title.amber { color: var(--amber); text-shadow: 0 0 26px rgba(245,158,11,0.35); }
 
   .scarcity {
-    text-align: center; font-style: italic; color: var(--amber);
+    text-align: center; font-style: italic; color: #ffffff;
     font-weight: 700; font-size: 18px; margin: 4px 0 16px;
   }
 
-  /* Offer box */
-  .offer {
-    margin: 26px 0 8px; border: 1px solid rgba(34,211,238,0.35);
-    border-radius: 18px; overflow: hidden;
-    box-shadow: 0 0 60px rgba(34,211,238,0.12);
-  }
-  .offer-row {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 16px 22px; border-bottom: 1px solid var(--line);
-  }
-  .offer-row:last-child { border-bottom: 0; }
-  .offer-row .lbl { color: var(--muted); font-size: 15px; }
-  .offer-row .lbl b { color: #fff; font-weight: 800; }
-  .offer-row .val { font-weight: 900; font-size: 18px; }
-  .offer-row .val.strike { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--amber); }
-  .offer-row .val.green { color: var(--green); font-size: 24px; }
-  .offer-head { background: rgba(34,211,238,0.06); }
-  .offer-head .lbl { color: #cfe9f2; font-size: 17px; font-weight: 700; }
-
-  .cta {
-    display: block; width: 100%; text-align: center; cursor: pointer;
-    margin: 22px 0 6px; padding: 20px 18px; border: 0; border-radius: 14px;
-    background: linear-gradient(180deg, #2ee6a6, #16c98e);
-    color: #04231a; font-weight: 900; font-size: clamp(17px, 4.4vw, 22px);
-    letter-spacing: 0.01em; text-decoration: none;
-    box-shadow: 0 14px 40px rgba(34,197,94,0.4);
-    text-transform: uppercase; transition: transform .12s ease, box-shadow .12s ease;
-  }
-  .cta:hover { transform: translateY(-1px); box-shadow: 0 18px 52px rgba(34,197,94,0.5); }
-  .cta small { display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.18em; opacity: 0.75; margin-top: 4px; }
-
-  .guarantee {
-    display: flex; gap: 14px; align-items: center; margin: 22px 0 6px;
-    padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px;
-    background: rgba(255,255,255,0.02);
-  }
-  .guarantee .badge {
-    flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.4);
-    color: var(--green); font-weight: 900; font-size: 12px; text-align: center; line-height: 1.05;
-  }
-  .guarantee p { margin: 0; font-size: 14px; color: var(--muted); }
-  .guarantee b { color: #fff; }
-
-  .trust { text-align: center; color: var(--muted); font-size: 14px; margin-top: 18px; }
-  .trust a { color: var(--primary); text-decoration: none; }
-
-  .disclaimer {
-    margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--line);
-    color: #6c7a92; font-size: 11.5px; line-height: 1.6;
-  }
-  .disclaimer p { color: #6c7a92; font-size: 11.5px; margin-bottom: 10px; }
-  .copyright { text-align: center; color: #56627a; font-size: 12px; margin-top: 18px; }
+  .price { font-weight: 900; }
 
   @media (max-width: 560px) {
-    .card { padding: 26px 18px; }
-    body { padding: 14px 10px 40px; }
-    p, .wins li { font-size: 16px; }
+    body { padding: 16px 12px 32px; }
+    p, .wins li { font-size: 17px; }
   }
 </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="card">
 
-      <div class="brandbar">
-        <span class="star">✦</span>
-        <span class="name">Big Dipper Trades</span>
-        <span class="star">✦</span>
-      </div>
+    <h1 class="alert">DON'T PAY THE FULL $997 PRICE</h1>
+    <h2 class="subhead">Upgrade Now For HALF OFF + Get An Extra Year For FREE</h2>
 
-      <h1 class="alert">DON'T PAY <span class="strike">$997 A YEAR</span></h1>
-      <h2 class="subhead">Lock In <span class="hl">HALF OFF</span> + Get Your Second Year <span class="hl">FREE</span></h2>
+    <hr class="hr" />
 
-      <hr class="hr" />
+    <p>Hey, Ben here again&hellip;</p>
 
-      <p>Hey, Ben here again&hellip;</p>
-      <p>I want to congratulate you on making a great decision grabbing your <strong>free access</strong> to Big Dipper Trades.</p>
-      <p><strong>You're going to love it.</strong></p>
-      <p>You've got the dashboard, the alerts, and the same Dip system I use to find these setups &mdash; the kind I walked you through on today's class:</p>
+    <p>I want to congratulate you on making a great decision in grabbing your <strong>FREE</strong> access to Big Dipper Trades&hellip;</p>
 
-      <ul class="wins">
-        <li><span class="pct">+253%</span> <span class="tk">META</span> <span class="meta">— Jun 3&ndash;4, 2026</span></li>
-        <li><span class="pct">+148%</span> <span class="tk">AVGO</span> <span class="meta">— Jun 4, 2026 · same-day</span></li>
-        <li><span class="pct">+132%</span> <span class="tk">MU</span> <span class="meta">— Jun 11, 2026 · same-day</span></li>
-        <li><span class="pct">+191%</span> <span class="tk">AMD</span> <span class="meta">— May 19&ndash;20, 2026</span></li>
-      </ul>
+    <p><strong>You're going to love it.</strong></p>
 
-      <p>Your free access gets you in the door. But once the free group closes, a Big Dipper Trades membership is <strong>$997 per year.</strong></p>
-      <p>Now you <em>could</em> ride out your free access and pay full price later&hellip;</p>
-      <p><strong>OR</strong>, I'd like to offer you a much better option right here on this page.</p>
-      <p>If you're &ldquo;all in&rdquo; on trading the Dip like I am &mdash; and you're ready to go after consistent setups week after week &mdash; you can lock in a full year right now for <strong>HALF OFF</strong>.</p>
+    <p>As I mentioned in today's class, you have 30 days of access to take full advantage of the opportunities at hand&hellip;</p>
 
-      <h3 class="section-title amber">BUT THAT'S NOT ALL&hellip;</h3>
-      <p>When you upgrade on this page, I'll also throw in a <strong>second full year for FREE.</strong></p>
-      <p>That means if you lock in now, you get <strong>TWO full years of Big Dipper Trades</strong> for a single one-time payment of <strong>$497</strong> &mdash; that's roughly <em>75% off</em> the regular two-year rate (based on $997/yr).</p>
+    <p>Opportunities like the ones I've shared just recently from Big Dipper Trades:</p>
 
-      <p class="scarcity">However, this deal is only available right here on this page.</p>
-      <p class="muted">Once you leave, it goes back to $997 a year. So if you're ready to skip the wait and lock in the lowest rate &mdash; with your next two years fully covered &mdash; claim your membership below:</p>
+    <ul class="wins">
+      <li>+253% On META</li>
+      <li>+191% On AMD</li>
+      <li>+148% On AVGO</li>
+      <li>+132% On MU</li>
+    </ul>
 
-      <div class="offer">
-        <div class="offer-row offer-head">
-          <span class="lbl">Big Dipper Trades &mdash; 2 Full Years</span>
-          <span class="val green">$497</span>
-        </div>
-        <div class="offer-row">
-          <span class="lbl">Regular price</span>
-          <span class="val strike">$997 / yr</span>
-        </div>
-        <div class="offer-row">
-          <span class="lbl"><b>Today only</b> · one-time payment</span>
-          <span class="val green">$497</span>
-        </div>
-      </div>
+    <p>But once those 30 days are up&hellip; The annual membership is <span class="price">$997 per year.</span></p>
 
-      <!-- BEN: point this href at your ClickFunnels order/submit action -->
-      <a class="cta" href="#order">
-        CLAIM MY 2-YEAR MEMBERSHIP
-        <small>ONE-TIME PAYMENT · $497 FOR 2 FULL YEARS</small>
-      </a>
+    <p>Now you could just enjoy your 30-day trial and pay full price later&hellip;</p>
 
-      <!--
-        GUARANTEE — provisional copy (no specific refund window asserted, since
-        it's unconfirmed). BEN: if you offer a money-back guarantee (Nate's page
-        used 14 days), swap the badge to "14-DAY" and the sentence below to state
-        it explicitly, e.g. "...within 14 days for a full refund."
-      -->
-      <div class="guarantee">
-        <div class="badge">100%<br>SECURE</div>
-        <p>Your purchase is protected &mdash; <b>full guarantee and refund terms are shown at checkout</b>. Try the dashboard, alerts, and Dip system, and reach out to our team any time if you need a hand.</p>
-      </div>
+    <p><strong>OR</strong>, I'd like to offer you a much better option right here on this page.</p>
 
-      <!-- BEN: point #contact at your real support email/phone (offer.ts phone is currently null) -->
-      <p class="trust">Questions? <a href="#contact">Contact our team</a> &mdash; we're happy to help you get set up.</p>
+    <p>If you're &ldquo;all in&rdquo; on Big Dipper Trades like I am&hellip;</p>
 
-      <div class="disclaimer">
-        <p><strong>Performance disclaimer:</strong> The results shown above are real setups flagged by the Big Dipper Trades system over the dates noted and reflect option-side returns, not account returns. Past performance is not indicative of future results. Individual results will vary.</p>
-        <p><strong>Risk disclaimer:</strong> There is a high degree of risk involved in trading. Trading securities and options is not suitable for every investor, and only risk capital should be used. You are responsible for understanding the risks involved and for your own trading decisions. Nothing on this page is investment advice; all content is for educational purposes only.</p>
-        <p class="copyright">Copyright &copy; 2026 Big Dipper Trades. All rights reserved.</p>
-      </div>
+    <p>And you're ready to commit to targeting consistent, weekly income&hellip;</p>
 
-    </div>
+    <p>You can lock in your full year of access right now for <strong>HALF OFF</strong>&hellip;</p>
+
+    <p><strong>Only $497 for the year.</strong></p>
+
+    <h3 class="section-title">BUT THAT'S NOT ALL&hellip;</h3>
+
+    <p>When you upgrade on this page, I'll also throw in an <strong>EXTRA year of access for FREE!</strong></p>
+
+    <p>That means if you join now, you'll lock in <strong>TWO full years of access</strong> for just a one-time charge of <strong>$497</strong>&hellip;</p>
+
+    <p>Effectively taking <strong>75% OFF</strong> the annual membership fee when you take action today &mdash; on this page.</p>
+
+    <p class="scarcity">However, this deal is only available on this page&hellip;</p>
+
+    <p>If you pass up this exclusive offer now &mdash; you may never see it again.</p>
+
+    <p>So if you're ready to skip the wait, lock in big savings&hellip;</p>
+
+    <p>Plus get the next <strong>TWO YEARS</strong> fully covered&hellip;</p>
+
+    <p>Then go ahead and complete your membership now to lock in the savings:</p>
+
   </div>
 </body>
 </html>
