@@ -8,7 +8,7 @@ export default function SlideProofReceipts() {
           THE RECEIPTS
         </div>
         <h1 className="mt-[1.5vh] font-display font-black text-[3.6vw] tracking-tight text-text text-center [text-wrap:balance]">
-          No testimonials. Just the track record.
+          A scoreboard, not hindsight.
         </h1>
         <div className="mt-[4vh] grid grid-cols-[1fr_1fr] gap-[4vw] items-center">
           <div className="flex flex-col items-start">
