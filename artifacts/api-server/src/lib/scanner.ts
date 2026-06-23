@@ -7,18 +7,23 @@ import { buildOptionRecommendation } from "./options";
 import { sendSignalAlert, sendTradeCloseAlert } from "./telegram";
 import type { Logger } from "pino";
 
-/** Midnight ET today (DST-aware) — kept in lockstep with the dashboard's Today's Signals filter. */
-function getEtMidnightToday(): Date {
-  const etDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
-  const [y, m, d] = etDate.split("-").map(Number);
-  for (const offsetH of [4, 5]) {
-    const candidate = new Date(Date.UTC(y, m - 1, d, offsetH, 0, 0));
-    if (new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(candidate) === etDate) {
-      return candidate;
-    }
-  }
-  return new Date(Date.UTC(y, m - 1, d, 4, 0, 0));
-}
+/**
+ * How recent a setup's trigger bar must be for it to still be an actionable "go".
+ *
+ * We alert on EVERY genuinely-new trade, including ones that were blocked on their
+ * formation day (SL cooldown, or the closing bar) and only became recordable at the
+ * next session — so the gate can't be "entry bar is today". Instead we allow any
+ * entry within this window, which spans a long holiday weekend (Fri close → Tue open)
+ * so a Friday-blocked setup still pings at the next open, while still excluding stale
+ * multi-day carried-forward setups (entering at a days-old price is not a "go").
+ *
+ * Exported so the dashboard's hot-setups feed stays in lockstep with what we alert on.
+ * Override with BDT_ALERT_MAX_AGE_HOURS (e.g. set very high to effectively never cap).
+ * Suppressed-as-too-old events are logged with ageHours so ops can spot a missed catch-up
+ * caused by an extended outage.
+ */
+const ALERT_MAX_AGE_HOURS = Number(process.env.BDT_ALERT_MAX_AGE_HOURS) || 96; // 4 days
+export const ALERT_MAX_AGE_MS = ALERT_MAX_AGE_HOURS * 60 * 60 * 1000;
 
 // ── Concurrency guard ─────────────────────────────────────────────────────────
 // Prevents duplicate alerts when the cron auto-scan and the Force Scan button
@@ -388,35 +393,25 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
       const winRate = totalTrades > 0 ? (wins / totalTrades) * 100 : 0;
       const { tier, tierName } = calculateTier(winRate, totalTrades);
 
-      // ── Alert gating (evaluated BEFORE insert so the query doesn't find the
-      // signal we're about to add, which would suppress every single alert) ──────
+      // ── Alert gating ──────────────────────────────────────────────────────────
       //
-      // Only alert for signals whose trigger bar fired TODAY (ET calendar day) —
-      // kept in lockstep with the dashboard's "Today's Signals" filter.
-      // detectCurrentSignal carries an in-trade setup forward, so a signal that
-      // fired yesterday still reports isSignal=true with its ORIGINAL entryTime.
-      // Inserting it keeps the track record honest, but alerting on it is spam.
-      const etMidnight = getEtMidnightToday();
-      const isFreshSignal = signalEntryTime >= etMidnight;
-
-      // Per-ticker today-dedup: suppress if a PRIOR live signal for this ticker
-      // already fired today. Must run BEFORE the insert so we don't find the
-      // record we're about to write.
-      let suppressAlert = false;
-      if (isFreshSignal) {
-        const recentForTicker = await db
-          .select({ id: signalsTable.id })
-          .from(signalsTable)
-          .where(
-            and(
-              eq(signalsTable.symbol, symbol),
-              gte(signalsTable.entryTime, etMidnight),
-              ne(signalsTable.source, "backtest"),
-            )
-          )
-          .limit(1);
-        suppressAlert = recentForTicker.length > 0;
-      }
+      // We alert on EVERY genuinely-new trade — including setups that were blocked on
+      // their formation day (SL cooldown, or the 3:30–4:00 PM closing bar) and only
+      // became recordable at the next session. Reaching this point already means it's
+      // a brand-new position: the `existing` active-row check above returns early
+      // (drift-proof — keyed on status, not entryTime) if the ticker has an open trade,
+      // and `sameCandle` prevents re-recording the same bar. detectCurrentSignal only
+      // ever returns a CURRENTLY in-trade setup, so a closed trade can't be re-detected
+      // and re-alerted. The 2h SL cooldown above is the only thing that throttles a
+      // same-ticker re-entry, and that's intentional.
+      //
+      // The single remaining gate is actionability: we don't alert on a stale carried-
+      // forward setup whose entry bar is many days old (e.g. after a multi-day outage
+      // or a historical reconciliation), since entering at a days-old price isn't a
+      // "go". ALERT_MAX_AGE_MS spans a long weekend so a Friday-blocked setup still
+      // pings at Monday's open, and is shared with the dashboard's hot-setups feed.
+      const alertAgeMs = scannedAt.getTime() - signalEntryTime.getTime();
+      const isActionable = alertAgeMs >= 0 && alertAgeMs <= ALERT_MAX_AGE_MS;
 
       const id = `${symbol}_${Date.now()}`;
 
@@ -451,21 +446,16 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
         // Non-fatal — option entry price is optional
       }
 
-      if (isFreshSignal && !suppressAlert) {
+      if (isActionable) {
         sendSignalAlert({
           symbol,
           signalType: signal.signalType,
           tierName,
         }).catch((err) => { log.error({ err, symbol }, "Telegram sendSignalAlert error"); });
-      } else if (isFreshSignal) {
-        log.info(
-          { symbol, entryTime: signalEntryTime },
-          "Alert suppressed — ticker already alerted within 24h"
-        );
       } else {
         log.info(
-          { symbol, entryTime: signalEntryTime },
-          "Inserted carried-forward signal — alert suppressed (entry bar from a prior calendar day)"
+          { symbol, entryTime: signalEntryTime, ageHours: Math.round(alertAgeMs / 3_600_000) },
+          "Inserted carried-forward signal — alert suppressed (entry bar too old to be actionable)"
         );
       }
 

@@ -1,48 +1,53 @@
 ---
-name: Telegram alert freshness
-description: Why Telegram signal alerts must be gated on a freshness window that stays in lockstep with the dashboard's "Today's Signals" filter.
+name: Telegram alert gating
+description: When a live Telegram signal alert fires, and how duplicate-alert spam is prevented now that the gate is an actionability window (not a same-day filter).
 ---
 
-# Telegram alert freshness gate
+# Telegram alert gating
 
-Telegram "just fired" alerts are sent from `runScan` (scanner.ts) on every newly
-inserted live signal row. They MUST be gated so an alert only fires when the
-signal's trigger bar is within the same 24h window the dashboard uses for
-"Today's Signals" (`/snapback/signals/hot`: status=active, source≠backtest,
-entryTime ≥ now−24h).
+Telegram "new signal" alerts are sent from `runScan` (`_runScanImpl` in scanner.ts)
+when a brand-new live trade is recorded. We alert on **every genuinely-new actionable
+trade**, including setups that were blocked on their formation day (SL cooldown, or
+the 3:30–4:00 PM closing bar) and only became recordable at the next session.
 
-**Why:** `detectCurrentSignal` carries an in-trade setup forward — a signal that
-triggered days ago still returns `isSignal=true` with its ORIGINAL (old)
-`entryTime` until it hits TP/SL. If alerts fire on every insert, a stale
-carried-forward signal (entry bar 3–10 days old) blasts a misleading "just
-fired" notice that never appears on the dashboard. Real incident: after a prod
-data reconciliation, the next scan inserted a batch of currently-in-trade
-signals with old entry times and spammed the channel; only the genuinely-fresh
-few (entry that day) showed under "Today's Signals".
+**The single alert gate is actionability**, not "entry bar is today":
+`alertAgeMs = scannedAt − signalEntryTime` must be in `[0, ALERT_MAX_AGE_MS]`.
+`ALERT_MAX_AGE_MS` defaults to 4 days (env override `BDT_ALERT_MAX_AGE_HOURS`) — wide
+enough that a Friday-blocked setup still pings at Monday's open, but it excludes stale
+multi-day carried-forward setups (entering at a days-old price isn't a "go"). Suppressed-
+as-too-old inserts are logged with `ageHours`.
 
-**How to apply:** Still INSERT the row (track-record honesty), but only call
-`sendSignalAlert` when `Date.now() - signalEntryTime <= ALERT_FRESHNESS_MS`
-(24h). Keep `ALERT_FRESHNESS_MS` in lockstep with the `/signals/hot` 24h filter —
-if one window changes, change both or alerts and the dashboard will disagree
-again.
+**Why the old "entry today / 24h freshness" gate was replaced:** it was a blunt proxy
+for "freshly fired, not carried-forward." `detectCurrentSignal` carries an in-trade
+setup forward with its ORIGINAL entryTime, so the old gate dropped legitimate setups
+that simply couldn't be recorded on their own day (cooldown into the close, or the
+unscanned closing bar) — they were inserted next morning and never announced. The user
+requirement is explicit: alert on ANY new signal — "if the strategy says go, we go."
 
-## Two additional dedup layers added after duplicate-alert incidents
+## What prevents duplicate-alert spam now (no day-boundary needed)
 
-### 1. Concurrency guard (`_scanActive` flag in scanner.ts)
-The cron auto-scan (`:00` and `:30` of every market hour) and the Force Scan
-button both call `runScan`. If they fire at the same time, both pass the
-non-atomic `existing`/`sameCandle` DB checks before either inserts → both
-insert + alert for the same ticker. Fix: `runScan` is now a thin wrapper that
-checks/sets `_scanActive`; the second caller returns `{newSignals:0}` immediately.
-The real work lives in `_runScanImpl`.
+The dedup is structural, not time-window-based:
 
-### 2. Per-ticker 24h alert dedup (DB query before `sendSignalAlert`)
-Before alerting, scanner checks if ANY live (`source ≠ 'backtest'`) signal for
-the same ticker already exists with `entryTime >= now−24h`. If yes → suppress
-alert (but still INSERT the record). This catches:
-- Residual race slipping past the concurrency guard (entryTimes differ)
-- Server restart with fresh Polygon bars shifting detected entryTime (same trade,
-  different bar reference) — the `sameCandle` exact-match check would miss this
+1. **One-at-a-time active-row check (primary, drift-proof):** before insert, if ANY
+   `status='active'` row exists for the ticker, the scan returns early — no insert, no
+   alert. Keyed on STATUS, not entryTime, so it survives server restarts / Polygon bar
+   drift that shift the detected entryTime. This is why a still-open trade (or a
+   reconcile-reopened lost→active row) is never re-alerted.
+2. **`sameCandle` exact-bar dedup:** no re-insert of a row with the same (symbol, entryTime).
+3. **detectCurrentSignal only returns CURRENTLY in-trade setups** — a closed trade can
+   never be re-detected and re-alerted.
+4. **`_scanActive` concurrency guard:** serializes the cron auto-scan and the Force Scan
+   button so two simultaneous runs can't both insert+alert the same ticker.
+5. **2h SL cooldown** (`recentSL` on `status='lost'`) throttles same-ticker re-entry.
 
-**Rule:** a ticker can only send ONE Telegram alert per 24-hour window, regardless
-of how many concurrent scans run or how many times its signal is re-detected.
+The removed per-ticker "already alerted today" query is no longer needed: items 1–4
+cover same-trade duplicates, and a genuine same-day re-entry (previous trade closed +
+cooldown elapsed) is a NEW trade the user wants alerted.
+
+## Dashboard lockstep (must stay matched)
+
+`/snapback/signals/hot` and the dashboard `hotSetups` count filter
+`entryTime >= now − ALERT_MAX_AGE_MS` — the SAME window the alert gate uses. **Rule:**
+if the alert window changes, these change with it (they import `ALERT_MAX_AGE_MS` from
+scanner.ts), or alerts and the dashboard will disagree again (alert fires but the setup
+isn't visible under "Today's Signals").

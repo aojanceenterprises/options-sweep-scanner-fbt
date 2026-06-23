@@ -37,3 +37,13 @@ still cover the bar that completes at the session close, or closing-bar signals 
 silently dropped. Don't scan at 16:00 sharp — the just-closed bar may not be finalized.
 
 Both fixes ship together; either alone leaves one class of missed alerts.
+
+## Resolution: actionability window replaces the same-day gate
+The deeper rule ("any setup not scanned+inserted on its formation day is lost forever")
+was removed at the source: the alert gate is now an actionability window
+(`ALERT_MAX_AGE_MS`, default 4 days) instead of "entry bar is today", so a setup blocked
+on its formation day still alerts at the next session. Duplicate-alert spam is prevented
+structurally (one-at-a-time active-row check + sameCandle + concurrency guard), not by the
+day boundary. See `telegram-alert-freshness.md` for the full gating model. The 2h cooldown
+and 16:30 ET closing-bar scan remain — they reduce how often a setup is blocked in the
+first place; the window is the backstop that catches whatever still slips to next session.

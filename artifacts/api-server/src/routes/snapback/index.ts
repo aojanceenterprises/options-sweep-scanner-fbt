@@ -20,7 +20,7 @@ import {
 } from "../../lib/tickers";
 import { generateInsight } from "../../lib/gemini";
 import { buildOptionRecommendation } from "../../lib/options";
-import { runScan, updateActiveSignals, reconcileLiveSignals } from "../../lib/scanner";
+import { runScan, updateActiveSignals, reconcileLiveSignals, ALERT_MAX_AGE_MS } from "../../lib/scanner";
 import { sendSignalAlert, sendTradeCloseAlert } from "../../lib/telegram";
 
 const router: IRouter = Router();
@@ -416,28 +416,19 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
   res.json(result);
 });
 
-/** Midnight ET today (DST-aware). Signals must fire on or after this time to appear in Today's Signals. */
-function getEtMidnightToday(): Date {
-  const etDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
-  const [y, m, d] = etDate.split("-").map(Number);
-  for (const offsetH of [4, 5]) {
-    const candidate = new Date(Date.UTC(y, m - 1, d, offsetH, 0, 0));
-    if (new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(candidate) === etDate) {
-      return candidate;
-    }
-  }
-  return new Date(Date.UTC(y, m - 1, d, 4, 0, 0));
-}
-
 router.get("/snapback/signals/hot", async (req, res): Promise<void> => {
-  const sinceEtMidnight = getEtMidnightToday();
+  // Show currently-active setups that are still actionable. Kept in lockstep with the
+  // scanner's alert window (ALERT_MAX_AGE_MS) so anything we Telegram-alert on also
+  // appears here — including setups blocked on their formation day that only fired at
+  // the next session (which would never show under a strict "entry today" filter).
+  const actionableSince = new Date(Date.now() - ALERT_MAX_AGE_MS);
   const rows = await db
     .select()
     .from(signalsTable)
     .where(
       and(
         eq(signalsTable.status, "active"),
-        gte(signalsTable.entryTime, sinceEtMidnight),
+        gte(signalsTable.entryTime, actionableSince),
         ne(signalsTable.source, "backtest")
       )
     )
@@ -526,9 +517,9 @@ router.get("/snapback/dashboard", async (req, res): Promise<void> => {
     totalTradesDisplay = btCompleted.length;
   }
   const activeSignals = allSignals.filter((s) => s.status === "active").length;
-  const etMidnight = getEtMidnightToday();
+  const actionableSince = new Date(Date.now() - ALERT_MAX_AGE_MS);
   const hotSetups = allSignals.filter(
-    (s) => s.status === "active" && s.entryTime >= etMidnight
+    (s) => s.status === "active" && s.entryTime >= actionableSince
   ).length;
   const recentActivity = allSignals.slice(0, 10);
 
