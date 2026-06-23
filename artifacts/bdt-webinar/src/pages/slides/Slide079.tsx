@@ -1,4 +1,4 @@
-import { Slide, Fill, StatBig } from "@/components/kit";
+import { Slide, StatBig } from "@/components/kit";
 
 export default function Slide079() {
   return (
@@ -10,9 +10,9 @@ export default function Slide079() {
             <div className="font-mono text-[1.4vw] tracking-[0.25em] text-muted">AMD · SHARES</div>
             <StatBig value="+5%" color="#22c55e" />
           </div>
-          <div className="pb-[2vh]">
-            <div className="font-mono text-[1.4vw] tracking-[0.25em] text-accent mb-[1.5vh]">BLITZ OPTION</div>
-            <Fill>[ your # ]</Fill>
+          <div className="pb-[2.5vh]">
+            <div className="font-mono text-[1.4vw] tracking-[0.25em] text-accent mb-[1vh]">STANDARD OPTION</div>
+            <div className="font-mono font-black text-[7vw] leading-none text-accent">+16%</div>
           </div>
         </div>
         <div className="mt-[3vh] font-mono text-[1.6vw] text-muted">Apr 7 → Apr 8, 2025</div>

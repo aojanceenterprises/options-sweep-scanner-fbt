@@ -10,7 +10,7 @@ export default function Slide080() {
             <span className="w-[1.1vw] h-[1.1vw] rounded-full bg-muted" />BACKTESTED
           </div>
         </div>
-        <TradeCard ticker="NVDA" sector="AI · Semis" dates="Apr 4 → Apr 7, 2025" sharePct="+4%" live={false} />
+        <TradeCard ticker="NVDA" sector="AI · Semis" dates="Apr 4 → Apr 7, 2025" sharePct="+4%" live={false} blitz="+37%" />
       </div>
     </Slide>
   );

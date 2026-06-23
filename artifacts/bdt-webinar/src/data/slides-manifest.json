@@ -1,1554 +1,1554 @@
 [
-	{
-		"id": "c89afd39-dcba-4606-b3ce-e5f40acc4ea3",
-		"position": 1,
-		"filepath": "src/pages/slides/Slide001.tsx",
-		"title": "TRADE THE DIP. RIDE THE RIP.",
-		"description": "The Big Dipper Dashboard.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "f8b04356-66a9-4cd3-b35f-a15abc6f09fa",
-		"position": 2,
-		"filepath": "src/pages/slides/SlideChatExcited.tsx",
-		"title": "Who's fired up?",
-		"description": "Simulated live-chat opener — drop a 🔥 in the chat.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "8f06d6b5-6ef1-4de7-885e-157fb63e1b38",
-		"position": 3,
-		"filepath": "src/pages/slides/Slide002.tsx",
-		"title": "Quick heads-up",
-		"description": "Trading involves risk; you can lose money. Examples shown are real signals from our track record. Not financial advice. ",
-		"speakerNotes": ""
-	},
-	{
-		"id": "aa7905c9-de5d-4a8e-9cfc-9054d4a6240f",
-		"position": 4,
-		"filepath": "src/pages/slides/Slide003.tsx",
-		"title": "Let me show you something",
-		"description": "AMD. April 2025.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "1547e2da-054e-4f18-b8ec-4cf60fc76fe1",
-		"position": 5,
-		"filepath": "src/pages/slides/Slide004.tsx",
-		"title": "The whole market was in free-fall",
-		"description": "Tariff panic. Everyone was selling.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "83660652-d388-4c4a-add0-af4c2e46c4a0",
-		"position": 6,
-		"filepath": "src/pages/slides/Slide005.tsx",
-		"title": "While everyone panicked... my dashboard did THIS",
-		"description": "While everyone panicked... my dashboard did THIS",
-		"speakerNotes": ""
-	},
-	{
-		"id": "b7ae3e33-ccde-45c5-a545-60b18902ae8f",
-		"position": 7,
-		"filepath": "src/pages/slides/Slide006.tsx",
-		"title": "One day later: target hit",
-		"description": "On the shares: +5% in 24 hours.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "3c986673-4d36-4083-ad93-c6c89cc1eb9d",
-		"position": 8,
-		"filepath": "src/pages/slides/Slide007.tsx",
-		"title": "That's not luck. That's a system.",
-		"description": "That's not luck. That's a system.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "9e921fda-68a6-45f4-8f3d-f1f9cff8e3d7",
-		"position": 9,
-		"filepath": "src/pages/slides/Slide008.tsx",
-		"title": "Here's my promise to you today",
-		"description": "Here's my promise to you today",
-		"speakerNotes": ""
-	},
-	{
-		"id": "163af592-bc64-444e-9ca7-55cbf7ec2902",
-		"position": 10,
-		"filepath": "src/pages/slides/Slide009.tsx",
-		"title": "You'll never miss a dip-and-rip again",
-		"description": "Even if you're at work. Even if you're busy living your life.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "4ca097fe-2c2f-4e9f-83f0-5e5ebfcc0e1b",
-		"position": 11,
-		"filepath": "src/pages/slides/Slide010.tsx",
-		"title": "No scrolling X. No staring at charts all day.",
-		"description": "The dashboard watches the market for you.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "4dd9c5ac-aa9d-4f49-bac5-578268ba418f",
-		"position": 12,
-		"filepath": "src/pages/slides/Slide011.tsx",
-		"title": "When a great stock dips and starts to rip back...",
-		"description": "...it rings the bell. You just show up.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "43f9db13-5947-494d-9444-9c79dfd98bea",
-		"position": 13,
-		"filepath": "src/pages/slides/Slide012.tsx",
-		"title": "And I can prove it",
-		"description": "A live, time-stamped scoreboard.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "10cf5258-f4a9-4d63-83c4-b7fd78d8d5fc",
-		"position": 14,
-		"filepath": "src/pages/slides/Slide013.tsx",
-		"title": "112 wins. Real trades.",
-		"description": "Not '20/20 hindsight.' Receipts.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "6be303a4-46c3-4412-af1d-df6ab6d7ecfd",
-		"position": 15,
-		"filepath": "src/pages/slides/Slide014.tsx",
-		"title": "Hi, I'm Ben",
-		"description": "Hi, I'm Ben",
-		"speakerNotes": ""
-	},
-	{
-		"id": "630de8e1-7ac8-40c4-89fb-b75aa3ac43f2",
-		"position": 16,
-		"filepath": "src/pages/slides/Slide015.tsx",
-		"title": "I've traded dips for 7+ years",
-		"description": "I'm a chart nerd — pullbacks are my obsession.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "d95cce76-8b27-493d-b4a1-80514d19a5ad",
-		"position": 17,
-		"filepath": "src/pages/slides/Slide016.tsx",
-		"title": "This is the best dip system I've ever built",
-		"description": "This is the best dip system I've ever built",
-		"speakerNotes": ""
-	},
-	{
-		"id": "ecc4c497-b361-4d29-900c-b6dd5f665bf7",
-		"position": 18,
-		"filepath": "src/pages/slides/Slide017.tsx",
-		"title": "It all comes down to one number I call 'the Dip'",
-		"description": "It all comes down to one number I call 'the Dip'",
-		"speakerNotes": ""
-	},
-	{
-		"id": "99cfc5e3-243e-49ba-ae21-cc4dbcdb3153",
-		"position": 19,
-		"filepath": "src/pages/slides/Slide018.tsx",
-		"title": "It watches 70+ of the market's best stocks",
-		"description": "Across every hot sector.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "2c39594a-e247-4e19-849b-af2d16c1cc1c",
-		"position": 20,
-		"filepath": "src/pages/slides/Slide019.tsx",
-		"title": "We don't trade every day",
-		"description": "But when we do — it's a quality setup worth showing up for.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "24422e21-dccc-433b-a21a-dbe74cdec3d7",
-		"position": 21,
-		"filepath": "src/pages/slides/Slide020.tsx",
-		"title": "Here's what you'll discover in the next few minutes",
-		"description": "Here's what you'll discover in the next few minutes",
-		"speakerNotes": ""
-	},
-	{
-		"id": "d5872e89-07ce-4a1e-9b63-eed182b595b9",
-		"position": 22,
-		"filepath": "src/pages/slides/Slide021.tsx",
-		"title": "Why 'buy the dip' is quietly destroying accounts",
-		"description": "The most popular advice in trading — and the most dangerous.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "1c2c0898-a5a0-4740-ac25-17ee5b362b05",
-		"position": 23,
-		"filepath": "src/pages/slides/Slide022.tsx",
-		"title": "The ONE confirmation that separates a snapback from a falling knife",
-		"description": "The ONE confirmation that separates a snapback from a falling knife",
-		"speakerNotes": ""
-	},
-	{
-		"id": "1d0c447b-b9f0-4d2d-95ec-618046fd7f9c",
-		"position": 24,
-		"filepath": "src/pages/slides/Slide023.tsx",
-		"title": "How to trade a single signal 3 different ways",
-		"description": "From safe... to aggressive.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "999749a7-ccda-42fd-a46e-ed6313d61401",
-		"position": 25,
-		"filepath": "src/pages/slides/Slide024.tsx",
-		"title": "The day my system told me NO on Microsoft",
-		"description": "And why that made me trust it more.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "9e2ec581-fc7b-4d70-904d-14d01de915c6",
-		"position": 26,
-		"filepath": "src/pages/slides/Slide025.tsx",
-		"title": "The 'sector revival' trade",
-		"description": "How we catch an entire industry coming back to life.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "586f20cb-7fe8-4347-951a-c1baf35f9ece",
-		"position": 27,
-		"filepath": "src/pages/slides/Slide026.tsx",
-		"title": "The 'Blitz'",
-		"description": "Turning a 5% stock move into [Blitz: your #]%.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "c6fb6767-2186-4cc5-a0d1-c617a5fdf07d",
-		"position": 28,
-		"filepath": "src/pages/slides/Slide027.tsx",
-		"title": "And how to get the whole thing today — 100% FREE",
-		"description": "And how to get the whole thing today — 100% FREE",
-		"speakerNotes": ""
-	},
-	{
-		"id": "b48f945d-4da2-4988-a70a-dc0f4c3c62f2",
-		"position": 29,
-		"filepath": "src/pages/slides/Slide028.tsx",
-		"title": "Let's get into it.",
-		"description": "Let's get into it.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "7acd3104-7e09-415d-8a3b-de6dd8224225",
-		"position": 30,
-		"filepath": "src/pages/slides/Slide029.tsx",
-		"title": "First — why should you listen to me?",
-		"description": "First — why should you listen to me?",
-		"speakerNotes": ""
-	},
-	{
-		"id": "5093d5bc-c54c-4eef-b885-db9bd71037a0",
-		"position": 31,
-		"filepath": "src/pages/slides/Slide030.tsx",
-		"title": "7 years. Thousands of traders through my systems.",
-		"description": "7 years. Thousands of traders through my systems.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "fc077f60-c853-4119-acf4-35081212cb42",
-		"position": 32,
-		"filepath": "src/pages/slides/Slide031.tsx",
-		"title": "I've built systems people know and love",
-		"description": "This is my newest — and my favorite.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "b48af078-7167-4bac-8012-2a7c262ad961",
-		"position": 33,
-		"filepath": "src/pages/slides/Slide032.tsx",
-		"title": "My own trading the last several months?",
-		"description": "Centered on this exact system.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "f77a9346-c508-4db8-9260-635c85c17e5c",
-		"position": 34,
-		"filepath": "src/pages/slides/Slide033.tsx",
-		"title": "Why? Because it's simple, repeatable, and clean.",
-		"description": "A great stock. A real dip. A confirmed bounce. Boom.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "711bcf89-494a-45c6-a794-b3b9db104c78",
-		"position": 35,
-		"filepath": "src/pages/slides/Slide034.tsx",
-		"title": "So here's the problem almost every trader has",
-		"description": "So here's the problem almost every trader has",
-		"speakerNotes": ""
-	},
-	{
-		"id": "fe4e85a6-468f-474a-97ff-a617d16ef550",
-		"position": 36,
-		"filepath": "src/pages/slides/Slide035.tsx",
-		"title": "You've been told your whole life: 'Buy the dip.'",
-		"description": "You've been told your whole life: 'Buy the dip.'",
-		"speakerNotes": ""
-	},
-	{
-		"id": "a845ed73-01c6-45ac-b07d-61c7adcc8d89",
-		"position": 37,
-		"filepath": "src/pages/slides/Slide036.tsx",
-		"title": "It's the most repeated advice in investing",
-		"description": "It's the most repeated advice in investing",
-		"speakerNotes": ""
-	},
-	{
-		"id": "6d57f2d0-8ad9-4e5d-a70c-4a915aab311e",
-		"position": 38,
-		"filepath": "src/pages/slides/Slide037.tsx",
-		"title": "And it's wrecking people",
-		"description": "And it's wrecking people",
-		"speakerNotes": ""
-	},
-	{
-		"id": "29bc9f23-af3c-41d2-93f8-313e7ebc36ba",
-		"position": 39,
-		"filepath": "src/pages/slides/Slide038.tsx",
-		"title": "In the moment, a dip and a crash look IDENTICAL",
-		"description": "In the moment, a dip and a crash look IDENTICAL",
-		"speakerNotes": ""
-	},
-	{
-		"id": "275ef5a0-d602-426d-a20e-c6b15cd8a3b9",
-		"position": 40,
-		"filepath": "src/pages/slides/Slide039.tsx",
-		"title": "You buy a stock down 8%...",
-		"description": "You buy a stock down 8%...",
-		"speakerNotes": ""
-	},
-	{
-		"id": "28f4afa9-07a5-43d9-a32f-745e0b2d3b88",
-		"position": 41,
-		"filepath": "src/pages/slides/Slide040.tsx",
-		"title": "...and it drops another 20%",
-		"description": "...and it drops another 20%",
-		"speakerNotes": ""
-	},
-	{
-		"id": "066376ba-f2f9-47c5-9ea7-e20d281b2f43",
-		"position": 42,
-		"filepath": "src/pages/slides/Slide041.tsx",
-		"title": "You didn't buy the dip. You caught a falling knife.",
-		"description": "You didn't buy the dip. You caught a falling knife.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "041347c6-c0e0-4b21-aaa5-4db070ddfb58",
-		"position": 43,
-		"filepath": "src/pages/slides/Slide042.tsx",
-		"title": "The missing piece nobody tells you about?",
-		"description": "The missing piece nobody tells you about?",
-		"speakerNotes": ""
-	},
-	{
-		"id": "7a1e1ab3-731c-40da-aa80-58ad9861dbae",
-		"position": 44,
-		"filepath": "src/pages/slides/Slide043.tsx",
-		"title": "The dip tells you it's cheap. The RIP tells you it's DONE being cheap.",
-		"description": "The dip tells you it's cheap. The RIP tells you it's DONE being cheap.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "229dceb1-79d4-494d-9704-5101f9ef22e2",
-		"position": 45,
-		"filepath": "src/pages/slides/Slide044.tsx",
-		"title": "Big Dipper waits for BOTH",
-		"description": "That's the whole game.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "1ea60d1e-13ef-4271-9505-ebf378c6283f",
-		"position": 46,
-		"filepath": "src/pages/slides/Slide045.tsx",
-		"title": "And here's why this matters more than ever",
-		"description": "And here's why this matters more than ever",
-		"speakerNotes": ""
-	},
-	{
-		"id": "ed0722e0-da9f-4fbe-83dd-58d46cf9af63",
-		"position": 47,
-		"filepath": "src/pages/slides/Slide046.tsx",
-		"title": "The market is more violent than it's ever been",
-		"description": "Tariffs. AI. Algorithms.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "fb2cb909-0c46-4b93-8b2d-20d9e00eb855",
-		"position": 48,
-		"filepath": "src/pages/slides/Slide047.tsx",
-		"title": "Every few months they scream 'the AI bubble is bursting!'",
-		"description": "Every few months they scream 'the AI bubble is bursting!'",
-		"speakerNotes": ""
-	},
-	{
-		"id": "6d6ba77c-c295-462e-9aa8-40580c95eb49",
-		"position": 49,
-		"filepath": "src/pages/slides/Slide048.tsx",
-		"title": "And every time... BOOM, it recovers",
-		"description": "And every time... BOOM, it recovers",
-		"speakerNotes": ""
-	},
-	{
-		"id": "9c1b7329-b6e5-43ed-92ae-75152f2a2eb9",
-		"position": 50,
-		"filepath": "src/pages/slides/Slide049.tsx",
-		"title": "As long as the trend stays bullish, this system keeps eating",
-		"description": "As long as the trend stays bullish, this system keeps eating",
-		"speakerNotes": ""
-	},
-	{
-		"id": "87bffbe5-6427-4211-86f3-70e024f31e14",
-		"position": 51,
-		"filepath": "src/pages/slides/Slide050.tsx",
-		"title": "But here's the catch — not every dip comes back",
-		"description": "But here's the catch — not every dip comes back",
-		"speakerNotes": ""
-	},
-	{
-		"id": "e7cf2a9c-0e03-45fb-ae4d-49e1e12e48c0",
-		"position": 52,
-		"filepath": "src/pages/slides/Slide051.tsx",
-		"title": "Some stocks dip... and just keep bleeding",
-		"description": "Some stocks dip... and just keep bleeding",
-		"speakerNotes": ""
-	},
-	{
-		"id": "830f1fab-b829-46b3-bed5-58baa7125844",
-		"position": 53,
-		"filepath": "src/pages/slides/Slide052.tsx",
-		"title": "That's why the system has STANDARDS",
-		"description": "That's why the system has STANDARDS",
-		"speakerNotes": ""
-	},
-	{
-		"id": "08eab506-5191-4b1f-b16e-e58a46dd7ba3",
-		"position": 54,
-		"filepath": "src/pages/slides/Slide053.tsx",
-		"title": "True story: I wanted to add Microsoft to the watchlist",
-		"description": "True story: I wanted to add Microsoft to the watchlist",
-		"speakerNotes": ""
-	},
-	{
-		"id": "f65a5f74-2cce-4635-9fc8-aecea6a06d97",
-		"position": 55,
-		"filepath": "src/pages/slides/Slide054.tsx",
-		"title": "I asked my own system. It said no.",
-		"description": "I asked my own system. It said no.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "b99db234-cd1d-43c6-b24c-5970a1b6c261",
-		"position": 56,
-		"filepath": "src/pages/slides/Slide055.tsx",
-		"title": "The track record didn't clear the bar",
-		"description": "Microsoft grinds. It doesn't snap.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "b0b90c9e-9591-467a-9993-618c393e5465",
-		"position": 57,
-		"filepath": "src/pages/slides/Slide056.tsx",
-		"title": "A system that tells you NO is a system you can trust",
-		"description": "It only shows you the dips that actually rip.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "2e877517-8f67-4b66-bb05-f4f78bc52f5b",
-		"position": 58,
-		"filepath": "src/pages/slides/Slide057.tsx",
-		"title": "So what IS 'the Dip'?",
-		"description": "So what IS 'the Dip'?",
-		"speakerNotes": ""
-	},
-	{
-		"id": "0ca4f704-b26b-482c-ae8c-0d9fb4858fca",
-		"position": 59,
-		"filepath": "src/pages/slides/Slide058.tsx",
-		"title": "It's a single gauge",
-		"description": "It's a single gauge",
-		"speakerNotes": ""
-	},
-	{
-		"id": "8f03fbb7-dbc9-425d-b403-a589f988bf55",
-		"position": 60,
-		"filepath": "src/pages/slides/Slide059.tsx",
-		"title": "NO DIP. EASING. DIPPING. DIP ZONE. DEEP DIP.",
-		"description": "NO DIP. EASING. DIPPING. DIP ZONE. DEEP DIP.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "3340ff70-eb6c-4ff3-9c81-76491905682d",
-		"position": 61,
-		"filepath": "src/pages/slides/Slide060.tsx",
-		"title": "When a quality stock hits the deep zone — it's loaded",
-		"description": "When a quality stock hits the deep zone — it's loaded",
-		"speakerNotes": ""
-	},
-	{
-		"id": "16e3276e-4572-4597-8dba-1b51ca4aa58d",
-		"position": 62,
-		"filepath": "src/pages/slides/Slide061.tsx",
-		"title": "But loaded isn't enough. We wait for the rip.",
-		"description": "But loaded isn't enough. We wait for the rip.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "5d8eedd3-8362-48a7-967b-ddefdf2b0cbd",
-		"position": 63,
-		"filepath": "src/pages/slides/Slide062.tsx",
-		"title": "The bounce has to confirm before you're ever in",
-		"description": "The bounce has to confirm before you're ever in",
-		"speakerNotes": ""
-	},
-	{
-		"id": "3688a6b0-16e0-433f-9909-3a2199a6a288",
-		"position": 64,
-		"filepath": "src/pages/slides/Slide063.tsx",
-		"title": "Cheap + confirmed = the snapback",
-		"description": "That's the one number that makes everything work.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "64f1baec-5d87-4654-b65a-2273448f412f",
-		"position": 65,
-		"filepath": "src/pages/slides/Slide064.tsx",
-		"title": "Now meet the system: the Big Dipper Dashboard",
-		"description": "Now meet the system: the Big Dipper Dashboard",
-		"speakerNotes": ""
-	},
-	{
-		"id": "7e734647-8f4e-45c0-9e5b-eda64555be65",
-		"position": 66,
-		"filepath": "src/pages/slides/Slide065.tsx",
-		"title": "Every day it scans 70+ of the market's best names",
-		"description": "Every day it scans 70+ of the market's best names",
-		"speakerNotes": ""
-	},
-	{
-		"id": "a3406553-fc18-4683-84b4-725180126734",
-		"position": 67,
-		"filepath": "src/pages/slides/Slide066.tsx",
-		"title": "Across sectors: AI, semis, space, retail, and more",
-		"description": "Across sectors: AI, semis, space, retail, and more",
-		"speakerNotes": ""
-	},
-	{
-		"id": "735c5859-e737-4389-a7d3-286bc18d2538",
-		"position": 68,
-		"filepath": "src/pages/slides/Slide067.tsx",
-		"title": "It's hunting for 4 things",
-		"description": "It's hunting for 4 things",
-		"speakerNotes": ""
-	},
-	{
-		"id": "a099d745-98b8-4f6f-811f-64d2f309106f",
-		"position": 69,
-		"filepath": "src/pages/slides/Slide068.tsx",
-		"title": "1) A quality stock from the curated watchlist",
-		"description": "1) A quality stock from the curated watchlist",
-		"speakerNotes": ""
-	},
-	{
-		"id": "bf8bfd38-c802-473f-adeb-ebdc2d552243",
-		"position": 70,
-		"filepath": "src/pages/slides/Slide069.tsx",
-		"title": "2) The Dip hits the deep zone",
-		"description": "2) The Dip hits the deep zone",
-		"speakerNotes": ""
-	},
-	{
-		"id": "27397859-979d-4dfb-9f99-5a9ed77143d6",
-		"position": 71,
-		"filepath": "src/pages/slides/Slide070.tsx",
-		"title": "3) The Rip confirms — it's actually bouncing",
-		"description": "3) The Rip confirms — it's actually bouncing",
-		"speakerNotes": ""
-	},
-	{
-		"id": "2559acfd-66a1-42b1-9e0d-d191aa2cfb0d",
-		"position": 72,
-		"filepath": "src/pages/slides/Slide071.tsx",
-		"title": "4) It clears our win-rate tier filter",
-		"description": "4) It clears our win-rate tier filter",
-		"speakerNotes": ""
-	},
-	{
-		"id": "eab6555a-1150-4f6d-86ba-0bcd4935c948",
-		"position": 73,
-		"filepath": "src/pages/slides/Slide072.tsx",
-		"title": "When all four line up — Fast-Action Alert",
-		"description": "When all four line up — Fast-Action Alert",
-		"speakerNotes": ""
-	},
-	{
-		"id": "e724f2fa-5dd7-4aaa-84ba-81bf7bdc4d61",
-		"position": 74,
-		"filepath": "src/pages/slides/Slide073.tsx",
-		"title": "Little Dipper = the deepest, VIP setups",
-		"description": "Little Dipper = the deepest, VIP setups",
-		"speakerNotes": ""
-	},
-	{
-		"id": "3d6f54c5-ffa4-450f-ba44-3437677788f5",
-		"position": 75,
-		"filepath": "src/pages/slides/Slide074.tsx",
-		"title": "Big Dipper = the standard signal",
-		"description": "Big Dipper = the standard signal",
-		"speakerNotes": ""
-	},
-	{
-		"id": "3f967d17-4794-47f2-903d-43ca78d1feec",
-		"position": 76,
-		"filepath": "src/pages/slides/Slide075.tsx",
-		"title": "You get the ticker, entry, stop, and targets — instantly",
-		"description": "You get the ticker, entry, stop, and targets — instantly",
-		"speakerNotes": ""
-	},
-	{
-		"id": "1540e2a0-22bb-4ab0-af2a-d8ab429ece68",
-		"position": 77,
-		"filepath": "src/pages/slides/Slide076.tsx",
-		"title": "Let me show you it working. Real trades. Real dates.",
-		"description": "Let me show you it working. Real trades. Real dates.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "bf5f840d-4a22-4e96-a678-ede24d013f76",
-		"position": 78,
-		"filepath": "src/pages/slides/Slide077.tsx",
-		"title": "AI & Semis — the April 2025 tariff crash",
-		"description": "AI & Semis — the April 2025 tariff crash",
-		"speakerNotes": ""
-	},
-	{
-		"id": "f7846fc0-8b31-4553-86ab-c444cc646ec4",
-		"position": 79,
-		"filepath": "src/pages/slides/Slide078.tsx",
-		"title": "AMD: deep dip, signal fires April 7",
-		"description": "AMD: deep dip, signal fires April 7",
-		"speakerNotes": ""
-	},
-	{
-		"id": "ea10f1c1-0955-430e-82d6-ef2b62ea0573",
-		"position": 80,
-		"filepath": "src/pages/slides/Slide079.tsx",
-		"title": "One day later — target. Shares +5%.",
-		"description": "Blitz: [Blitz: your #]",
-		"speakerNotes": ""
-	},
-	{
-		"id": "824a75a7-afce-4ffd-9779-c1dd56980ec5",
-		"position": 81,
-		"filepath": "src/pages/slides/Slide080.tsx",
-		"title": "NVDA: dip April 4 → target April 7",
-		"description": "Shares +4%. Blitz: [Blitz: your #]",
-		"speakerNotes": ""
-	},
-	{
-		"id": "279bef13-6ced-459f-8796-3ad27e3de204",
-		"position": 82,
-		"filepath": "src/pages/slides/Slide081.tsx",
-		"title": "SHOP (retail / e-com): April 4 → April 7",
-		"description": "Shares +4%. Blitz: [Blitz: your #]",
-		"speakerNotes": ""
-	},
-	{
-		"id": "5c82cd22-c5a8-4de6-9ff1-7511714a7215",
-		"position": 83,
-		"filepath": "src/pages/slides/Slide082.tsx",
-		"title": "AMZU (2x Amazon): March 28 → April 2",
-		"description": "Shares +4.8%. Blitz: [Blitz: your #]",
-		"speakerNotes": ""
-	},
-	{
-		"id": "c8582f7a-de9c-4c81-93ca-b5021d61dd24",
-		"position": 84,
-		"filepath": "src/pages/slides/Slide083.tsx",
-		"title": "Now the recent LIVE trades — the real scoreboard",
-		"description": "Now the recent LIVE trades — the real scoreboard",
-		"speakerNotes": ""
-	},
-	{
-		"id": "71bf3bd2-282b-4579-ab0c-540a9b1f86fd",
-		"position": 85,
-		"filepath": "src/pages/slides/Slide084.tsx",
-		"title": "Space race — IONQ: June 5 → June 8",
-		"description": "Shares +6%. Blitz: [Blitz: your #]",
-		"speakerNotes": ""
-	},
-	{
-		"id": "a7188d51-fdf7-46ee-8ce6-ad94df2b802c",
-		"position": 86,
-		"filepath": "src/pages/slides/Slide085.tsx",
-		"title": "AI chips — ARM: June 9 → June 11",
-		"description": "Shares +6%. Blitz: [Blitz: your #]",
-		"speakerNotes": ""
-	},
-	{
-		"id": "1acd7da9-f3ed-4d20-96e1-2f883a2db6fb",
-		"position": 87,
-		"filepath": "src/pages/slides/Slide086.tsx",
-		"title": "TSLL (2x Tesla): June 9 → June 12",
-		"description": "Shares +6%. Blitz: [Blitz: your #]",
-		"speakerNotes": ""
-	},
-	{
-		"id": "62991f47-a21d-4932-ae37-c28b73bfe87a",
-		"position": 88,
-		"filepath": "src/pages/slides/Slide087.tsx",
-		"title": "AMD again, LIVE: May 19 → May 20",
-		"description": "Under 24 hours. +5%.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "d88c8480-420f-45e6-bd64-f371220c5a80",
-		"position": 89,
-		"filepath": "src/pages/slides/Slide088.tsx",
-		"title": "See the pattern? Different sectors. Same playbook.",
-		"description": "See the pattern? Different sectors. Same playbook.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "ef486e17-9873-4620-8682-c5d1659db58f",
-		"position": 90,
-		"filepath": "src/pages/slides/Slide089.tsx",
-		"title": "A sector dies → we watch → it revives → we strike",
-		"description": "A sector dies → we watch → it revives → we strike",
-		"speakerNotes": ""
-	},
-	{
-		"id": "b11066a8-4fe6-4ee9-8454-690e64ac51ad",
-		"position": 91,
-		"filepath": "src/pages/slides/Slide090.tsx",
-		"title": "The headlines screamed panic",
-		"description": "The headlines screamed panic",
-		"speakerNotes": ""
-	},
-	{
-		"id": "74878e5d-d49d-435c-a1c8-c7036314002c",
-		"position": 92,
-		"filepath": "src/pages/slides/Slide091.tsx",
-		"title": "The dashboard just saw a loaded dip",
-		"description": "The dashboard just saw a loaded dip",
-		"speakerNotes": ""
-	},
-	{
-		"id": "831c8d71-fdbf-47a4-b039-e0ccf0dc2204",
-		"position": 93,
-		"filepath": "src/pages/slides/Slide092.tsx",
-		"title": "Fast. Repeatable. Across the whole market.",
-		"description": "Fast. Repeatable. Across the whole market.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "0b199457-95f4-47cc-ad99-6a2d5651bc75",
-		"position": 94,
-		"filepath": "src/pages/slides/Slide093.tsx",
-		"title": "And remember — three ways to trade every one of these",
-		"description": "And remember — three ways to trade every one of these",
-		"speakerNotes": ""
-	},
-	{
-		"id": "b9d9c813-5a26-4bf4-b804-bd43364feeaa",
-		"position": 95,
-		"filepath": "src/pages/slides/Slide094.tsx",
-		"title": "This is what it feels like to never miss the bounce again",
-		"description": "This is what it feels like to never miss the bounce again",
-		"speakerNotes": ""
-	},
-	{
-		"id": "6080310e-4b27-4cbc-aaaa-42d7b8268d82",
-		"position": 96,
-		"filepath": "src/pages/slides/SlideChatWinner.tsx",
-		"title": "Check this out — a recent one",
-		"description": "Simulated chat reacts to a recent winner setup.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "7cbda317-7683-4114-b3c8-86a29219e87c",
-		"position": 97,
-		"filepath": "src/pages/slides/Slide095.tsx",
-		"title": "So how do you get your hands on this?",
-		"description": "So how do you get your hands on this?",
-		"speakerNotes": ""
-	},
-	{
-		"id": "f1dafa15-7538-4596-8811-20aa229c82a4",
-		"position": 98,
-		"filepath": "src/pages/slides/Slide096.tsx",
-		"title": "Introducing: the Big Dipper Dashboard",
-		"description": "Full access — the same dashboard I use every day.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "3bdda334-d537-49e7-b725-4f21fc53bdd5",
-		"position": 99,
-		"filepath": "src/pages/slides/Slide097.tsx",
-		"title": "And there's a fresh signal loaded right now",
-		"description": "And there's a fresh signal loaded right now",
-		"speakerNotes": ""
-	},
-	{
-		"id": "406e8fef-8aaf-440a-a847-ab0c3c6f6c3a",
-		"position": 100,
-		"filepath": "src/pages/slides/Slide098.tsx",
-		"title": "It's the only dashboard that won't let you buy a dip until it's actually ripping",
-		"description": "It's the only dashboard that won't let you buy a dip until it's actually ripping",
-		"speakerNotes": ""
-	},
-	{
-		"id": "d4235072-201c-4612-8996-e16bc0730ee1",
-		"position": 101,
-		"filepath": "src/pages/slides/Slide099.tsx",
-		"title": "Trade the Dip. Ride the Rip. Built into the software.",
-		"description": "Trade the Dip. Ride the Rip. Built into the software.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "020051a7-f0af-4d14-baeb-e40f476fe630",
-		"position": 102,
-		"filepath": "src/pages/slides/Slide100.tsx",
-		"title": "One signal. Three ways to trade it. Your risk, your call.",
-		"description": "One signal. Three ways to trade it. Your risk, your call.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "5d3f3fb9-4828-4c46-a878-d7288a4d8996",
-		"position": 103,
-		"filepath": "src/pages/slides/Slide101.tsx",
-		"title": "Conservative: the shares",
-		"description": "Steady, simple, clean.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "a44ef55e-7aeb-4857-bce3-b5fcb54bb544",
-		"position": 104,
-		"filepath": "src/pages/slides/Slide102.tsx",
-		"title": "Balanced: an in-the-money call",
-		"description": "Real leverage, defined risk. [Ben: confirm this middle type + name]",
-		"speakerNotes": ""
-	},
-	{
-		"id": "b2091091-99db-40bb-bebb-14f9a96f05d4",
-		"position": 105,
-		"filepath": "src/pages/slides/Slide103.tsx",
-		"title": "Aggressive: the BLITZ",
-		"description": "Max pop. Turn a 5% move into [Blitz: your #]%.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "22e8e09a-7ae6-4d69-8d13-24159ea3d312",
-		"position": 106,
-		"filepath": "src/pages/slides/Slide104.tsx",
-		"title": "Same alert. You decide how hard to swing.",
-		"description": "Same alert. You decide how hard to swing.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "cb375ea7-dac9-453d-8102-52ca730339fb",
-		"position": 107,
-		"filepath": "src/pages/slides/Slide105.tsx",
-		"title": "Here's everything you get",
-		"description": "Here's everything you get",
-		"speakerNotes": ""
-	},
-	{
-		"id": "9ac2b5ff-137f-4fe4-8941-12f20af0e953",
-		"position": 108,
-		"filepath": "src/pages/slides/SlideLiveMachine.tsx",
-		"title": "This isn't a course. It's a live machine.",
-		"description": "This isn't a course. It's a live machine.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "3aede2c4-fb31-4ea9-ab27-567996bc534b",
-		"position": 109,
-		"filepath": "src/pages/slides/Slide106.tsx",
-		"title": "Full dashboard — 70+ tickers, live, every sector",
-		"description": "Full dashboard — 70+ tickers, live, every sector",
-		"speakerNotes": ""
-	},
-	{
-		"id": "26279e6f-44ea-4d32-a331-b4096b851e35",
-		"position": 110,
-		"filepath": "src/pages/slides/SlideEverySector.tsx",
-		"title": "Every sector. One screen.",
-		"description": "Every sector. One screen.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "bcc5d5ec-f45a-4a32-b4ef-f1362a27904e",
-		"position": 111,
-		"filepath": "src/pages/slides/Slide107.tsx",
-		"title": "Fast-Action Alerts — the moment a dip rips",
-		"description": "Fast-Action Alerts — the moment a dip rips",
-		"speakerNotes": ""
-	},
-	{
-		"id": "9338f859-f9fc-437b-91d2-3b510a2c265b",
-		"position": 112,
-		"filepath": "src/pages/slides/Slide108.tsx",
-		"title": "The Dip meter on every stock — see who's loaded",
-		"description": "The Dip meter on every stock — see who's loaded",
-		"speakerNotes": ""
-	},
-	{
-		"id": "efb91751-4da5-487f-86c0-362b2d2e0425",
-		"position": 113,
-		"filepath": "src/pages/slides/SlideNoGuesswork.tsx",
-		"title": "The guesswork is gone.",
-		"description": "The guesswork is gone.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "1c231d01-be67-4668-a06f-fa58764e11cd",
-		"position": 114,
-		"filepath": "src/pages/slides/SlideAtAGlance.tsx",
-		"title": "You'll always know which stocks are loaded.",
-		"description": "You'll always know which stocks are loaded.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "b40b0736-d6ca-4a79-9265-0e5c0245704b",
-		"position": 115,
-		"filepath": "src/pages/slides/Slide109.tsx",
-		"title": "Tier rankings — only the highest-win-rate setups",
-		"description": "Tier rankings — only the highest-win-rate setups",
-		"speakerNotes": ""
-	},
-	{
-		"id": "8e50f986-0294-4263-bccc-f786fc1ab25c",
-		"position": 116,
-		"filepath": "src/pages/slides/Slide110.tsx",
-		"title": "A plain-English Summary on every signal",
-		"description": "A plain-English Summary on every signal",
-		"speakerNotes": ""
-	},
-	{
-		"id": "23557679-c567-42c1-8b05-950214792844",
-		"position": 117,
-		"filepath": "src/pages/slides/Slide111.tsx",
-		"title": "Little Dipper VIP signals — the deepest, best setups",
-		"description": "Little Dipper VIP signals — the deepest, best setups",
-		"speakerNotes": ""
-	},
-	{
-		"id": "9a329abd-9110-4967-9b61-eb9ab96aa445",
-		"position": 118,
-		"filepath": "src/pages/slides/SlideWhileYouLive.tsx",
-		"title": "It works while you live your life.",
-		"description": "It works while you live your life.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "0e530b08-451e-4b0b-b900-d57400be5b3c",
-		"position": 119,
-		"filepath": "src/pages/slides/SlideCoreToolkit.tsx",
-		"title": "Everything, in one place",
-		"description": "Everything, in one place",
-		"speakerNotes": ""
-	},
-	{
-		"id": "9875924b-26a0-42b8-bd4e-7aa480473edf",
-		"position": 120,
-		"filepath": "src/pages/slides/Slide112.tsx",
-		"title": "But I'm not stopping there",
-		"description": "The premiums.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "8a5eafb2-3450-4ab0-bb09-255d3d125d23",
-		"position": 121,
-		"filepath": "src/pages/slides/Slide113.tsx",
-		"title": "Bonus: the Sector Radar",
-		"description": "Catch entire industries reviving. Value: $[X]",
-		"speakerNotes": ""
-	},
-	{
-		"id": "ac8a077e-8d47-4486-b97b-a465eb739655",
-		"position": 122,
-		"filepath": "src/pages/slides/Slide114.tsx",
-		"title": "Bonus: the 3-Trade Playbook",
-		"description": "Exactly how to take each path. Value: $[X]",
-		"speakerNotes": ""
-	},
-	{
-		"id": "69154755-7413-47cc-b982-d92bb01d2799",
-		"position": 123,
-		"filepath": "src/pages/slides/Slide115.tsx",
-		"title": "Bonus: the Blitz Options Starter",
-		"description": "For the aggressive trader. Value: $[X]",
-		"speakerNotes": ""
-	},
-	{
-		"id": "74650e4b-7877-417d-ae53-ff7b561f3880",
-		"position": 124,
-		"filepath": "src/pages/slides/Slide116.tsx",
-		"title": "Bonus: the live track record",
-		"description": "Every trade, time-stamped, nothing hidden. Value: $[X]",
-		"speakerNotes": ""
-	},
-	{
-		"id": "60a9e808-0eda-4855-a91a-6200475c3f50",
-		"position": 125,
-		"filepath": "src/pages/slides/SlideBonusesAll.tsx",
-		"title": "Every bonus — yours too, at no extra cost",
-		"description": "Every bonus — yours too, at no extra cost",
-		"speakerNotes": ""
-	},
-	{
-		"id": "459f0173-1ba3-4b72-8c9e-7a251b025770",
-		"position": 126,
-		"filepath": "src/pages/slides/Slide120.tsx",
-		"title": "Everything you get — dashboard, alerts, Summary, VIP signals, bonuses",
-		"description": "Everything you get — dashboard, alerts, Summary, VIP signals, bonuses",
-		"speakerNotes": ""
-	},
-	{
-		"id": "96ea0f5c-c840-4d7a-8b0e-73dd71329c19",
-		"position": 127,
-		"filepath": "src/pages/slides/Slide121.tsx",
-		"title": "Other services charge thousands for ONE of these",
-		"description": "Other services charge thousands for ONE of these",
-		"speakerNotes": ""
-	},
-	{
-		"id": "0a5b4086-5a63-4639-8011-87ab5aa4f225",
-		"position": 128,
-		"filepath": "src/pages/slides/SlideCompare.tsx",
-		"title": "What people pay for the pieces",
-		"description": "What people pay for the pieces",
-		"speakerNotes": ""
-	},
-	{
-		"id": "256ef9bb-f6f1-483a-aa80-6537b73b97fe",
-		"position": 129,
-		"filepath": "src/pages/slides/SlideReplaces.tsx",
-		"title": "One tool replaces three.",
-		"description": "One tool replaces three.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "a916f7c7-1279-4213-8001-441f6e8c0504",
-		"position": 130,
-		"filepath": "src/pages/slides/Slide118.tsx",
-		"title": "Let's add it all up",
-		"description": "Let's add it all up",
-		"speakerNotes": ""
-	},
-	{
-		"id": "fe0f4e20-01c6-4f15-b72f-ea2c731c6f00",
-		"position": 131,
-		"filepath": "src/pages/slides/Slide119.tsx",
-		"title": "A dashboard like this? Easily $5,000 a year.",
-		"description": "A dashboard like this? Easily $5,000 a year.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "36f6177e-fe20-400b-abc6-d209a7de8c01",
-		"position": 132,
-		"filepath": "src/pages/slides/SlideGuessExpensive.tsx",
-		"title": "Guessing gets expensive fast.",
-		"description": "Guessing gets expensive fast.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "f7d93684-e91e-4802-940b-4fa7a3d8a5f3",
-		"position": 133,
-		"filepath": "src/pages/slides/SlideTheCrowd.tsx",
-		"title": "You'll see the dip before the crowd piles in.",
-		"description": "You'll see the dip before the crowd piles in.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "e09e7e2e-0d1c-45ff-8386-4d2263e12715",
-		"position": 134,
-		"filepath": "src/pages/slides/SlideCostBuild.tsx",
-		"title": "This wasn't cheap to build",
-		"description": "This wasn't cheap to build",
-		"speakerNotes": ""
-	},
-	{
-		"id": "78a8fbc4-86f6-4f2e-a2b4-cbf3536fb409",
-		"position": 135,
-		"filepath": "src/pages/slides/SlideCostData.tsx",
-		"title": "Live market data isn't free",
-		"description": "Live market data isn't free",
-		"speakerNotes": ""
-	},
-	{
-		"id": "7f20e6c4-c41c-4210-adc1-d715077980f1",
-		"position": 136,
-		"filepath": "src/pages/slides/SlideCostTime.tsx",
-		"title": "Months of tuning — one ticker at a time",
-		"description": "Months of tuning — one ticker at a time",
-		"speakerNotes": ""
-	},
-	{
-		"id": "3f061458-03a5-48bb-a0a9-8697fcf22e4d",
-		"position": 137,
-		"filepath": "src/pages/slides/SlideCostDiy.tsx",
-		"title": "Build this yourself? Thousands of dollars — and years",
-		"description": "Build this yourself? Thousands of dollars — and years",
-		"speakerNotes": ""
-	},
-	{
-		"id": "6a42bdf0-a16f-4d82-8ce7-d2f7e4dc14bd",
-		"position": 138,
-		"filepath": "src/pages/slides/SlideBuyBackTime.tsx",
-		"title": "You're not buying software.",
-		"description": "You're not buying software.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "b58762d2-90b3-4d16-bf3a-2484ada2d1cb",
-		"position": 139,
-		"filepath": "src/pages/slides/SlidePriceLadder.tsx",
-		"title": "What you pay today",
-		"description": "What you pay today",
-		"speakerNotes": ""
-	},
-	{
-		"id": "e8ac9fc9-bf62-46ed-9931-66d16b0e2d01",
-		"position": 140,
-		"filepath": "src/pages/slides/Slide122.tsx",
-		"title": "Here's what it costs you today",
-		"description": "Here's what it costs you today",
-		"speakerNotes": ""
-	},
-	{
-		"id": "e12948ae-a6dd-42ea-add5-bd16526753e6",
-		"position": 141,
-		"filepath": "src/pages/slides/Slide123.tsx",
-		"title": "FREE. 100% free. No credit card.",
-		"description": "FREE. 100% free. No credit card.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "0d062a49-6387-4d0b-a32a-909c9ffc4791",
-		"position": 142,
-		"filepath": "src/pages/slides/SlideActuallyFree.tsx",
-		"title": "Yes — actually free.",
-		"description": "Yes — actually free.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "8de8296c-cd69-4e1f-9095-ea47a76a2224",
-		"position": 143,
-		"filepath": "src/pages/slides/Slide124.tsx",
-		"title": "Not a 30-day trial. Not a teaser.",
-		"description": "Not a 30-day trial. Not a teaser.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "e89b265b-249d-4547-b796-34dd7fd774c4",
-		"position": 144,
-		"filepath": "src/pages/slides/Slide125.tsx",
-		"title": "Full access. Nothing held back.",
-		"description": "Full access. Nothing held back.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "dc72efb0-5079-482b-a241-15b5f89a4f4f",
-		"position": 145,
-		"filepath": "src/pages/slides/Slide126.tsx",
-		"title": "Why free? Because once you see it work, you'll never leave.",
-		"description": "Why free? Because once you see it work, you'll never leave.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "f3bba22e-b331-41ef-be44-30f74768148e",
-		"position": 146,
-		"filepath": "src/pages/slides/Slide127.tsx",
-		"title": "No risk. No catch. No card.",
-		"description": "No risk. No catch. No card.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "61df169e-5a18-4413-864e-b774a7049393",
-		"position": 147,
-		"filepath": "src/pages/slides/SlideAllIAsk.tsx",
-		"title": "Just actually use it.",
-		"description": "Just actually use it.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "258b6237-1de7-4bb6-b939-87c26ce2a73f",
-		"position": 148,
-		"filepath": "src/pages/slides/Slide128.tsx",
-		"title": "But I can only open this to a limited group",
-		"description": "But I can only open this to a limited group",
-		"speakerNotes": ""
-	},
-	{
-		"id": "8f41f639-7502-4c41-bb3a-0ff824be943f",
-		"position": 149,
-		"filepath": "src/pages/slides/Slide129.tsx",
-		"title": "If we cap this early group, free access may not come back at this price",
-		"description": "If we cap this early group, free access may not come back at this price",
-		"speakerNotes": ""
-	},
-	{
-		"id": "0d9cf718-b3c2-40ce-b018-f2b5cadd7795",
-		"position": 150,
-		"filepath": "src/pages/slides/Slide130.tsx",
-		"title": "The lowest entry point we'll ever offer: free",
-		"description": "The lowest entry point we'll ever offer: free",
-		"speakerNotes": ""
-	},
-	{
-		"id": "94c40ea3-dd3a-44a1-8fbb-7d3cbfd7a6b3",
-		"position": 151,
-		"filepath": "src/pages/slides/Slide131.tsx",
-		"title": "Don't watch from the sidelines on the next dip",
-		"description": "Don't watch from the sidelines on the next dip",
-		"speakerNotes": ""
-	},
-	{
-		"id": "e21ab97d-04e6-4545-ac5b-f606227c01e8",
-		"position": 152,
-		"filepath": "src/pages/slides/SlideReadYourMind.tsx",
-		"title": "Before I give you the link — let me read your mind.",
-		"description": "Before I give you the link — let me read your mind.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "febff564-5371-4ffd-921d-607095a55e9a",
-		"position": 153,
-		"filepath": "src/pages/slides/SlideObjTime.tsx",
-		"title": "'I don't have time to trade.'",
-		"description": "'I don't have time to trade.'",
-		"speakerNotes": ""
-	},
-	{
-		"id": "2727ba8d-0214-4e58-9e2b-dfd6d2cc61ab",
-		"position": 154,
-		"filepath": "src/pages/slides/SlideObjAdvanced.tsx",
-		"title": "'I'm not advanced enough for this.'",
-		"description": "'I'm not advanced enough for this.'",
-		"speakerNotes": ""
-	},
-	{
-		"id": "c2e789e7-bb1a-47f2-81d2-b76810d9a347",
-		"position": 155,
-		"filepath": "src/pages/slides/SlideObjBurned.tsx",
-		"title": "'I've been burned by trading products before.'",
-		"description": "'I've been burned by trading products before.'",
-		"speakerNotes": ""
-	},
-	{
-		"id": "daa7d896-aac4-42cc-b39c-38359fac86b9",
-		"position": 156,
-		"filepath": "src/pages/slides/SlideObjMiss.tsx",
-		"title": "'What if I miss the signal?'",
-		"description": "'What if I miss the signal?'",
-		"speakerNotes": ""
-	},
-	{
-		"id": "b21a15f2-0f10-417c-ae7b-fce681fb9eba",
-		"position": 157,
-		"filepath": "src/pages/slides/SlideObjMoney.tsx",
-		"title": "'I don't have a big account.'",
-		"description": "'I don't have a big account.'",
-		"speakerNotes": ""
-	},
-	{
-		"id": "c7ab4e23-d0e9-4783-9741-2be84f757193",
-		"position": 158,
-		"filepath": "src/pages/slides/SlideObjCatch.tsx",
-		"title": "'Okay… so what's the catch?'",
-		"description": "'Okay… so what's the catch?'",
-		"speakerNotes": ""
-	},
-	{
-		"id": "f69a9ad6-4011-4a53-a4f4-281a059bf34f",
-		"position": 159,
-		"filepath": "src/pages/slides/SlideNoExcuses.tsx",
-		"title": "No more reasons to wait.",
-		"description": "No more reasons to wait.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "5f9e6755-562d-4b17-a49a-551cab8270b7",
-		"position": 160,
-		"filepath": "src/pages/slides/SlideLinkComing.tsx",
-		"title": "In a few seconds, I am dropping the link.",
-		"description": "In a few seconds, I am dropping the link.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "a8dce85c-a431-4a7a-bf93-e13a5b6245db",
-		"position": 161,
-		"filepath": "src/pages/slides/SlideDoNotClose.tsx",
-		"title": "DO NOT CLOSE THE PAGE",
-		"description": "DO NOT CLOSE THE PAGE",
-		"speakerNotes": ""
-	},
-	{
-		"id": "e33d9958-e473-4cbd-820a-883af414ed00",
-		"position": 162,
-		"filepath": "src/pages/slides/SlideStayWithMe.tsx",
-		"title": "When the link drops, open it — and stay with me.",
-		"description": "When the link drops, open it — and stay with me.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "3fc5f3c7-8b79-4a36-9858-1ab11265795c",
-		"position": 163,
-		"filepath": "src/pages/slides/SlideChatLink.tsx",
-		"title": "Drop the link now",
-		"description": "Host drops the claim link; simulated chat responds.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "5a696af5-69f3-4463-8495-8a12a72b8388",
-		"position": 164,
-		"filepath": "src/pages/slides/Slide132.tsx",
-		"title": "Step 1 — Click the link",
-		"description": "Step 1 — Click the link",
-		"speakerNotes": ""
-	},
-	{
-		"id": "fe1ec2ad-6334-491e-83f4-0305efb964cc",
-		"position": 165,
-		"filepath": "src/pages/slides/Slide133.tsx",
-		"title": "Step 2 — Claim your free access",
-		"description": "Step 2 — Claim your free access",
-		"speakerNotes": ""
-	},
-	{
-		"id": "e2d3c9a2-903a-4929-b611-7a15b00bb0fa",
-		"position": 166,
-		"filepath": "src/pages/slides/SlideStep3.tsx",
-		"title": "Step 3 — Do NOT close that page.",
-		"description": "Step 3 — Do NOT close that page.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "c9a855c8-0b64-4726-8aa5-fd2f42610d45",
-		"position": 167,
-		"filepath": "src/pages/slides/SlideTypeIn.tsx",
-		"title": "Got it open? Type 'IN' in the chat.",
-		"description": "Got it open? Type 'IN' in the chat.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "a0378e19-5b1a-4825-accd-308eecac4f8c",
-		"position": 168,
-		"filepath": "src/pages/slides/Slide134.tsx",
-		"title": "By the time we're done, you'll have your first signal",
-		"description": "By the time we're done, you'll have your first signal",
-		"speakerNotes": ""
-	},
-	{
-		"id": "fecfddee-98a6-4655-83fd-26424d2e5fe5",
-		"position": 169,
-		"filepath": "src/pages/slides/SlideDontClose.tsx",
-		"title": "That's yours now. Free — just like I promised.",
-		"description": "That's yours now. Free — just like I promised.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "b155994e-de83-480c-b696-96d422be6509",
-		"position": 170,
-		"filepath": "src/pages/slides/SlideWhatsWaiting.tsx",
-		"title": "Here's what's actually on that page.",
-		"description": "Here's what's actually on that page.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "56dc726b-226b-4c1b-9adf-94bf0f957ddb",
-		"position": 171,
-		"filepath": "src/pages/slides/SlideLockIn.tsx",
-		"title": "So I went ahead and built you an upgrade",
-		"description": "So I went ahead and built you an upgrade",
-		"speakerNotes": ""
-	},
-	{
-		"id": "c12d88fb-713b-4866-8317-ff270323be6a",
-		"position": 172,
-		"filepath": "src/pages/slides/SlideNotFeatures.tsx",
-		"title": "It doesn't unlock a single extra feature.",
-		"description": "It doesn't unlock a single extra feature.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "7fb01e1d-93f9-4fde-9613-d45c1aa2ffac",
-		"position": 173,
-		"filepath": "src/pages/slides/SlideUpgradeCard.tsx",
-		"title": "Lock in 2 full years — one-time",
-		"description": "Lock in 2 full years — one-time",
-		"speakerNotes": ""
-	},
-	{
-		"id": "0654bde5-867d-4e05-9f09-e3d50f568e37",
-		"position": 174,
-		"filepath": "src/pages/slides/SlideTwoYearMath.tsx",
-		"title": "Two years, locked at today's rate",
-		"description": "Two years, locked at today's rate",
-		"speakerNotes": ""
-	},
-	{
-		"id": "f4fc4e04-583a-436f-a644-105f0b64b5ff",
-		"position": 175,
-		"filepath": "src/pages/slides/SlideKeepItOpen.tsx",
-		"title": "Keep that page open",
-		"description": "Keep that page open",
-		"speakerNotes": ""
-	},
-	{
-		"id": "949e7a6e-a1ec-4795-a139-2034f249f802",
-		"position": 176,
-		"filepath": "src/pages/slides/SlideGrandfathered.tsx",
-		"title": "Get in now — you're grandfathered in",
-		"description": "Get in now — you're grandfathered in",
-		"speakerNotes": ""
-	},
-	{
-		"id": "5636a5e1-b198-489d-836b-0a29d5238526",
-		"position": 177,
-		"filepath": "src/pages/slides/SlidePeaceOfMind.tsx",
-		"title": "Set the price once. Forget it for two years.",
-		"description": "Set the price once. Forget it for two years.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "15cede67-5cda-408f-b992-5bf7c5fe2237",
-		"position": 178,
-		"filepath": "src/pages/slides/SlideUpgradeUrgency.tsx",
-		"title": "This price is only on that page",
-		"description": "This price is only on that page",
-		"speakerNotes": ""
-	},
-	{
-		"id": "2bea935f-5fa6-40ea-a737-8801c54f6470",
-		"position": 179,
-		"filepath": "src/pages/slides/SlideFreeIsEnough.tsx",
-		"title": "And if you only want the free version?",
-		"description": "And if you only want the free version?",
-		"speakerNotes": ""
-	},
-	{
-		"id": "f8968464-d706-482e-9aed-5a28a3083415",
-		"position": 180,
-		"filepath": "src/pages/slides/SlideProofReceipts.tsx",
-		"title": "The receipts — no testimonials, just the track record",
-		"description": "The receipts — no testimonials, just the track record",
-		"speakerNotes": ""
-	},
-	{
-		"id": "137c816b-12a1-4749-9772-5bf83cc574ce",
-		"position": 181,
-		"filepath": "src/pages/slides/SlideMyPromise.tsx",
-		"title": "Here's my promise.",
-		"description": "Here's my promise.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "69cec588-9a6a-4082-8606-0ed80fa45560",
-		"position": 182,
-		"filepath": "src/pages/slides/Slide135.tsx",
-		"title": "Quick Q&A",
-		"description": "Quick Q&A",
-		"speakerNotes": ""
-	},
-	{
-		"id": "dc8de0a7-6422-48fc-9e7e-16ae3000f308",
-		"position": 183,
-		"filepath": "src/pages/slides/Slide136.tsx",
-		"title": "'Do I need options experience?'",
-		"description": "No — start with shares. Add the Blitz when you're ready.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "5d4820f2-a95a-4bfc-a0b2-3fedd94fe028",
-		"position": 184,
-		"filepath": "src/pages/slides/Slide137.tsx",
-		"title": "'What if I work full-time?'",
-		"description": "Perfect — the dashboard watches the market for you.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "35f1328f-dd61-4549-97de-e023cef06df7",
-		"position": 185,
-		"filepath": "src/pages/slides/Slide138.tsx",
-		"title": "'Is this really free?'",
-		"description": "Yes. Today.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "53b9f472-e436-4705-8ebd-b7ca0084bdcd",
-		"position": 186,
-		"filepath": "src/pages/slides/Slide139.tsx",
-		"title": "'How many trades will I get?'",
-		"description": "Quality over quantity — only the best setups.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "ceb50c58-b179-4f57-b914-2b57fb96cf18",
-		"position": 187,
-		"filepath": "src/pages/slides/Slide140.tsx",
-		"title": "'What if a stock just keeps dipping?'",
-		"description": "The system waits for the rip — and rejects the weak ones. Remember Microsoft.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "1b43cea9-075c-4d6f-a6e6-70ac8a32abf9",
-		"position": 188,
-		"filepath": "src/pages/slides/SlideThirtyDays.tsx",
-		"title": "Picture 30 days from now.",
-		"description": "Picture 30 days from now.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "0f9070d3-f2ee-40f9-b0e7-3d38495dc12e",
-		"position": 189,
-		"filepath": "src/pages/slides/SlideNextDip.tsx",
-		"title": "The next dip is coming.",
-		"description": "The next dip is coming.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "fdc3cef5-31cb-4122-a5ec-cceed4ad3a2e",
-		"position": 190,
-		"filepath": "src/pages/slides/SlideOneDecision.tsx",
-		"title": "It comes down to one small decision.",
-		"description": "It comes down to one small decision.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "00999816-98e0-42cc-87f7-8a09ad866dd6",
-		"position": 191,
-		"filepath": "src/pages/slides/SlideLeaveItOpen.tsx",
-		"title": "Don’t close the page",
-		"description": "Don’t close the page",
-		"speakerNotes": ""
-	},
-	{
-		"id": "387d2d50-7725-47ec-aae6-1af6b02d0f00",
-		"position": 192,
-		"filepath": "src/pages/slides/Slide141.tsx",
-		"title": "Trade the Dip. Ride the Rip.",
-		"description": "Trade the Dip. Ride the Rip.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "fa3a699e-986a-45e5-ad3b-deed7cfef3b2",
-		"position": 193,
-		"filepath": "src/pages/slides/SlideDontOverthink.tsx",
-		"title": "Don't overthink it. The link's in the chat.",
-		"description": "Don't overthink it. The link's in the chat.",
-		"speakerNotes": ""
-	},
-	{
-		"id": "11f01bb2-6974-4d8d-b660-d796b0827811",
-		"position": 194,
-		"filepath": "src/pages/slides/Slide142.tsx",
-		"title": "Claim your free access now",
-		"description": "Claim your free access now",
-		"speakerNotes": ""
-	}
+  {
+    "id": "c89afd39-dcba-4606-b3ce-e5f40acc4ea3",
+    "position": 1,
+    "filepath": "src/pages/slides/Slide001.tsx",
+    "title": "TRADE THE DIP. RIDE THE RIP.",
+    "description": "The Big Dipper Dashboard.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "f8b04356-66a9-4cd3-b35f-a15abc6f09fa",
+    "position": 2,
+    "filepath": "src/pages/slides/SlideChatExcited.tsx",
+    "title": "Who's fired up?",
+    "description": "Simulated live-chat opener — drop a 🔥 in the chat.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "8f06d6b5-6ef1-4de7-885e-157fb63e1b38",
+    "position": 3,
+    "filepath": "src/pages/slides/Slide002.tsx",
+    "title": "Quick heads-up",
+    "description": "Trading involves risk; you can lose money. Examples shown are real signals from our track record. Not financial advice. ",
+    "speakerNotes": ""
+  },
+  {
+    "id": "aa7905c9-de5d-4a8e-9cfc-9054d4a6240f",
+    "position": 4,
+    "filepath": "src/pages/slides/Slide003.tsx",
+    "title": "Let me show you something",
+    "description": "AMD. April 2025.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "1547e2da-054e-4f18-b8ec-4cf60fc76fe1",
+    "position": 5,
+    "filepath": "src/pages/slides/Slide004.tsx",
+    "title": "The whole market was in free-fall",
+    "description": "Tariff panic. Everyone was selling.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "83660652-d388-4c4a-add0-af4c2e46c4a0",
+    "position": 6,
+    "filepath": "src/pages/slides/Slide005.tsx",
+    "title": "While everyone panicked... my dashboard did THIS",
+    "description": "While everyone panicked... my dashboard did THIS",
+    "speakerNotes": ""
+  },
+  {
+    "id": "b7ae3e33-ccde-45c5-a545-60b18902ae8f",
+    "position": 7,
+    "filepath": "src/pages/slides/Slide006.tsx",
+    "title": "One day later: target hit",
+    "description": "One day later: target hit. Shares +5% · standard option +16%.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "3c986673-4d36-4083-ad93-c6c89cc1eb9d",
+    "position": 8,
+    "filepath": "src/pages/slides/Slide007.tsx",
+    "title": "That's not luck. That's a system.",
+    "description": "That's not luck. That's a system.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "9e921fda-68a6-45f4-8f3d-f1f9cff8e3d7",
+    "position": 9,
+    "filepath": "src/pages/slides/Slide008.tsx",
+    "title": "Here's my promise to you today",
+    "description": "Here's my promise to you today",
+    "speakerNotes": ""
+  },
+  {
+    "id": "163af592-bc64-444e-9ca7-55cbf7ec2902",
+    "position": 10,
+    "filepath": "src/pages/slides/Slide009.tsx",
+    "title": "You'll never miss a dip-and-rip again",
+    "description": "Even if you're at work. Even if you're busy living your life.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "4ca097fe-2c2f-4e9f-83f0-5e5ebfcc0e1b",
+    "position": 11,
+    "filepath": "src/pages/slides/Slide010.tsx",
+    "title": "No scrolling X. No staring at charts all day.",
+    "description": "The dashboard watches the market for you.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "4dd9c5ac-aa9d-4f49-bac5-578268ba418f",
+    "position": 12,
+    "filepath": "src/pages/slides/Slide011.tsx",
+    "title": "When a great stock dips and starts to rip back...",
+    "description": "...it rings the bell. You just show up.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "43f9db13-5947-494d-9444-9c79dfd98bea",
+    "position": 13,
+    "filepath": "src/pages/slides/Slide012.tsx",
+    "title": "And I can prove it",
+    "description": "A live, time-stamped scoreboard.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "10cf5258-f4a9-4d63-83c4-b7fd78d8d5fc",
+    "position": 14,
+    "filepath": "src/pages/slides/Slide013.tsx",
+    "title": "112 wins. Real trades.",
+    "description": "Not '20/20 hindsight.' Receipts.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "6be303a4-46c3-4412-af1d-df6ab6d7ecfd",
+    "position": 15,
+    "filepath": "src/pages/slides/Slide014.tsx",
+    "title": "Hi, I'm Ben",
+    "description": "Hi, I'm Ben",
+    "speakerNotes": ""
+  },
+  {
+    "id": "630de8e1-7ac8-40c4-89fb-b75aa3ac43f2",
+    "position": 16,
+    "filepath": "src/pages/slides/Slide015.tsx",
+    "title": "I've traded dips for 7+ years",
+    "description": "I'm a chart nerd — pullbacks are my obsession.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "d95cce76-8b27-493d-b4a1-80514d19a5ad",
+    "position": 17,
+    "filepath": "src/pages/slides/Slide016.tsx",
+    "title": "This is the best dip system I've ever built",
+    "description": "This is the best dip system I've ever built",
+    "speakerNotes": ""
+  },
+  {
+    "id": "ecc4c497-b361-4d29-900c-b6dd5f665bf7",
+    "position": 18,
+    "filepath": "src/pages/slides/Slide017.tsx",
+    "title": "It all comes down to one number I call 'the Dip'",
+    "description": "It all comes down to one number I call 'the Dip'",
+    "speakerNotes": ""
+  },
+  {
+    "id": "99cfc5e3-243e-49ba-ae21-cc4dbcdb3153",
+    "position": 19,
+    "filepath": "src/pages/slides/Slide018.tsx",
+    "title": "It watches 70+ of the market's best stocks",
+    "description": "Across every hot sector.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "2c39594a-e247-4e19-849b-af2d16c1cc1c",
+    "position": 20,
+    "filepath": "src/pages/slides/Slide019.tsx",
+    "title": "We don't trade every day",
+    "description": "But when we do — it's a quality setup worth showing up for.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "24422e21-dccc-433b-a21a-dbe74cdec3d7",
+    "position": 21,
+    "filepath": "src/pages/slides/Slide020.tsx",
+    "title": "Here's what you'll discover in the next few minutes",
+    "description": "Here's what you'll discover in the next few minutes",
+    "speakerNotes": ""
+  },
+  {
+    "id": "d5872e89-07ce-4a1e-9b63-eed182b595b9",
+    "position": 22,
+    "filepath": "src/pages/slides/Slide021.tsx",
+    "title": "Why 'buy the dip' is quietly destroying accounts",
+    "description": "The most popular advice in trading — and the most dangerous.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "1c2c0898-a5a0-4740-ac25-17ee5b362b05",
+    "position": 23,
+    "filepath": "src/pages/slides/Slide022.tsx",
+    "title": "The ONE confirmation that separates a snapback from a falling knife",
+    "description": "The ONE confirmation that separates a snapback from a falling knife",
+    "speakerNotes": ""
+  },
+  {
+    "id": "1d0c447b-b9f0-4d2d-95ec-618046fd7f9c",
+    "position": 24,
+    "filepath": "src/pages/slides/Slide023.tsx",
+    "title": "How to trade a single signal 3 different ways",
+    "description": "From safe... to aggressive.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "999749a7-ccda-42fd-a46e-ed6313d61401",
+    "position": 25,
+    "filepath": "src/pages/slides/Slide024.tsx",
+    "title": "The day my system told me NO on Microsoft",
+    "description": "And why that made me trust it more.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "9e2ec581-fc7b-4d70-904d-14d01de915c6",
+    "position": 26,
+    "filepath": "src/pages/slides/Slide025.tsx",
+    "title": "The 'sector revival' trade",
+    "description": "How we catch an entire industry coming back to life.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "586f20cb-7fe8-4347-951a-c1baf35f9ece",
+    "position": 27,
+    "filepath": "src/pages/slides/Slide026.tsx",
+    "title": "The 'Blitz'",
+    "description": "The 'Blitz'. Turning a 5% stock move into +191% (real AMD signal, May 2026).",
+    "speakerNotes": ""
+  },
+  {
+    "id": "c6fb6767-2186-4cc5-a0d1-c617a5fdf07d",
+    "position": 28,
+    "filepath": "src/pages/slides/Slide027.tsx",
+    "title": "And how to get the whole thing today — 100% FREE",
+    "description": "And how to get the whole thing today — 100% FREE",
+    "speakerNotes": ""
+  },
+  {
+    "id": "b48f945d-4da2-4988-a70a-dc0f4c3c62f2",
+    "position": 29,
+    "filepath": "src/pages/slides/Slide028.tsx",
+    "title": "Let's get into it.",
+    "description": "Let's get into it.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "7acd3104-7e09-415d-8a3b-de6dd8224225",
+    "position": 30,
+    "filepath": "src/pages/slides/Slide029.tsx",
+    "title": "First — why should you listen to me?",
+    "description": "First — why should you listen to me?",
+    "speakerNotes": ""
+  },
+  {
+    "id": "5093d5bc-c54c-4eef-b885-db9bd71037a0",
+    "position": 31,
+    "filepath": "src/pages/slides/Slide030.tsx",
+    "title": "7 years. Thousands of traders through my systems.",
+    "description": "7 years. Thousands of traders through my systems.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "fc077f60-c853-4119-acf4-35081212cb42",
+    "position": 32,
+    "filepath": "src/pages/slides/Slide031.tsx",
+    "title": "I've built systems people know and love",
+    "description": "This is my newest — and my favorite.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "b48af078-7167-4bac-8012-2a7c262ad961",
+    "position": 33,
+    "filepath": "src/pages/slides/Slide032.tsx",
+    "title": "My own trading the last several months?",
+    "description": "Centered on this exact system.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "f77a9346-c508-4db8-9260-635c85c17e5c",
+    "position": 34,
+    "filepath": "src/pages/slides/Slide033.tsx",
+    "title": "Why? Because it's simple, repeatable, and clean.",
+    "description": "A great stock. A real dip. A confirmed bounce. Boom.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "711bcf89-494a-45c6-a794-b3b9db104c78",
+    "position": 35,
+    "filepath": "src/pages/slides/Slide034.tsx",
+    "title": "So here's the problem almost every trader has",
+    "description": "So here's the problem almost every trader has",
+    "speakerNotes": ""
+  },
+  {
+    "id": "fe4e85a6-468f-474a-97ff-a617d16ef550",
+    "position": 36,
+    "filepath": "src/pages/slides/Slide035.tsx",
+    "title": "You've been told your whole life: 'Buy the dip.'",
+    "description": "You've been told your whole life: 'Buy the dip.'",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a845ed73-01c6-45ac-b07d-61c7adcc8d89",
+    "position": 37,
+    "filepath": "src/pages/slides/Slide036.tsx",
+    "title": "It's the most repeated advice in investing",
+    "description": "It's the most repeated advice in investing",
+    "speakerNotes": ""
+  },
+  {
+    "id": "6d57f2d0-8ad9-4e5d-a70c-4a915aab311e",
+    "position": 38,
+    "filepath": "src/pages/slides/Slide037.tsx",
+    "title": "And it's wrecking people",
+    "description": "And it's wrecking people",
+    "speakerNotes": ""
+  },
+  {
+    "id": "29bc9f23-af3c-41d2-93f8-313e7ebc36ba",
+    "position": 39,
+    "filepath": "src/pages/slides/Slide038.tsx",
+    "title": "In the moment, a dip and a crash look IDENTICAL",
+    "description": "In the moment, a dip and a crash look IDENTICAL",
+    "speakerNotes": ""
+  },
+  {
+    "id": "275ef5a0-d602-426d-a20e-c6b15cd8a3b9",
+    "position": 40,
+    "filepath": "src/pages/slides/Slide039.tsx",
+    "title": "You buy a stock down 8%...",
+    "description": "You buy a stock down 8%...",
+    "speakerNotes": ""
+  },
+  {
+    "id": "28f4afa9-07a5-43d9-a32f-745e0b2d3b88",
+    "position": 41,
+    "filepath": "src/pages/slides/Slide040.tsx",
+    "title": "...and it drops another 20%",
+    "description": "...and it drops another 20%",
+    "speakerNotes": ""
+  },
+  {
+    "id": "066376ba-f2f9-47c5-9ea7-e20d281b2f43",
+    "position": 42,
+    "filepath": "src/pages/slides/Slide041.tsx",
+    "title": "You didn't buy the dip. You caught a falling knife.",
+    "description": "You didn't buy the dip. You caught a falling knife.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "041347c6-c0e0-4b21-aaa5-4db070ddfb58",
+    "position": 43,
+    "filepath": "src/pages/slides/Slide042.tsx",
+    "title": "The missing piece nobody tells you about?",
+    "description": "The missing piece nobody tells you about?",
+    "speakerNotes": ""
+  },
+  {
+    "id": "7a1e1ab3-731c-40da-aa80-58ad9861dbae",
+    "position": 44,
+    "filepath": "src/pages/slides/Slide043.tsx",
+    "title": "The dip tells you it's cheap. The RIP tells you it's DONE being cheap.",
+    "description": "The dip tells you it's cheap. The RIP tells you it's DONE being cheap.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "229dceb1-79d4-494d-9704-5101f9ef22e2",
+    "position": 45,
+    "filepath": "src/pages/slides/Slide044.tsx",
+    "title": "Big Dipper waits for BOTH",
+    "description": "That's the whole game.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "1ea60d1e-13ef-4271-9505-ebf378c6283f",
+    "position": 46,
+    "filepath": "src/pages/slides/Slide045.tsx",
+    "title": "And here's why this matters more than ever",
+    "description": "And here's why this matters more than ever",
+    "speakerNotes": ""
+  },
+  {
+    "id": "ed0722e0-da9f-4fbe-83dd-58d46cf9af63",
+    "position": 47,
+    "filepath": "src/pages/slides/Slide046.tsx",
+    "title": "The market is more violent than it's ever been",
+    "description": "Tariffs. AI. Algorithms.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "fb2cb909-0c46-4b93-8b2d-20d9e00eb855",
+    "position": 48,
+    "filepath": "src/pages/slides/Slide047.tsx",
+    "title": "Every few months they scream 'the AI bubble is bursting!'",
+    "description": "Every few months they scream 'the AI bubble is bursting!'",
+    "speakerNotes": ""
+  },
+  {
+    "id": "6d6ba77c-c295-462e-9aa8-40580c95eb49",
+    "position": 49,
+    "filepath": "src/pages/slides/Slide048.tsx",
+    "title": "And every time... BOOM, it recovers",
+    "description": "And every time... BOOM, it recovers",
+    "speakerNotes": ""
+  },
+  {
+    "id": "9c1b7329-b6e5-43ed-92ae-75152f2a2eb9",
+    "position": 50,
+    "filepath": "src/pages/slides/Slide049.tsx",
+    "title": "As long as the trend stays bullish, this system keeps eating",
+    "description": "As long as the trend stays bullish, this system keeps eating",
+    "speakerNotes": ""
+  },
+  {
+    "id": "87bffbe5-6427-4211-86f3-70e024f31e14",
+    "position": 51,
+    "filepath": "src/pages/slides/Slide050.tsx",
+    "title": "But here's the catch — not every dip comes back",
+    "description": "But here's the catch — not every dip comes back",
+    "speakerNotes": ""
+  },
+  {
+    "id": "e7cf2a9c-0e03-45fb-ae4d-49e1e12e48c0",
+    "position": 52,
+    "filepath": "src/pages/slides/Slide051.tsx",
+    "title": "Some stocks dip... and just keep bleeding",
+    "description": "Some stocks dip... and just keep bleeding",
+    "speakerNotes": ""
+  },
+  {
+    "id": "830f1fab-b829-46b3-bed5-58baa7125844",
+    "position": 53,
+    "filepath": "src/pages/slides/Slide052.tsx",
+    "title": "That's why the system has STANDARDS",
+    "description": "That's why the system has STANDARDS",
+    "speakerNotes": ""
+  },
+  {
+    "id": "08eab506-5191-4b1f-b16e-e58a46dd7ba3",
+    "position": 54,
+    "filepath": "src/pages/slides/Slide053.tsx",
+    "title": "True story: I wanted to add Microsoft to the watchlist",
+    "description": "True story: I wanted to add Microsoft to the watchlist",
+    "speakerNotes": ""
+  },
+  {
+    "id": "f65a5f74-2cce-4635-9fc8-aecea6a06d97",
+    "position": 55,
+    "filepath": "src/pages/slides/Slide054.tsx",
+    "title": "I asked my own system. It said no.",
+    "description": "I asked my own system. It said no.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "b99db234-cd1d-43c6-b24c-5970a1b6c261",
+    "position": 56,
+    "filepath": "src/pages/slides/Slide055.tsx",
+    "title": "The track record didn't clear the bar",
+    "description": "Microsoft grinds. It doesn't snap.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "b0b90c9e-9591-467a-9993-618c393e5465",
+    "position": 57,
+    "filepath": "src/pages/slides/Slide056.tsx",
+    "title": "A system that tells you NO is a system you can trust",
+    "description": "It only shows you the dips that actually rip.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "2e877517-8f67-4b66-bb05-f4f78bc52f5b",
+    "position": 58,
+    "filepath": "src/pages/slides/Slide057.tsx",
+    "title": "So what IS 'the Dip'?",
+    "description": "So what IS 'the Dip'?",
+    "speakerNotes": ""
+  },
+  {
+    "id": "0ca4f704-b26b-482c-ae8c-0d9fb4858fca",
+    "position": 59,
+    "filepath": "src/pages/slides/Slide058.tsx",
+    "title": "It's a single gauge",
+    "description": "It's a single gauge",
+    "speakerNotes": ""
+  },
+  {
+    "id": "8f03fbb7-dbc9-425d-b403-a589f988bf55",
+    "position": 60,
+    "filepath": "src/pages/slides/Slide059.tsx",
+    "title": "NO DIP. EASING. DIPPING. DIP ZONE. DEEP DIP.",
+    "description": "NO DIP. EASING. DIPPING. DIP ZONE. DEEP DIP.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "3340ff70-eb6c-4ff3-9c81-76491905682d",
+    "position": 61,
+    "filepath": "src/pages/slides/Slide060.tsx",
+    "title": "When a quality stock hits the deep zone — it's loaded",
+    "description": "When a quality stock hits the deep zone — it's loaded",
+    "speakerNotes": ""
+  },
+  {
+    "id": "16e3276e-4572-4597-8dba-1b51ca4aa58d",
+    "position": 62,
+    "filepath": "src/pages/slides/Slide061.tsx",
+    "title": "But loaded isn't enough. We wait for the rip.",
+    "description": "But loaded isn't enough. We wait for the rip.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "5d8eedd3-8362-48a7-967b-ddefdf2b0cbd",
+    "position": 63,
+    "filepath": "src/pages/slides/Slide062.tsx",
+    "title": "The bounce has to confirm before you're ever in",
+    "description": "The bounce has to confirm before you're ever in",
+    "speakerNotes": ""
+  },
+  {
+    "id": "3688a6b0-16e0-433f-9909-3a2199a6a288",
+    "position": 64,
+    "filepath": "src/pages/slides/Slide063.tsx",
+    "title": "Cheap + confirmed = the snapback",
+    "description": "That's the one number that makes everything work.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "64f1baec-5d87-4654-b65a-2273448f412f",
+    "position": 65,
+    "filepath": "src/pages/slides/Slide064.tsx",
+    "title": "Now meet the system: the Big Dipper Dashboard",
+    "description": "Now meet the system: the Big Dipper Dashboard",
+    "speakerNotes": ""
+  },
+  {
+    "id": "7e734647-8f4e-45c0-9e5b-eda64555be65",
+    "position": 66,
+    "filepath": "src/pages/slides/Slide065.tsx",
+    "title": "Every day it scans 70+ of the market's best names",
+    "description": "Every day it scans 70+ of the market's best names",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a3406553-fc18-4683-84b4-725180126734",
+    "position": 67,
+    "filepath": "src/pages/slides/Slide066.tsx",
+    "title": "Across sectors: AI, semis, space, retail, and more",
+    "description": "Across sectors: AI, semis, space, retail, and more",
+    "speakerNotes": ""
+  },
+  {
+    "id": "735c5859-e737-4389-a7d3-286bc18d2538",
+    "position": 68,
+    "filepath": "src/pages/slides/Slide067.tsx",
+    "title": "It's hunting for 4 things",
+    "description": "It's hunting for 4 things",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a099d745-98b8-4f6f-811f-64d2f309106f",
+    "position": 69,
+    "filepath": "src/pages/slides/Slide068.tsx",
+    "title": "1) A quality stock from the curated watchlist",
+    "description": "1) A quality stock from the curated watchlist",
+    "speakerNotes": ""
+  },
+  {
+    "id": "bf8bfd38-c802-473f-adeb-ebdc2d552243",
+    "position": 70,
+    "filepath": "src/pages/slides/Slide069.tsx",
+    "title": "2) The Dip hits the deep zone",
+    "description": "2) The Dip hits the deep zone",
+    "speakerNotes": ""
+  },
+  {
+    "id": "27397859-979d-4dfb-9f99-5a9ed77143d6",
+    "position": 71,
+    "filepath": "src/pages/slides/Slide070.tsx",
+    "title": "3) The Rip confirms — it's actually bouncing",
+    "description": "3) The Rip confirms — it's actually bouncing",
+    "speakerNotes": ""
+  },
+  {
+    "id": "2559acfd-66a1-42b1-9e0d-d191aa2cfb0d",
+    "position": 72,
+    "filepath": "src/pages/slides/Slide071.tsx",
+    "title": "4) It clears our win-rate tier filter",
+    "description": "4) It clears our win-rate tier filter",
+    "speakerNotes": ""
+  },
+  {
+    "id": "eab6555a-1150-4f6d-86ba-0bcd4935c948",
+    "position": 73,
+    "filepath": "src/pages/slides/Slide072.tsx",
+    "title": "When all four line up — Fast-Action Alert",
+    "description": "When all four line up — Fast-Action Alert",
+    "speakerNotes": ""
+  },
+  {
+    "id": "e724f2fa-5dd7-4aaa-84ba-81bf7bdc4d61",
+    "position": 74,
+    "filepath": "src/pages/slides/Slide073.tsx",
+    "title": "Little Dipper = the deepest, VIP setups",
+    "description": "Little Dipper = the deepest, VIP setups",
+    "speakerNotes": ""
+  },
+  {
+    "id": "3d6f54c5-ffa4-450f-ba44-3437677788f5",
+    "position": 75,
+    "filepath": "src/pages/slides/Slide074.tsx",
+    "title": "Big Dipper = the standard signal",
+    "description": "Big Dipper = the standard signal",
+    "speakerNotes": ""
+  },
+  {
+    "id": "3f967d17-4794-47f2-903d-43ca78d1feec",
+    "position": 76,
+    "filepath": "src/pages/slides/Slide075.tsx",
+    "title": "You get the ticker, entry, stop, and targets — instantly",
+    "description": "You get the ticker, entry, stop, and targets — instantly",
+    "speakerNotes": ""
+  },
+  {
+    "id": "1540e2a0-22bb-4ab0-af2a-d8ab429ece68",
+    "position": 77,
+    "filepath": "src/pages/slides/Slide076.tsx",
+    "title": "Let me show you it working. Real trades. Real dates.",
+    "description": "Let me show you it working. Real trades. Real dates.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "bf5f840d-4a22-4e96-a678-ede24d013f76",
+    "position": 78,
+    "filepath": "src/pages/slides/Slide077.tsx",
+    "title": "AI & Semis — the April 2025 tariff crash",
+    "description": "AI & Semis — the April 2025 tariff crash",
+    "speakerNotes": ""
+  },
+  {
+    "id": "f7846fc0-8b31-4553-86ab-c444cc646ec4",
+    "position": 79,
+    "filepath": "src/pages/slides/Slide078.tsx",
+    "title": "AMD: deep dip, signal fires April 7",
+    "description": "AMD: deep dip, signal fires April 7",
+    "speakerNotes": ""
+  },
+  {
+    "id": "ea10f1c1-0955-430e-82d6-ef2b62ea0573",
+    "position": 80,
+    "filepath": "src/pages/slides/Slide079.tsx",
+    "title": "One day later — target. Shares +5%.",
+    "description": "One day later — target. Shares +5% · standard option +16%.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "824a75a7-afce-4ffd-9779-c1dd56980ec5",
+    "position": 81,
+    "filepath": "src/pages/slides/Slide080.tsx",
+    "title": "NVDA: dip April 4 → target April 7",
+    "description": "Shares +4% · Blitz +37%.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "279bef13-6ced-459f-8796-3ad27e3de204",
+    "position": 82,
+    "filepath": "src/pages/slides/Slide081.tsx",
+    "title": "SHOP (retail / e-com): April 4 → April 7",
+    "description": "Shares +4% · Blitz +66%.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "5c82cd22-c5a8-4de6-9ff1-7511714a7215",
+    "position": 83,
+    "filepath": "src/pages/slides/Slide082.tsx",
+    "title": "AAPL: dip April 7 → target April 8",
+    "description": "Same April-2025 window. Shares +4% · standard option +14%.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "c8582f7a-de9c-4c81-93ca-b5021d61dd24",
+    "position": 84,
+    "filepath": "src/pages/slides/Slide083.tsx",
+    "title": "Now the recent LIVE trades — the real scoreboard",
+    "description": "Now the recent LIVE trades — the real scoreboard",
+    "speakerNotes": ""
+  },
+  {
+    "id": "71bf3bd2-282b-4579-ab0c-540a9b1f86fd",
+    "position": 85,
+    "filepath": "src/pages/slides/Slide084.tsx",
+    "title": "META: dip June 3 → target June 4",
+    "description": "Live, June 2026. Shares +3.2% · Blitz +253%.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a7188d51-fdf7-46ee-8ce6-ad94df2b802c",
+    "position": 86,
+    "filepath": "src/pages/slides/Slide085.tsx",
+    "title": "MU (Micron): June 11 — same-day",
+    "description": "Live, June 2026. Same-day. Shares +4.8% · Blitz +132%.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "1acd7da9-f3ed-4d20-96e1-2f883a2db6fb",
+    "position": 87,
+    "filepath": "src/pages/slides/Slide086.tsx",
+    "title": "AVGO (Broadcom): June 4 — same-day",
+    "description": "Live, June 2026. Same-day. Shares +2.4% · Blitz +148%.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "62991f47-a21d-4932-ae37-c28b73bfe87a",
+    "position": 88,
+    "filepath": "src/pages/slides/Slide087.tsx",
+    "title": "AMD again, LIVE: May 19 → May 20",
+    "description": "AMD again, LIVE: May 19 → May 20. Under 24 hours. Shares +5% · Blitz +191%.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "d88c8480-420f-45e6-bd64-f371220c5a80",
+    "position": 89,
+    "filepath": "src/pages/slides/Slide088.tsx",
+    "title": "See the pattern? Different sectors. Same playbook.",
+    "description": "See the pattern? Different sectors. Same playbook.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "ef486e17-9873-4620-8682-c5d1659db58f",
+    "position": 90,
+    "filepath": "src/pages/slides/Slide089.tsx",
+    "title": "A sector dies → we watch → it revives → we strike",
+    "description": "A sector dies → we watch → it revives → we strike",
+    "speakerNotes": ""
+  },
+  {
+    "id": "b11066a8-4fe6-4ee9-8454-690e64ac51ad",
+    "position": 91,
+    "filepath": "src/pages/slides/Slide090.tsx",
+    "title": "The headlines screamed panic",
+    "description": "The headlines screamed panic",
+    "speakerNotes": ""
+  },
+  {
+    "id": "74878e5d-d49d-435c-a1c8-c7036314002c",
+    "position": 92,
+    "filepath": "src/pages/slides/Slide091.tsx",
+    "title": "The dashboard just saw a loaded dip",
+    "description": "The dashboard just saw a loaded dip",
+    "speakerNotes": ""
+  },
+  {
+    "id": "831c8d71-fdbf-47a4-b039-e0ccf0dc2204",
+    "position": 93,
+    "filepath": "src/pages/slides/Slide092.tsx",
+    "title": "Fast. Repeatable. Across the whole market.",
+    "description": "Fast. Repeatable. Across the whole market.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "0b199457-95f4-47cc-ad99-6a2d5651bc75",
+    "position": 94,
+    "filepath": "src/pages/slides/Slide093.tsx",
+    "title": "And remember — three ways to trade every one of these",
+    "description": "And remember — three ways to trade every one of these",
+    "speakerNotes": ""
+  },
+  {
+    "id": "b9d9c813-5a26-4bf4-b804-bd43364feeaa",
+    "position": 95,
+    "filepath": "src/pages/slides/Slide094.tsx",
+    "title": "This is what it feels like to never miss the bounce again",
+    "description": "This is what it feels like to never miss the bounce again",
+    "speakerNotes": ""
+  },
+  {
+    "id": "6080310e-4b27-4cbc-aaaa-42d7b8268d82",
+    "position": 96,
+    "filepath": "src/pages/slides/SlideChatWinner.tsx",
+    "title": "Check this out — a recent one",
+    "description": "Simulated chat reacts to a recent winner setup.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "7cbda317-7683-4114-b3c8-86a29219e87c",
+    "position": 97,
+    "filepath": "src/pages/slides/Slide095.tsx",
+    "title": "So how do you get your hands on this?",
+    "description": "So how do you get your hands on this?",
+    "speakerNotes": ""
+  },
+  {
+    "id": "f1dafa15-7538-4596-8811-20aa229c82a4",
+    "position": 98,
+    "filepath": "src/pages/slides/Slide096.tsx",
+    "title": "Introducing: the Big Dipper Dashboard",
+    "description": "Full access — the same dashboard I use every day.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "3bdda334-d537-49e7-b725-4f21fc53bdd5",
+    "position": 99,
+    "filepath": "src/pages/slides/Slide097.tsx",
+    "title": "And there's a fresh signal loaded right now",
+    "description": "And there's a fresh signal loaded right now",
+    "speakerNotes": ""
+  },
+  {
+    "id": "406e8fef-8aaf-440a-a847-ab0c3c6f6c3a",
+    "position": 100,
+    "filepath": "src/pages/slides/Slide098.tsx",
+    "title": "It's the only dashboard that won't let you buy a dip until it's actually ripping",
+    "description": "It's the only dashboard that won't let you buy a dip until it's actually ripping",
+    "speakerNotes": ""
+  },
+  {
+    "id": "d4235072-201c-4612-8996-e16bc0730ee1",
+    "position": 101,
+    "filepath": "src/pages/slides/Slide099.tsx",
+    "title": "Trade the Dip. Ride the Rip. Built into the software.",
+    "description": "Trade the Dip. Ride the Rip. Built into the software.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "020051a7-f0af-4d14-baeb-e40f476fe630",
+    "position": 102,
+    "filepath": "src/pages/slides/Slide100.tsx",
+    "title": "One signal. Three ways to trade it. Your risk, your call.",
+    "description": "One signal. Three ways to trade it. Your risk, your call.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "5d3f3fb9-4828-4c46-a878-d7288a4d8996",
+    "position": 103,
+    "filepath": "src/pages/slides/Slide101.tsx",
+    "title": "Conservative: the shares",
+    "description": "Steady, simple, clean.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a44ef55e-7aeb-4857-bce3-b5fcb54bb544",
+    "position": 104,
+    "filepath": "src/pages/slides/Slide102.tsx",
+    "title": "Balanced: an in-the-money call",
+    "description": "Real leverage, defined risk. [Ben: confirm this middle type + name]",
+    "speakerNotes": ""
+  },
+  {
+    "id": "b2091091-99db-40bb-bebb-14f9a96f05d4",
+    "position": 105,
+    "filepath": "src/pages/slides/Slide103.tsx",
+    "title": "Aggressive: the BLITZ",
+    "description": "Aggressive: the BLITZ. AMD +5% move → +191% (live, May 2026).",
+    "speakerNotes": ""
+  },
+  {
+    "id": "22e8e09a-7ae6-4d69-8d13-24159ea3d312",
+    "position": 106,
+    "filepath": "src/pages/slides/Slide104.tsx",
+    "title": "Same alert. You decide how hard to swing.",
+    "description": "Same alert. You decide how hard to swing.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "cb375ea7-dac9-453d-8102-52ca730339fb",
+    "position": 107,
+    "filepath": "src/pages/slides/Slide105.tsx",
+    "title": "Here's everything you get",
+    "description": "Here's everything you get",
+    "speakerNotes": ""
+  },
+  {
+    "id": "9ac2b5ff-137f-4fe4-8941-12f20af0e953",
+    "position": 108,
+    "filepath": "src/pages/slides/SlideLiveMachine.tsx",
+    "title": "This isn't a course. It's a live machine.",
+    "description": "This isn't a course. It's a live machine.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "3aede2c4-fb31-4ea9-ab27-567996bc534b",
+    "position": 109,
+    "filepath": "src/pages/slides/Slide106.tsx",
+    "title": "Full dashboard — 70+ tickers, live, every sector",
+    "description": "Full dashboard — 70+ tickers, live, every sector",
+    "speakerNotes": ""
+  },
+  {
+    "id": "26279e6f-44ea-4d32-a331-b4096b851e35",
+    "position": 110,
+    "filepath": "src/pages/slides/SlideEverySector.tsx",
+    "title": "Every sector. One screen.",
+    "description": "Every sector. One screen.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "bcc5d5ec-f45a-4a32-b4ef-f1362a27904e",
+    "position": 111,
+    "filepath": "src/pages/slides/Slide107.tsx",
+    "title": "Fast-Action Alerts — the moment a dip rips",
+    "description": "Fast-Action Alerts — the moment a dip rips",
+    "speakerNotes": ""
+  },
+  {
+    "id": "9338f859-f9fc-437b-91d2-3b510a2c265b",
+    "position": 112,
+    "filepath": "src/pages/slides/Slide108.tsx",
+    "title": "The Dip meter on every stock — see who's loaded",
+    "description": "The Dip meter on every stock — see who's loaded",
+    "speakerNotes": ""
+  },
+  {
+    "id": "efb91751-4da5-487f-86c0-362b2d2e0425",
+    "position": 113,
+    "filepath": "src/pages/slides/SlideNoGuesswork.tsx",
+    "title": "The guesswork is gone.",
+    "description": "The guesswork is gone.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "1c231d01-be67-4668-a06f-fa58764e11cd",
+    "position": 114,
+    "filepath": "src/pages/slides/SlideAtAGlance.tsx",
+    "title": "You'll always know which stocks are loaded.",
+    "description": "You'll always know which stocks are loaded.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "b40b0736-d6ca-4a79-9265-0e5c0245704b",
+    "position": 115,
+    "filepath": "src/pages/slides/Slide109.tsx",
+    "title": "Tier rankings — only the highest-win-rate setups",
+    "description": "Tier rankings — only the highest-win-rate setups",
+    "speakerNotes": ""
+  },
+  {
+    "id": "8e50f986-0294-4263-bccc-f786fc1ab25c",
+    "position": 116,
+    "filepath": "src/pages/slides/Slide110.tsx",
+    "title": "A plain-English Summary on every signal",
+    "description": "A plain-English Summary on every signal",
+    "speakerNotes": ""
+  },
+  {
+    "id": "23557679-c567-42c1-8b05-950214792844",
+    "position": 117,
+    "filepath": "src/pages/slides/Slide111.tsx",
+    "title": "Little Dipper VIP signals — the deepest, best setups",
+    "description": "Little Dipper VIP signals — the deepest, best setups",
+    "speakerNotes": ""
+  },
+  {
+    "id": "9a329abd-9110-4967-9b61-eb9ab96aa445",
+    "position": 118,
+    "filepath": "src/pages/slides/SlideWhileYouLive.tsx",
+    "title": "It works while you live your life.",
+    "description": "It works while you live your life.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "0e530b08-451e-4b0b-b900-d57400be5b3c",
+    "position": 119,
+    "filepath": "src/pages/slides/SlideCoreToolkit.tsx",
+    "title": "Everything, in one place",
+    "description": "Everything, in one place",
+    "speakerNotes": ""
+  },
+  {
+    "id": "9875924b-26a0-42b8-bd4e-7aa480473edf",
+    "position": 120,
+    "filepath": "src/pages/slides/Slide112.tsx",
+    "title": "But I'm not stopping there",
+    "description": "The premiums.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "8a5eafb2-3450-4ab0-bb09-255d3d125d23",
+    "position": 121,
+    "filepath": "src/pages/slides/Slide113.tsx",
+    "title": "Bonus: the Sector Radar",
+    "description": "Catch entire industries reviving. Value: $[X]",
+    "speakerNotes": ""
+  },
+  {
+    "id": "ac8a077e-8d47-4486-b97b-a465eb739655",
+    "position": 122,
+    "filepath": "src/pages/slides/Slide114.tsx",
+    "title": "Bonus: the 3-Trade Playbook",
+    "description": "Exactly how to take each path. Value: $[X]",
+    "speakerNotes": ""
+  },
+  {
+    "id": "69154755-7413-47cc-b982-d92bb01d2799",
+    "position": 123,
+    "filepath": "src/pages/slides/Slide115.tsx",
+    "title": "Bonus: the Blitz Options Starter",
+    "description": "For the aggressive trader. Value: $[X]",
+    "speakerNotes": ""
+  },
+  {
+    "id": "74650e4b-7877-417d-ae53-ff7b561f3880",
+    "position": 124,
+    "filepath": "src/pages/slides/Slide116.tsx",
+    "title": "Bonus: the live track record",
+    "description": "Every trade, time-stamped, nothing hidden. Value: $[X]",
+    "speakerNotes": ""
+  },
+  {
+    "id": "60a9e808-0eda-4855-a91a-6200475c3f50",
+    "position": 125,
+    "filepath": "src/pages/slides/SlideBonusesAll.tsx",
+    "title": "Every bonus — yours too, at no extra cost",
+    "description": "Every bonus — yours too, at no extra cost",
+    "speakerNotes": ""
+  },
+  {
+    "id": "459f0173-1ba3-4b72-8c9e-7a251b025770",
+    "position": 126,
+    "filepath": "src/pages/slides/Slide120.tsx",
+    "title": "Everything you get — dashboard, alerts, Summary, VIP signals, bonuses",
+    "description": "Everything you get — dashboard, alerts, Summary, VIP signals, bonuses",
+    "speakerNotes": ""
+  },
+  {
+    "id": "96ea0f5c-c840-4d7a-8b0e-73dd71329c19",
+    "position": 127,
+    "filepath": "src/pages/slides/Slide121.tsx",
+    "title": "Other services charge thousands for ONE of these",
+    "description": "Other services charge thousands for ONE of these",
+    "speakerNotes": ""
+  },
+  {
+    "id": "0a5b4086-5a63-4639-8011-87ab5aa4f225",
+    "position": 128,
+    "filepath": "src/pages/slides/SlideCompare.tsx",
+    "title": "What people pay for the pieces",
+    "description": "What people pay for the pieces",
+    "speakerNotes": ""
+  },
+  {
+    "id": "256ef9bb-f6f1-483a-aa80-6537b73b97fe",
+    "position": 129,
+    "filepath": "src/pages/slides/SlideReplaces.tsx",
+    "title": "One tool replaces three.",
+    "description": "One tool replaces three.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a916f7c7-1279-4213-8001-441f6e8c0504",
+    "position": 130,
+    "filepath": "src/pages/slides/Slide118.tsx",
+    "title": "Let's add it all up",
+    "description": "Let's add it all up",
+    "speakerNotes": ""
+  },
+  {
+    "id": "fe0f4e20-01c6-4f15-b72f-ea2c731c6f00",
+    "position": 131,
+    "filepath": "src/pages/slides/Slide119.tsx",
+    "title": "A dashboard like this? Easily $5,000 a year.",
+    "description": "A dashboard like this? Easily $5,000 a year.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "36f6177e-fe20-400b-abc6-d209a7de8c01",
+    "position": 132,
+    "filepath": "src/pages/slides/SlideGuessExpensive.tsx",
+    "title": "Guessing gets expensive fast.",
+    "description": "Guessing gets expensive fast.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "f7d93684-e91e-4802-940b-4fa7a3d8a5f3",
+    "position": 133,
+    "filepath": "src/pages/slides/SlideTheCrowd.tsx",
+    "title": "You'll see the dip before the crowd piles in.",
+    "description": "You'll see the dip before the crowd piles in.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "e09e7e2e-0d1c-45ff-8386-4d2263e12715",
+    "position": 134,
+    "filepath": "src/pages/slides/SlideCostBuild.tsx",
+    "title": "This wasn't cheap to build",
+    "description": "This wasn't cheap to build",
+    "speakerNotes": ""
+  },
+  {
+    "id": "78a8fbc4-86f6-4f2e-a2b4-cbf3536fb409",
+    "position": 135,
+    "filepath": "src/pages/slides/SlideCostData.tsx",
+    "title": "Live market data isn't free",
+    "description": "Live market data isn't free",
+    "speakerNotes": ""
+  },
+  {
+    "id": "7f20e6c4-c41c-4210-adc1-d715077980f1",
+    "position": 136,
+    "filepath": "src/pages/slides/SlideCostTime.tsx",
+    "title": "Months of tuning — one ticker at a time",
+    "description": "Months of tuning — one ticker at a time",
+    "speakerNotes": ""
+  },
+  {
+    "id": "3f061458-03a5-48bb-a0a9-8697fcf22e4d",
+    "position": 137,
+    "filepath": "src/pages/slides/SlideCostDiy.tsx",
+    "title": "Build this yourself? Thousands of dollars — and years",
+    "description": "Build this yourself? Thousands of dollars — and years",
+    "speakerNotes": ""
+  },
+  {
+    "id": "6a42bdf0-a16f-4d82-8ce7-d2f7e4dc14bd",
+    "position": 138,
+    "filepath": "src/pages/slides/SlideBuyBackTime.tsx",
+    "title": "You're not buying software.",
+    "description": "You're not buying software.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "b58762d2-90b3-4d16-bf3a-2484ada2d1cb",
+    "position": 139,
+    "filepath": "src/pages/slides/SlidePriceLadder.tsx",
+    "title": "What you pay today",
+    "description": "What you pay today",
+    "speakerNotes": ""
+  },
+  {
+    "id": "e8ac9fc9-bf62-46ed-9931-66d16b0e2d01",
+    "position": 140,
+    "filepath": "src/pages/slides/Slide122.tsx",
+    "title": "Here's what it costs you today",
+    "description": "Here's what it costs you today",
+    "speakerNotes": ""
+  },
+  {
+    "id": "e12948ae-a6dd-42ea-add5-bd16526753e6",
+    "position": 141,
+    "filepath": "src/pages/slides/Slide123.tsx",
+    "title": "FREE. 100% free. No credit card.",
+    "description": "FREE. 100% free. No credit card.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "0d062a49-6387-4d0b-a32a-909c9ffc4791",
+    "position": 142,
+    "filepath": "src/pages/slides/SlideActuallyFree.tsx",
+    "title": "Yes — actually free.",
+    "description": "Yes — actually free.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "8de8296c-cd69-4e1f-9095-ea47a76a2224",
+    "position": 143,
+    "filepath": "src/pages/slides/Slide124.tsx",
+    "title": "Not a 30-day trial. Not a teaser.",
+    "description": "Not a 30-day trial. Not a teaser.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "e89b265b-249d-4547-b796-34dd7fd774c4",
+    "position": 144,
+    "filepath": "src/pages/slides/Slide125.tsx",
+    "title": "Full access. Nothing held back.",
+    "description": "Full access. Nothing held back.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "dc72efb0-5079-482b-a241-15b5f89a4f4f",
+    "position": 145,
+    "filepath": "src/pages/slides/Slide126.tsx",
+    "title": "Why free? Because once you see it work, you'll never leave.",
+    "description": "Why free? Because once you see it work, you'll never leave.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "f3bba22e-b331-41ef-be44-30f74768148e",
+    "position": 146,
+    "filepath": "src/pages/slides/Slide127.tsx",
+    "title": "No risk. No catch. No card.",
+    "description": "No risk. No catch. No card.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "61df169e-5a18-4413-864e-b774a7049393",
+    "position": 147,
+    "filepath": "src/pages/slides/SlideAllIAsk.tsx",
+    "title": "Just actually use it.",
+    "description": "Just actually use it.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "258b6237-1de7-4bb6-b939-87c26ce2a73f",
+    "position": 148,
+    "filepath": "src/pages/slides/Slide128.tsx",
+    "title": "But I can only open this to a limited group",
+    "description": "But I can only open this to a limited group",
+    "speakerNotes": ""
+  },
+  {
+    "id": "8f41f639-7502-4c41-bb3a-0ff824be943f",
+    "position": 149,
+    "filepath": "src/pages/slides/Slide129.tsx",
+    "title": "If we cap this early group, free access may not come back at this price",
+    "description": "If we cap this early group, free access may not come back at this price",
+    "speakerNotes": ""
+  },
+  {
+    "id": "0d9cf718-b3c2-40ce-b018-f2b5cadd7795",
+    "position": 150,
+    "filepath": "src/pages/slides/Slide130.tsx",
+    "title": "The lowest entry point we'll ever offer: free",
+    "description": "The lowest entry point we'll ever offer: free",
+    "speakerNotes": ""
+  },
+  {
+    "id": "94c40ea3-dd3a-44a1-8fbb-7d3cbfd7a6b3",
+    "position": 151,
+    "filepath": "src/pages/slides/Slide131.tsx",
+    "title": "Don't watch from the sidelines on the next dip",
+    "description": "Don't watch from the sidelines on the next dip",
+    "speakerNotes": ""
+  },
+  {
+    "id": "e21ab97d-04e6-4545-ac5b-f606227c01e8",
+    "position": 152,
+    "filepath": "src/pages/slides/SlideReadYourMind.tsx",
+    "title": "Before I give you the link — let me read your mind.",
+    "description": "Before I give you the link — let me read your mind.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "febff564-5371-4ffd-921d-607095a55e9a",
+    "position": 153,
+    "filepath": "src/pages/slides/SlideObjTime.tsx",
+    "title": "'I don't have time to trade.'",
+    "description": "'I don't have time to trade.'",
+    "speakerNotes": ""
+  },
+  {
+    "id": "2727ba8d-0214-4e58-9e2b-dfd6d2cc61ab",
+    "position": 154,
+    "filepath": "src/pages/slides/SlideObjAdvanced.tsx",
+    "title": "'I'm not advanced enough for this.'",
+    "description": "'I'm not advanced enough for this.'",
+    "speakerNotes": ""
+  },
+  {
+    "id": "c2e789e7-bb1a-47f2-81d2-b76810d9a347",
+    "position": 155,
+    "filepath": "src/pages/slides/SlideObjBurned.tsx",
+    "title": "'I've been burned by trading products before.'",
+    "description": "'I've been burned by trading products before.'",
+    "speakerNotes": ""
+  },
+  {
+    "id": "daa7d896-aac4-42cc-b39c-38359fac86b9",
+    "position": 156,
+    "filepath": "src/pages/slides/SlideObjMiss.tsx",
+    "title": "'What if I miss the signal?'",
+    "description": "'What if I miss the signal?'",
+    "speakerNotes": ""
+  },
+  {
+    "id": "b21a15f2-0f10-417c-ae7b-fce681fb9eba",
+    "position": 157,
+    "filepath": "src/pages/slides/SlideObjMoney.tsx",
+    "title": "'I don't have a big account.'",
+    "description": "'I don't have a big account.'",
+    "speakerNotes": ""
+  },
+  {
+    "id": "c7ab4e23-d0e9-4783-9741-2be84f757193",
+    "position": 158,
+    "filepath": "src/pages/slides/SlideObjCatch.tsx",
+    "title": "'Okay… so what's the catch?'",
+    "description": "'Okay… so what's the catch?'",
+    "speakerNotes": ""
+  },
+  {
+    "id": "f69a9ad6-4011-4a53-a4f4-281a059bf34f",
+    "position": 159,
+    "filepath": "src/pages/slides/SlideNoExcuses.tsx",
+    "title": "No more reasons to wait.",
+    "description": "No more reasons to wait.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "5f9e6755-562d-4b17-a49a-551cab8270b7",
+    "position": 160,
+    "filepath": "src/pages/slides/SlideLinkComing.tsx",
+    "title": "In a few seconds, I am dropping the link.",
+    "description": "In a few seconds, I am dropping the link.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a8dce85c-a431-4a7a-bf93-e13a5b6245db",
+    "position": 161,
+    "filepath": "src/pages/slides/SlideDoNotClose.tsx",
+    "title": "DO NOT CLOSE THE PAGE",
+    "description": "DO NOT CLOSE THE PAGE",
+    "speakerNotes": ""
+  },
+  {
+    "id": "e33d9958-e473-4cbd-820a-883af414ed00",
+    "position": 162,
+    "filepath": "src/pages/slides/SlideStayWithMe.tsx",
+    "title": "When the link drops, open it — and stay with me.",
+    "description": "When the link drops, open it — and stay with me.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "3fc5f3c7-8b79-4a36-9858-1ab11265795c",
+    "position": 163,
+    "filepath": "src/pages/slides/SlideChatLink.tsx",
+    "title": "Drop the link now",
+    "description": "Host drops the claim link; simulated chat responds.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "5a696af5-69f3-4463-8495-8a12a72b8388",
+    "position": 164,
+    "filepath": "src/pages/slides/Slide132.tsx",
+    "title": "Step 1 — Click the link",
+    "description": "Step 1 — Click the link",
+    "speakerNotes": ""
+  },
+  {
+    "id": "fe1ec2ad-6334-491e-83f4-0305efb964cc",
+    "position": 165,
+    "filepath": "src/pages/slides/Slide133.tsx",
+    "title": "Step 2 — Claim your free access",
+    "description": "Step 2 — Claim your free access",
+    "speakerNotes": ""
+  },
+  {
+    "id": "e2d3c9a2-903a-4929-b611-7a15b00bb0fa",
+    "position": 166,
+    "filepath": "src/pages/slides/SlideStep3.tsx",
+    "title": "Step 3 — Do NOT close that page.",
+    "description": "Step 3 — Do NOT close that page.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "c9a855c8-0b64-4726-8aa5-fd2f42610d45",
+    "position": 167,
+    "filepath": "src/pages/slides/SlideTypeIn.tsx",
+    "title": "Got it open? Type 'IN' in the chat.",
+    "description": "Got it open? Type 'IN' in the chat.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a0378e19-5b1a-4825-accd-308eecac4f8c",
+    "position": 168,
+    "filepath": "src/pages/slides/Slide134.tsx",
+    "title": "By the time we're done, you'll have your first signal",
+    "description": "By the time we're done, you'll have your first signal",
+    "speakerNotes": ""
+  },
+  {
+    "id": "fecfddee-98a6-4655-83fd-26424d2e5fe5",
+    "position": 169,
+    "filepath": "src/pages/slides/SlideDontClose.tsx",
+    "title": "That's yours now. Free — just like I promised.",
+    "description": "That's yours now. Free — just like I promised.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "b155994e-de83-480c-b696-96d422be6509",
+    "position": 170,
+    "filepath": "src/pages/slides/SlideWhatsWaiting.tsx",
+    "title": "Here's what's actually on that page.",
+    "description": "Here's what's actually on that page.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "56dc726b-226b-4c1b-9adf-94bf0f957ddb",
+    "position": 171,
+    "filepath": "src/pages/slides/SlideLockIn.tsx",
+    "title": "So I went ahead and built you an upgrade",
+    "description": "So I went ahead and built you an upgrade",
+    "speakerNotes": ""
+  },
+  {
+    "id": "c12d88fb-713b-4866-8317-ff270323be6a",
+    "position": 172,
+    "filepath": "src/pages/slides/SlideNotFeatures.tsx",
+    "title": "It doesn't unlock a single extra feature.",
+    "description": "It doesn't unlock a single extra feature.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "7fb01e1d-93f9-4fde-9613-d45c1aa2ffac",
+    "position": 173,
+    "filepath": "src/pages/slides/SlideUpgradeCard.tsx",
+    "title": "Lock in 2 full years — one-time",
+    "description": "Lock in 2 full years — one-time",
+    "speakerNotes": ""
+  },
+  {
+    "id": "0654bde5-867d-4e05-9f09-e3d50f568e37",
+    "position": 174,
+    "filepath": "src/pages/slides/SlideTwoYearMath.tsx",
+    "title": "Two years, locked at today's rate",
+    "description": "Two years, locked at today's rate",
+    "speakerNotes": ""
+  },
+  {
+    "id": "f4fc4e04-583a-436f-a644-105f0b64b5ff",
+    "position": 175,
+    "filepath": "src/pages/slides/SlideKeepItOpen.tsx",
+    "title": "Keep that page open",
+    "description": "Keep that page open",
+    "speakerNotes": ""
+  },
+  {
+    "id": "949e7a6e-a1ec-4795-a139-2034f249f802",
+    "position": 176,
+    "filepath": "src/pages/slides/SlideGrandfathered.tsx",
+    "title": "Get in now — you're grandfathered in",
+    "description": "Get in now — you're grandfathered in",
+    "speakerNotes": ""
+  },
+  {
+    "id": "5636a5e1-b198-489d-836b-0a29d5238526",
+    "position": 177,
+    "filepath": "src/pages/slides/SlidePeaceOfMind.tsx",
+    "title": "Set the price once. Forget it for two years.",
+    "description": "Set the price once. Forget it for two years.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "15cede67-5cda-408f-b992-5bf7c5fe2237",
+    "position": 178,
+    "filepath": "src/pages/slides/SlideUpgradeUrgency.tsx",
+    "title": "This price is only on that page",
+    "description": "This price is only on that page",
+    "speakerNotes": ""
+  },
+  {
+    "id": "2bea935f-5fa6-40ea-a737-8801c54f6470",
+    "position": 179,
+    "filepath": "src/pages/slides/SlideFreeIsEnough.tsx",
+    "title": "And if you only want the free version?",
+    "description": "And if you only want the free version?",
+    "speakerNotes": ""
+  },
+  {
+    "id": "f8968464-d706-482e-9aed-5a28a3083415",
+    "position": 180,
+    "filepath": "src/pages/slides/SlideProofReceipts.tsx",
+    "title": "The receipts — no testimonials, just the track record",
+    "description": "The receipts — no testimonials, just the track record",
+    "speakerNotes": ""
+  },
+  {
+    "id": "137c816b-12a1-4749-9772-5bf83cc574ce",
+    "position": 181,
+    "filepath": "src/pages/slides/SlideMyPromise.tsx",
+    "title": "Here's my promise.",
+    "description": "Here's my promise.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "69cec588-9a6a-4082-8606-0ed80fa45560",
+    "position": 182,
+    "filepath": "src/pages/slides/Slide135.tsx",
+    "title": "Quick Q&A",
+    "description": "Quick Q&A",
+    "speakerNotes": ""
+  },
+  {
+    "id": "dc8de0a7-6422-48fc-9e7e-16ae3000f308",
+    "position": 183,
+    "filepath": "src/pages/slides/Slide136.tsx",
+    "title": "'Do I need options experience?'",
+    "description": "No — start with shares. Add the Blitz when you're ready.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "5d4820f2-a95a-4bfc-a0b2-3fedd94fe028",
+    "position": 184,
+    "filepath": "src/pages/slides/Slide137.tsx",
+    "title": "'What if I work full-time?'",
+    "description": "Perfect — the dashboard watches the market for you.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "35f1328f-dd61-4549-97de-e023cef06df7",
+    "position": 185,
+    "filepath": "src/pages/slides/Slide138.tsx",
+    "title": "'Is this really free?'",
+    "description": "Yes. Today.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "53b9f472-e436-4705-8ebd-b7ca0084bdcd",
+    "position": 186,
+    "filepath": "src/pages/slides/Slide139.tsx",
+    "title": "'How many trades will I get?'",
+    "description": "Quality over quantity — only the best setups.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "ceb50c58-b179-4f57-b914-2b57fb96cf18",
+    "position": 187,
+    "filepath": "src/pages/slides/Slide140.tsx",
+    "title": "'What if a stock just keeps dipping?'",
+    "description": "The system waits for the rip — and rejects the weak ones. Remember Microsoft.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "1b43cea9-075c-4d6f-a6e6-70ac8a32abf9",
+    "position": 188,
+    "filepath": "src/pages/slides/SlideThirtyDays.tsx",
+    "title": "Picture 30 days from now.",
+    "description": "Picture 30 days from now.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "0f9070d3-f2ee-40f9-b0e7-3d38495dc12e",
+    "position": 189,
+    "filepath": "src/pages/slides/SlideNextDip.tsx",
+    "title": "The next dip is coming.",
+    "description": "The next dip is coming.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "fdc3cef5-31cb-4122-a5ec-cceed4ad3a2e",
+    "position": 190,
+    "filepath": "src/pages/slides/SlideOneDecision.tsx",
+    "title": "It comes down to one small decision.",
+    "description": "It comes down to one small decision.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "00999816-98e0-42cc-87f7-8a09ad866dd6",
+    "position": 191,
+    "filepath": "src/pages/slides/SlideLeaveItOpen.tsx",
+    "title": "Don’t close the page",
+    "description": "Don’t close the page",
+    "speakerNotes": ""
+  },
+  {
+    "id": "387d2d50-7725-47ec-aae6-1af6b02d0f00",
+    "position": 192,
+    "filepath": "src/pages/slides/Slide141.tsx",
+    "title": "Trade the Dip. Ride the Rip.",
+    "description": "Trade the Dip. Ride the Rip.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "fa3a699e-986a-45e5-ad3b-deed7cfef3b2",
+    "position": 193,
+    "filepath": "src/pages/slides/SlideDontOverthink.tsx",
+    "title": "Don't overthink it. The link's in the chat.",
+    "description": "Don't overthink it. The link's in the chat.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "11f01bb2-6974-4d8d-b660-d796b0827811",
+    "position": 194,
+    "filepath": "src/pages/slides/Slide142.tsx",
+    "title": "Claim your free access now",
+    "description": "Claim your free access now",
+    "speakerNotes": ""
+  }
 ]

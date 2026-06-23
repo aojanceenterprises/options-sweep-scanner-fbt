@@ -986,6 +986,7 @@ export function TradeCard({
   sharePct,
   live = false,
   blitz = "[ your # ]",
+  stdOption,
   variant = "aggressive",
 }: {
   ticker: string;
@@ -994,6 +995,8 @@ export function TradeCard({
   sharePct: string;
   live?: boolean;
   blitz?: string;
+  /** Optional standard (ATM) option return shown alongside Shares in the "standard" variant. */
+  stdOption?: string;
   /** "aggressive" shows Shares + the Blitz option play; "standard" shows the stock trade only. */
   variant?: "aggressive" | "standard";
 }) {
@@ -1028,9 +1031,22 @@ export function TradeCard({
           </div>
           <div className="rounded-xl bg-bg/60 border border-accent/40 p-[2.2vh]">
             <div className="font-mono text-[1.2vw] tracking-[0.2em] uppercase text-accent">Blitz option</div>
-            <div className="mt-[1.2vh]">
-              <Fill>{blitz}</Fill>
-            </div>
+            {blitz.trim().startsWith("[") ? (
+              <div className="mt-[1.2vh]"><Fill>{blitz}</Fill></div>
+            ) : (
+              <div className="mt-[0.6vh] font-mono font-black text-[4.5vw] leading-none text-accent">{blitz}</div>
+            )}
+          </div>
+        </div>
+      ) : stdOption ? (
+        <div className="mt-[2vh] grid grid-cols-2 gap-[2vw]">
+          <div className="rounded-xl bg-bg/60 border border-green/30 p-[2.2vh]">
+            <div className="font-mono text-[1.2vw] tracking-[0.2em] uppercase text-muted">Shares</div>
+            <div className="mt-[0.6vh] font-mono font-black text-[4.5vw] leading-none text-green">{sharePct}</div>
+          </div>
+          <div className="rounded-xl bg-bg/60 border border-accent/40 p-[2.2vh]">
+            <div className="font-mono text-[1.2vw] tracking-[0.2em] uppercase text-accent">Standard option</div>
+            <div className="mt-[0.6vh] font-mono font-black text-[4.5vw] leading-none text-accent">{stdOption}</div>
           </div>
         </div>
       ) : (

@@ -10,7 +10,7 @@ export default function Slide087() {
             <span className="w-[1.1vw] h-[1.1vw] rounded-full bg-green" />LIVE TRADE
           </div>
         </div>
-        <TradeCard ticker="AMD" sector="AI · Semis" dates="May 19 → May 20 · under 24h" sharePct="+5%" live={true} />
+        <TradeCard ticker="AMD" sector="AI · Semis" dates="May 19 → May 20 · under 24h" sharePct="+5%" live={true} blitz="+191%" />
       </div>
     </Slide>
   );

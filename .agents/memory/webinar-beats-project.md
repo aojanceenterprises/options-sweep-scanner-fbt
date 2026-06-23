@@ -85,9 +85,15 @@ By Nate Tucci & Graham Lindman (Prosperity Pub), ~669 slides. Full readable extr
 - Free-now + **$497 for 2 years** framing (Slide125); value stack $999/$497/$497/$1,491/$497 = **$3,981 total** (Slide118 + bonus slides $497 each).
 - **No fake chat messages in the deck.** Ben reads the REAL audience chat live during the webinar, so slides must NEVER render scripted chat bubbles/names. Chat slides use a clean centered headline + the `LiveChatCue` pill (not the legacy `ChatWall`). Do not reintroduce fabricated chat/testimonials.
 
+## Real options trades integrated (DONE — placeholder Blitz #s resolved)
+- **All Blitz/option `<Fill>` "[ your # ]" chips replaced with REAL Polygon-verified curated returns.** Curated source: `deliverables/bdt-featured-plays.csv`. `TradeCard` now: `blitz` renders a placeholder amber chip ONLY when bracketed (`blitz.trim().startsWith("[")`), else a bold accent stat; new `stdOption` prop gives `variant="standard"` a 2-tile Shares+Standard-option layout (falls back to shares-only when absent).
+- **Hard lesson — tariff-week IV crush kills leveraged blitz even when shares win.** April 2025 (tariff crash week) blitz calls got destroyed by IV crush: AMD-April & AAPL blitz both went NEGATIVE while shares were green. So April backtest slides are shares/standard-only (Slide006/079 AMD "STANDARD +16%"; Slide082 AAPL std +14%). Only NVDA(+37%)/SHOP(+66%) blitz survived April. The BIG blitz numbers all come from CALM-tape live 2026 trades (META +253 / MU +132 / AVGO +148 / AMD-May +191). **Verify options P/L with real Polygon data before featuring a blitz — never assume the option mirrors the share move.**
+- **Polygon options pricing only works from bash `node`/`tsx`** (POLYGON_API_KEY is NOT in the code_execution sandbox). Option ticker fmt: `O:AAPL250411C00187500`. Pattern script: `/tmp/price-aapl.mjs`.
+- Ben dropped MSTR + TSLA (TSLL was 2x Tesla) from featured plays. SPCX stays forward-only — never fabricate it.
+- Concept slides now carry the real hero number: Slide026 ('The Blitz') + Slide103 (Aggressive path, manifest pos 105) both show AMD **+191%** (5% move → +191%, live May 2026).
+
 ## Still-open intentional `<Fill>` chips (await Ben)
-- Blitz option #s (Slide006/026/079/103 + TradeCard `blitz` prop) — real options prices, Ben supplies.
-- Slide117 reserve bonus slot. Ben's photo (Slide014).
+- Slide117 reserve bonus slot. Ben's photo (Slide014). Slide115 `$[X]` / Slide136 offer values (out of scope of options pass).
 
 ## Chart + imagery direction (Ben's feedback)
 - **The old candlestick chart looked fake/samey ("garbage candles") — REPLACED.** `kit.tsx` now exports `DipChart` (not CandleChart): a clean line/area **price** panel + a proprietary **"THE DIP" oscillator** panel beneath (shaded DEEP DIP / DIP ZONE bands). The Dip indicator is the hero — that's where Ben wants eyeballs. Shape is seeded per-ticker (dip location/depth/pre-drift/recovery curvature/noise) so no two charts look stamped. Oscillator = `(pmax - p)/(pmax - pmin)` (fills as price falls). Entry marker/guide anchor to the true price low (`entryIdx`), aligning with the dip peak. SVG uses `width:100% height:auto` + matching viewBox aspect (no stretch distortion); price-line labels clamp so TARGET doesn't clip at top.
