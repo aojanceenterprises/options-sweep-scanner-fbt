@@ -59,3 +59,9 @@ id = "L12uxy_jVY84pAP2diat1"
 uri = "file://deliverables/bdt-featured-plays.csv"
 type = "table"
 title = "BDT Webinar — Featured Plays (curated: 4 Blitz crushers + 3 standard)"
+
+[[outputs]]
+id = "d9klREksJGeysuFIABDh_"
+uri = "file://dist/bdt-upgrade-page.zip"
+type = "unspecified"
+title = "Big Dipper Trades — 2-Year Upgrade Page (HTML)"
