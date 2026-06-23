@@ -39,3 +39,19 @@ The bug already CLOSES real active trades as `lost` in whatever environment ran 
 prod reconciliation is needed to reopen the falsely-closed signals (status back to
 `active`, clear exitPrice/exitTime/pnlPercent) for the affected open-time batch. See
 `prod-data-reconciliation.md`.
+
+## Reconciliation tool
+`reconcileLiveSignals` (scanner.ts) replays EVERY live signal (won/lost/active) against
+real Polygon bars with the honest stop-first rule and repairs phantom stops. Triggered by
+admin-guarded `POST /snapback/live/reconcile` (`x-bdt-admin: $BDT_ADMIN_SECRET`), same
+pattern as `/snapback/backtest/run`. Safety invariants that must hold (each was a real
+review finding):
+- Fetch bars with `{strict:true}` — a truncated/partial page must NEVER be treated as
+  authoritative, or it can falsely reopen a real loss / hide a real exit. On any fetch
+  failure, skip the symbol (leave rows untouched), never reconcile from partial history.
+- Before reopening a row to `active`, check no other active live row exists for that
+  symbol (a scan may have opened a replacement in the gap) — else you get dual actives.
+- Sends NO Telegram alerts (silent historical correction) and is idempotent: re-running
+  on a clean DB yields 0 changes (verified in dev).
+- Prod DB is only writable by deployed code, so reconciliation runs against the PUBLISHED
+  domain AFTER deploy, not from the dev environment.
