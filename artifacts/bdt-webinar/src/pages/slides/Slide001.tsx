@@ -1,26 +1,73 @@
 import { BigDipper, Slide } from "@/components/kit";
+import benPhoto from "@assets/BEN_LOSIER_1782155452647.png";
+import bdtLogo from "@assets/big_dipper_trades_transparent_1782156282988.png";
 
 export default function Slide001() {
   return (
     <Slide pad={false} showDipper={false} showCamera={false}>
-      <div className="flex-1 flex flex-col items-center justify-center text-center px-[8vw]">
-        <BigDipper animated className="w-[44vw] mb-[3vh] opacity-95" />
-        <div className="anim-fade d1 mb-[4.5vh]">
-          <div className="anim-glow inline-flex items-center gap-[1vw] rounded-full border border-primary/40 bg-primary/10 px-[2.2vw] py-[1.1vh]">
-            <span className="inline-block w-[0.85vw] h-[0.85vw] rounded-full bg-primary" />
-            <span className="font-mono text-[1.25vw] font-bold tracking-[0.35em] uppercase text-primary">
-              Live Training · 100% Free
+      <div className="h-full w-full grid grid-rows-[auto_1fr_auto]">
+        {/* TOP BANNER */}
+        <div className="anim-fade d1 border-b border-white/10 bg-black/55 px-[6vw] py-[2.6vh] text-center backdrop-blur-sm">
+          <h1 className="font-display font-black uppercase tracking-tight leading-[1.04] text-[4.1vw] [text-wrap:balance]">
+            <span className="block text-text">
+              Claim Your{" "}
+              <span className="relative text-[#f59e0b]">
+                Free
+                <span className="absolute left-0 -bottom-[0.3vh] h-[0.5vh] w-full rounded-full bg-[#f59e0b]" />
+              </span>{" "}
+              Access To
             </span>
+            <span className="block text-primary italic">Big Dipper Trades Today</span>
+          </h1>
+        </div>
+
+        {/* MIDDLE — logo + founder card */}
+        <div className="relative grid grid-cols-[1.1fr_1fr] items-center gap-[3vw] px-[6vw] overflow-hidden">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(55% 60% at 36% 50%, rgba(34,211,238,0.22), transparent 72%)",
+            }}
+          />
+          <BigDipper className="pointer-events-none absolute right-[1vw] top-[3vh] w-[24vw] opacity-[0.12]" />
+
+          <div className="relative flex items-center justify-center">
+            <img
+              src={bdtLogo}
+              alt="Big Dipper Trades"
+              className="w-[38vw] max-h-[36vh] object-contain anim-rise d2"
+              style={{ filter: "drop-shadow(0 0 50px rgba(34,211,238,0.6))" }}
+            />
+          </div>
+
+          <div className="relative flex items-center justify-center anim-rise d2">
+            <img
+              src={benPhoto}
+              alt="Ben Losier, founder of FindBetterTrades"
+              className="w-[26vw] max-h-[52vh] aspect-square object-contain rounded-3xl border border-white/10 ring-1 ring-primary/25"
+              style={{ boxShadow: "0 0 70px rgba(34,211,238,0.22)" }}
+            />
           </div>
         </div>
-        <h1 className="font-display font-black text-[7.6vw] leading-[0.98] tracking-tight [text-wrap:balance] anim-rise d2">
-          <span className="text-text">Trade the Dip.</span>
-          <br />
-          <span className="text-primary">Ride the Rip.</span>
-        </h1>
-        <p className="mt-[4vh] text-[2.1vw] leading-snug text-muted max-w-[58vw] anim-rise d3">
-          The 30-minute system that buys the fear — and sells the snapback.
-        </p>
+
+        {/* BOTTOM BAND */}
+        <div className="anim-fade d2 border-t border-white/10 bg-black/55 px-[7vw] py-[2.8vh] text-center backdrop-blur-sm">
+          <p className="text-[1.75vw] leading-snug text-text [text-wrap:balance]">
+            See the dip-and-rip system that watches{" "}
+            <span className="font-black text-primary">70+ tickers</span> for you — so
+            you don't have to sit and stare at charts all day.
+          </p>
+          <p className="mt-[1.2vh] text-[1.75vw] leading-snug text-muted [text-wrap:balance]">
+            <span className="font-black text-text">PLUS:</span> claim full access{" "}
+            <span className="font-black text-[#f59e0b]">today</span> —{" "}
+            <span className="underline decoration-[#f59e0b] decoration-2 underline-offset-4">
+              no payment necessary
+            </span>
+            .
+          </p>
+        </div>
       </div>
     </Slide>
   );
