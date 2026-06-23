@@ -1,15 +1,11 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Big Dipper Trades Upgrade</title>
 <!--
   ============================================================================
   B.D.T (Big Dipper Trades) UPGRADE SALES LETTER (copy only)
+  ClickFunnels-safe HTML FRAGMENT (no <html>/<head>/<body> tags).
+  Paste the WHOLE thing into a ClickFunnels Custom HTML / Code element.
   Transparent background (sits on top of your own Big Dipper background).
   All text white. No offer box, no buttons, no footer just the letter.
-  Paste into a ClickFunnels Custom HTML / Code element.
+  Styles are scoped under .bdt-letter so they won't touch the rest of the page.
 
   PRICE FIGURES stay in sync with artifacts/bdt-webinar/src/data/offer.ts:
     regular annual rate = $997 / year
@@ -17,122 +13,101 @@
   ============================================================================
 -->
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  
-  html, body {
-    background: transparent !important;
-    background-color: transparent !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    -webkit-text-size-adjust: 100%;
-  }
-
-  body {
+  .bdt-letter {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 24px 16px 40px;
     color: #ffffff;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     line-height: 1.55;
     text-shadow: 0 1px 14px rgba(0,0,0,0.55);
   }
+  .bdt-letter * { box-sizing: border-box; }
 
-  .wrap { 
-    max-width: 760px; 
-    margin: 0 auto; 
-    padding: 24px 16px 40px; 
-  }
-
-  .headline-main {
-    text-align: center; color: #ffffff; font-weight: 900;
+  .bdt-letter .headline-main {
+    text-align: center; color: #ffffff; font-weight: 900; margin: 0;
     font-size: clamp(26px, 6vw, 42px); line-height: 1.05; letter-spacing: -0.01em;
   }
-  
-  .subhead {
+  .bdt-letter .subhead {
     text-align: center; font-weight: 800; color: #ffffff;
-    font-size: clamp(18px, 4.2vw, 26px); margin-top: 12px; line-height: 1.2;
+    font-size: clamp(18px, 4.2vw, 26px); margin: 12px 0 0; line-height: 1.2;
   }
+  .bdt-letter .hr { height: 1px; background: rgba(255,255,255,0.25); border: 0; margin: 28px 0; }
 
-  .hr { height: 1px; background: rgba(255,255,255,0.25); border: 0; margin: 28px 0; }
+  .bdt-letter p { color: #ffffff; font-size: 18px; margin: 0 0 16px; }
+  .bdt-letter strong { color: #ffffff; font-weight: 800; }
 
-  p { color: #ffffff; font-size: 18px; margin: 0 0 16px; }
-  strong { color: #ffffff; font-weight: 800; }
+  .bdt-letter .wins { list-style: none; margin: 6px 0 22px; padding: 0; }
+  .bdt-letter .wins li { color: #ffffff; font-size: 19px; font-weight: 700; padding: 6px 0; }
 
-  .wins { list-style: none; margin: 6px 0 22px; padding: 0; }
-  .wins li {
-    color: #ffffff; font-size: 19px; font-weight: 700; padding: 6px 0;
-  }
-
-  .section-title {
+  .bdt-letter .section-title {
     text-align: center; font-weight: 900; color: #ffffff;
     font-size: clamp(22px, 5vw, 32px); letter-spacing: 0.01em; margin: 28px 0 18px;
   }
-
-  .scarcity {
+  .bdt-letter .scarcity {
     text-align: center; font-style: italic; color: #ffffff;
     font-weight: 700; font-size: 18px; margin: 4px 0 16px;
   }
-
-  .price { font-weight: 900; }
+  .bdt-letter .price { font-weight: 900; }
 
   @media (max-width: 560px) {
-    .wrap { padding: 16px 12px 32px; }
-    p, .wins li { font-size: 17px; }
+    .bdt-letter { padding: 16px 12px 32px; }
+    .bdt-letter p, .bdt-letter .wins li { font-size: 17px; }
   }
 </style>
-</head>
-<body>
-  <div class="wrap">
 
-    <h1 class="headline-main">BYPASS THE RETAIL $997 PRICE TAG</h1>
-    <h2 class="subhead">Upgrade Today For 50% Off + Receive An Additional Year Free</h2>
+<div class="bdt-letter">
 
-    <hr class="hr" />
+  <h1 class="headline-main">BYPASS THE RETAIL $997 PRICE TAG</h1>
+  <h2 class="subhead">Upgrade Today For 50% Off + Receive An Additional Year Free</h2>
 
-    <p>Welcome back, Ben here&hellip;</p>
+  <hr class="hr" />
 
-    <p>Claiming your <strong>FREE</strong> access to Big Dipper Trades is a brilliant move&hellip;</p>
+  <p>Welcome back, Ben here&hellip;</p>
 
-    <p><strong>Get ready for an incredible experience.</strong></p>
+  <p>Claiming your <strong>FREE</strong> access to Big Dipper Trades is a brilliant move&hellip;</p>
 
-    <p>Like we covered in today's session, your 30-day pass allows you to fully capitalize on the market setups we track&hellip;</p>
+  <p><strong>Get ready for an incredible experience.</strong></p>
 
-    <p>I'm talking about the exact kind of momentum trades I recently highlighted inside the group:</p>
+  <p>Like we covered in today's session, your 30-day pass allows you to fully capitalize on the market setups we track&hellip;</p>
 
-    <ul class="wins">
-      <li>+253% On META</li>
-      <li>+191% On AMD</li>
-      <li>+148% On AVGO</li>
-      <li>+132% On MU</li>
-    </ul>
+  <p>I'm talking about the exact kind of momentum trades I recently highlighted inside the group:</p>
 
-    <p>After your initial 30 days conclude&hellip; The standard rate for an annual membership is <span class="price">$997 per year.</span></p>
+  <ul class="wins">
+    <li>+253% On META</li>
+    <li>+191% On AMD</li>
+    <li>+148% On AVGO</li>
+    <li>+132% On MU</li>
+  </ul>
 
-    <p>We can lock in a highly preferable arrangement for you right on this page.</p>
+  <p>After your initial 30 days conclude&hellip; The standard rate for an annual membership is <span class="price">$997 per year.</span></p>
 
-    <p>For those who are completely dedicated to maximizing Big Dipper Trades&hellip;</p>
+  <p>We can lock in a highly preferable arrangement for you right on this page.</p>
 
-    <p>And who are serious about pursuing reliable, weekly returns&hellip;</p>
+  <p>For those who are completely dedicated to maximizing Big Dipper Trades&hellip;</p>
 
-    <p>You have the opportunity to secure a full 12 months of access at a massive <strong>50% discount</strong>&hellip;</p>
+  <p>And who are serious about pursuing reliable, weekly returns&hellip;</p>
 
-    <p><strong>Dropping your investment to just $497 for the year.</strong></p>
+  <p>You have the opportunity to secure a full 12 months of access at a massive <strong>50% discount</strong>&hellip;</p>
 
-    <h3 class="section-title">LET'S MAKE THE DEAL EVEN BETTER&hellip;</h3>
+  <p><strong>Dropping your investment to just $497 for the year.</strong></p>
 
-    <p>By upgrading your account right here, I will immediately add a <strong>second full year of access absolutely FREE!</strong></p>
+  <h3 class="section-title">LET'S MAKE THE DEAL EVEN BETTER&hellip;</h3>
 
-    <p>Joining today ensures you receive a total of <strong>24 months of elite trade alerts</strong> for a single payment of <strong>$497</strong>&hellip;</p>
+  <p>By upgrading your account right here, I will immediately add a <strong>second full year of access absolutely FREE!</strong></p>
 
-    <p>That brings your effective savings to <strong>75% OFF</strong> the standard membership rate when you act on this page today.</p>
+  <p>Joining today ensures you receive a total of <strong>24 months of elite trade alerts</strong> for a single payment of <strong>$497</strong>&hellip;</p>
 
-    <p class="scarcity">Please note that this special upgrade is strictly limited to this exact presentation&hellip;</p>
+  <p>That brings your effective savings to <strong>75% OFF</strong> the standard membership rate when you act on this page today.</p>
 
-    <p>Moving past this page means missing out on this specific pricing structure entirely.</p>
+  <p class="scarcity">Please note that this special upgrade is strictly limited to this exact presentation&hellip;</p>
 
-    <p>If you are prepared to secure incredible value right now&hellip;</p>
+  <p>Moving past this page means missing out on this specific pricing structure entirely.</p>
 
-    <p>And guarantee your access for the next <strong>TWO YEARS</strong>&hellip;</p>
+  <p>If you are prepared to secure incredible value right now&hellip;</p>
 
-    <p>Complete your enrollment below to finalize your upgraded membership:</p>
+  <p>And guarantee your access for the next <strong>TWO YEARS</strong>&hellip;</p>
 
-  </div>
-</body>
-</html>
+  <p>Complete your enrollment below to finalize your upgraded membership:</p>
+
+</div>
