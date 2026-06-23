@@ -1299,8 +1299,8 @@
     "id": "3fc5f3c7-8b79-4a36-9858-1ab11265795c",
     "position": 163,
     "filepath": "src/pages/slides/SlideChatLink.tsx",
-    "title": "Drop the link now",
-    "description": "Host drops the claim link; simulated chat responds.",
+    "title": "Here's everything you get — free today",
+    "description": "The deal at a glance: FREE access today, plus the discounted two-year lock-in. Link in chat.",
     "speakerNotes": ""
   },
   {
@@ -1523,8 +1523,8 @@
     "id": "00999816-98e0-42cc-87f7-8a09ad866dd6",
     "position": 191,
     "filepath": "src/pages/slides/SlideLeaveItOpen.tsx",
-    "title": "Don’t close the page",
-    "description": "Don’t close the page",
+    "title": "On that page you instantly save 50% or more",
+    "description": "On that page you instantly save 50% or more — lock in the lowest two-year rate before the price goes up.",
     "speakerNotes": ""
   },
   {
@@ -1548,7 +1548,7 @@
     "position": 194,
     "filepath": "src/pages/slides/Slide142.tsx",
     "title": "Claim your free access now",
-    "description": "Claim your free access now",
+    "description": "Final CTA — the deal at a glance: FREE today, plus the discounted two-year lock-in.",
     "speakerNotes": ""
   }
 ]

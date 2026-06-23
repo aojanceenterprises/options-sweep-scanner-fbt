@@ -580,6 +580,94 @@ export function LiveChatCue({ label = "LIVE CHAT" }: { label?: string }) {
 }
 
 /* =========================================================================
+   OFFER SUMMARY — Income-Machine-style "here's the deal" panel.
+   Special offer / regular price / today-only, plus the claim URL. Pulls every
+   figure from OFFER (single source of truth). Used on the first link drop and
+   the very last slide so the deal is crystal clear at both moments.
+   ========================================================================= */
+
+export function OfferSummary({
+  eyebrow = "HERE'S THE DEAL",
+  headline,
+  showHero = true,
+}: {
+  eyebrow?: string;
+  headline: ReactNode;
+  showHero?: boolean;
+}) {
+  return (
+    <div
+      className={`w-full mx-auto grid ${
+        showHero ? "grid-cols-[1.05fr_1fr] gap-[3vw]" : "grid-cols-1 max-w-[60vw]"
+      } items-center`}
+    >
+      {showHero && (
+        <div className="relative">
+          <DeviceStackHero freeAccess />
+        </div>
+      )}
+
+      <div className={showHero ? "" : "text-center"}>
+        <div className="font-mono text-[1.2vw] font-bold tracking-[0.4em] uppercase text-accent">
+          {eyebrow}
+        </div>
+        <h1
+          className="mt-[1.5vh] font-display font-black text-[3.4vw] leading-[1.0] tracking-tight text-text [text-wrap:balance]"
+          style={{ textShadow: "0 0 50px rgba(34,211,238,0.3)" }}
+        >
+          {headline}
+        </h1>
+
+        <div className="mt-[4vh] flex flex-col gap-[1.8vh]">
+          {/* Special offer — FREE */}
+          <div className="flex items-baseline justify-between gap-[2vw] border-b border-white/10 pb-[1.6vh]">
+            <span className="font-mono text-[1.4vw] tracking-[0.12em] uppercase text-muted">
+              Special Offer
+            </span>
+            <span className="font-display font-black text-[2.6vw] leading-none text-primary">
+              {OFFER.freeLabel} <span className="text-[1.4vw] font-bold text-muted">access</span>
+            </span>
+          </div>
+          {/* Regular price — the anchor */}
+          <div className="flex items-baseline justify-between gap-[2vw] border-b border-white/10 pb-[1.6vh]">
+            <span className="font-mono text-[1.4vw] tracking-[0.12em] uppercase text-muted">
+              Regular Price
+            </span>
+            <span className="font-display font-black text-[2.2vw] leading-none text-muted line-through decoration-[#f59e0b]/70">
+              {OFFER.annualRate}/yr
+            </span>
+          </div>
+          {/* Today only — the deal */}
+          <div className="flex items-baseline justify-between gap-[2vw]">
+            <span className="font-mono text-[1.4vw] tracking-[0.12em] uppercase text-muted">
+              Lock In Today
+            </span>
+            <span className="font-display font-black text-[2.6vw] leading-none text-[#22c55e]">
+              {OFFER.twoYearPrice}{" "}
+              <span className="text-[1.4vw] font-bold text-muted">/ {OFFER.twoYearLabel}</span>
+            </span>
+          </div>
+        </div>
+
+        <div
+          className={`mt-[4vh] inline-flex items-center gap-[1vw] rounded-2xl border border-primary/50 bg-primary/[0.08] px-[2.4vw] py-[1.8vh] ${
+            showHero ? "" : "mx-auto"
+          }`}
+          style={{ boxShadow: "0 0 50px rgba(34,211,238,0.18)" }}
+        >
+          <span className="font-mono text-[1.3vw] tracking-[0.2em] uppercase text-muted">
+            Go to
+          </span>
+          <span className="font-mono font-black text-[1.9vw] tracking-[0.06em] text-primary">
+            {OFFER.url}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* =========================================================================
    KICKER — mono section eyebrow
    ========================================================================= */
 
