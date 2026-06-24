@@ -25,6 +25,13 @@ import type { Logger } from "pino";
 const ALERT_MAX_AGE_HOURS = Number(process.env.BDT_ALERT_MAX_AGE_HOURS) || 96; // 4 days
 export const ALERT_MAX_AGE_MS = ALERT_MAX_AGE_HOURS * 60 * 60 * 1000;
 
+// ── Alert policy ──────────────────────────────────────────────────────────────
+// Per user request: only SETUP/entry alerts go to Telegram. The SL-Hit / TP-Hit
+// "trade closed" pings are silenced. Trades still close internally (so the
+// dashboard win rate / track record stays honest), we just don't ping the channel
+// on every win or loss. Set BDT_SEND_CLOSE_ALERTS=1 to re-enable close alerts.
+const SEND_TRADE_CLOSE_ALERTS = process.env.BDT_SEND_CLOSE_ALERTS === "1";
+
 // ── Concurrency guard ─────────────────────────────────────────────────────────
 // Prevents duplicate alerts when the cron auto-scan and the Force Scan button
 // fire at the same time. Both calls share this process-level flag; the second
@@ -82,8 +89,9 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
         }
       }
 
-      // ── 2. Intraday safety net: today's real-time high/low ──────────────────
-      // Catches a hit in a currently-open 30m bar that hasn't been finalized yet.
+      // ── 2. Intraday safety net: catch a hit in the currently-forming bar ────
+      // Completed bars after entry are handled above; this only fills the gap for
+      // the in-progress 30m bar that hasn't finalized yet.
       if (!hitTP && !hitSL) {
         const quote = await fetchLastQuote(signal.symbol);
         if (!quote) return;
@@ -92,10 +100,23 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
         // unset — acting on it is what produced the false open-time stop cascade.
         if (!quote.hasLiveTrade) return;
 
-        if (quote.dayHigh >= signal.takeProfit) {
+        // PHANTOM-STOP FIX: quote.dayHigh / dayLow span the WHOLE session, including
+        // price action from BEFORE this trade was entered. For a trade entered earlier
+        // *today* (e.g. a mid-day entry well above the morning's low), that pre-entry
+        // low would falsely trip the stop the instant the position opens — this is what
+        // stopped out SPCX at -8% when price never actually touched the stop after entry.
+        // So for a SAME-DAY entry we can only trust the CURRENT live price; the full-day
+        // range is only safe when the entry was on a prior day (the whole session is
+        // then genuinely post-entry).
+        const enteredToday =
+          entryDate.toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10);
+        const checkHigh = enteredToday ? quote.price : quote.dayHigh;
+        const checkLow  = enteredToday ? quote.price : quote.dayLow;
+
+        if (checkHigh >= signal.takeProfit) {
           hitTP    = true;
           exitTime = new Date();
-        } else if (quote.dayLow <= signal.stopLoss) {
+        } else if (checkLow <= signal.stopLoss) {
           hitSL    = true;
           exitTime = new Date();
         } else {
@@ -134,13 +155,18 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
         "Signal auto-closed"
       );
 
-      sendTradeCloseAlert({
-        symbol:     signal.symbol,
-        outcome:    hitTP ? "tp" : "sl",
-        pnlPercent,
-        signalType: signal.signalType as "big" | "little" | null,
-        tierName:   signal.tierName,
-      }).catch(() => {});
+      // SL/TP "trade closed" alerts are silenced by default (see SEND_TRADE_CLOSE_ALERTS).
+      // The trade is already closed above so the dashboard track record stays honest —
+      // we just don't ping the channel on every win/loss. Only setup alerts go out.
+      if (SEND_TRADE_CLOSE_ALERTS) {
+        sendTradeCloseAlert({
+          symbol:     signal.symbol,
+          outcome:    hitTP ? "tp" : "sl",
+          pnlPercent,
+          signalType: signal.signalType as "big" | "little" | null,
+          tierName:   signal.tierName,
+        }).catch(() => {});
+      }
     })
   );
 }
@@ -375,11 +401,23 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
         return null;
       }
 
+      // Stale-signal guard: skip a setup whose TP has ALREADY been reached, so we
+      // don't enter chasing a move that's over. Same phantom-stop caveat applies —
+      // quote.dayHigh is the whole-session high, which for a setup that just fired
+      // today includes pre-entry action. Comparing that to TP could wrongly suppress
+      // a brand-new same-day setup (and its entry alert). So for a same-day entry we
+      // judge "already hit" by the CURRENT price; dayHigh is only trusted when the
+      // entry bar is from a prior day (the whole session is then post-entry).
       const liveQuote = await fetchLastQuote(symbol);
-      if (liveQuote && liveQuote.hasLiveTrade && liveQuote.dayHigh >= signal.takeProfit) {
-        log.info({ symbol, dayHigh: liveQuote.dayHigh, takeProfit: signal.takeProfit },
-          "Skipping stale signal — TP already hit intraday");
-        return null;
+      if (liveQuote && liveQuote.hasLiveTrade) {
+        const enteredToday =
+          signalEntryTime.toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10);
+        const refHigh = enteredToday ? liveQuote.price : liveQuote.dayHigh;
+        if (refHigh >= signal.takeProfit) {
+          log.info({ symbol, refHigh, takeProfit: signal.takeProfit, enteredToday },
+            "Skipping stale signal — TP already hit");
+          return null;
+        }
       }
 
       const storedSignals = await db

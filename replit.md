@@ -52,6 +52,7 @@ A professional trading signal dashboard that runs the Snapback strategy on 30-mi
 
 - **Never show raw RSI numbers or the word "RSI" anywhere in the UI.** The indicator is rebranded as "the Dip" and shown only as a fuel-gauge / fear-greed style meter with descriptive zones (NO DIP → DEEP DIP). Internal code/variable names may keep `rsi`. See `artifacts/snapback/src/components/dip-meter.tsx`.
 - Keep the "Little Dipper" (VIP) / "Big Dipper" signal concept.
+- **Telegram alerts: send ONLY the setup/entry alert — NO Stop-Loss or Take-Profit "trade closed" alerts.** Trades still close internally (dashboard track record stays honest); the close pings are silenced. Gated by `SEND_TRADE_CLOSE_ALERTS` in `scanner.ts` (set env `BDT_SEND_CLOSE_ALERTS=1` to re-enable).
 
 ## Gotchas
 
@@ -59,6 +60,7 @@ A professional trading signal dashboard that runs the Snapback strategy on 30-mi
 - After DB schema changes: `pnpm --filter @workspace/db run push`, then `pnpm run typecheck:libs`
 - Polygon free tier may rate-limit bulk ticker scans — `triggerScan` uses `Promise.allSettled` to handle partial failures gracefully
 - The "Force Scan" only adds NEW signals; it won't duplicate active ones for the same ticker
+- **Phantom stops: live SL/TP detection must never judge a hit from the whole-day `dayHigh`/`dayLow` for a SAME-DAY entry** — the day range includes pre-entry price action and books a stop the instant a mid-session trade opens (this booked SPCX lost -8% when its real post-entry low was $150.72 vs a $148.29 stop). The intraday safety net uses the current live price for same-day entries; full-day range only for prior-day entries. `reconcileLiveSignals` (completed-bars-only, stop-first) repairs already-booked phantom rows — run it after deploy to clean prod. See `.agents/memory/phantom-stop-safety-net.md`.
 - **Publishing syncs code + DB schema to production, NOT row data.** A dev-side track-record rebuild does NOT update the published app — prod keeps its own (often older) signal data. To refresh production: publish first, then `POST /api/snapback/backtest/run` with body `{"force":true}` and header `x-bdt-admin: $BDT_ADMIN_SECRET` against the published domain. `force:true` prunes orphan backtest+live rows for removed/forward-only symbols, skips `NO_SEED_TICKERS` (never fabricates SPCX), and re-seeds the current book. The endpoint is guarded by `BDT_ADMIN_SECRET` (shared env var). See `.agents/memory/prod-data-reconciliation.md`.
 
 ## Optimization workflow
