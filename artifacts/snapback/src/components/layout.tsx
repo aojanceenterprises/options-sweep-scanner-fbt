@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, List, Target, FlaskConical, Zap, Lock, LogOut, BarChart2, Shield, MessageSquare, Star, X } from "lucide-react";
+import { LayoutDashboard, List, Target, FlaskConical, Zap, Lock, LogOut, BarChart2, Shield, MessageSquare, Star, X, Video, type LucideIcon } from "lucide-react";
 import bdtLogoSquare from "@assets/bigdipper_trades_square_1781626267274.png";
 import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 import { useGetDashboardSummary } from "@workspace/api-client-react";
@@ -78,12 +78,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const isAdmin = user?.email === import.meta.env.VITE_ADMIN_EMAIL;
 
-  const navItems = [
+  const navItems: { href: string; label: string; shortLabel?: string; icon: LucideIcon; vip: boolean }[] = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard, vip: false },
     { href: "/tickers", label: "Watchlist", icon: List, vip: false },
-    { href: "/signals", label: "BDT Setups", icon: Target, vip: false },
+    { href: "/signals", label: "BDT Setups", shortLabel: "Setups", icon: Target, vip: false },
     { href: "/stats", label: "Performance", icon: BarChart2, vip: false },
     { href: "/lab", label: "Lab", icon: FlaskConical, vip: true },
+    { href: "/videos", label: "Video Resources", shortLabel: "Videos", icon: Video, vip: false },
     ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: Shield, vip: false }] : []),
   ];
 
@@ -227,7 +228,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   : "text-muted-foreground"
               )}>
                 <item.icon className="w-5 h-5" />
-                {item.label === "BDT Setups" ? "Setups" : item.label}
+                {item.shortLabel ?? item.label}
               </span>
             </Link>
           ))}
