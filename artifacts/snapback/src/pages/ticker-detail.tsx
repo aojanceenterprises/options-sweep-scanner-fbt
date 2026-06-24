@@ -554,13 +554,48 @@ function sprintStrike(price: number): number {
   return Math.round(price / 10) * 10;
 }
 
+// US market holidays that land on Fridays (or Thursday before a closed Friday).
+// When a Friday is in this set, weekly options expire on Thursday instead.
+const MARKET_HOLIDAY_FRIDAYS = new Set([
+  "2025-07-04", // Independence Day
+  "2026-04-03", // Good Friday
+  "2026-07-03", // Independence Day observed
+  "2026-12-25", // Christmas
+  "2027-01-01", // New Year's Day
+  "2027-04-02", // Good Friday 2027
+  "2027-07-02", // Independence Day observed (July 4 is Sunday)
+  "2027-12-24", // Christmas observed (Dec 25 is Saturday)
+]);
+
 function nextSprintExpiry(minDTE = 3): Date {
-  const d = new Date();
-  const daysToFri = ((5 - d.getDay() + 7) % 7) || 7;
-  d.setDate(d.getDate() + daysToFri);
-  const dte = Math.floor((d.getTime() - Date.now()) / 86400000);
-  if (dte < minDTE) d.setDate(d.getDate() + 7);
-  return d;
+  const now = new Date();
+  const d = new Date(now);
+  d.setHours(12, 0, 0, 0); // noon to dodge DST edge cases
+  d.setDate(d.getDate() + 1);
+
+  for (let i = 0; i < 30; i++) {
+    const dow = d.getDay();
+    const iso = d.toISOString().slice(0, 10);
+    const dte = Math.floor((d.getTime() - now.getTime()) / 86400000);
+
+    if (dte >= minDTE) {
+      // Valid Friday that is not a market holiday
+      if (dow === 5 && !MARKET_HOLIDAY_FRIDAYS.has(iso)) return new Date(d);
+
+      // Thursday where the next day (Friday) is a market holiday →
+      // options expire on Thursday that week instead
+      if (dow === 4) {
+        const fri = new Date(d);
+        fri.setDate(d.getDate() + 1);
+        if (MARKET_HOLIDAY_FRIDAYS.has(fri.toISOString().slice(0, 10))) return new Date(d);
+      }
+    }
+
+    d.setDate(d.getDate() + 1);
+  }
+
+  // Safety fallback
+  return new Date(now.getTime() + 7 * 86400000);
 }
 
 interface SprintData {

@@ -162,39 +162,80 @@ export async function buildOptionRecommendation(
     const snap = await fetchATMOptionSnapshot(symbol, currentPrice);
 
     if (snap && snap.midPrice > 0.01 && snap.underlyingPrice > 0 && snap.delta > 0) {
-      // day.close = actual last traded option price (15-min delayed)
-      const estCurrentPrice = snap.midPrice;
+      // --- Pricing strategy ---
+      // Polygon Starter only provides day.close (last intraday trade), which can be hours
+      // stale (or from a prior session if no trades yet today). Using it directly causes the
+      // "NOW" price to appear frozen even as the stock moves significantly.
+      //
+      // Better approach:
+      //   1. Live bid/ask (snap.bid/ask > 0) → use mid directly (most accurate).
+      //   2. No live quote but Polygon IV available → Black-Scholes with actual current
+      //      stock price + Polygon's IV. Much more accurate than stale day.close when
+      //      the underlying has moved since the option last traded.
+      //   3. Neither → fall back to snap.midPrice (day.close / vwap).
+      const expDate = new Date(snap.expiry + 'T00:00:00Z');
+      const T = Math.max(0.001, (expDate.getTime() - Date.now()) / (365.25 * 86400000));
+      const iv = snap.impliedVolatility > 0 && snap.impliedVolatility < 5
+        ? snap.impliedVolatility
+        : null;
 
-      // Project to TP: option gain if stock moves from now → TP
-      const estAtTP = Math.max(0, estCurrentPrice + snap.delta * (takeProfit - snap.underlyingPrice));
+      let estCurrentPrice: number;
+      let estDelta: number = snap.delta;
+
+      if (snap.bid > 0 && snap.ask > 0) {
+        // Best case: live bid/ask from Polygon
+        estCurrentPrice = snap.midPrice;
+      } else if (iv) {
+        // Use Black-Scholes with current stock price + Polygon's IV.
+        // This bridges stale day.close and gives an estimate consistent with
+        // what brokers show for the option right now.
+        const bsNow = blackScholesCall(currentPrice, snap.strike, T, 0.045, iv);
+        estCurrentPrice = bsNow && bsNow.price > 0.01 ? bsNow.price : Math.max(0.01, snap.midPrice);
+        estDelta = bsNow?.delta ?? snap.delta;
+      } else {
+        estCurrentPrice = Math.max(0.01, snap.midPrice);
+      }
+
+      // Project to TP from actual current price (not stale underlyingPrice)
+      const estAtTP = Math.max(0, estCurrentPrice + estDelta * (takeProfit - currentPrice));
 
       const estimatedGainPct =
         estCurrentPrice > 0
           ? parseFloat(((estAtTP - estCurrentPrice) / estCurrentPrice * 100).toFixed(1))
           : null;
 
-      // Delta-backfill: estimate what this option was worth when the signal fired.
-      // entry_option ≈ current_option + delta × (entry_stock − current_stock)
-      const optionEntryPrice =
-        stockEntryPrice != null && stockEntryPrice > 0
-          ? parseFloat(Math.max(0.01, estCurrentPrice + snap.delta * (stockEntryPrice - snap.underlyingPrice)).toFixed(2))
-          : null;
+      // Entry price: use BS with entry stock price + same IV for consistency.
+      // This properly reflects what the option was worth when the signal fired,
+      // regardless of where it has drifted since.
+      const optionEntryPrice = (() => {
+        if (stockEntryPrice == null || stockEntryPrice <= 0) return null;
+        if (iv) {
+          const bsEntry = blackScholesCall(stockEntryPrice, snap.strike, T, 0.045, iv);
+          if (bsEntry && bsEntry.price > 0.01) return parseFloat(bsEntry.price.toFixed(2));
+        }
+        return parseFloat(
+          Math.max(0.01, estCurrentPrice + estDelta * (stockEntryPrice - currentPrice)).toFixed(2)
+        );
+      })();
 
       const contractLabel = `${symbol} ${strikeLabel(snap.strike)} CALL (${expiryLabel(snap.expiry)})`;
 
       logger.info(
         {
           symbol,
+          hasBidAsk: snap.bid > 0 && snap.ask > 0,
+          iv,
           dayClose: snap.midPrice,
           underlyingNow: snap.underlyingPrice,
-          delta: snap.delta,
+          currentPrice,
+          delta: estDelta,
           stockEntryPrice,
           optionEntryPrice,
           tp: takeProfit,
           estCurrentPrice,
           estAtTP,
         },
-        "Option priced via Polygon day.close + delta projection"
+        "Option priced via BS+IV (current price) + delta projection"
       );
 
       const hasBidAsk = snap.bid > 0 && snap.ask > 0;
