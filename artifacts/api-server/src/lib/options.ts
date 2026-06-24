@@ -173,9 +173,15 @@ export async function buildOptionRecommendation(
       //   3. Neither → fall back to snap.midPrice (day.close / vwap).
       const expDate = new Date(snap.expiry + 'T00:00:00Z');
       const T = Math.max(0.001, (expDate.getTime() - Date.now()) / (365.25 * 86400000));
-      const iv = snap.impliedVolatility > 0 && snap.impliedVolatility < 5
+      // IV source priority:
+      //   1. Polygon's live IV (best — reflects current market conditions)
+      //   2. Calibrated vol map (pre-tuned per-ticker — safe fallback for 9:30 AM
+      //      or any time Polygon hasn't refreshed IV for this contract yet)
+      // Never fall through to stale day.close when we can BS with a known sigma.
+      const polygonIV = snap.impliedVolatility > 0 && snap.impliedVolatility < 5
         ? snap.impliedVolatility
         : null;
+      const iv = polygonIV ?? VOL_MAP[symbol] ?? 0.35;
 
       let estCurrentPrice: number;
       let estDelta: number = snap.delta;
@@ -183,15 +189,13 @@ export async function buildOptionRecommendation(
       if (snap.bid > 0 && snap.ask > 0) {
         // Best case: live bid/ask from Polygon
         estCurrentPrice = snap.midPrice;
-      } else if (iv) {
-        // Use Black-Scholes with current stock price + Polygon's IV.
-        // This bridges stale day.close and gives an estimate consistent with
-        // what brokers show for the option right now.
+      } else {
+        // BS with current stock price + best available IV.
+        // Works at 9:30 AM (no intraday option trades yet) because we use the
+        // actual current stock price from our bar data, not Polygon's stale underlying.
         const bsNow = blackScholesCall(currentPrice, snap.strike, T, 0.045, iv);
         estCurrentPrice = bsNow && bsNow.price > 0.01 ? bsNow.price : Math.max(0.01, snap.midPrice);
         estDelta = bsNow?.delta ?? snap.delta;
-      } else {
-        estCurrentPrice = Math.max(0.01, snap.midPrice);
       }
 
       // Project to TP from actual current price (not stale underlyingPrice)
@@ -202,15 +206,13 @@ export async function buildOptionRecommendation(
           ? parseFloat(((estAtTP - estCurrentPrice) / estCurrentPrice * 100).toFixed(1))
           : null;
 
-      // Entry price: use BS with entry stock price + same IV for consistency.
-      // This properly reflects what the option was worth when the signal fired,
-      // regardless of where it has drifted since.
+      // Entry price: BS with entry stock price + same IV.
+      // At 9:30 AM this uses the exact signal entry price + calibrated (or Polygon) IV —
+      // the best possible estimate of what the option was worth when the trade triggered.
       const optionEntryPrice = (() => {
         if (stockEntryPrice == null || stockEntryPrice <= 0) return null;
-        if (iv) {
-          const bsEntry = blackScholesCall(stockEntryPrice, snap.strike, T, 0.045, iv);
-          if (bsEntry && bsEntry.price > 0.01) return parseFloat(bsEntry.price.toFixed(2));
-        }
+        const bsEntry = blackScholesCall(stockEntryPrice, snap.strike, T, 0.045, iv);
+        if (bsEntry && bsEntry.price > 0.01) return parseFloat(bsEntry.price.toFixed(2));
         return parseFloat(
           Math.max(0.01, estCurrentPrice + estDelta * (stockEntryPrice - currentPrice)).toFixed(2)
         );
