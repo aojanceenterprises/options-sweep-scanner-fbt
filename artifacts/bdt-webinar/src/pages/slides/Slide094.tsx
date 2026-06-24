@@ -1,5 +1,5 @@
 import { Slide } from "@/components/kit";
-import dashImg from "@assets/bdt_dashboard_1782154815409.png";
+import dashImg from "@assets/image_1782310312953.png";
 
 export default function Slide094() {
   return (
