@@ -551,7 +551,7 @@ export function DeviceStackHero({
             className="rounded-[1vw] bg-gradient-to-br from-primary to-accent px-[2vw] py-[1.2vh] font-display font-black text-[2.4vw] leading-none text-bg ring-2 ring-white/30"
             style={{ boxShadow: "0 12px 40px rgba(0,0,0,0.5), 0 0 50px rgba(34,211,238,0.6)" }}
           >
-            FREE ACCESS!
+            FREE 30 DAYS!
           </div>
         </div>
       )}
@@ -629,7 +629,7 @@ export function OfferSummary({
               Special Offer
             </span>
             <span className="font-display font-black text-[2.6vw] leading-none text-primary">
-              {OFFER.freeLabel} <span className="text-[1.4vw] font-bold text-muted">access</span>
+              {OFFER.freeLabel} <span className="text-[1.4vw] font-bold text-muted">{OFFER.trialDays}-day access</span>
             </span>
           </div>
           {/* Regular price — the anchor */}

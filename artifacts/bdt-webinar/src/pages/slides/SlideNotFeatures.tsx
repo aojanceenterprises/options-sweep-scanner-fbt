@@ -5,8 +5,8 @@ export default function SlideNotFeatures() {
     <Slide showClaim>
       <div className="max-w-[80vw] mx-auto flex flex-col items-center text-center">
         <Kicker color="text-accent">LET'S BE CLEAR</Kicker>
-        <h1 className="mt-[3vh] font-display font-black text-[5vw] leading-[1.03] tracking-tight text-text [text-wrap:balance]">It doesn't unlock a single extra feature.</h1>
-        <p className="mt-[3.5vh] text-[2.3vw] text-muted max-w-[54vw] [text-wrap:pretty]">Everything you saw today is in the free version. The upgrade does exactly one thing — it locks your price.</p>
+        <h1 className="mt-[3vh] font-display font-black text-[5vw] leading-[1.03] tracking-tight text-text [text-wrap:balance]">You keep everything you already have.</h1>
+        <p className="mt-[3.5vh] text-[2.3vw] text-muted max-w-[56vw] [text-wrap:pretty]">Your 30 days are the full dashboard — nothing held back. The upgrade doesn't add features. It does one thing: keeps it yours after day 30, at the lowest price you'll ever see.</p>
       </div>
     </Slide>
   );

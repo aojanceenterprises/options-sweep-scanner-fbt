@@ -20,7 +20,7 @@ export default function SlideUpgradeCard() {
             <span className="text-[2vw] text-muted">one-time</span>
           </div>
           <div className="mt-[1.5vh] text-[1.9vw] text-muted">
-            The planned rate is {OFFER.annualRate}/year. If that's where we land, this locks in two full years for less than one planned year.
+            The going rate is {OFFER.annualRate}/year. This locks in two full years for less than the price of one.
           </div>
           <div className="mt-[3.5vh] flex flex-col gap-[1.6vh] text-left">
             <div className="flex items-center gap-[1.2vw] text-[1.9vw] text-text">
@@ -35,7 +35,7 @@ export default function SlideUpgradeCard() {
           </div>
         </div>
         <p className="mt-[2.5vh] text-[1.6vw] text-muted max-w-[46vw] [text-wrap:pretty]">
-          Completely optional. The access you claimed today is yours to use — this just locks it in for two full years at today's rate.
+          Completely optional. Your 30 days are yours either way — this keeps the dashboard running for two full years at today's rate.
         </p>
       </div>
     </Slide>

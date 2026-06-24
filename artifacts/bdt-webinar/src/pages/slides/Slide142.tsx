@@ -7,7 +7,7 @@ export default function Slide142() {
         eyebrow="TRADE THE DIP. RIDE THE RIP."
         headline={
           <>
-            Claim your <span className="text-primary">free access</span> now.
+            Claim your <span className="text-primary">free 30-day access</span> now.
           </>
         }
       />

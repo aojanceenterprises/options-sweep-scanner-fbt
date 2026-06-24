@@ -31,6 +31,10 @@ export const OFFER = {
   /** Next-page upgrade: one-time payment for two full years. */
   twoYearPrice: "$497",
   twoYearLabel: "2 full years",
+  /** Two years at the going rate (annualRate x 2) — the anchor for the 2-year math. Keep in sync with annualRate. */
+  twoYearAnchor: "$1,994",
+  /** Length of the free full-access trial before the dashboard locks. */
+  trialDays: "30",
 
   /* ---- Value-stack line items (Slide118 "Let's add it all up") ---- */
   stack: {
