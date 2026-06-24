@@ -14,7 +14,8 @@ import TickerDetail from "@/pages/ticker-detail";
 import Signals from "@/pages/signals";
 import Backtester from "@/pages/backtester";
 import StatsPage from "@/pages/stats";
-import VideoResources from "@/pages/video-resources";
+import HelpResources from "@/pages/help-resources";
+import Playbook from "@/pages/playbook";
 import AdminPanel from "@/pages/admin";
 import Login from "@/pages/login";
 
@@ -99,7 +100,8 @@ function ProtectedLayout() {
         <Route path="/tickers/:symbol" component={TickerDetail} />
         <Route path="/signals" component={Signals} />
         <Route path="/stats" component={StatsPage} />
-        <Route path="/videos" component={VideoResources} />
+        <Route path="/help" component={HelpResources} />
+        <Route path="/playbook" component={Playbook} />
         <Route path="/lab" component={Backtester} />
         <Route path="/admin" component={AdminPanel} />
         <Route component={NotFound} />

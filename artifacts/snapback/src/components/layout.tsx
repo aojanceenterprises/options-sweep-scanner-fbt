@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, List, Target, FlaskConical, Zap, Lock, LogOut, BarChart2, Shield, MessageSquare, Star, X, Video, type LucideIcon } from "lucide-react";
+import { LayoutDashboard, List, Target, FlaskConical, Zap, Lock, LogOut, BarChart2, Shield, MessageSquare, Star, X, HelpCircle, BookOpen, type LucideIcon } from "lucide-react";
 import bdtLogoSquare from "@assets/bigdipper_trades_square_1781626267274.png";
 import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 import { useGetDashboardSummary } from "@workspace/api-client-react";
@@ -84,7 +84,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/signals", label: "BDT Setups", shortLabel: "Setups", icon: Target, vip: false },
     { href: "/stats", label: "Performance", icon: BarChart2, vip: false },
     { href: "/lab", label: "Lab", icon: FlaskConical, vip: true },
-    { href: "/videos", label: "Video Resources", shortLabel: "Videos", icon: Video, vip: false },
+    { href: "/playbook", label: "Playbook", shortLabel: "Playbook", icon: BookOpen, vip: false },
+    { href: "/help", label: "Help & Resources", shortLabel: "Help", icon: HelpCircle, vip: false },
     ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: Shield, vip: false }] : []),
   ];
 
