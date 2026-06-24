@@ -1,5 +1,5 @@
 import { Slide } from "@/components/kit";
-import dashImg from "@assets/bdt_dashboard_1782154815409.png";
+import dashImg from "@assets/dashboard_monitor_clean.png";
 
 export default function Slide096() {
   return (
@@ -11,7 +11,7 @@ export default function Slide096() {
             <p>Full access — the same dashboard I use every day.</p>
           </div>
         </div>
-        <div className="w-full rounded-2xl overflow-hidden" style={{ border: "1px solid rgba(34,211,238,0.35)", boxShadow: "0 0 60px rgba(34,211,238,0.18)" }}>
+        <div className="w-full">
           <img src={dashImg} alt="The Big Dipper Dashboard — live signals" className="w-full block" />
         </div>
       </div>
