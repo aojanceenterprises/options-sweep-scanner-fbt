@@ -798,14 +798,13 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
           )}
         </div>
 
-        {/* EXTREME SPREAD: recommend taking the stock trade instead */}
+        {/* EXTREME SPREAD: use limit orders warning */}
         {isExtremeSpread && (
           <div className="rounded border border-red-500/30 bg-red-950/20 p-3 space-y-1">
-            <div className="text-[10px] font-mono font-bold text-red-400 tracking-widest">OPT NOT RECOMMENDED</div>
+            <div className="text-[10px] font-mono font-bold text-red-400 tracking-widest">⚠ WIDE SPREAD — USE LIMIT ORDERS</div>
             <div className="text-[10px] font-mono text-muted-foreground leading-relaxed">
-              Spread is too wide to enter at a fair price. Slippage would eat into any gain.
-              Consider taking the <span className="text-primary font-bold">stock setup</span> instead
-              using the BDT_SETUP levels on the right.
+              Spread is unusually wide. Always enter at the <span className="text-primary font-bold">mid-price</span> with a limit order — never a market order.
+              The <span className="text-primary font-bold">stock setup</span> is also available if you prefer no spread risk.
             </div>
           </div>
         )}

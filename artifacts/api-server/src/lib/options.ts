@@ -31,16 +31,14 @@ function classifySpread(bid: number, ask: number, mid: number, oi?: number, vol?
     if (pct < 35) return "wide";
     return "extreme";
   }
-  // Fallback: estimate liquidity from OI + day volume
-  // Low liquidity → likely wide spread; high → likely tighter
+  // Fallback: estimate liquidity from OI + day volume.
+  // Without actual bid/ask we can never confirm "extreme" — cap at "wide".
   const oiScore  = (oi  ?? 0) >= 500  ? 2 : (oi  ?? 0) >= 100 ? 1 : 0;
   const volScore = (vol ?? 0) >= 50   ? 2 : (vol ?? 0) >= 10  ? 1 : 0;
   const score = oiScore + volScore;
   if (score >= 4) return "tight";
   if (score >= 3) return "normal";
-  if (score >= 2) return "wide";
-  if (score >= 1) return "wide";
-  return "extreme";
+  return "wide"; // don't escalate to "extreme" without confirmed bid/ask data
 }
 
 // ---------------------------------------------------------------------------
