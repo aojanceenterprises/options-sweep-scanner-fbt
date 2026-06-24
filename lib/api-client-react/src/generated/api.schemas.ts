@@ -164,6 +164,8 @@ export interface OptionSignal {
      * @nullable
      */
   dayVolume?: number | null;
+  /** True when the signal fired within the first 15 min of the market open and Polygon has no intraday option data yet — prices are unavailable, check back after 9:45 AM ET */
+  dataPending?: boolean;
 }
 
 export type TickerDetailSignalStatus = typeof TickerDetailSignalStatus[keyof typeof TickerDetailSignalStatus];

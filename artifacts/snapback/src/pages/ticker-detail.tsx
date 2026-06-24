@@ -33,6 +33,7 @@ interface OptionSignal {
   spreadQuality?: SpreadQuality;
   openInterest?: number | null;
   dayVolume?: number | null;
+  dataPending?: boolean;
 }
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatPrice, formatWinRate, cn } from "@/lib/utils";
@@ -798,8 +799,19 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
           )}
         </div>
 
+        {/* DATA PENDING: 9:30–9:44 ET window — Polygon hasn't refreshed yet */}
+        {opt.dataPending && (
+          <div className="rounded border border-amber-500/30 bg-amber-950/20 p-4 space-y-1.5 text-center">
+            <div className="text-[11px] font-mono font-bold text-amber-400 tracking-widest">⏳ OPTION PRICE PENDING</div>
+            <div className="text-[10px] font-mono text-muted-foreground leading-relaxed">
+              Market just opened — 15-min delayed data not yet available.
+              <br />Check back after <span className="text-amber-300 font-bold">9:45 AM ET</span> for live option prices.
+            </div>
+          </div>
+        )}
+
         {/* EXTREME SPREAD: use limit orders warning */}
-        {isExtremeSpread && (
+        {!opt.dataPending && isExtremeSpread && (
           <div className="rounded border border-red-500/30 bg-red-950/20 p-3 space-y-1">
             <div className="text-[10px] font-mono font-bold text-red-400 tracking-widest">⚠ WIDE SPREAD — USE LIMIT ORDERS</div>
             <div className="text-[10px] font-mono text-muted-foreground leading-relaxed">

@@ -20,6 +20,8 @@ export interface OptionSignal {
   // Liquidity context (from day data — always available)
   openInterest: number | null;
   dayVolume: number | null;
+  // True when signal fired in the 9:30–9:44 ET window with no Polygon IV yet
+  dataPending?: boolean;
 }
 
 function classifySpread(bid: number, ask: number, mid: number, oi?: number, vol?: number): SpreadQuality {
@@ -147,6 +149,21 @@ function expiryLabel(iso: string): string {
  * Fallback model (Black-Scholes with calibrated vol):
  *   Used only when Polygon returns no day.close (e.g. no intraday trades yet).
  */
+/** True when current wall-clock ET time is in the 9:30–9:44 window.
+ *  Polygon Starter only carries the prior session's option snapshot until
+ *  the first 15-min delayed bar closes (~9:45 ET), so prices in this window
+ *  are unreliable. Show a "pending" state to the user instead.
+ */
+function isPreOptionDataWindow(): boolean {
+  const now = new Date();
+  const month = now.getUTCMonth() + 1; // 1-12
+  const isDST = month >= 3 && month <= 11; // rough (March–November)
+  const etOffsetMin = isDST ? 240 : 300;  // minutes behind UTC
+  const utcMin = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const etMin = ((utcMin - etOffsetMin) % 1440 + 1440) % 1440;
+  return etMin >= 570 && etMin < 585; // [9:30, 9:45)
+}
+
 export async function buildOptionRecommendation(
   symbol: string,
   currentPrice: number,
@@ -171,6 +188,28 @@ export async function buildOptionRecommendation(
       //      stock price + Polygon's IV. Much more accurate than stale day.close when
       //      the underlying has moved since the option last traded.
       //   3. Neither → fall back to snap.midPrice (day.close / vwap).
+
+      // 9:30–9:44 ET: Polygon hasn't refreshed yet — show "pending" instead of
+      // a BS estimate built on yesterday's IV. User can check back at 9:45+.
+      if (isPreOptionDataWindow() && snap.impliedVolatility <= 0) {
+        logger.info({ symbol, strike: snap.strike, expiry: snap.expiry }, "option data pending — pre-market window");
+        return {
+          contract: `${symbol} ${strikeLabel(snap.strike)} CALL (${expiryLabel(snap.expiry)})`,
+          strike: snap.strike,
+          expiry: snap.expiry,
+          optionType: "call",
+          estimatedGainPct: null,
+          estimatedCurrentPrice: null,
+          optionEntryPrice: null,
+          dataSource: "polygon",
+          bid: null, ask: null, spreadPct: null,
+          spreadQuality: "unavailable",
+          openInterest: snap.openInterest ?? null,
+          dayVolume: snap.dayVolume ?? null,
+          dataPending: true,
+        };
+      }
+
       const expDate = new Date(snap.expiry + 'T00:00:00Z');
       const T = Math.max(0.001, (expDate.getTime() - Date.now()) / (365.25 * 86400000));
       // IV source priority:

@@ -405,6 +405,9 @@ components:
         dayVolume:
           type: ["number", "null"]
           description: "Option day volume from the snapshot"
+        dataPending:
+          type: boolean
+          description: "True when the signal fired within the first 15 min of the market open and Polygon has no intraday option data yet — prices are unavailable, check back after 9:45 AM ET"
 
     TickerDetail:
       type: object

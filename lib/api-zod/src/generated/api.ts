@@ -88,7 +88,8 @@ export const GetTickerDetailResponse = zod.object({
   "spreadPct": zod.number().nullish().describe('(ask - bid) \/ mid × 100 — only when bid\/ask are available'),
   "spreadQuality": zod.union([zod.literal('tight'),zod.literal('normal'),zod.literal('wide'),zod.literal('extreme'),zod.literal('unavailable'),zod.literal(null)]).nullish().describe('Spread classification: exact when bid\/ask available, liquidity-based otherwise'),
   "openInterest": zod.number().nullish().describe('Open interest from the day snapshot'),
-  "dayVolume": zod.number().nullish().describe('Option day volume from the snapshot')
+  "dayVolume": zod.number().nullish().describe('Option day volume from the snapshot'),
+  "dataPending": zod.boolean().optional().describe('True when the signal fired within the first 15 min of the market open and Polygon has no intraday option data yet — prices are unavailable, check back after 9:45 AM ET')
 }),zod.null()]).optional().describe('Recommended option contract for this signal (CALL for buy signals)'),
   "config": zod.object({
   "rsiPeriod": zod.number(),
