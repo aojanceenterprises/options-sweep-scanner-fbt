@@ -38,12 +38,13 @@ silently dropped. Don't scan at 16:00 sharp — the just-closed bar may not be f
 
 Both fixes ship together; either alone leaves one class of missed alerts.
 
-## Resolution: actionability window replaces the same-day gate
-The deeper rule ("any setup not scanned+inserted on its formation day is lost forever")
-was removed at the source: the alert gate is now an actionability window
-(`ALERT_MAX_AGE_MS`, default 4 days) instead of "entry bar is today", so a setup blocked
-on its formation day still alerts at the next session. Duplicate-alert spam is prevented
-structurally (one-at-a-time active-row check + sameCandle + concurrency guard), not by the
-day boundary. See `telegram-alert-freshness.md` for the full gating model. The 2h cooldown
-and 16:30 ET closing-bar scan remain — they reduce how often a setup is blocked in the
-first place; the window is the backstop that catches whatever still slips to next session.
+## Current resolution: same-day gate, catch-up scan is the safety net
+The alert gate is **same ET trading day** (`freshSignalSince`, see
+`telegram-alert-freshness.md`) — a prior-day carry-forward is inserted but NOT alerted.
+An earlier experiment widened the gate to a multi-day "actionability window" so blocked
+setups still alerted next session, but that produced misleading next-morning
+re-announcements (ORCL/ARM "why did this fire this morning?"), so it was reverted.
+With same-day gating, the **2h cooldown + 16:30 ET closing-bar catch-up scan are now the
+primary guarantee** that a genuine same-day setup is recorded+alerted on its own day
+(not a window). Residual gap (outage across the close, or a cooldown blocking even the
+16:30 scan) is silently suppressed by design — the user prefers that over stale alerts.

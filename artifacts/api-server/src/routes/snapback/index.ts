@@ -20,7 +20,7 @@ import {
 } from "../../lib/tickers";
 import { generateInsight } from "../../lib/gemini";
 import { buildOptionRecommendation } from "../../lib/options";
-import { runScan, updateActiveSignals, reconcileLiveSignals, ALERT_MAX_AGE_MS } from "../../lib/scanner";
+import { runScan, updateActiveSignals, reconcileLiveSignals, freshSignalSince } from "../../lib/scanner";
 import { sendSignalAlert, sendTradeCloseAlert } from "../../lib/telegram";
 
 const router: IRouter = Router();
@@ -417,11 +417,11 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
 });
 
 router.get("/snapback/signals/hot", async (req, res): Promise<void> => {
-  // Show currently-active setups that are still actionable. Kept in lockstep with the
-  // scanner's alert window (ALERT_MAX_AGE_MS) so anything we Telegram-alert on also
-  // appears here — including setups blocked on their formation day that only fired at
-  // the next session (which would never show under a strict "entry today" filter).
-  const actionableSince = new Date(Date.now() - ALERT_MAX_AGE_MS);
+  // Show currently-active setups that fired TODAY (ET). Kept in lockstep with the
+  // scanner's freshness gate (freshSignalSince) so this feed matches exactly what we
+  // Telegram-alert on — a setup carried forward from a prior session is a real open
+  // position but is not a fresh "just fired" hot setup.
+  const actionableSince = freshSignalSince();
   const rows = await db
     .select()
     .from(signalsTable)
@@ -517,7 +517,7 @@ router.get("/snapback/dashboard", async (req, res): Promise<void> => {
     totalTradesDisplay = btCompleted.length;
   }
   const activeSignals = allSignals.filter((s) => s.status === "active").length;
-  const actionableSince = new Date(Date.now() - ALERT_MAX_AGE_MS);
+  const actionableSince = freshSignalSince();
   const hotSetups = allSignals.filter(
     (s) => s.status === "active" && s.entryTime >= actionableSince
   ).length;

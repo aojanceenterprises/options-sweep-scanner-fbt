@@ -8,22 +8,56 @@ import { sendSignalAlert, sendTradeCloseAlert } from "./telegram";
 import type { Logger } from "pino";
 
 /**
- * How recent a setup's trigger bar must be for it to still be an actionable "go".
+ * Alert freshness gate.
  *
- * We alert on EVERY genuinely-new trade, including ones that were blocked on their
- * formation day (SL cooldown, or the closing bar) and only became recordable at the
- * next session — so the gate can't be "entry bar is today". Instead we allow any
- * entry within this window, which spans a long holiday weekend (Fri close → Tue open)
- * so a Friday-blocked setup still pings at the next open, while still excluding stale
- * multi-day carried-forward setups (entering at a days-old price is not a "go").
+ * A setup only alerts as "just fired" — and only shows in the dashboard hot-setups
+ * feed — when its trigger bar belongs to the CURRENT US-market trading day
+ * (America/New_York). A setup carried forward from a prior session is still a real
+ * open position the dashboard must show, but re-announcing it at the next morning's
+ * open is misleading and not actionable (the entry price is already hours/days stale).
+ * This was the ORCL / ARM "why did this fire this morning?" bug — both were signaled
+ * ~1:30pm the prior day and got re-blasted at the next open.
  *
- * Exported so the dashboard's hot-setups feed stays in lockstep with what we alert on.
- * Override with BDT_ALERT_MAX_AGE_HOURS (e.g. set very high to effectively never cap).
- * Suppressed-as-too-old events are logged with ageHours so ops can spot a missed catch-up
- * caused by an extended outage.
+ * We compare ET CALENDAR DAYS, not a rolling hour window: a yesterday-1:30pm setup is
+ * only ~20h old at the next open and would slip through any sane hour cap.
+ *
+ * Escape hatch: set BDT_ALERT_PRIOR_DAY=1 to restore prior-day alerting via the legacy
+ * rolling window (BDT_ALERT_MAX_AGE_HOURS, default 96h). Default OFF.
  */
-const ALERT_MAX_AGE_HOURS = Number(process.env.BDT_ALERT_MAX_AGE_HOURS) || 96; // 4 days
+const ALERT_PRIOR_DAY = process.env.BDT_ALERT_PRIOR_DAY === "1";
+const ALERT_MAX_AGE_HOURS = Number(process.env.BDT_ALERT_MAX_AGE_HOURS) || 96; // legacy window
 export const ALERT_MAX_AGE_MS = ALERT_MAX_AGE_HOURS * 60 * 60 * 1000;
+
+/**
+ * UTC instant of 00:00 America/New_York for the ET day containing `now`. Uses the
+ * current ET wall-clock offset, so on the twice-yearly DST-transition Sundays it can be
+ * off by 1h — harmless here: US markets are closed those days and no signal fires/alerts
+ * at ET midnight.
+ */
+function startOfEtDay(now: Date = new Date()): Date {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    hour12: false,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(now);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? "0");
+  let h = get("hour");
+  if (h === 24) h = 0; // some ICU builds emit "24" at midnight
+  const msIntoDay =
+    h * 3_600_000 + get("minute") * 60_000 + get("second") * 1000 + now.getMilliseconds();
+  return new Date(now.getTime() - msIntoDay);
+}
+
+/**
+ * Lower bound for a setup to count as fresh/actionable. Single source of truth shared
+ * by the Telegram alert gate and the dashboard hot-setups feed so they stay in
+ * lockstep. Same-ET-day by default; legacy rolling window when BDT_ALERT_PRIOR_DAY=1.
+ */
+export function freshSignalSince(now: Date = new Date()): Date {
+  return ALERT_PRIOR_DAY ? new Date(now.getTime() - ALERT_MAX_AGE_MS) : startOfEtDay(now);
+}
 
 // ── Alert policy ──────────────────────────────────────────────────────────────
 // Per user request: only SETUP/entry alerts go to Telegram. The SL-Hit / TP-Hit
@@ -433,23 +467,18 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
 
       // ── Alert gating ──────────────────────────────────────────────────────────
       //
-      // We alert on EVERY genuinely-new trade — including setups that were blocked on
-      // their formation day (SL cooldown, or the 3:30–4:00 PM closing bar) and only
-      // became recordable at the next session. Reaching this point already means it's
-      // a brand-new position: the `existing` active-row check above returns early
-      // (drift-proof — keyed on status, not entryTime) if the ticker has an open trade,
-      // and `sameCandle` prevents re-recording the same bar. detectCurrentSignal only
-      // ever returns a CURRENTLY in-trade setup, so a closed trade can't be re-detected
-      // and re-alerted. The 2h SL cooldown above is the only thing that throttles a
-      // same-ticker re-entry, and that's intentional.
-      //
-      // The single remaining gate is actionability: we don't alert on a stale carried-
-      // forward setup whose entry bar is many days old (e.g. after a multi-day outage
-      // or a historical reconciliation), since entering at a days-old price isn't a
-      // "go". ALERT_MAX_AGE_MS spans a long weekend so a Friday-blocked setup still
-      // pings at Monday's open, and is shared with the dashboard's hot-setups feed.
+      // The row is always inserted (it's a real open position the dashboard must show),
+      // but we only Telegram-alert when the setup is FRESH — its trigger bar belongs to
+      // the current ET trading day. A setup carried forward from a prior session (e.g.
+      // ORCL/ARM signaled ~1:30pm yesterday) must NOT be re-announced as "just fired" at
+      // the next morning's open; the entry is stale and not actionable. detectCurrentSignal
+      // only returns a CURRENTLY in-trade setup, the `existing` active-row check is
+      // drift-proof (keyed on status), and `sameCandle` blocks re-recording the same bar —
+      // so reaching here is a brand-new position; freshness is the only remaining gate.
+      // (Override with BDT_ALERT_PRIOR_DAY=1 to restore prior-day alerting.)
       const alertAgeMs = scannedAt.getTime() - signalEntryTime.getTime();
-      const isActionable = alertAgeMs >= 0 && alertAgeMs <= ALERT_MAX_AGE_MS;
+      const isActionable =
+        alertAgeMs >= 0 && signalEntryTime.getTime() >= freshSignalSince(scannedAt).getTime();
 
       const id = `${symbol}_${Date.now()}`;
 
@@ -493,7 +522,7 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
       } else {
         log.info(
           { symbol, entryTime: signalEntryTime, ageHours: Math.round(alertAgeMs / 3_600_000) },
-          "Inserted carried-forward signal — alert suppressed (entry bar too old to be actionable)"
+          "Inserted carried-forward signal — alert suppressed (entry bar is from a prior trading day, not actionable today)"
         );
       }
 

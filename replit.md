@@ -53,6 +53,7 @@ A professional trading signal dashboard that runs the Snapback strategy on 30-mi
 - **Never show raw RSI numbers or the word "RSI" anywhere in the UI.** The indicator is rebranded as "the Dip" and shown only as a fuel-gauge / fear-greed style meter with descriptive zones (NO DIP → DEEP DIP). Internal code/variable names may keep `rsi`. See `artifacts/snapback/src/components/dip-meter.tsx`.
 - Keep the "Little Dipper" (VIP) / "Big Dipper" signal concept.
 - **Telegram alerts: send ONLY the setup/entry alert — NO Stop-Loss or Take-Profit "trade closed" alerts.** Trades still close internally (dashboard track record stays honest); the close pings are silenced. Gated by `SEND_TRADE_CLOSE_ALERTS` in `scanner.ts` (set env `BDT_SEND_CLOSE_ALERTS=1` to re-enable).
+- **Setup alerts fire ONLY for setups that trigger the current trading day (ET).** A setup carried over from a prior session is still tracked on the dashboard but must NOT be re-announced as "just fired" at the next open (this was the ORCL/ARM next-morning bug). Gated by `freshSignalSince` in `scanner.ts` (env `BDT_ALERT_PRIOR_DAY=1` restores prior-day alerts). The `/signals/hot` feed + dashboard `hotSetups` share the same helper.
 
 ## Gotchas
 
