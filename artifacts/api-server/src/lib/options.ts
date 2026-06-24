@@ -11,6 +11,7 @@ export interface OptionSignal {
   estimatedGainPct: number | null;
   estimatedCurrentPrice: number | null;
   optionEntryPrice: number | null;
+  iv: number | null;
   dataSource: "polygon" | "black-scholes";
   // Spread data
   bid: number | null;
@@ -47,7 +48,7 @@ function classifySpread(bid: number, ask: number, mid: number, oi?: number, vol?
 // Black-Scholes fallback — calibrated per-ticker volatility assumptions
 // ---------------------------------------------------------------------------
 
-const VOL_MAP: Record<string, number> = {
+export const VOL_MAP: Record<string, number> = {
   SPY: 0.15, QQQ: 0.18, IWM: 0.20, DIA: 0.15,
   GLD: 0.16,
   XLB: 0.20, XLC: 0.20, XLD: 0.20, XLE: 0.25,
@@ -78,7 +79,7 @@ function normPDF(x: number): number {
   return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
 }
 
-function blackScholesCall(S: number, K: number, T: number, r: number, sigma: number) {
+export function blackScholesCall(S: number, K: number, T: number, r: number, sigma: number) {
   if (S <= 0 || K <= 0 || T <= 0 || sigma <= 0) return null;
   const sqrtT = Math.sqrt(T);
   const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
@@ -90,7 +91,7 @@ function blackScholesCall(S: number, K: number, T: number, r: number, sigma: num
   return { price, delta, thetaPerDay };
 }
 
-function calcATMStrike(price: number): number {
+export function calcATMStrike(price: number): number {
   if (price < 10) return Math.round(price * 2) / 2;
   if (price < 50) return Math.round(price);
   if (price < 100) return Math.round(price / 2.5) * 2.5;
@@ -99,8 +100,8 @@ function calcATMStrike(price: number): number {
   return Math.round(price / 10) * 10;
 }
 
-function findMonthlyExpiry(minDTE = 28): Date {
-  const now = new Date();
+export function findMonthlyExpiry(minDTE = 28, from?: Date): Date {
+  const now = from ?? new Date();
   let month = now.getMonth(), year = now.getFullYear();
   for (let attempt = 0; attempt < 6; attempt++) {
     const firstDay = new Date(year, month, 1);
@@ -113,12 +114,12 @@ function findMonthlyExpiry(minDTE = 28): Date {
   return new Date(now.getTime() + 35 * 86400000);
 }
 
-function strikeLabel(strike: number): string {
+export function strikeLabel(strike: number): string {
   if (strike >= 1000) return `$${(strike / 1000).toFixed(1)}k`;
   return `$${strike % 1 === 0 ? strike : strike.toFixed(2)}`;
 }
 
-function expiryLabel(iso: string): string {
+export function expiryLabel(iso: string): string {
   const d = new Date(iso + "T12:00:00Z");
   return d.toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" });
 }
@@ -201,6 +202,7 @@ export async function buildOptionRecommendation(
           estimatedGainPct: null,
           estimatedCurrentPrice: null,
           optionEntryPrice: null,
+          iv: null,
           dataSource: "polygon",
           bid: null, ask: null, spreadPct: null,
           spreadQuality: "unavailable",
@@ -290,6 +292,7 @@ export async function buildOptionRecommendation(
         estimatedGainPct,
         estimatedCurrentPrice: parseFloat(estCurrentPrice.toFixed(2)),
         optionEntryPrice,
+        iv,
         dataSource: "polygon",
         bid: hasBidAsk ? parseFloat(snap.bid.toFixed(2)) : null,
         ask: hasBidAsk ? parseFloat(snap.ask.toFixed(2)) : null,
@@ -329,6 +332,7 @@ export async function buildOptionRecommendation(
       estimatedGainPct,
       estimatedCurrentPrice: parseFloat(bs.price.toFixed(2)),
       optionEntryPrice: null,
+      iv: sigma,
       dataSource: "black-scholes",
       bid: null,
       ask: null,
@@ -341,4 +345,137 @@ export async function buildOptionRecommendation(
     logger.warn({ err, symbol }, "Option recommendation failed");
     return null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Single source of truth: render the STORED standard contract.
+//
+// The contract (strike/expiry/iv) and entry cost are LOCKED at signal fire time
+// (persisted on the signal row). This pure function only recomputes the "now"
+// price via Black-Scholes from the live/exit stock price + the stored IV — it
+// makes NO Polygon call, so it is safe to run per-row on list endpoints.
+// Both the signal card and the ticker-detail panel render the object it returns,
+// guaranteeing identical strike/expiry/entry/now across every view, with no
+// day-to-day drift (the entry is never recomputed).
+// ---------------------------------------------------------------------------
+
+export interface StoredOptionMeta {
+  symbol: string;
+  optionStrike: number | null;
+  optionExpiry: string | null; // YYYY-MM-DD
+  optionIv: number | null;
+  optionEntryPrice: number | null;
+  optionContract?: string | null;
+  optionDataSource?: string | null;
+  optionOpenInterest?: number | null;
+  optionDayVolume?: number | null;
+  optionSpreadQuality?: string | null;
+}
+
+// A row counts as "locked" only when it has the three fields buildStandardOptionView
+// needs to render a complete contract without falling back: strike, expiry, AND the
+// locked entry price. A partial row (strike/expiry but null entry) must fall through
+// to deriveStandardOptionMeta so the entry gets computed + persisted, never rendered null.
+export function hasStoredOption(meta: StoredOptionMeta): boolean {
+  return meta.optionStrike != null && !!meta.optionExpiry && meta.optionEntryPrice != null;
+}
+
+// Deterministically derive the standard contract from a signal's ENTRY (price +
+// time). Used to lock the contract for rows that never got fire-time metadata
+// (legacy backfill + the detail-route lazy path). Anchoring strike to entryPrice
+// and expiry to entryTime guarantees the SAME contract no matter when it is first
+// rendered — never the request-time ATM/expiry. Pure: no Polygon, no Date.now().
+export function deriveStandardOptionMeta(
+  symbol: string,
+  entryPrice: number,
+  entryTime: Date,
+  storedEntryPrice?: number | null,
+  storedIv?: number | null
+): StoredOptionMeta | null {
+  if (!entryPrice || entryPrice <= 0) return null;
+  const strike = calcATMStrike(entryPrice);
+  if (strike <= 0) return null;
+
+  const expiryDate = findMonthlyExpiry(28, entryTime);
+  const expiry = expiryDate.toISOString().slice(0, 10); // YYYY-MM-DD
+  const iv = storedIv ?? VOL_MAP[symbol] ?? 0.35;
+
+  let optionEntryPrice = storedEntryPrice ?? null;
+  if (optionEntryPrice == null) {
+    const T = Math.max(
+      0.0001,
+      (expiryDate.getTime() - entryTime.getTime()) / (365.25 * 86400000)
+    );
+    const bs = blackScholesCall(entryPrice, strike, T, 0.045, iv);
+    optionEntryPrice = bs && bs.price > 0 ? parseFloat(bs.price.toFixed(2)) : null;
+  }
+  if (optionEntryPrice == null) return null;
+
+  return {
+    symbol,
+    optionStrike: strike,
+    optionExpiry: expiry,
+    optionIv: iv,
+    optionEntryPrice,
+    optionContract: `${symbol} ${strikeLabel(strike)} CALL (${expiryLabel(expiry)})`,
+    optionDataSource: "black-scholes",
+    optionOpenInterest: null,
+    optionDayVolume: null,
+    optionSpreadQuality: "unavailable",
+  };
+}
+
+export function buildStandardOptionView(
+  meta: StoredOptionMeta,
+  priceForNow: number | null,
+  takeProfit: number,
+  asOf: Date = new Date()
+): OptionSignal | null {
+  const strike = meta.optionStrike;
+  const expiry = meta.optionExpiry;
+  if (strike == null || !expiry) return null;
+
+  const iv = meta.optionIv ?? VOL_MAP[meta.symbol] ?? 0.35;
+  const expDate = new Date(expiry + "T00:00:00Z");
+  // T is measured to the LOCKED expiry from `asOf` (now for active trades, the
+  // exit time for closed trades) so theta decay is reflected honestly.
+  const T = Math.max(0.0001, (expDate.getTime() - asOf.getTime()) / (365.25 * 86400000));
+  const entry = meta.optionEntryPrice ?? null;
+
+  let estCurrent: number | null = null;
+  let estimatedGainPct: number | null = null;
+  if (priceForNow != null && priceForNow > 0) {
+    const bsNow = blackScholesCall(priceForNow, strike, T, 0.045, iv);
+    if (bsNow && bsNow.price > 0) {
+      estCurrent = parseFloat(bsNow.price.toFixed(2));
+      const bsTp = blackScholesCall(takeProfit, strike, T, 0.045, iv);
+      if (bsTp && bsTp.price > 0 && estCurrent > 0) {
+        estimatedGainPct = parseFloat((((bsTp.price - estCurrent) / estCurrent) * 100).toFixed(1));
+      }
+    }
+  }
+
+  const dataSource: "polygon" | "black-scholes" =
+    meta.optionDataSource === "polygon" ? "polygon" : "black-scholes";
+  const spreadQuality = (meta.optionSpreadQuality as SpreadQuality | null) ?? "unavailable";
+
+  return {
+    contract:
+      meta.optionContract ??
+      `${meta.symbol} ${strikeLabel(strike)} CALL (${expiryLabel(expiry)})`,
+    strike,
+    expiry,
+    optionType: "call",
+    estimatedGainPct,
+    estimatedCurrentPrice: estCurrent,
+    optionEntryPrice: entry,
+    iv,
+    dataSource,
+    bid: null,
+    ask: null,
+    spreadPct: null,
+    spreadQuality,
+    openInterest: meta.optionOpenInterest ?? null,
+    dayVolume: meta.optionDayVolume ?? null,
+  };
 }

@@ -19,7 +19,12 @@ import {
   calculateTier,
 } from "../../lib/tickers";
 import { generateInsight } from "../../lib/gemini";
-import { buildOptionRecommendation } from "../../lib/options";
+import {
+  buildStandardOptionView,
+  deriveStandardOptionMeta,
+  hasStoredOption,
+  type OptionSignal,
+} from "../../lib/options";
 import { runScan, updateActiveSignals, reconcileLiveSignals, freshSignalSince } from "../../lib/scanner";
 import { sendSignalAlert, sendTradeCloseAlert } from "../../lib/telegram";
 
@@ -240,22 +245,44 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
   const effectiveStopLoss = activeSignal?.stopLoss ?? status.stopLoss;
   const effectiveTakeProfit = activeSignal?.takeProfit ?? status.takeProfit;
 
-  const stockEntryPriceForBackfill =
-    activeSignal?.optionEntryPrice != null
-      ? undefined
-      : (activeSignal?.entryPrice ?? status.entryPrice ?? undefined);
-
-  const builtOptionSignal =
-    effectiveSignalStatus === "active" && effectiveEntryPrice && effectiveTakeProfit
-      ? await buildOptionRecommendation(symbol, status.lastPrice, effectiveTakeProfit, stockEntryPriceForBackfill)
-      : null;
-
-  const optionSignal = builtOptionSignal
-    ? {
-        ...builtOptionSignal,
-        optionEntryPrice: activeSignal?.optionEntryPrice ?? builtOptionSignal.optionEntryPrice ?? null,
+  // Standard option contract = single source of truth. If the active signal has
+  // a LOCKED contract (persisted at fire time), render it verbatim via the shared
+  // pure helper — identical to the signal card, zero Polygon calls, no drift.
+  // Otherwise derive + lock it deterministically from the signal's own entry.
+  let optionSignal: OptionSignal | null = null;
+  if (activeSignal) {
+    if (hasStoredOption(activeSignal)) {
+      optionSignal = buildStandardOptionView(activeSignal, status.lastPrice, activeSignal.takeProfit);
+    } else {
+      // No stored contract (legacy row, or scanner couldn't persist at fire time).
+      // Derive it deterministically from the signal's OWN entry (price + time) — NOT
+      // the request-time price/date — so the locked strike/expiry/entry match what
+      // the backfill script and the list endpoint produce, with zero drift.
+      const meta = deriveStandardOptionMeta(
+        symbol,
+        activeSignal.entryPrice,
+        activeSignal.entryTime,
+        activeSignal.optionEntryPrice,
+        activeSignal.optionIv
+      );
+      if (meta) {
+        await db
+          .update(signalsTable)
+          .set({
+            optionStrike: meta.optionStrike,
+            optionExpiry: meta.optionExpiry,
+            optionIv: meta.optionIv,
+            optionEntryPrice: meta.optionEntryPrice,
+            optionContract: meta.optionContract,
+            optionDataSource: meta.optionDataSource,
+            optionSpreadQuality: meta.optionSpreadQuality,
+          })
+          .where(eq(signalsTable.id, activeSignal.id))
+          .catch(() => {});
+        optionSignal = buildStandardOptionView(meta, status.lastPrice, activeSignal.takeProfit);
       }
-    : null;
+    }
+  }
 
   res.json({
     ...status,
@@ -403,6 +430,12 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
       s.status === "active" && currentPrice && s.entryPrice
         ? ((currentPrice - s.entryPrice) / s.entryPrice) * 100
         : s.pnlPercent ?? null;
+    // "now" anchored to exit time for closed trades, now for active — entry stays
+    // locked. Renders from STORED contract metadata only (no per-row Polygon).
+    const asOf = s.status === "active" ? new Date() : (s.exitTime ?? new Date());
+    const optionSignal = hasStoredOption(s)
+      ? buildStandardOptionView(s, currentPrice ?? null, s.takeProfit, asOf)
+      : null;
     return {
       ...s,
       entryTime: s.entryTime.toISOString(),
@@ -410,6 +443,7 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
       currentPrice,
       progressPercent,
       pnlPercent,
+      optionSignal,
     };
   });
 
@@ -449,12 +483,16 @@ router.get("/snapback/signals/hot", async (req, res): Promise<void> => {
       currentPrice && s.entryPrice
         ? Math.min(100, Math.max(0, ((currentPrice - s.entryPrice) / (s.takeProfit - s.entryPrice)) * 100))
         : null;
+    const optionSignal = hasStoredOption(s)
+      ? buildStandardOptionView(s, currentPrice, s.takeProfit)
+      : null;
     return {
       ...s,
       entryTime: s.entryTime.toISOString(),
       exitTime: s.exitTime?.toISOString() ?? null,
       currentPrice,
       progressPercent,
+      optionSignal,
     };
   });
 

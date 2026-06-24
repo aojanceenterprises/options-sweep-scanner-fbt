@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useListSignals, getListSignalsQueryKey } from "@workspace/api-client-react";
+import { useListSignals, getListSignalsQueryKey, type OptionSignal } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TierBadge } from "@/components/tier-badge";
 import { Link } from "wouter";
@@ -33,124 +33,6 @@ function TickerLogo({ symbol, size = 56 }: { symbol: string; size?: number }) {
   );
 }
 
-// ─── Option Estimate (local Black-Scholes) ────────────────────────────────────
-
-const VOL_MAP: Record<string, number> = {
-  SPY: 0.15, QQQ: 0.18, IWM: 0.20, DIA: 0.15,
-  GLD: 0.16,
-  XLB: 0.20, XLC: 0.20, XLE: 0.25, XLF: 0.22, XLK: 0.20,
-  XLU: 0.18, XLV: 0.20, XLY: 0.22,
-  KO: 0.20, WMT: 0.22, V: 0.22, JPM: 0.25, PGR: 0.28,
-  LLY: 0.30, COST: 0.25,
-  AAPL: 0.28, MSFT: 0.28, GOOG: 0.30, AMZN: 0.32, META: 0.35,
-  INTC: 0.40, BABA: 0.40,
-  NFLX: 0.38, CRM: 0.35, CRWD: 0.45, UBER: 0.40,
-  SHOP: 0.45, ARM: 0.55, ZM: 0.45, DDOG: 0.50,
-  NVDA: 0.50, AMD: 0.55, MU: 0.50, PLTR: 0.60, TSLA: 0.65,
-  SNOW: 0.55, SMCI: 0.70,
-  COIN: 0.80, MSTR: 0.90, HOOD: 0.75, SQ: 0.60,
-  RBLX: 0.65, SOFI: 0.70, RIVN: 0.80, MARA: 0.95, ROKU: 0.70,
-};
-
-function normCDF(x: number): number {
-  const a = [0.254829592, -0.284496736, 1.421413741, -1.453152027, 1.061405429];
-  const sign = x < 0 ? -1 : 1;
-  const ax = Math.abs(x) / Math.SQRT2;
-  const t = 1 / (1 + 0.3275911 * ax);
-  const y = 1 - ((((a[4] * t + a[3]) * t + a[2]) * t + a[1]) * t + a[0]) * t * Math.exp(-ax * ax);
-  return 0.5 * (1 + sign * y);
-}
-
-function calcATMStrike(price: number): number {
-  if (price < 10) return Math.round(price * 2) / 2;
-  if (price < 50) return Math.round(price);
-  if (price < 100) return Math.round(price / 2.5) * 2.5;
-  if (price < 500) return Math.round(price / 5) * 5;
-  return Math.round(price / 10) * 10;
-}
-
-function findMonthlyExpiry(minDTE = 28): Date {
-  const now = new Date();
-  let month = now.getMonth(), year = now.getFullYear();
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const firstDay = new Date(year, month, 1);
-    const daysToFirstFriday = (5 - firstDay.getDay() + 7) % 7;
-    const thirdFriday = new Date(year, month, 1 + daysToFirstFriday + 14);
-    const dte = Math.floor((thirdFriday.getTime() - now.getTime()) / 86400000);
-    if (dte >= minDTE) return thirdFriday;
-    month++; if (month > 11) { month = 0; year++; }
-  }
-  return new Date(now.getTime() + 35 * 86400000);
-}
-
-function strikeLabel(strike: number): string {
-  if (strike >= 1000) return `$${(strike / 1000).toFixed(1)}k`;
-  return `$${strike % 1 === 0 ? strike : strike.toFixed(2)}`;
-}
-
-interface OptionEstimate {
-  contract: string;
-  entryOptionPrice: number;
-  currentOptionPrice: number | null;
-  currentGainPct: number | null;
-  targetGainPct: number;
-  remainingGainPct: number | null;
-}
-
-function bsCallPrice(S: number, K: number, T: number, r: number, sigma: number): number {
-  if (K <= 0 || T <= 0) return 0;
-  const sqrtT = Math.sqrt(T);
-  const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
-  const d2 = d1 - sigma * sqrtT;
-  return S * normCDF(d1) - K * Math.exp(-r * T) * normCDF(d2);
-}
-
-function calcOptionEstimate(
-  symbol: string,
-  stockEntry: number,
-  takeProfit: number,
-  stockCurrent: number | null,
-): OptionEstimate | null {
-  if (stockEntry <= 0 || takeProfit <= stockEntry) return null;
-  const K = calcATMStrike(stockEntry);
-  if (K <= 0) return null;
-  const expiry = findMonthlyExpiry();
-  const T = Math.max(0.001, (expiry.getTime() - Date.now()) / (365.25 * 86400000));
-  const sigma = VOL_MAP[symbol] ?? 0.35;
-  const r = 0.045;
-
-  const entryOptionPrice = bsCallPrice(stockEntry, K, T, r, sigma);
-  if (entryOptionPrice <= 0.01) return null;
-
-  // Current option price at the current (or exit) stock price, same strike + expiry
-  const currentOptionPrice =
-    stockCurrent != null ? bsCallPrice(stockCurrent, K, T, r, sigma) : null;
-
-  const currentGainPct =
-    currentOptionPrice != null
-      ? ((currentOptionPrice - entryOptionPrice) / entryOptionPrice) * 100
-      : null;
-
-  // Option price if stock actually reaches the take profit
-  const optionAtTP = bsCallPrice(takeProfit, K, T, r, sigma);
-  // Total gain from entry to TP
-  const targetGainPct = ((optionAtTP - entryOptionPrice) / entryOptionPrice) * 100;
-  // Remaining gain from NOW to TP (the actionable number)
-  const remainingGainPct =
-    currentOptionPrice != null && currentOptionPrice > 0
-      ? ((optionAtTP - currentOptionPrice) / currentOptionPrice) * 100
-      : null;
-
-  const expiryLabel = expiry.toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" });
-  return {
-    contract: `${symbol} ${strikeLabel(K)} CALL (${expiryLabel})`,
-    entryOptionPrice,
-    currentOptionPrice,
-    currentGainPct,
-    targetGainPct,
-    remainingGainPct,
-  };
-}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -183,6 +65,7 @@ interface Signal {
   rsiAtEntry: number;
   tier: number;
   tierName: string;
+  optionSignal?: OptionSignal | null;
 }
 
 // ─── Signal Card ──────────────────────────────────────────────────────────────
@@ -200,9 +83,24 @@ function SignalCard({ signal }: { signal: Signal }) {
         ? ((signal.currentPrice - signal.entryPrice) / signal.entryPrice) * 100
         : null;
   const currentOrExit = signal.exitPrice ?? signal.currentPrice;
-  // For active signals use currentPrice; for closed use exitPrice so we show final option value
-  const stockCurrent = signal.exitPrice ?? signal.currentPrice ?? null;
-  const optEst = calcOptionEstimate(signal.symbol, signal.entryPrice, signal.takeProfit, stockCurrent);
+  // Standard call contract comes straight from the backend — locked at fire time
+  // and identical to the ticker-detail panel. We only derive display percentages
+  // here; nothing about the contract (strike/expiry/entry) is recomputed client-side.
+  const opt = signal.optionSignal;
+  const optEst =
+    opt && opt.optionEntryPrice != null && opt.optionEntryPrice > 0
+      ? {
+          contract: opt.contract,
+          entryOptionPrice: opt.optionEntryPrice,
+          currentOptionPrice: opt.estimatedCurrentPrice ?? null,
+          currentGainPct:
+            opt.estimatedCurrentPrice != null
+              ? ((opt.estimatedCurrentPrice - opt.optionEntryPrice) / opt.optionEntryPrice) * 100
+              : null,
+          remainingGainPct: opt.estimatedGainPct ?? null,
+          targetGainPct: opt.estimatedGainPct ?? 0,
+        }
+      : null;
 
   const borderColor = isWon
     ? "border-l-green-500"

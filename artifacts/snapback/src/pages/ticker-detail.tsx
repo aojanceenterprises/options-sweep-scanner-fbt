@@ -673,6 +673,10 @@ function SprintPlaySection({ symbol, stockEntry, stockNow }: {
       <div className="px-4 pb-4 space-y-3">
         {/* Contract name */}
         <div className="font-mono text-xs font-bold text-foreground/80 tracking-wide">{sprint.contract}</div>
+        <div className="font-mono text-[10px] text-orange-400/70 leading-relaxed">
+          Separate short-dated weekly contract — a faster, higher-risk play. Not the
+          Standard monthly call shown above.
+        </div>
 
         {isClosed ? (
           <div className="rounded-lg border border-red-500/30 bg-red-950/30 px-3 py-3 font-mono space-y-1">

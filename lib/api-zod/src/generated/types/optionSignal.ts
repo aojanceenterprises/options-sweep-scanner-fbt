@@ -30,6 +30,11 @@ export interface OptionSignal {
      * @nullable
      */
   optionEntryPrice?: number | null;
+  /**
+     * Implied/model volatility locked at fire time; used to recompute the live 'now' price
+     * @nullable
+     */
+  iv?: number | null;
   /** Whether real Polygon options data or fallback Black-Scholes was used */
   dataSource?: OptionSignalDataSource;
   /**

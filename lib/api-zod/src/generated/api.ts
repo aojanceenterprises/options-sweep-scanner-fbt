@@ -82,6 +82,7 @@ export const GetTickerDetailResponse = zod.object({
   "estimatedGainPct": zod.number().nullish().describe('Estimated % gain from current price to TP using delta adjustment'),
   "estimatedCurrentPrice": zod.number().nullish().describe('Estimated real-time option price (15-min delayed mid + delta adjustment for stock move)'),
   "optionEntryPrice": zod.number().nullish().describe('Option price recorded when the signal first fired (entry cost basis)'),
+  "iv": zod.number().nullish().describe('Implied\/model volatility locked at fire time; used to recompute the live \'now\' price'),
   "dataSource": zod.enum(['polygon', 'black-scholes']).optional().describe('Whether real Polygon options data or fallback Black-Scholes was used'),
   "bid": zod.number().nullish().describe('Live bid price (from \/v3\/quotes, null if unavailable or after hours)'),
   "ask": zod.number().nullish().describe('Live ask price (from \/v3\/quotes, null if unavailable or after hours)'),
@@ -115,7 +116,25 @@ export const GetTickerDetailResponse = zod.object({
   "currentPrice": zod.number().nullish(),
   "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
   "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation'),
-  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)')
+  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)'),
+  "optionSignal": zod.union([zod.object({
+  "contract": zod.string().describe('Human-readable e.g. \'AAPL $195 CALL (07\/18\/2026)\''),
+  "strike": zod.number(),
+  "expiry": zod.coerce.date(),
+  "optionType": zod.enum(['call', 'put']),
+  "estimatedGainPct": zod.number().nullish().describe('Estimated % gain from current price to TP using delta adjustment'),
+  "estimatedCurrentPrice": zod.number().nullish().describe('Estimated real-time option price (15-min delayed mid + delta adjustment for stock move)'),
+  "optionEntryPrice": zod.number().nullish().describe('Option price recorded when the signal first fired (entry cost basis)'),
+  "iv": zod.number().nullish().describe('Implied\/model volatility locked at fire time; used to recompute the live \'now\' price'),
+  "dataSource": zod.enum(['polygon', 'black-scholes']).optional().describe('Whether real Polygon options data or fallback Black-Scholes was used'),
+  "bid": zod.number().nullish().describe('Live bid price (from \/v3\/quotes, null if unavailable or after hours)'),
+  "ask": zod.number().nullish().describe('Live ask price (from \/v3\/quotes, null if unavailable or after hours)'),
+  "spreadPct": zod.number().nullish().describe('(ask - bid) \/ mid × 100 — only when bid\/ask are available'),
+  "spreadQuality": zod.union([zod.literal('tight'),zod.literal('normal'),zod.literal('wide'),zod.literal('extreme'),zod.literal('unavailable'),zod.literal(null)]).nullish().describe('Spread classification: exact when bid\/ask available, liquidity-based otherwise'),
+  "openInterest": zod.number().nullish().describe('Open interest from the day snapshot'),
+  "dayVolume": zod.number().nullish().describe('Option day volume from the snapshot'),
+  "dataPending": zod.boolean().optional().describe('True when the signal fired within the first 15 min of the market open and Polygon has no intraday option data yet — prices are unavailable, check back after 9:45 AM ET')
+}),zod.null()]).optional().describe('Standard call contract for this signal, locked at fire time (same object shown on the ticker detail)')
 }))
 })
 
@@ -170,7 +189,25 @@ export const ListSignalsResponseItem = zod.object({
   "currentPrice": zod.number().nullish(),
   "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
   "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation'),
-  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)')
+  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)'),
+  "optionSignal": zod.union([zod.object({
+  "contract": zod.string().describe('Human-readable e.g. \'AAPL $195 CALL (07\/18\/2026)\''),
+  "strike": zod.number(),
+  "expiry": zod.coerce.date(),
+  "optionType": zod.enum(['call', 'put']),
+  "estimatedGainPct": zod.number().nullish().describe('Estimated % gain from current price to TP using delta adjustment'),
+  "estimatedCurrentPrice": zod.number().nullish().describe('Estimated real-time option price (15-min delayed mid + delta adjustment for stock move)'),
+  "optionEntryPrice": zod.number().nullish().describe('Option price recorded when the signal first fired (entry cost basis)'),
+  "iv": zod.number().nullish().describe('Implied\/model volatility locked at fire time; used to recompute the live \'now\' price'),
+  "dataSource": zod.enum(['polygon', 'black-scholes']).optional().describe('Whether real Polygon options data or fallback Black-Scholes was used'),
+  "bid": zod.number().nullish().describe('Live bid price (from \/v3\/quotes, null if unavailable or after hours)'),
+  "ask": zod.number().nullish().describe('Live ask price (from \/v3\/quotes, null if unavailable or after hours)'),
+  "spreadPct": zod.number().nullish().describe('(ask - bid) \/ mid × 100 — only when bid\/ask are available'),
+  "spreadQuality": zod.union([zod.literal('tight'),zod.literal('normal'),zod.literal('wide'),zod.literal('extreme'),zod.literal('unavailable'),zod.literal(null)]).nullish().describe('Spread classification: exact when bid\/ask available, liquidity-based otherwise'),
+  "openInterest": zod.number().nullish().describe('Open interest from the day snapshot'),
+  "dayVolume": zod.number().nullish().describe('Option day volume from the snapshot'),
+  "dataPending": zod.boolean().optional().describe('True when the signal fired within the first 15 min of the market open and Polygon has no intraday option data yet — prices are unavailable, check back after 9:45 AM ET')
+}),zod.null()]).optional().describe('Standard call contract for this signal, locked at fire time (same object shown on the ticker detail)')
 })
 export const ListSignalsResponse = zod.array(ListSignalsResponseItem)
 
@@ -195,7 +232,25 @@ export const GetHotSignalsResponseItem = zod.object({
   "currentPrice": zod.number().nullish(),
   "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
   "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation'),
-  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)')
+  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)'),
+  "optionSignal": zod.union([zod.object({
+  "contract": zod.string().describe('Human-readable e.g. \'AAPL $195 CALL (07\/18\/2026)\''),
+  "strike": zod.number(),
+  "expiry": zod.coerce.date(),
+  "optionType": zod.enum(['call', 'put']),
+  "estimatedGainPct": zod.number().nullish().describe('Estimated % gain from current price to TP using delta adjustment'),
+  "estimatedCurrentPrice": zod.number().nullish().describe('Estimated real-time option price (15-min delayed mid + delta adjustment for stock move)'),
+  "optionEntryPrice": zod.number().nullish().describe('Option price recorded when the signal first fired (entry cost basis)'),
+  "iv": zod.number().nullish().describe('Implied\/model volatility locked at fire time; used to recompute the live \'now\' price'),
+  "dataSource": zod.enum(['polygon', 'black-scholes']).optional().describe('Whether real Polygon options data or fallback Black-Scholes was used'),
+  "bid": zod.number().nullish().describe('Live bid price (from \/v3\/quotes, null if unavailable or after hours)'),
+  "ask": zod.number().nullish().describe('Live ask price (from \/v3\/quotes, null if unavailable or after hours)'),
+  "spreadPct": zod.number().nullish().describe('(ask - bid) \/ mid × 100 — only when bid\/ask are available'),
+  "spreadQuality": zod.union([zod.literal('tight'),zod.literal('normal'),zod.literal('wide'),zod.literal('extreme'),zod.literal('unavailable'),zod.literal(null)]).nullish().describe('Spread classification: exact when bid\/ask available, liquidity-based otherwise'),
+  "openInterest": zod.number().nullish().describe('Open interest from the day snapshot'),
+  "dayVolume": zod.number().nullish().describe('Option day volume from the snapshot'),
+  "dataPending": zod.boolean().optional().describe('True when the signal fired within the first 15 min of the market open and Polygon has no intraday option data yet — prices are unavailable, check back after 9:45 AM ET')
+}),zod.null()]).optional().describe('Standard call contract for this signal, locked at fire time (same object shown on the ticker detail)')
 })
 export const GetHotSignalsResponse = zod.array(GetHotSignalsResponseItem)
 
@@ -224,7 +279,25 @@ export const TriggerScanResponse = zod.object({
   "currentPrice": zod.number().nullish(),
   "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
   "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation'),
-  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)')
+  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)'),
+  "optionSignal": zod.union([zod.object({
+  "contract": zod.string().describe('Human-readable e.g. \'AAPL $195 CALL (07\/18\/2026)\''),
+  "strike": zod.number(),
+  "expiry": zod.coerce.date(),
+  "optionType": zod.enum(['call', 'put']),
+  "estimatedGainPct": zod.number().nullish().describe('Estimated % gain from current price to TP using delta adjustment'),
+  "estimatedCurrentPrice": zod.number().nullish().describe('Estimated real-time option price (15-min delayed mid + delta adjustment for stock move)'),
+  "optionEntryPrice": zod.number().nullish().describe('Option price recorded when the signal first fired (entry cost basis)'),
+  "iv": zod.number().nullish().describe('Implied\/model volatility locked at fire time; used to recompute the live \'now\' price'),
+  "dataSource": zod.enum(['polygon', 'black-scholes']).optional().describe('Whether real Polygon options data or fallback Black-Scholes was used'),
+  "bid": zod.number().nullish().describe('Live bid price (from \/v3\/quotes, null if unavailable or after hours)'),
+  "ask": zod.number().nullish().describe('Live ask price (from \/v3\/quotes, null if unavailable or after hours)'),
+  "spreadPct": zod.number().nullish().describe('(ask - bid) \/ mid × 100 — only when bid\/ask are available'),
+  "spreadQuality": zod.union([zod.literal('tight'),zod.literal('normal'),zod.literal('wide'),zod.literal('extreme'),zod.literal('unavailable'),zod.literal(null)]).nullish().describe('Spread classification: exact when bid\/ask available, liquidity-based otherwise'),
+  "openInterest": zod.number().nullish().describe('Open interest from the day snapshot'),
+  "dayVolume": zod.number().nullish().describe('Option day volume from the snapshot'),
+  "dataPending": zod.boolean().optional().describe('True when the signal fired within the first 15 min of the market open and Polygon has no intraday option data yet — prices are unavailable, check back after 9:45 AM ET')
+}),zod.null()]).optional().describe('Standard call contract for this signal, locked at fire time (same object shown on the ticker detail)')
 })).optional()
 })
 
@@ -327,7 +400,25 @@ export const GetDashboardSummaryResponse = zod.object({
   "currentPrice": zod.number().nullish(),
   "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
   "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation'),
-  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)')
+  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)'),
+  "optionSignal": zod.union([zod.object({
+  "contract": zod.string().describe('Human-readable e.g. \'AAPL $195 CALL (07\/18\/2026)\''),
+  "strike": zod.number(),
+  "expiry": zod.coerce.date(),
+  "optionType": zod.enum(['call', 'put']),
+  "estimatedGainPct": zod.number().nullish().describe('Estimated % gain from current price to TP using delta adjustment'),
+  "estimatedCurrentPrice": zod.number().nullish().describe('Estimated real-time option price (15-min delayed mid + delta adjustment for stock move)'),
+  "optionEntryPrice": zod.number().nullish().describe('Option price recorded when the signal first fired (entry cost basis)'),
+  "iv": zod.number().nullish().describe('Implied\/model volatility locked at fire time; used to recompute the live \'now\' price'),
+  "dataSource": zod.enum(['polygon', 'black-scholes']).optional().describe('Whether real Polygon options data or fallback Black-Scholes was used'),
+  "bid": zod.number().nullish().describe('Live bid price (from \/v3\/quotes, null if unavailable or after hours)'),
+  "ask": zod.number().nullish().describe('Live ask price (from \/v3\/quotes, null if unavailable or after hours)'),
+  "spreadPct": zod.number().nullish().describe('(ask - bid) \/ mid × 100 — only when bid\/ask are available'),
+  "spreadQuality": zod.union([zod.literal('tight'),zod.literal('normal'),zod.literal('wide'),zod.literal('extreme'),zod.literal('unavailable'),zod.literal(null)]).nullish().describe('Spread classification: exact when bid\/ask available, liquidity-based otherwise'),
+  "openInterest": zod.number().nullish().describe('Open interest from the day snapshot'),
+  "dayVolume": zod.number().nullish().describe('Option day volume from the snapshot'),
+  "dataPending": zod.boolean().optional().describe('True when the signal fired within the first 15 min of the market open and Polygon has no intraday option data yet — prices are unavailable, check back after 9:45 AM ET')
+}),zod.null()]).optional().describe('Standard call contract for this signal, locked at fire time (same object shown on the ticker detail)')
 })).optional(),
   "lastScanned": zod.coerce.date()
 })
@@ -469,7 +560,25 @@ export const GetBacktestTradesResponseItem = zod.object({
   "currentPrice": zod.number().nullish(),
   "progressPercent": zod.number().nullish().describe('How far price has moved toward TP (0-100%)'),
   "source": zod.union([zod.literal('live'),zod.literal('backtest'),zod.literal(null)]).nullish().describe('live = scanner-fired signal, backtest = historical simulation'),
-  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)')
+  "signalType": zod.union([zod.literal('little'),zod.literal('big'),zod.literal(null)]).nullish().describe('little = Little Dipper (deepest dip, VIP), big = Big Dipper (standard)'),
+  "optionSignal": zod.union([zod.object({
+  "contract": zod.string().describe('Human-readable e.g. \'AAPL $195 CALL (07\/18\/2026)\''),
+  "strike": zod.number(),
+  "expiry": zod.coerce.date(),
+  "optionType": zod.enum(['call', 'put']),
+  "estimatedGainPct": zod.number().nullish().describe('Estimated % gain from current price to TP using delta adjustment'),
+  "estimatedCurrentPrice": zod.number().nullish().describe('Estimated real-time option price (15-min delayed mid + delta adjustment for stock move)'),
+  "optionEntryPrice": zod.number().nullish().describe('Option price recorded when the signal first fired (entry cost basis)'),
+  "iv": zod.number().nullish().describe('Implied\/model volatility locked at fire time; used to recompute the live \'now\' price'),
+  "dataSource": zod.enum(['polygon', 'black-scholes']).optional().describe('Whether real Polygon options data or fallback Black-Scholes was used'),
+  "bid": zod.number().nullish().describe('Live bid price (from \/v3\/quotes, null if unavailable or after hours)'),
+  "ask": zod.number().nullish().describe('Live ask price (from \/v3\/quotes, null if unavailable or after hours)'),
+  "spreadPct": zod.number().nullish().describe('(ask - bid) \/ mid × 100 — only when bid\/ask are available'),
+  "spreadQuality": zod.union([zod.literal('tight'),zod.literal('normal'),zod.literal('wide'),zod.literal('extreme'),zod.literal('unavailable'),zod.literal(null)]).nullish().describe('Spread classification: exact when bid\/ask available, liquidity-based otherwise'),
+  "openInterest": zod.number().nullish().describe('Open interest from the day snapshot'),
+  "dayVolume": zod.number().nullish().describe('Option day volume from the snapshot'),
+  "dataPending": zod.boolean().optional().describe('True when the signal fired within the first 15 min of the market open and Polygon has no intraday option data yet — prices are unavailable, check back after 9:45 AM ET')
+}),zod.null()]).optional().describe('Standard call contract for this signal, locked at fire time (same object shown on the ticker detail)')
 })
 export const GetBacktestTradesResponse = zod.array(GetBacktestTradesResponseItem)
 

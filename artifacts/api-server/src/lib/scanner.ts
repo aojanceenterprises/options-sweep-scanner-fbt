@@ -502,15 +502,30 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
       });
 
       try {
+        // Lock the standard option contract at fire time. `estimatedCurrentPrice`
+        // here is the option's value at the entry stock price (currentPrice arg =
+        // entryPrice), i.e. the entry cost basis. We persist the FULL contract
+        // (strike/expiry/iv/contract/liquidity) so every view renders the same
+        // locked call forever — no recompute, no drift.
         const optRec = await buildOptionRecommendation(symbol, signal.entryPrice, signal.takeProfit);
-        if (optRec?.estimatedCurrentPrice) {
+        if (optRec?.estimatedCurrentPrice && optRec.strike && optRec.expiry) {
           await db
             .update(signalsTable)
-            .set({ optionEntryPrice: optRec.estimatedCurrentPrice })
+            .set({
+              optionEntryPrice: optRec.estimatedCurrentPrice,
+              optionStrike: optRec.strike,
+              optionExpiry: optRec.expiry,
+              optionIv: optRec.iv,
+              optionContract: optRec.contract,
+              optionDataSource: optRec.dataSource,
+              optionOpenInterest: optRec.openInterest,
+              optionDayVolume: optRec.dayVolume,
+              optionSpreadQuality: optRec.spreadQuality,
+            })
             .where(eq(signalsTable.id, id));
         }
       } catch {
-        // Non-fatal — option entry price is optional
+        // Non-fatal — option metadata is optional
       }
 
       if (isActionable) {

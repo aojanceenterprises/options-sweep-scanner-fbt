@@ -19,6 +19,17 @@ export const signalsTable = pgTable("signals", {
   currentPrice: real("current_price"),
   progressPercent: real("progress_percent"),
   optionEntryPrice: real("option_entry_price"),
+  // Standard option contract metadata — LOCKED at signal fire time so the
+  // recommended call (strike/expiry/entry) is identical across every view and
+  // never drifts as time passes. Nullable for legacy rows (backfilled).
+  optionStrike: real("option_strike"),
+  optionExpiry: text("option_expiry"), // YYYY-MM-DD
+  optionIv: real("option_iv"),
+  optionContract: text("option_contract"),
+  optionDataSource: text("option_data_source"), // 'polygon' | 'black-scholes'
+  optionOpenInterest: real("option_open_interest"),
+  optionDayVolume: real("option_day_volume"),
+  optionSpreadQuality: text("option_spread_quality"),
   candleSnapshot: text("candle_snapshot"),
   // 'live' = detected by auto-scanner | 'backtest' = seeded from historical data
   source: text("source").notNull().default("live"),

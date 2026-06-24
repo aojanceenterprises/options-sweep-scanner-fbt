@@ -5,6 +5,7 @@
  * Snapback System API
  * OpenAPI spec version: 0.1.0
  */
+import type { OptionSignal } from './optionSignal';
 import type { SignalSignalType } from './signalSignalType';
 import type { SignalSource } from './signalSource';
 import type { SignalStatus } from './signalStatus';
@@ -43,4 +44,6 @@ export interface Signal {
      * @nullable
      */
   signalType?: SignalSignalType;
+  /** Standard call contract for this signal, locked at fire time (same object shown on the ticker detail) */
+  optionSignal?: OptionSignal | null;
 }
