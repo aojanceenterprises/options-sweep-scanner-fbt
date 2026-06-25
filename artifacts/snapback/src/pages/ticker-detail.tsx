@@ -980,6 +980,8 @@ export default function TickerDetail() {
     query: { enabled: !!safeSymbol && ticker?.signalStatus === "active" && isVip, queryKey: getGetAiInsightQueryKey(safeSymbol) }
   });
 
+  const [showAllHistory, setShowAllHistory] = useState(false);
+
   // Trim the RSI warm-up period (first N bars are filled with 50 as a default — not real values)
   const rsiPeriod = ticker?.config.rsiPeriod ?? 14;
   const rsiData = (candles?.slice(rsiPeriod) ?? []).map(c => ({
@@ -1246,6 +1248,34 @@ export default function TickerDetail() {
               })()}
             </CardContent>
           </Card>
+
+          {/* OUTLOOK — company catalyst & outlook, below Dip chart */}
+          {ticker?.signalStatus === "active" && (
+            isVip && aiInsight
+              ? (
+                <Card className="bg-card/80 backdrop-blur">
+                  <CardHeader className="py-3 px-4 border-b border-border">
+                    <CardTitle className="text-sm font-mono text-muted-foreground flex items-center gap-2">
+                      <BarChart2 className="w-4 h-4" /> OUTLOOK
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-4 text-sm font-mono leading-relaxed text-muted-foreground">
+                    {aiInsight.insight}
+                  </CardContent>
+                </Card>
+              )
+              : !isVip && (
+                <Card className="bg-card/80 backdrop-blur border-amber-500/20">
+                  <CardContent className="p-4 flex items-center gap-3">
+                    <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+                    <div className="font-mono text-sm">
+                      <span className="text-amber-400 font-bold">OUTLOOK</span>
+                      <span className="text-muted-foreground ml-2">— VIP access required</span>
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+          )}
         </div>
 
         {/* Sidebar */}
@@ -1434,33 +1464,6 @@ export default function TickerDetail() {
               )
           )}
 
-          {/* AI Insight — VIP only */}
-          {ticker?.signalStatus === "active" && (
-            isVip && aiInsight
-              ? (
-                <Card className="bg-card/80 backdrop-blur">
-                  <CardHeader className="py-3 px-4 border-b border-border">
-                    <CardTitle className="text-sm font-mono text-muted-foreground flex items-center gap-2">
-                      <BarChart2 className="w-4 h-4" /> OUTLOOK
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-4 text-sm font-mono leading-relaxed text-muted-foreground">
-                    {aiInsight.insight}
-                  </CardContent>
-                </Card>
-              )
-              : !isVip && (
-                <Card className="bg-card/80 backdrop-blur border-amber-500/20">
-                  <CardContent className="p-4 flex items-center gap-3">
-                    <Lock className="w-4 h-4 text-amber-400 shrink-0" />
-                    <div className="font-mono text-sm">
-                      <span className="text-amber-400 font-bold">OUTLOOK</span>
-                      <span className="text-muted-foreground ml-2">— VIP access required</span>
-                    </div>
-                  </CardContent>
-                </Card>
-              )
-          )}
 
           <Card>
             <CardHeader className="py-3 px-4 border-b border-border">
@@ -1481,7 +1484,7 @@ export default function TickerDetail() {
             </CardHeader>
             <CardContent className="p-0">
               <div className="divide-y divide-border">
-                {ticker?.recentSignals.map(sig => (
+                {(showAllHistory ? ticker?.recentSignals : ticker?.recentSignals?.slice(0, 4))?.map(sig => (
                   <div key={sig.id} className={cn(
                     "px-3 py-2.5 flex justify-between items-center text-sm font-mono group",
                     sig.source === "backtest" && "opacity-60"
@@ -1527,6 +1530,14 @@ export default function TickerDetail() {
                     </div>
                   </div>
                 ))}
+                {(ticker?.recentSignals?.length ?? 0) > 4 && (
+                  <button
+                    onClick={() => setShowAllHistory(v => !v)}
+                    className="w-full py-2 text-[10px] font-mono text-muted-foreground hover:text-foreground transition-colors border-t border-border"
+                  >
+                    {showAllHistory ? "▲ SHOW LESS" : `▼ SHOW ALL (${ticker?.recentSignals.length})`}
+                  </button>
+                )}
                 {ticker?.recentSignals.length === 0 && (
                   <div className="p-6 text-center text-muted-foreground font-mono text-xs">NO_HISTORY</div>
                 )}

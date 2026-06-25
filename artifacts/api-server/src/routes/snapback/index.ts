@@ -723,24 +723,10 @@ router.get("/snapback/ai-insight/:symbol", async (req, res): Promise<void> => {
   const candles = await fetch30mBars(symbol, 80);
   const signal = detectCurrentSignal(candles, config);
 
-  // Only count live signals for AI insight context
-  const storedSignals = await db
-    .select()
-    .from(signalsTable)
-    .where(and(eq(signalsTable.symbol, symbol), ne(signalsTable.source, "backtest")));
-
-  const completed = storedSignals.filter((s) => s.status === "won" || s.status === "lost");
-  const wins = completed.filter((s) => s.status === "won").length;
-  const winRate = completed.length > 0 ? (wins / completed.length) * 100 : 0;
-  const { tierName } = calculateTier(winRate, completed.length);
-
   const signalStatus = getSignalStatus(signal.isSignal, signal.isSetupWarning);
 
   const insight = await generateInsight(
     symbol,
-    winRate,
-    completed.length,
-    tierName,
     signal.currentRsi,
     config,
     signalStatus
