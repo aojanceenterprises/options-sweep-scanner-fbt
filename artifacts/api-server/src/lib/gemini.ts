@@ -1,7 +1,10 @@
 import { logger } from "./logger";
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY ?? "";
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`;
+
+// gemini-2.5-flash with google_search grounding lets the model look up current earnings
+// dates, analyst upgrades, and recent news rather than guessing from its training cutoff.
+const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`;
 
 export async function generateInsight(
   symbol: string,
@@ -9,11 +12,17 @@ export async function generateInsight(
   config: { oversoldLevel: number; takeProfitPct: number; stopLossPct: number },
   signalStatus: string
 ): Promise<string> {
-  const prompt = `You are a sharp market analyst for B.D.T (Big Dipper Trades). Write a punchy, INTERESTING 3-4 sentence company outlook for ${symbol}.
+  const prompt = `Search for the latest news and fundamentals on ${symbol} stock and write a punchy 3-4 sentence OUTLOOK for a trading dashboard.
 
-Signal context: Dip Score ${currentRsi.toFixed(1)} (entry zone ≤${config.oversoldLevel}) | Target: +${config.takeProfitPct}% | Signal: ${signalStatus.toUpperCase()}
+Requirements — include ALL of the following if findable:
+1. One juicy, specific recent catalyst (earnings beat/miss, analyst upgrade, FDA approval, contract win, new CEO, product launch, guidance raise — whatever is most interesting RIGHT NOW)
+2. How many days until the next earnings report (search for "${symbol} earnings date 2026")
+3. Whether any major analyst upgraded or initiated with a price target recently
+4. One reason this stock could legitimately pop from here (sector tailwind, short squeeze potential, technical pattern breaking out, etc.)
 
-Cover: what this company actually does and what makes it interesting right now, any upcoming earnings or known catalyst in the next 30-60 days, a recent analyst upgrade or notable news item if applicable, and one specific reason this stock could pop from current levels. Use your training knowledge about the company. Be specific and engaging — traders want to know WHY this name is worth watching right now. Do not mention RSI, win rate, percentages, tier, or generic trading advice. No emojis.`;
+Tone: sharp, confident, like a prop-desk analyst talking to a trader. No fluff. No generic phrases like "monitor closely" or "watch for." No mention of RSI, win rates, or indicators. No emojis. 3-4 sentences max.
+
+Signal context (for tone): Dip Score ${currentRsi.toFixed(1)} vs threshold ${config.oversoldLevel} | Status: ${signalStatus.toUpperCase()}`;
 
   try {
     const res = await fetch(GEMINI_URL, {
@@ -21,12 +30,15 @@ Cover: what this company actually does and what makes it interesting right now, 
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { maxOutputTokens: 220, temperature: 0.75 },
+        tools: [{ google_search: {} }],
+        // thinkingBudget:0 disables the reasoning step so 2.5-flash responds quickly.
+        generationConfig: { maxOutputTokens: 280, temperature: 0.7, thinkingConfig: { thinkingBudget: 0 } },
       }),
     });
 
     if (!res.ok) {
-      logger.warn({ status: res.status }, "Gemini API error");
+      const errText = await res.text().catch(() => "");
+      logger.warn({ status: res.status, body: errText.slice(0, 300) }, "Gemini API error");
       return fallbackInsight(symbol, currentRsi, config);
     }
 
@@ -34,8 +46,17 @@ Cover: what this company actually does and what makes it interesting right now, 
       candidates?: { content?: { parts?: { text?: string }[] } }[];
     };
 
-    const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    return text ?? fallbackInsight(symbol, currentRsi, config);
+    // google_search grounded responses may return multiple text parts — join them all.
+    const parts = json.candidates?.[0]?.content?.parts ?? [];
+    const text = parts
+      .map((p) => p.text ?? "")
+      .join("")
+      .trim();
+    if (!text) {
+      logger.warn({ symbol, json: JSON.stringify(json).slice(0, 300) }, "Gemini returned empty text");
+      return fallbackInsight(symbol, currentRsi, config);
+    }
+    return text;
   } catch (err) {
     logger.error({ err, symbol }, "Gemini request failed");
     return fallbackInsight(symbol, currentRsi, config);
@@ -47,5 +68,5 @@ function fallbackInsight(
   currentRsi: number,
   config: { oversoldLevel: number; takeProfitPct: number; stopLossPct: number }
 ): string {
-  return `${symbol} is showing a deep dip reading of ${currentRsi.toFixed(1)} — well into the entry zone (threshold: ${config.oversoldLevel}). This type of compressed momentum on the 30-minute chart often precedes a sharp snap-back as selling pressure exhausts. Watch for price to hold the stop floor and target the +${config.takeProfitPct}% recovery level.`;
+  return `${symbol} has pulled back hard — Dip Score at ${currentRsi.toFixed(1)}, right at the entry zone (threshold: ${config.oversoldLevel}). Historically this level is where the snap-back begins as short-term sellers exhaust. Target: +${config.takeProfitPct}%, stop: -${config.stopLossPct}%. Check earnings calendar before sizing up.`;
 }
