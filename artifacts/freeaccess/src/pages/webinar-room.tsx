@@ -253,11 +253,10 @@ export function WebinarRoom() {
           const winner = winners[winnerIndexRef.current % winners.length];
           winnerIndexRef.current++;
           
-          let text = `Recent Big Dipper winner: ${winner.symbol} entry to exit +${winner.pnlPercent?.toFixed(1)}%`;
-          if (winner.optionSignal && winner.optionSignal.estimatedGainPct) {
-            text += `, and the calls ran +${winner.optionSignal.estimatedGainPct.toFixed(0)}%`;
-          }
-          
+          // Just the clean stock entry-to-exit gain — the options/calls figure was
+          // dropped (it could round a tiny value to a broken "+-0%").
+          const text = `Recent Big Dipper winner: ${winner.symbol} entry to exit +${winner.pnlPercent?.toFixed(1)}%`;
+
           addMessage({
             author: "Micheal",
             kind: "mod",
