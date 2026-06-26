@@ -4,6 +4,7 @@ import { WebinarChat } from "../components/webinar-chat";
 import { StarfieldBg } from "../components/starfield-bg";
 import { ChatMessageData } from "../lib/chat-types";
 import { useAmbientChatter } from "../hooks/use-ambient-chatter";
+import { useModeratorChatter } from "../hooks/use-moderator-chatter";
 import { useCueEngine } from "../hooks/use-cue-engine";
 import { useWebinarChat, useListSignals } from "@workspace/api-client-react";
 import { CUE_SCHEDULE, WebinarCue } from "../lib/cue-schedule";
@@ -45,8 +46,11 @@ export function WebinarRoom() {
     ]);
   }, []);
 
-  // 1. Ambient Chatter
+  // 1. Ambient Chatter (attendees)
   useAmbientChatter(isPlaying, addMessage);
+
+  // 1b. Moderator presence (Michael reacts to / answers the room periodically)
+  useModeratorChatter(isPlaying, addMessage);
 
   // 2. Cue Engine
   useCueEngine(videoTime, isPlaying, (cue: WebinarCue) => {

@@ -29,6 +29,12 @@ breaks the pitch.
   The rule is about *display*, not bundle secrecy. Do not treat it as a secret.
 - Chat renders as plain-text React nodes (no `dangerouslySetInnerHTML`), so user
   input / model replies / cue text can't inject an `<a href>`. Keep it that way.
+- Client-side ambient chat pools are ALSO guardrail surfaces: the attendee pool
+  (`use-ambient-chatter.ts`) and the periodic moderator-presence pool
+  (`use-moderator-chatter.ts`, Michael reacting/answering the room on a timer,
+  independent of real user messages) must never contain the URL or a "claim the
+  link" CTA. They emit plain-text `addMessage` only — never `variant:"link"`/`href`.
+  Audit any newly added chat line for URL/CTA text before shipping.
 - The ONE exception is the `variant:"link"` chat message (clickable amber CTA in
   `chat-message.tsx`, rendered only when `variant==="link" && href`). Its `href`
   is set to `ACCESS_URL` ONLY inside the `dropLink` case of webinar-room.tsx (the
