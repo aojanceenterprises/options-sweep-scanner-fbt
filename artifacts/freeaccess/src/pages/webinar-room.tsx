@@ -220,7 +220,15 @@ export function WebinarRoom() {
       text
     });
 
-    setIsMichaelTyping(true);
+    // Human pacing: in a busy live room Michael doesn't reply the instant you hit
+    // send. There's a beat before he "notices", THEN the "typing…" indicator
+    // shows, then the reply lands after a believable typing time (longer replies
+    // take longer). The notice timer runs independent of API latency so it always
+    // feels human, and the reply waits for both the typing window AND the API.
+    const startedAt = Date.now();
+    const noticeDelay = 900 + Math.random() * 2200; // ~0.9–3.1s before he notices
+    const tNotice = setTimeout(() => setIsMichaelTyping(true), noticeDelay);
+    spamTimers.current.push(tNotice);
 
     try {
       // Format history for context
@@ -241,19 +249,25 @@ export function WebinarRoom() {
         }
       });
 
-      setIsMichaelTyping(false);
-      
-      // Artificial slight delay to feel natural
-      setTimeout(() => {
+      const reply = res.reply;
+      const typingDuration = Math.min(4200, Math.max(1300, reply.length * 32));
+      const elapsed = Date.now() - startedAt;
+      // land the reply after a real typing window, but never instantly even if the
+      // API came back slow (small grace so it doesn't pop the moment it returns)
+      const remaining = Math.max(600, noticeDelay + typingDuration - elapsed);
+      const tReply = setTimeout(() => {
+        setIsMichaelTyping(false);
         addMessage({
           author: "Michael",
           kind: "mod",
-          text: res.reply
+          text: reply
         });
-      }, 400);
+      }, remaining);
+      spamTimers.current.push(tReply);
 
     } catch (err) {
       console.error("Failed to get chat reply", err);
+      clearTimeout(tNotice);
       setIsMichaelTyping(false);
     }
   };
