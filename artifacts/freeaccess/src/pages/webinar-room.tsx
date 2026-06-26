@@ -63,67 +63,81 @@ export function WebinarRoom() {
         }
         break;
 
-      case "affirmation":
-        // A wave of short "ready" / "yes" messages within 1-3 seconds — fires
-        // when the host prompts the room (e.g. "type READY in the chat").
-        const responses = ["READY", "ready!", "im ready", "yes!", "lets go", "count me in", "🙋", "ready when you are", "👍", "100%"];
-        const attendees = ["Sarah", "Jonathan", "Chris", "Kevin", "Robert", "Alex_99", "Megan", "Tony", "Priya", "Derek"];
-        
-        const count = Math.floor(Math.random() * 4) + 4; // 4 to 7 rapid responses
+      case "affirmation": {
+        // A wave of short responses that match what Ben just asked the room to
+        // type. Driven by payload.kind so it lines up with the transcript.
+        const POOLS: Record<string, string[]> = {
+          fired: ["FIRED UP 🔥", "fired up!!", "so fired up", "im fired up 🔥", "lets gooo", "🔥🔥🔥", "ready to roll", "pumped!"],
+          ready: ["ready", "im ready", "READY", "ready to go", "lets do it", "🙋", "ready when you are"],
+          yes: ["yes", "YES", "yes!", "yess", "100% yes", "yes please", "absolutely", "yep", "for sure"],
+          one: ["1", "1!", "1 ✋", "definitely 1", "1 for sure", "1️⃣", "thats a 1"],
+          in: ["I'm in", "im in!", "IN", "count me in", "im in 🙌", "in for sure", "lets go im in", "100% in"],
+        };
+        const kind: string = cue.payload?.kind ?? "yes";
+        const pool = POOLS[kind] ?? POOLS.yes;
+        const defaultNames = ["Sarah", "Jonathan", "Chris", "Kevin", "Robert", "Alex_99", "Megan", "Tony", "Priya", "Derek", "James", "Casey", "Nick", "Lauren"];
+        const names: string[] = cue.payload?.names ?? defaultNames;
+        const ordered = Array.isArray(cue.payload?.names); // keep supplied names in order
+        const high = cue.payload?.intensity === "high";
+        const count = ordered
+          ? names.length
+          : high
+          ? Math.floor(Math.random() * 4) + 7 // 7–10
+          : Math.floor(Math.random() * 3) + 4; // 4–6
+
         for (let i = 0; i < count; i++) {
-          setTimeout(() => {
-            addMessage({
-              author: attendees[i % attendees.length],
-              kind: "attendee",
-              text: responses[Math.floor(Math.random() * responses.length)]
-            });
-          }, Math.random() * 2500 + 500); // 0.5s to 3s delay
+          const author = ordered ? names[i] : names[Math.floor(Math.random() * names.length)];
+          const delay = ordered ? 600 + i * 1000 : Math.random() * (high ? 3500 : 2500) + 400;
+          const t = setTimeout(() => {
+            addMessage({ author, kind: "attendee", text: pool[Math.floor(Math.random() * pool.length)] });
+          }, delay);
+          spamTimers.current.push(t);
         }
         break;
+      }
 
       case "dropLink": {
         addMessage({
           author: "Ben",
           kind: "host",
-          text: "Alright Michael — go ahead and drop the link in the chat for everyone."
+          text: "Okay — I'm dropping the link RIGHT NOW. Michael, post it for everyone!"
         });
 
-        setTimeout(() => {
+        const dropT = setTimeout(() => {
           setLinkDropped(true);
           addMessage({
             author: "Michael",
             kind: "mod",
             variant: "link",
             href: ACCESS_URL,
-            text: "🔓 Access is OPEN! Tap the button below to claim your FREE spot before Ben wraps up:"
+            text: "🎉🎉 HERE IT IS! Your FREE 30-day access to the Big Dipper Dashboard 👉 www.findbettertrades.com/big"
           });
-        }, 1800);
+        }, 1500);
+        spamTimers.current.push(dropT);
 
-        // A few attendees react to the drop so it feels like a real rush
-        const reactNames = ["Sarah", "TraderTom", "Megan", "Marcus"];
-        const reactLines = ["just signed up! 🙌", "got mine, thanks Ben!", "done ✅ that was easy", "in! lets gooo"];
-        [3400, 5200, 7600, 10500].forEach((d, i) => {
+        // The rush — attendees react to the drop so it feels like a real room
+        const rushNames = ["Sarah", "TraderTom", "Megan", "Marcus", "Jonathan", "Priya"];
+        const rushLines = ["got it! 🙌", "signed up!", "30 days free lets gooo", "claiming now", "thank you Ben!!", "in! ✅"];
+        rushNames.forEach((name, i) => {
           const t = setTimeout(() => {
-            addMessage({ author: reactNames[i], kind: "attendee", text: reactLines[i] });
-          }, d);
-          spamTimers.current.push(t);
-        });
-
-        // Michael re-posts the link periodically for latecomers (the "spam")
-        const reminders = [
-          "Reminder for anyone just joining — the link is right here 👇",
-          "Still open! Don't wait, grab your free access here:",
-          "Lots of you coming in — link's still live, tap below:",
-          "We'll be closing access soon, lock in your free spot now:"
-        ];
-        reminders.forEach((text, i) => {
-          const t = setTimeout(() => {
-            addMessage({ author: "Michael", kind: "mod", variant: "link", href: ACCESS_URL, text });
-          }, 35000 * (i + 1)); // +35s, +70s, +105s, +140s
+            addMessage({ author: name, kind: "attendee", text: rushLines[i] });
+          }, 2600 + i * 1300);
           spamTimers.current.push(t);
         });
         break;
       }
+
+      case "linkReminder":
+        // Michael re-posts the clickable link. These cues are ALWAYS scheduled
+        // after dropLink, so the guardrail (no link pre-drop) holds.
+        addMessage({
+          author: "Michael",
+          kind: "mod",
+          variant: "link",
+          href: ACCESS_URL,
+          text: cue.payload?.text ?? "Link's still open 👉 www.findbettertrades.com/big"
+        });
+        break;
 
       case "showWinner":
         if (winners && winners.length > 0) {

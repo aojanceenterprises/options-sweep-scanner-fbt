@@ -1,0 +1,2734 @@
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xmlns:tts="http://www.w3.org/ns/ttml#styling">
+    <head>
+        <styling></styling>
+        <layout></layout>
+    </head>
+    <body>
+        <div>
+            <p begin="00:00:00.640" end="00:00:04.620">
+                <span>All right. Welcome everybody. Today, we are going to be showing you how</span>
+            </p>
+            <p begin="00:00:04.640" end="00:00:08.420">
+                <span>to claim free, yes, that&#39;s right, free access</span>
+            </p>
+            <p begin="00:00:08.480" end="00:00:11.420">
+                <span>to the Big Dipper Dashboard. This thing is amazing.</span>
+            </p>
+            <p begin="00:00:11.460" end="00:00:14.820">
+                <span>Essentially, this is a dip and then a rip system, kind of like that</span>
+            </p>
+            <p begin="00:00:14.900" end="00:00:18.800">
+                <span>V-shape recoveries, and this thing does it extremely</span>
+            </p>
+            <p begin="00:00:18.880" end="00:00:22.350">
+                <span>well. It finds trades extremely quick and</span>
+            </p>
+            <p begin="00:00:22.400" end="00:00:25.080">
+                <span>extremely well with this particular strategy.</span>
+            </p>
+            <p begin="00:00:25.100" end="00:00:28.060">
+                <span>And today, I&#39;m going to show you how to unlock full access.</span>
+            </p>
+            <p begin="00:00:28.100" end="00:00:32.021">
+                <span>What you&#39;re going to do is you&#39;re going to have to stick around and listen to</span>
+            </p>
+            <p begin="00:00:32.040" end="00:00:35.780">
+                <span>me talk and wait for me to drop that link, because I&#39;ll be showing you</span>
+            </p>
+            <p begin="00:00:35.820" end="00:00:39.120">
+                <span>exactly how to get this thing 100% free.</span>
+            </p>
+            <p begin="00:00:39.180" end="00:00:43.000">
+                <span>But I just want to show you how it works and how we do this thing.</span>
+            </p>
+            <p begin="00:00:43.040" end="00:00:44.230">
+                <span>And before we start,</span>
+            </p>
+            <p begin="00:00:45.080" end="00:00:48.100">
+                <span>before we dive in, who here is fired up?</span>
+            </p>
+            <p begin="00:00:48.800" end="00:00:49.960">
+                <span>Drop a</span>
+            </p>
+            <p begin="00:00:51.400" end="00:00:55.300">
+                <span>live chat there and let me know who is fired up</span>
+            </p>
+            <p begin="00:00:55.400" end="00:00:59.040">
+                <span>about this and who is ready to learn about The Big</span>
+            </p>
+            <p begin="00:00:59.240" end="00:01:02.360">
+                <span>Dipper Dashboard. Yes, we have a Jonathan, we have</span>
+            </p>
+            <p begin="00:01:03.080" end="00:01:05.970">
+                <span>Timothy, we got Casey and</span>
+            </p>
+            <p begin="00:01:07.140" end="00:01:10.910">
+                <span>James. Okay. Yeah, everybody is fired up about this, and also I am</span>
+            </p>
+            <p begin="00:01:10.920" end="00:01:14.540">
+                <span>fired up as well. So I appreciate you guys jumping in there and</span>
+            </p>
+            <p begin="00:01:14.640" end="00:01:18.460">
+                <span>chatting with me there. And so, yes, we are all fired up or ready to</span>
+            </p>
+            <p begin="00:01:18.500" end="00:01:21.860">
+                <span>go, so let&#39;s start to think. Quick heads up, trading involves</span>
+            </p>
+            <p begin="00:01:22.040" end="00:01:25.380">
+                <span>substantial risk, and this isn&#39;t suitable for everybody.</span>
+            </p>
+            <p begin="00:01:25.420" end="00:01:28.380">
+                <span>So all the examples and signals reflect our own track record.</span>
+            </p>
+            <p begin="00:01:28.420" end="00:01:32.400">
+                <span>So past performance does not guarantee future results,</span>
+            </p>
+            <p begin="00:01:32.460" end="00:01:33.300">
+                <span>okay? So</span>
+            </p>
+            <p begin="00:01:34.260" end="00:01:37.470">
+                <span>let me show you something. So AMD, you guys remember that?</span>
+            </p>
+            <p begin="00:01:37.660" end="00:01:38.200">
+                <span>AMD in</span>
+            </p>
+            <p begin="00:01:39.200" end="00:01:42.600">
+                <span>April 2025. Everybody remember this scenario?</span>
+            </p>
+            <p begin="00:01:43.100" end="00:01:46.480">
+                <span>Well, the whole market was in a free fall.</span>
+            </p>
+            <p begin="00:01:46.780" end="00:01:48.780">
+                <span>Tariff panic, everybody was selling.</span>
+            </p>
+            <p begin="00:01:48.840" end="00:01:52.600">
+                <span>And while everybody was panicking, my dashboard was showing</span>
+            </p>
+            <p begin="00:01:52.660" end="00:01:56.160">
+                <span>something. The dip fires and the rip confirms.</span>
+            </p>
+            <p begin="00:01:56.240" end="00:02:00.200">
+                <span>And so one day later, it signaled, it</span>
+            </p>
+            <p begin="00:02:00.240" end="00:02:04.040">
+                <span>confirmed a target of 5%. And with the standard</span>
+            </p>
+            <p begin="00:02:04.100" end="00:02:07.940">
+                <span>option, that&#39;d be about 16%. And I believe it</span>
+            </p>
+            <p begin="00:02:07.980" end="00:02:11.579">
+                <span>could&#39;ve been a little bit more than that, but very nice.</span>
+            </p>
+            <p begin="00:02:11.930" end="00:02:15.890">
+                <span>Very quick and very simple setup. So here&#39;s my promise to you today, and that was</span>
+            </p>
+            <p begin="00:02:15.900" end="00:02:19.410">
+                <span>just a quick little teaser there, but I&#39;m going to show you in</span>
+            </p>
+            <p begin="00:02:19.600" end="00:02:23.260">
+                <span>real-time. So you&#39;re going to never miss a dip and rip signal again.</span>
+            </p>
+            <p begin="00:02:23.320" end="00:02:26.400">
+                <span>So that is my goal for you today, is to never</span>
+            </p>
+            <p begin="00:02:27.400" end="00:02:30.800">
+                <span>miss another rip signal with stocks, with</span>
+            </p>
+            <p begin="00:02:31.180" end="00:02:33.890">
+                <span>high valued stocks that we all know and love.</span>
+            </p>
+            <p begin="00:02:34.840" end="00:02:38.450">
+                <span>So even if you&#39;re at work, even if you&#39;re busy living your own life, there&#39;s going</span>
+            </p>
+            <p begin="00:02:38.480" end="00:02:41.620">
+                <span>to be no scrolling on social media, no staring at charts all day.</span>
+            </p>
+            <p begin="00:02:41.660" end="00:02:45.340">
+                <span>The dashboard is going to be doing everything for you.</span>
+            </p>
+            <p begin="00:02:45.590" end="00:02:49.400">
+                <span>And so when a great stock dips and starts to rip back, it</span>
+            </p>
+            <p begin="00:02:49.440" end="00:02:53.180">
+                <span>rings a bell and you just show up to take the trade.</span>
+            </p>
+            <p begin="00:02:53.240" end="00:02:57.150">
+                <span>And I can prove it to you because we have around a 76.7%</span>
+            </p>
+            <p begin="00:02:57.160" end="00:03:00.760">
+                <span>win rate at the time of doing this. Hopefully it&#39;ll go up.</span>
+            </p>
+            <p begin="00:03:00.980" end="00:03:04.720">
+                <span>It fluctuates anywhere from 75 to around 85.</span>
+            </p>
+            <p begin="00:03:04.940" end="00:03:08.390">
+                <span>We&#39;ve been kind of fluctuating. We&#39;ve been testing it and adjusting</span>
+            </p>
+            <p begin="00:03:08.420" end="00:03:12.120">
+                <span>it. But we do have 112 wins so</span>
+            </p>
+            <p begin="00:03:12.180" end="00:03:15.720">
+                <span>far under our belt, so that&#39;s pretty exciting as well.</span>
+            </p>
+            <p begin="00:03:15.800" end="00:03:19.760">
+                <span>So is that, 112, that&#39;s pretty exciting to you guys? Is that exciting to you guys?</span>
+            </p>
+            <p begin="00:03:20.200" end="00:03:23.000">
+                <span>Yes, I see yes. Yes. That is very exciting.</span>
+            </p>
+            <p begin="00:03:23.100" end="00:03:23.280">
+                <span>So,</span>
+            </p>
+            <p begin="00:03:24.280" end="00:03:26.840">
+                <span>it&#39;s awesome, right? One hundred and twelve wins, that&#39;s a big deal.</span>
+            </p>
+            <p begin="00:03:27.160" end="00:03:29.400">
+                <span>That&#39;s a big deal, and that&#39;s under our tracker.</span>
+            </p>
+            <p begin="00:03:29.440" end="00:03:30.320">
+                <span>So if you guys don&#39;t know me,</span>
+            </p>
+            <p begin="00:03:31.240" end="00:03:34.920">
+                <span>my name is Ben, and I&#39;m one of the founders here at</span>
+            </p>
+            <p begin="00:03:35.160" end="00:03:38.980">
+                <span>Find Better Trades. And I&#39;m going to be your guide</span>
+            </p>
+            <p begin="00:03:39.160" end="00:03:42.860">
+                <span>the next few minutes. So hopefully you will stick</span>
+            </p>
+            <p begin="00:03:42.960" end="00:03:46.540">
+                <span>around, because like I said, I will be showing you how to get access to this thing.</span>
+            </p>
+            <p begin="00:03:46.600" end="00:03:49.940">
+                <span>So I&#39;ve traded dips for over seven years, probably actually more than that, but</span>
+            </p>
+            <p begin="00:03:50.540" end="00:03:54.340">
+                <span>most likely around seven years is when I&#39;ve been really highly involved in</span>
+            </p>
+            <p begin="00:03:54.420" end="00:03:57.840">
+                <span>trying to find dips and rips. And so I&#39;m a chart nerd.</span>
+            </p>
+            <p begin="00:03:57.980" end="00:04:00.700">
+                <span>So pullbacks, well, they&#39;re kind of my thing.</span>
+            </p>
+            <p begin="00:04:00.829" end="00:04:03.420">
+                <span>And so this is the best dip system I&#39;ve ever built.</span>
+            </p>
+            <p begin="00:04:03.440" end="00:04:06.380">
+                <span>And I have several systems out there.</span>
+            </p>
+            <p begin="00:04:06.440" end="00:04:09.480">
+                <span>This is one of the best, probably the best that I&#39;ve seen so far.</span>
+            </p>
+            <p begin="00:04:09.810" end="00:04:13.740">
+                <span>It all comes down to the number I call the dip, which</span>
+            </p>
+            <p begin="00:04:13.780" end="00:04:17.351">
+                <span>is the deep dip. So we don&#39;t want the small dip, we want the deep</span>
+            </p>
+            <p begin="00:04:18.161" end="00:04:21.171">
+                <span>dip. So it watches 70% market&#39;s best stocks,</span>
+            </p>
+            <p begin="00:04:22.520" end="00:04:26.300">
+                <span>and more, in fact, and we&#39;re continuing to add more as the win</span>
+            </p>
+            <p begin="00:04:26.380" end="00:04:29.640">
+                <span>rates pile in and as I continue to add and adjust as well.</span>
+            </p>
+            <p begin="00:04:29.650" end="00:04:33.160">
+                <span>And there&#39;s several sectors across many different sections.</span>
+            </p>
+            <p begin="00:04:33.260" end="00:04:36.620">
+                <span>We don&#39;t just trade every single day, but when we do,</span>
+            </p>
+            <p begin="00:04:37.900" end="00:04:40.620">
+                <span>it&#39;s going to be a quality setup worth showing up for.</span>
+            </p>
+            <p begin="00:04:40.680" end="00:04:44.160">
+                <span>So here&#39;s what you&#39;ll discover in the next few minutes, is</span>
+            </p>
+            <p begin="00:04:44.260" end="00:04:47.180">
+                <span>why the buy the dip is quietly</span>
+            </p>
+            <p begin="00:04:47.200" end="00:04:50.340">
+                <span>destroying so many account dollars out there.</span>
+            </p>
+            <p begin="00:04:50.400" end="00:04:53.940">
+                <span>Most popular advice trading is the most dangerous.</span>
+            </p>
+            <p begin="00:04:54.940" end="00:04:58.780">
+                <span>The one confirmation that separates a snap back from a</span>
+            </p>
+            <p begin="00:04:58.840" end="00:05:02.580">
+                <span>falling knife. So how to trade a single signal</span>
+            </p>
+            <p begin="00:05:03.140" end="00:05:06.120">
+                <span>three different ways, from safe all the way to aggressive.</span>
+            </p>
+            <p begin="00:05:06.180" end="00:05:10.020">
+                <span>So the day my system told me no on Microsoft, I</span>
+            </p>
+            <p begin="00:05:10.120" end="00:05:10.410">
+                <span>actually</span>
+            </p>
+            <p begin="00:05:11.320" end="00:05:14.110">
+                <span>wanted to be trading the dip on Microsoft, and as I was</span>
+            </p>
+            <p begin="00:05:14.140" end="00:05:17.770">
+                <span>adjusting, it said no. The sector</span>
+            </p>
+            <p begin="00:05:17.800" end="00:05:20.960">
+                <span>revival trade. How we can</span>
+            </p>
+            <p begin="00:05:21.740" end="00:05:24.660">
+                <span>catch an entire industry coming back to life.</span>
+            </p>
+            <p begin="00:05:24.740" end="00:05:28.580">
+                <span>So if one specific industry comes back to life, we&#39;re going to</span>
+            </p>
+            <p begin="00:05:28.600" end="00:05:32.160">
+                <span>know that because we see it. And then we&#39;re going to talk about the blitz,</span>
+            </p>
+            <p begin="00:05:32.360" end="00:05:34.700">
+                <span>turning a 5% stock move into</span>
+            </p>
+            <p begin="00:05:34.940" end="00:05:38.260">
+                <span>191%. Who would like that?</span>
+            </p>
+            <p begin="00:05:38.460" end="00:05:42.060">
+                <span>191% options gain on just</span>
+            </p>
+            <p begin="00:05:42.280" end="00:05:43.800">
+                <span>one single play.</span>
+            </p>
+            <p begin="00:05:44.820" end="00:05:47.560">
+                <span>And I&#39;m going to be showing you that on May 19th to 20th.</span>
+            </p>
+            <p begin="00:05:47.620" end="00:05:51.140">
+                <span>So that&#39;s going to be the blitz play and how to get the</span>
+            </p>
+            <p begin="00:05:51.340" end="00:05:55.140">
+                <span>whole thing today, 100% free. So</span>
+            </p>
+            <p begin="00:05:55.200" end="00:05:58.360">
+                <span>let&#39;s go ahead, start, let&#39;s get into it.</span>
+            </p>
+            <p begin="00:05:58.400" end="00:06:01.960">
+                <span>Who is ready to go? Yes, I&#39;m</span>
+            </p>
+            <p begin="00:06:02.020" end="00:06:02.790">
+                <span>ready.</span>
+            </p>
+            <p begin="00:06:03.848" end="00:06:07.608">
+                <span>Yes, I&#39;m ready. Okay. We are ready. We are ready to go. So let&#39;s get into it.</span>
+            </p>
+            <p begin="00:06:07.668" end="00:06:10.728">
+                <span>So the first, why should you listen to me?</span>
+            </p>
+            <p begin="00:06:10.948" end="00:06:12.947">
+                <span>Why on earth should you be sitting here listening to me?</span>
+            </p>
+            <p begin="00:06:13.038" end="00:06:16.908">
+                <span>Well, like I said, I have thousands and thousands of traders through my system,</span>
+            </p>
+            <p begin="00:06:17.108" end="00:06:19.608">
+                <span>run through a lot of my systems, and trade</span>
+            </p>
+            <p begin="00:06:20.568" end="00:06:22.928">
+                <span>these pullback trading opportunities.</span>
+            </p>
+            <p begin="00:06:22.988" end="00:06:26.488">
+                <span>And I have around seven years, like I said, thousand.</span>
+            </p>
+            <p begin="00:06:26.908" end="00:06:29.788">
+                <span>I probably have thousands of trades under my belt as well,</span>
+            </p>
+            <p begin="00:06:30.328" end="00:06:33.928">
+                <span>trading this type of setup. So I&#39;ve built systems</span>
+            </p>
+            <p begin="00:06:34.028" end="00:06:37.868">
+                <span>people know and love. This is my newest, and</span>
+            </p>
+            <p begin="00:06:37.908" end="00:06:41.588">
+                <span>man, it&#39;s my favorite. So my own trading the last several months,</span>
+            </p>
+            <p begin="00:06:41.788" end="00:06:44.328">
+                <span>well, it&#39;s been centered around this system. And why?</span>
+            </p>
+            <p begin="00:06:44.368" end="00:06:47.688">
+                <span>Because it&#39;s a simple, repeatable, and clean.</span>
+            </p>
+            <p begin="00:06:47.808" end="00:06:51.288">
+                <span>And so here&#39;s the problem almost every trader has.</span>
+            </p>
+            <p begin="00:06:52.648" end="00:06:54.948">
+                <span>You&#39;ve been told your whole life, &#34;Buy the dip.&#34;</span>
+            </p>
+            <p begin="00:06:55.768" end="00:06:59.368">
+                <span>Everybody that dips, you buy it. So this is the most repeated</span>
+            </p>
+            <p begin="00:06:59.388" end="00:07:01.408">
+                <span>advice in investing, and you&#39;ve heard it a lot.</span>
+            </p>
+            <p begin="00:07:01.448" end="00:07:05.188">
+                <span>And it&#39;s good advice, but you have to</span>
+            </p>
+            <p begin="00:07:05.248" end="00:07:08.168">
+                <span>dial it in, and this is where it&#39;s wrecking people, okay?</span>
+            </p>
+            <p begin="00:07:08.528" end="00:07:09.708">
+                <span>So the moment a dip,</span>
+            </p>
+            <p begin="00:07:10.808" end="00:07:10.918">
+                <span>or a</span>
+            </p>
+            <p begin="00:07:13.168" end="00:07:15.468">
+                <span>dip and a crash, they look identical.</span>
+            </p>
+            <p begin="00:07:15.568" end="00:07:19.088">
+                <span>So chart A and then chart B. These kind of look identical.</span>
+            </p>
+            <p begin="00:07:19.148" end="00:07:22.838">
+                <span>You buy the stock down at around 8%, and then it just</span>
+            </p>
+            <p begin="00:07:22.838" end="00:07:24.808">
+                <span>continues to drop. So what happened?</span>
+            </p>
+            <p begin="00:07:25.028" end="00:07:28.698">
+                <span>Why does it continue to go? Well, you didn&#39;t buy the dip .</span>
+            </p>
+            <p begin="00:07:29.228" end="00:07:31.228">
+                <span>You actually caught a falling knife.</span>
+            </p>
+            <p begin="00:07:31.888" end="00:07:35.768">
+                <span>And the missing piece nobody tells you about,</span>
+            </p>
+            <p begin="00:07:36.158" end="00:07:40.118">
+                <span>the dip tells you it&#39;s cheap. The rip tells you it&#39;s</span>
+            </p>
+            <p begin="00:07:40.128" end="00:07:43.768">
+                <span>done and done being cheap. So the Big Dipper waits</span>
+            </p>
+            <p begin="00:07:43.808" end="00:07:47.508">
+                <span>for both of those, and that&#39;s the whole</span>
+            </p>
+            <p begin="00:07:47.548" end="00:07:51.168">
+                <span>game. And here&#39;s why this matters more than ever.</span>
+            </p>
+            <p begin="00:07:51.208" end="00:07:54.728">
+                <span>The market is more violent than it&#39;s ever been.</span>
+            </p>
+            <p begin="00:07:54.768" end="00:07:57.388">
+                <span>We got tariffs, we got AI, we got algorithms, we got</span>
+            </p>
+            <p begin="00:07:57.448" end="00:08:01.328">
+                <span>news coming out, this and wars, and this</span>
+            </p>
+            <p begin="00:08:01.368" end="00:08:05.188">
+                <span>and that. So the market is just bonkers, bananas right now.</span>
+            </p>
+            <p begin="00:08:05.548" end="00:08:09.248">
+                <span>And every few months, they scream, &#34;The AI bubble is going to</span>
+            </p>
+            <p begin="00:08:09.288" end="00:08:13.228">
+                <span>burst,&#34; or, &#34;The XYZ bubble is going to burst.&#34; But then all</span>
+            </p>
+            <p begin="00:08:13.248" end="00:08:16.888">
+                <span>the market does is pulls back and then snaps right back up.</span>
+            </p>
+            <p begin="00:08:17.768" end="00:08:20.748">
+                <span>And every time, boom, V-shape recovery.</span>
+            </p>
+            <p begin="00:08:20.868" end="00:08:24.668">
+                <span>You see that right there? Boom. V-shape recovery most of the time.</span>
+            </p>
+            <p begin="00:08:24.728" end="00:08:27.488">
+                <span>Now, again, does that guarantee it&#39;s always going to happen?</span>
+            </p>
+            <p begin="00:08:27.728" end="00:08:30.108">
+                <span>No, it&#39;s not always going to happen.</span>
+            </p>
+            <p begin="00:08:30.448" end="00:08:34.129">
+                <span>But for the most part, yes, this is what&#39;s been</span>
+            </p>
+            <p begin="00:08:34.188" end="00:08:38.158">
+                <span>happening, a V-shape recovery. And as long as the trend stays bullish, this</span>
+            </p>
+            <p begin="00:08:38.208" end="00:08:39.707">
+                <span>system keeps eating.</span>
+            </p>
+            <p begin="00:08:40.608" end="00:08:43.499">
+                <span>Now, here&#39;s the catch. Not every dip comes back.</span>
+            </p>
+            <p begin="00:08:43.629" end="00:08:47.578">
+                <span>Some stocks dip, and it just keeps bleeding and bleeding, and that&#39;s why this</span>
+            </p>
+            <p begin="00:08:47.628" end="00:08:50.228">
+                <span>system has standards. This is a true story.</span>
+            </p>
+            <p begin="00:08:50.308" end="00:08:53.488">
+                <span>So like I said, I wanted to add Microsoft to the watchlist.</span>
+            </p>
+            <p begin="00:08:53.588" end="00:08:57.148">
+                <span>I said, &#34;Come on.&#34; Microsoft&#39;s been pulling back. It&#39;s been getting killed.</span>
+            </p>
+            <p begin="00:08:58.628" end="00:09:01.648">
+                <span>And then, I asked my own system, and it said no.</span>
+            </p>
+            <p begin="00:09:01.928" end="00:09:05.648">
+                <span>It said, &#34;No, this is not a good ticker to add to this</span>
+            </p>
+            <p begin="00:09:05.708" end="00:09:09.268">
+                <span>system because it historically does not perform.</span>
+            </p>
+            <p begin="00:09:09.888" end="00:09:13.668">
+                <span>It has too many losses, and it just doesn&#39;t work with the system.&#34; Track</span>
+            </p>
+            <p begin="00:09:13.708" end="00:09:17.188">
+                <span>record ain&#39;t clear. So I couldn&#39;t add it to my system.</span>
+            </p>
+            <p begin="00:09:17.237" end="00:09:20.968">
+                <span>And so the system that tells you no is a system you can</span>
+            </p>
+            <p begin="00:09:21.048" end="00:09:24.508">
+                <span>trust. You have to listen when it says no.</span>
+            </p>
+            <p begin="00:09:25.068" end="00:09:28.348">
+                <span>So if a stock doesn&#39;t line up, you just don&#39;t</span>
+            </p>
+            <p begin="00:09:29.028" end="00:09:32.768">
+                <span>add it to it. It only shows you dips and that</span>
+            </p>
+            <p begin="00:09:32.928" end="00:09:36.828">
+                <span>actually go and rip. So what is the dip</span>
+            </p>
+            <p begin="00:09:36.888" end="00:09:40.608">
+                <span>exactly? It&#39;s a single gauge, and it&#39;s going to show you</span>
+            </p>
+            <p begin="00:09:40.768" end="00:09:44.258">
+                <span>from no dip, easing, dipping, dip zone, and</span>
+            </p>
+            <p begin="00:09:44.308" end="00:09:48.088">
+                <span>then deep dip, and those are the ones that we</span>
+            </p>
+            <p begin="00:09:48.148" end="00:09:51.808">
+                <span>want to focus on the most. And like I said, right here, clear stating.</span>
+            </p>
+            <p begin="00:09:52.158" end="00:09:56.008">
+                <span>The five readings are no dip, easing, dipping, dip zone, and the</span>
+            </p>
+            <p begin="00:09:56.028" end="00:09:59.628">
+                <span>deep dip. And we want to focus on that deep dip.</span>
+            </p>
+            <p begin="00:10:00.008" end="00:10:03.148">
+                <span>So when a quality stock hits the dip</span>
+            </p>
+            <p begin="00:10:04.248" end="00:10:04.448">
+                <span>zone</span>
+            </p>
+            <p begin="00:10:07.508" end="00:10:11.288">
+                <span>or the deep zone, dip zone, deep zone, vice versa, it&#39;s kind of the same</span>
+            </p>
+            <p begin="00:10:11.328" end="00:10:14.428">
+                <span>thing. It&#39;s loaded. We are locked, and we are loaded.</span>
+            </p>
+            <p begin="00:10:15.488" end="00:10:19.148">
+                <span>But loaded is not enough. We wait</span>
+            </p>
+            <p begin="00:10:19.228" end="00:10:23.037">
+                <span>for the rip. So it has to have a recovery.</span>
+            </p>
+            <p begin="00:10:23.037" end="00:10:26.648">
+                <span>And that&#39;s what&#39;s different between this and a lot of trade the dip.</span>
+            </p>
+            <p begin="00:10:27.928" end="00:10:31.588">
+                <span>Because we actually wait for what we would call a</span>
+            </p>
+            <p begin="00:10:32.148" end="00:10:35.408">
+                <span>confirmation. So the bounce has to confirm before you ever.</span>
+            </p>
+            <p begin="00:10:35.498" end="00:10:39.448">
+                <span>And it&#39;s a cheap plus confirmed equals the snap-back,</span>
+            </p>
+            <p begin="00:10:39.508" end="00:10:42.928">
+                <span>and that&#39;s the number one that makes everything</span>
+            </p>
+            <p begin="00:10:43.688" end="00:10:47.348">
+                <span>work with this. So now meet the system, the Big</span>
+            </p>
+            <p begin="00:10:47.648" end="00:10:50.548">
+                <span>Dipper Dashboard. Check this thing out.</span>
+            </p>
+            <p begin="00:10:50.608" end="00:10:53.628">
+                <span>I mean, look at those cards, the QQQ, Uber, SoFi.</span>
+            </p>
+            <p begin="00:10:54.148" end="00:10:57.748">
+                <span>Man, this thing is awesome looking. So, we got a lot of cool setups.</span>
+            </p>
+            <p begin="00:10:58.008" end="00:11:01.428">
+                <span>And in fact, the setup right now are live. They&#39;re cooking.</span>
+            </p>
+            <p begin="00:11:01.448" end="00:11:05.408">
+                <span>They&#39;re in the dashboard. So if you guys want these setups, say yes.</span>
+            </p>
+            <p begin="00:11:05.468" end="00:11:06.608">
+                <span>Say yes in the chat.</span>
+            </p>
+            <p begin="00:11:09.168" end="00:11:12.308">
+                <span>Give me some yeses. Okay, yeah, we got some yeses. We got some awesome.</span>
+            </p>
+            <p begin="00:11:12.328" end="00:11:15.128">
+                <span>The setups are board. Folks want this.</span>
+            </p>
+            <p begin="00:11:15.248" end="00:11:17.768">
+                <span>You guys want access to this, and that&#39;s awesome.</span>
+            </p>
+            <p begin="00:11:17.828" end="00:11:21.768">
+                <span>That&#39;s exciting to me because these plays right here you see here, this is</span>
+            </p>
+            <p begin="00:11:21.828" end="00:11:25.588">
+                <span>exciting to me because I love winning</span>
+            </p>
+            <p begin="00:11:25.648" end="00:11:27.408">
+                <span>systems, and I love trading these pullbacks.</span>
+            </p>
+            <p begin="00:11:27.968" end="00:11:31.908">
+                <span>And so every day it scans 70 plus of the market&#39;s</span>
+            </p>
+            <p begin="00:11:32.068" end="00:11:35.708">
+                <span>best names, and in fact, not just the best names, but the best names</span>
+            </p>
+            <p begin="00:11:35.768" end="00:11:38.428">
+                <span>for this particular system.</span>
+            </p>
+            <p begin="00:11:39.388" end="00:11:41.928">
+                <span>Okay? And across sectors. So we got a bunch of sectors.</span>
+            </p>
+            <p begin="00:11:41.988" end="00:11:45.588">
+                <span>We got AIs, we got semiconductors, the space sector, which</span>
+            </p>
+            <p begin="00:11:45.668" end="00:11:49.388">
+                <span>is recently hot, super hot, quantum,</span>
+            </p>
+            <p begin="00:11:49.448" end="00:11:52.888">
+                <span>retail, EV, and more. Tons more sectors.</span>
+            </p>
+            <p begin="00:11:53.848" end="00:11:57.008">
+                <span>And it&#39;s hunting for four different things.</span>
+            </p>
+            <p begin="00:11:57.018" end="00:12:00.088">
+                <span>So what&#39;s it hunting for? Number one is a quality</span>
+            </p>
+            <p begin="00:12:00.188" end="00:12:03.948">
+                <span>stock from the curated watchlist. Okay?</span>
+            </p>
+            <p begin="00:12:03.988" end="00:12:07.748">
+                <span>And then number two, the dip hits the deep zone, so quality,</span>
+            </p>
+            <p begin="00:12:07.968" end="00:12:11.548">
+                <span>then it hits the deep zone. Number three, the rip confirms</span>
+            </p>
+            <p begin="00:12:12.048" end="00:12:15.878">
+                <span>it&#39;s actually Bouncing. And then number four, it clears</span>
+            </p>
+            <p begin="00:12:15.958" end="00:12:19.618">
+                <span>our win rate tier filter. So we got the Coiled, Snap,</span>
+            </p>
+            <p begin="00:12:19.878" end="00:12:23.838">
+                <span>Lock, Prime, Apex. That might sound a little bit confusing, but let me tell</span>
+            </p>
+            <p begin="00:12:23.878" end="00:12:26.158">
+                <span>you, it&#39;s very simple. It&#39;s very easy to follow.</span>
+            </p>
+            <p begin="00:12:26.238" end="00:12:29.857">
+                <span>So when all four line up, fast action alert,</span>
+            </p>
+            <p begin="00:12:30.358" end="00:12:34.248">
+                <span>boom, you get that alert. All four line up, the bell dings, rings,</span>
+            </p>
+            <p begin="00:12:34.578" end="00:12:37.078">
+                <span>and you see it in the engine. All four check.</span>
+            </p>
+            <p begin="00:12:37.498" end="00:12:41.218">
+                <span>It&#39;s in the zone, did breaking out, momentum rising, closing</span>
+            </p>
+            <p begin="00:12:41.358" end="00:12:44.798">
+                <span>strong, and only when every single one of these</span>
+            </p>
+            <p begin="00:12:44.818" end="00:12:46.798">
+                <span>boxes are checked, you can actually</span>
+            </p>
+            <p begin="00:12:48.398" end="00:12:52.118">
+                <span>see it in the dashboard. All of them are checked.</span>
+            </p>
+            <p begin="00:12:52.158" end="00:12:52.838">
+                <span>This is kind of like</span>
+            </p>
+            <p begin="00:12:53.938" end="00:12:57.818">
+                <span>a scorecard, if you will. Right? Or maybe</span>
+            </p>
+            <p begin="00:12:57.858" end="00:13:00.318">
+                <span>even like a to-do list, right? Think of it as a to-do list.</span>
+            </p>
+            <p begin="00:13:01.218" end="00:13:04.938">
+                <span>Did you check all of your to-dos? If you checked them all, okay, perfect.</span>
+            </p>
+            <p begin="00:13:05.438" end="00:13:08.258">
+                <span>Now we have a confirmation. Everything is confirmed.</span>
+            </p>
+            <p begin="00:13:08.298" end="00:13:10.618">
+                <span>And that last one is really awesome, too, the strong bar.</span>
+            </p>
+            <p begin="00:13:11.058" end="00:13:14.808">
+                <span>That&#39;s actually the upturn and the strong bar, those are what we really</span>
+            </p>
+            <p begin="00:13:14.898" end="00:13:18.778">
+                <span>need. That&#39;s what you really need the most when you try to find a dip,</span>
+            </p>
+            <p begin="00:13:18.818" end="00:13:21.118">
+                <span>because a lot of folks try to find a falling knife.</span>
+            </p>
+            <p begin="00:13:21.198" end="00:13:24.748">
+                <span>Listen, I&#39;ve tried it with Microsoft and I&#39;ve failed miserably, and</span>
+            </p>
+            <p begin="00:13:25.218" end="00:13:25.698">
+                <span>that&#39;s why</span>
+            </p>
+            <p begin="00:13:26.518" end="00:13:28.978">
+                <span>it was just not ready for this system.</span>
+            </p>
+            <p begin="00:13:29.058" end="00:13:32.938">
+                <span>Now, that doesn&#39;t say that it won&#39;t be ready in the future, but we&#39;re</span>
+            </p>
+            <p begin="00:13:32.978" end="00:13:35.438">
+                <span>going to continue to test it, and that&#39;s what&#39;s really cool about this.</span>
+            </p>
+            <p begin="00:13:35.458" end="00:13:37.558">
+                <span>We&#39;ll be adding and subtracting</span>
+            </p>
+            <p begin="00:13:38.718" end="00:13:42.298">
+                <span>just different things that are working with it. So then we got the Little Dipper.</span>
+            </p>
+            <p begin="00:13:42.598" end="00:13:45.318">
+                <span>So we got the Big Dipper. So what about the Little Dipper?</span>
+            </p>
+            <p begin="00:13:45.338" end="00:13:49.288">
+                <span>The Little Dipper doesn&#39;t get any love, and that&#39;s actually a VIP setup, which is</span>
+            </p>
+            <p begin="00:13:49.358" end="00:13:52.158">
+                <span>actually something I could talk about later on.</span>
+            </p>
+            <p begin="00:13:52.178" end="00:13:55.188">
+                <span>And that&#39;s the deepest, highest conviction setup.</span>
+            </p>
+            <p begin="00:13:55.258" end="00:13:58.578">
+                <span>So the Big Dipper is the standard signal.</span>
+            </p>
+            <p begin="00:13:58.638" end="00:14:02.218">
+                <span>So that&#39;s kind of the one that you would-- That&#39;s kind of our flagship standard, if</span>
+            </p>
+            <p begin="00:14:02.238" end="00:14:05.178">
+                <span>you will. Little Dipper&#39;s kind of cool. It&#39;s a little bit quicker.</span>
+            </p>
+            <p begin="00:14:05.258" end="00:14:08.838">
+                <span>It doesn&#39;t have as much strong criteria for the big dip.</span>
+            </p>
+            <p begin="00:14:09.038" end="00:14:12.598">
+                <span>But still, Little Dippers are kind of low-key, one of my</span>
+            </p>
+            <p begin="00:14:12.658" end="00:14:16.568">
+                <span>favorites. But we went with the Big Dipper and the Little Dipper trades, and you&#39;ll</span>
+            </p>
+            <p begin="00:14:16.578" end="00:14:18.538">
+                <span>see exactly how those things are going to go down.</span>
+            </p>
+            <p begin="00:14:19.398" end="00:14:21.778">
+                <span>And you&#39;re going to get the ticker. You&#39;re going to get the entry.</span>
+            </p>
+            <p begin="00:14:21.927" end="00:14:25.818">
+                <span>You&#39;re going to get the stop, the targets, all of it, instantly</span>
+            </p>
+            <p begin="00:14:25.878" end="00:14:29.838">
+                <span>defined risk, take profit zone, all that stuff in</span>
+            </p>
+            <p begin="00:14:29.998" end="00:14:32.398">
+                <span>the signal. So let me show you it working.</span>
+            </p>
+            <p begin="00:14:32.418" end="00:14:36.038">
+                <span>Real trades, real dates, AI semis, the April 2025</span>
+            </p>
+            <p begin="00:14:36.098" end="00:14:39.238">
+                <span>tariff crash. Like I said, the deep dip signal.</span>
+            </p>
+            <p begin="00:14:39.378" end="00:14:42.758">
+                <span>It fired on April 7th.</span>
+            </p>
+            <p begin="00:14:43.978" end="00:14:47.348">
+                <span>One day later, the target hit, shares a 5%.</span>
+            </p>
+            <p begin="00:14:47.698" end="00:14:51.578">
+                <span>The standard option, about 16%. And I think this is actually a little bit more</span>
+            </p>
+            <p begin="00:14:51.638" end="00:14:55.128">
+                <span>juicy than 16%. I have to go back and</span>
+            </p>
+            <p begin="00:14:55.638" end="00:14:59.448">
+                <span>maybe-- I think this was more around 50% to 80%, because</span>
+            </p>
+            <p begin="00:14:59.478" end="00:15:01.418">
+                <span>that&#39;s actually a very juicy trade.</span>
+            </p>
+            <p begin="00:15:01.458" end="00:15:05.218">
+                <span>That&#39;s actually very-- And it could be just a lot of variety of factors.</span>
+            </p>
+            <p begin="00:15:05.458" end="00:15:08.538">
+                <span>But man, that option play would&#39;ve been juicy.</span>
+            </p>
+            <p begin="00:15:09.318" end="00:15:12.978">
+                <span>That would&#39;ve been great. So Nvidia, the dip April 4th</span>
+            </p>
+            <p begin="00:15:13.258" end="00:15:17.218">
+                <span>to a target of April 7th. So around a 4%,</span>
+            </p>
+            <p begin="00:15:17.298" end="00:15:18.338">
+                <span>so you can actually see the dip,</span>
+            </p>
+            <p begin="00:15:19.478" end="00:15:22.538">
+                <span>see the AI, see the V shape. The V shape started.</span>
+            </p>
+            <p begin="00:15:22.558" end="00:15:25.538">
+                <span>We confirmed, we got it, and a blitz play would&#39;ve been about</span>
+            </p>
+            <p begin="00:15:25.678" end="00:15:28.338">
+                <span>37%. And then we had Shop, Shopify.</span>
+            </p>
+            <p begin="00:15:28.858" end="00:15:31.458">
+                <span>Retail, e-com, that&#39;s April 4th to April 7th.</span>
+            </p>
+            <p begin="00:15:31.498" end="00:15:31.908">
+                <span>That&#39;s another</span>
+            </p>
+            <p begin="00:15:32.818" end="00:15:36.078">
+                <span>one that got in the deep dip zone. Do you see that? The deep dip zone.</span>
+            </p>
+            <p begin="00:15:36.138" end="00:15:38.698">
+                <span>As soon as it starts to deep dip, then it starts to recover.</span>
+            </p>
+            <p begin="00:15:39.118" end="00:15:42.118">
+                <span>We get an options play. We get the shares play.</span>
+            </p>
+            <p begin="00:15:42.138" end="00:15:43.678">
+                <span>And that&#39;d have been about 66%.</span>
+            </p>
+            <p begin="00:15:45.078" end="00:15:49.018">
+                <span>And then the Apple trade. So we had about a nice little 14% play right</span>
+            </p>
+            <p begin="00:15:49.058" end="00:15:51.698">
+                <span>there on that Apple. Beautiful trade.</span>
+            </p>
+            <p begin="00:15:51.778" end="00:15:54.778">
+                <span>So now the recent live trades and the real scoreboard.</span>
+            </p>
+            <p begin="00:15:55.218" end="00:15:57.838">
+                <span>Check this thing out. So these are the real trades.</span>
+            </p>
+            <p begin="00:15:57.858" end="00:16:00.158">
+                <span>These are the real, the meat and the bones.</span>
+            </p>
+            <p begin="00:16:00.978" end="00:16:01.238">
+                <span>And</span>
+            </p>
+            <p begin="00:16:02.238" end="00:16:05.138">
+                <span>every single closed trade lands here, entry, exit, target,</span>
+            </p>
+            <p begin="00:16:06.198" end="00:16:09.898">
+                <span>and the option play beside it. Nothing cherry-picked. Check these guys out.</span>
+            </p>
+            <p begin="00:16:09.998" end="00:16:12.938">
+                <span>So CAT, here&#39;s the winners. We had Zoom.</span>
+            </p>
+            <p begin="00:16:13.258" end="00:16:16.998">
+                <span>That was a nice little quick play and all that done for you right</span>
+            </p>
+            <p begin="00:16:17.038" end="00:16:20.778">
+                <span>there. Then we had the Meta all the way back in June 3rd to June</span>
+            </p>
+            <p begin="00:16:21.578" end="00:16:24.998">
+                <span>4th. This would&#39;ve been about 3%, and this is more what I&#39;m</span>
+            </p>
+            <p begin="00:16:25.118" end="00:16:28.958">
+                <span>actually looking for is, especially in a blitz option.</span>
+            </p>
+            <p begin="00:16:29.378" end="00:16:31.118">
+                <span>Which a blitz option is essentially a very--</span>
+            </p>
+            <p begin="00:16:31.518" end="00:16:34.997">
+                <span>And I&#39;ll get into this in a second,</span>
+            </p>
+            <p begin="00:16:35.018" end="00:16:39.008">
+                <span>but we actually have a quicker-- We actually have three different</span>
+            </p>
+            <p begin="00:16:39.018" end="00:16:42.678">
+                <span>criteria, and this is the kind of trades that I like.</span>
+            </p>
+            <p begin="00:16:42.798" end="00:16:46.638">
+                <span>MU, beautiful. This is actually a same-day trade, a</span>
+            </p>
+            <p begin="00:16:46.718" end="00:16:50.498">
+                <span>same-day V-shape recovery. It checked all four of those</span>
+            </p>
+            <p begin="00:16:50.578" end="00:16:51.298">
+                <span>boxes. Boom.</span>
+            </p>
+            <p begin="00:16:52.218" end="00:16:56.158">
+                <span>And what did we get? We had about almost a 5% move, and then what did we</span>
+            </p>
+            <p begin="00:16:56.198" end="00:17:00.178">
+                <span>get? A blitz option of 132%.</span>
+            </p>
+            <p begin="00:17:00.198" end="00:17:03.298">
+                <span>Then we had AVGO. I&#39;m going to keep going with these.</span>
+            </p>
+            <p begin="00:17:03.338" end="00:17:05.618">
+                <span>June 4th, same day, boom, a quick</span>
+            </p>
+            <p begin="00:17:06.979" end="00:17:10.898">
+                <span>2.4% move, 148% options. So</span>
+            </p>
+            <p begin="00:17:11.118" end="00:17:12.798">
+                <span>what a beautiful move. Then we had AMD.</span>
+            </p>
+            <p begin="00:17:12.959" end="00:17:16.758">
+                <span>This is what I was expecting, and this is what I actually remember, and I</span>
+            </p>
+            <p begin="00:17:16.778" end="00:17:18.918">
+                <span>believe I actually played this one.</span>
+            </p>
+            <p begin="00:17:19.038" end="00:17:22.118">
+                <span>I played this big AMD move. This was exciting. This was awesome.</span>
+            </p>
+            <p begin="00:17:22.158" end="00:17:23.758">
+                <span>So 5% shares at</span>
+            </p>
+            <p begin="00:17:23.918" end="00:17:27.518">
+                <span>191% on that blitz</span>
+            </p>
+            <p begin="00:17:27.638" end="00:17:29.098">
+                <span>option. So that&#39;s pretty awesome.</span>
+            </p>
+            <p begin="00:17:29.158" end="00:17:32.638">
+                <span>You see the pattern, you see the V shape, you see the deep dip.</span>
+            </p>
+            <p begin="00:17:32.698" end="00:17:35.658">
+                <span>So the different sectors, same playbook.</span>
+            </p>
+            <p begin="00:17:35.698" end="00:17:39.118">
+                <span>A sector dies and we watch it. If it revives, we</span>
+            </p>
+            <p begin="00:17:39.338" end="00:17:42.578">
+                <span>strike. And this is kind of the formula. This is it.</span>
+            </p>
+            <p begin="00:17:42.718" end="00:17:46.678">
+                <span>I mean, I&#39;m sharing the exact formula with you. If it dies, we watch.</span>
+            </p>
+            <p begin="00:17:46.788" end="00:17:50.778">
+                <span>It revives, we strike. Right? So that is if there&#39;s anything you</span>
+            </p>
+            <p begin="00:17:50.818" end="00:17:54.558">
+                <span>can get from today&#39;s presentation, remember</span>
+            </p>
+            <p begin="00:17:54.578" end="00:17:58.478">
+                <span>these four steps, right? So if a stock, if it&#39;s</span>
+            </p>
+            <p begin="00:17:58.518" end="00:18:01.178">
+                <span>looking like it&#39;s dead in the water, watch it.</span>
+            </p>
+            <p begin="00:18:01.518" end="00:18:03.898">
+                <span>Watch it, and then watch for a revival.</span>
+            </p>
+            <p begin="00:18:04.438" end="00:18:08.318">
+                <span>And this is kind of where my dashboard comes in,</span>
+            </p>
+            <p begin="00:18:08.358" end="00:18:11.588">
+                <span>because if you don&#39;t really know what you&#39;re looking for, you don&#39;t really know</span>
+            </p>
+            <p begin="00:18:11.638" end="00:18:14.658">
+                <span>when it revives. And that&#39;s why those four criteria are so important.</span>
+            </p>
+            <p begin="00:18:14.678" end="00:18:15.658">
+                <span>But that&#39;s when we strike. So</span>
+            </p>
+            <p begin="00:18:16.538" end="00:18:18.178">
+                <span>Let&#39;s look at some headlines, right?</span>
+            </p>
+            <p begin="00:18:18.238" end="00:18:21.618">
+                <span>So around April, we&#39;re sticking to that big</span>
+            </p>
+            <p begin="00:18:21.678" end="00:18:25.068">
+                <span>April deep dip crash because that&#39;s the kind of one that</span>
+            </p>
+            <p begin="00:18:26.318" end="00:18:29.378">
+                <span>just, this thing just was nuts. This thing found</span>
+            </p>
+            <p begin="00:18:29.778" end="00:18:33.198">
+                <span>so many at the perfect time. But yeah, we had the</span>
+            </p>
+            <p begin="00:18:33.298" end="00:18:36.938">
+                <span>Dow plunges over 1,500. Wall Street suffering the worst week.</span>
+            </p>
+            <p begin="00:18:37.458" end="00:18:39.078">
+                <span>Trillions of the market value erased.</span>
+            </p>
+            <p begin="00:18:39.658" end="00:18:43.578">
+                <span>So much bad news, and Dashboard saw, and it loaded up</span>
+            </p>
+            <p begin="00:18:43.638" end="00:18:47.298">
+                <span>the deep dip. It was going all the way, and it said, &#34;Okay,</span>
+            </p>
+            <p begin="00:18:47.688" end="00:18:49.758">
+                <span>we got a deep dip here. We&#39;re ready to roll.</span>
+            </p>
+            <p begin="00:18:49.818" end="00:18:53.318">
+                <span>We&#39;re ready to go.&#34; And so this can be fast, repeatable across the whole</span>
+            </p>
+            <p begin="00:18:53.358" end="00:18:57.038">
+                <span>market. And remember, there&#39;s going to be three different ways</span>
+            </p>
+            <p begin="00:18:57.478" end="00:19:01.038">
+                <span>we can actually trade. So this is what it feels like to never</span>
+            </p>
+            <p begin="00:19:01.118" end="00:19:05.098">
+                <span>miss a bounce again. Beautiful. So hey,</span>
+            </p>
+            <p begin="00:19:06.298" end="00:19:09.588">
+                <span>I&#39;m actually going to do something and hopefully we can actually get</span>
+            </p>
+            <p begin="00:19:09.658" end="00:19:13.338">
+                <span>this to show up. But hey, Michael, can you do me a</span>
+            </p>
+            <p begin="00:19:13.378" end="00:19:17.068">
+                <span>favor and pull up a recent, just one of our</span>
+            </p>
+            <p begin="00:19:17.078" end="00:19:20.898">
+                <span>recent trades in the chat there? So if you can put your</span>
+            </p>
+            <p begin="00:19:20.958" end="00:19:24.748">
+                <span>eyeballs on the chat, we should be able to get</span>
+            </p>
+            <p begin="00:19:25.018" end="00:19:26.858">
+                <span>a recent-- Okay. Yeah. So</span>
+            </p>
+            <p begin="00:19:27.838" end="00:19:31.598">
+                <span>hopefully you see this in the chat here, but this is one of our most recent plays.</span>
+            </p>
+            <p begin="00:19:31.638" end="00:19:34.448">
+                <span>So isn&#39;t that exciting? Isn&#39;t that cool? So appreciate it, Michael.</span>
+            </p>
+            <p begin="00:19:34.858" end="00:19:36.597">
+                <span>So yeah, we have a couple of really good plays there.</span>
+            </p>
+            <p begin="00:19:36.998" end="00:19:40.238">
+                <span>So you can actually just see this in real-time. How cool was that? Boom.</span>
+            </p>
+            <p begin="00:19:40.298" end="00:19:42.778">
+                <span>We actually have a couple there in real-time.</span>
+            </p>
+            <p begin="00:19:42.818" end="00:19:42.938">
+                <span>So</span>
+            </p>
+            <p begin="00:19:44.158" end="00:19:46.948">
+                <span>how are you going to get your hands on this?</span>
+            </p>
+            <p begin="00:19:47.178" end="00:19:48.928">
+                <span>How are you going to get your hands on this today?</span>
+            </p>
+            <p begin="00:19:49.378" end="00:19:52.578">
+                <span>So introducing the Big Dipper Dashboard.</span>
+            </p>
+            <p begin="00:19:52.658" end="00:19:55.958">
+                <span>Look at this thing go. Look at this thing. That thing is a beaut.</span>
+            </p>
+            <p begin="00:19:56.398" end="00:19:59.578">
+                <span>And so there is a fresh signal loading right now.</span>
+            </p>
+            <p begin="00:19:59.588" end="00:20:02.468">
+                <span>We actually have a couple in the chat right now, so I don&#39;t really want</span>
+            </p>
+            <p begin="00:20:02.478" end="00:20:05.118">
+                <span>to go too much on that, but this thing</span>
+            </p>
+            <p begin="00:20:05.178" end="00:20:08.638">
+                <span>is rolling right now. And so a Big Dipper entry.</span>
+            </p>
+            <p begin="00:20:08.708" end="00:20:12.588">
+                <span>So the moment it fires, you&#39;re going to see the entry, a stop loss,</span>
+            </p>
+            <p begin="00:20:12.658" end="00:20:14.978">
+                <span>the target, everything. Look at that thing.</span>
+            </p>
+            <p begin="00:20:15.058" end="00:20:19.038">
+                <span>So this is on AAPU. This was just recently. What a beautiful trade.</span>
+            </p>
+            <p begin="00:20:19.078" end="00:20:22.888">
+                <span>Do you remember how I said about that V shape, down, down, down, down, down?</span>
+            </p>
+            <p begin="00:20:23.118" end="00:20:26.838">
+                <span>And look at where it entered at the recovery. You see that down there?</span>
+            </p>
+            <p begin="00:20:27.218" end="00:20:30.878">
+                <span>This is the deep dip indicator. This is the corrective</span>
+            </p>
+            <p begin="00:20:30.978" end="00:20:33.298">
+                <span>territory. This is a Big Dipper signal.</span>
+            </p>
+            <p begin="00:20:33.658" end="00:20:36.978">
+                <span>This is the trades that we want. This is the trades that I know and love.</span>
+            </p>
+            <p begin="00:20:36.998" end="00:20:39.618">
+                <span>And I actually was in this AAPU trade as well.</span>
+            </p>
+            <p begin="00:20:39.698" end="00:20:41.558">
+                <span>So what a beautiful trade.</span>
+            </p>
+            <p begin="00:20:42.438" end="00:20:46.358">
+                <span>It&#39;s the only dashboard that won&#39;t let you buy a dip until</span>
+            </p>
+            <p begin="00:20:46.418" end="00:20:47.458">
+                <span>it&#39;s actually</span>
+            </p>
+            <p begin="00:20:48.998" end="00:20:52.778">
+                <span>ripping. So trade the dip, ride the rip built</span>
+            </p>
+            <p begin="00:20:52.858" end="00:20:55.958">
+                <span>into the software. So there&#39;s going to be one signal, three</span>
+            </p>
+            <p begin="00:20:56.198" end="00:20:59.598">
+                <span>ways to trade it, your risk, your call.</span>
+            </p>
+            <p begin="00:21:00.758" end="00:21:04.218">
+                <span>So there&#39;s going to be three different ways. Conservative, then we got the bounce.</span>
+            </p>
+            <p begin="00:21:05.558" end="00:21:07.688">
+                <span>Conservative is essentially just the shares.</span>
+            </p>
+            <p begin="00:21:07.698" end="00:21:11.358">
+                <span>The bounce is going to be the actual, that&#39;s the meat and potatoes trades.</span>
+            </p>
+            <p begin="00:21:11.378" end="00:21:14.798">
+                <span>That&#39;s just going to be the one that&#39;s about, it&#39;s longer dated</span>
+            </p>
+            <p begin="00:21:15.258" end="00:21:16.818">
+                <span>option, but it&#39;s a very--</span>
+            </p>
+            <p begin="00:21:18.198" end="00:21:21.658">
+                <span>You&#39;re going to be getting anywhere from maybe like 20% to 50%, sometimes more.</span>
+            </p>
+            <p begin="00:21:21.728" end="00:21:24.218">
+                <span>And then those aggressive, the blitz plays, which is what I like.</span>
+            </p>
+            <p begin="00:21:24.618" end="00:21:27.378">
+                <span>I&#39;m more of aggressive sometimes, and those are the ones where you&#39;re going to get</span>
+            </p>
+            <p begin="00:21:27.438" end="00:21:31.258">
+                <span>over 100%, probably over 200%. And so</span>
+            </p>
+            <p begin="00:21:31.358" end="00:21:33.238">
+                <span>just like right here, XLU,</span>
+            </p>
+            <p begin="00:21:34.278" end="00:21:37.858">
+                <span>a Little Dipper just fired, all BDT entry conditions locked in.</span>
+            </p>
+            <p begin="00:21:37.898" end="00:21:40.378">
+                <span>The system flagged the entry. Here&#39;s exactly what happened.</span>
+            </p>
+            <p begin="00:21:40.438" end="00:21:42.158">
+                <span>Three ways you could have traded it.</span>
+            </p>
+            <p begin="00:21:42.218" end="00:21:43.498">
+                <span>You could have done the Little Dipper,</span>
+            </p>
+            <p begin="00:21:44.538" end="00:21:48.158">
+                <span>you could have done, or you could have done the blitz play, the</span>
+            </p>
+            <p begin="00:21:48.218" end="00:21:50.738">
+                <span>options. And even you could actually see this right here.</span>
+            </p>
+            <p begin="00:21:51.818" end="00:21:53.947">
+                <span>The blitz play actually is going to take a little bit--</span>
+            </p>
+            <p begin="00:21:55.498" end="00:21:56.998">
+                <span>It&#39;s going to have to be quick, right?</span>
+            </p>
+            <p begin="00:21:57.578" end="00:21:58.918">
+                <span>But sometimes it won&#39;t even be--</span>
+            </p>
+            <p begin="00:21:59.718" end="00:22:01.518">
+                <span>Sometimes it&#39;s a risky play, right?</span>
+            </p>
+            <p begin="00:22:01.618" end="00:22:04.458">
+                <span>Because it&#39;s going to be shorter dated, so you have to nail it just right.</span>
+            </p>
+            <p begin="00:22:04.798" end="00:22:07.758">
+                <span>So blitz play is kind of more for folks like, that was actually kind of like my</span>
+            </p>
+            <p begin="00:22:07.818" end="00:22:11.798">
+                <span>thing. I just wanted to have a more risky play just so we</span>
+            </p>
+            <p begin="00:22:11.818" end="00:22:15.798">
+                <span>can get those quick profits. But I would definitely recommend the normal</span>
+            </p>
+            <p begin="00:22:15.858" end="00:22:17.318">
+                <span>option play there if you want to trade that.</span>
+            </p>
+            <p begin="00:22:17.418" end="00:22:17.518">
+                <span>So</span>
+            </p>
+            <p begin="00:22:18.718" end="00:22:22.338">
+                <span>buy the stock, set it, and walk away, and that&#39;s</span>
+            </p>
+            <p begin="00:22:22.438" end="00:22:25.598">
+                <span>simply what this play would have been right there.</span>
+            </p>
+            <p begin="00:22:26.058" end="00:22:29.667">
+                <span>And then boom, we actually even have the setup, so you can see the entry, the take</span>
+            </p>
+            <p begin="00:22:29.738" end="00:22:32.878">
+                <span>profit, the trigger date. Pretty much everything is there for you.</span>
+            </p>
+            <p begin="00:22:32.898" end="00:22:33.757">
+                <span>It&#39;s very simple.</span>
+            </p>
+            <p begin="00:22:35.378" end="00:22:39.198">
+                <span>Same alert, stock up is 61%. So while the stock is</span>
+            </p>
+            <p begin="00:22:39.238" end="00:22:39.678">
+                <span>only up</span>
+            </p>
+            <p begin="00:22:40.798" end="00:22:43.958">
+                <span>not even a percent, the option play is 61%.</span>
+            </p>
+            <p begin="00:22:43.998" end="00:22:47.598">
+                <span>So that&#39;s pretty exciting and that&#39;s the kind of plays that we want</span>
+            </p>
+            <p begin="00:22:48.518" end="00:22:49.278">
+                <span>to see. So</span>
+            </p>
+            <p begin="00:22:51.018" end="00:22:54.858">
+                <span>here we go. So this is actually an AMZU play. This was actually a winner.</span>
+            </p>
+            <p begin="00:22:55.228" end="00:22:57.938">
+                <span>It&#39;s actually a winner, so this was almost 5%.</span>
+            </p>
+            <p begin="00:22:58.358" end="00:23:01.938">
+                <span>That did around 47%. So</span>
+            </p>
+            <p begin="00:23:01.998" end="00:23:03.838">
+                <span>that&#39;s kind of what I was expecting.</span>
+            </p>
+            <p begin="00:23:04.358" end="00:23:06.098">
+                <span>That&#39;s kind of what I was saying about the option play.</span>
+            </p>
+            <p begin="00:23:06.118" end="00:23:10.098">
+                <span>They&#39;re around anywhere from 20%, 50%, which again, 50% on</span>
+            </p>
+            <p begin="00:23:10.138" end="00:23:12.538">
+                <span>a trade, that&#39;s good. That&#39;s really good.</span>
+            </p>
+            <p begin="00:23:12.578" end="00:23:14.538">
+                <span>Anytime you get that, it&#39;s excellent.</span>
+            </p>
+            <p begin="00:23:14.638" end="00:23:17.318">
+                <span>So this is just another, this is kind of like what the option would have looked</span>
+            </p>
+            <p begin="00:23:17.358" end="00:23:20.438">
+                <span>like at the time of during the trade.</span>
+            </p>
+            <p begin="00:23:20.838" end="00:23:24.158">
+                <span>And so you kind of just, the card, kind of everything&#39;s there for you can actually</span>
+            </p>
+            <p begin="00:23:24.218" end="00:23:24.778">
+                <span>see everything.</span>
+            </p>
+            <p begin="00:23:26.358" end="00:23:29.878">
+                <span>And yeah, so that XLU play, we&#39;re still talking about the</span>
+            </p>
+            <p begin="00:23:30.038" end="00:23:33.698">
+                <span>XLU, but 15% in just nine days and it&#39;s</span>
+            </p>
+            <p begin="00:23:33.818" end="00:23:36.838">
+                <span>still running, and that&#39;s just more of the aggressive play as well.</span>
+            </p>
+            <p begin="00:23:36.878" end="00:23:40.438">
+                <span>So I&#39;m kind of just showing you different examples of what we look like, what these</span>
+            </p>
+            <p begin="00:23:40.498" end="00:23:44.198">
+                <span>cards look like, what it actually should, whenever you&#39;re in some of these trades.</span>
+            </p>
+            <p begin="00:23:44.238" end="00:23:47.288">
+                <span>So same alert, and you decide how hard it&#39;s to swing.</span>
+            </p>
+            <p begin="00:23:47.298" end="00:23:51.238">
+                <span>So here&#39;s everything you get. So what actually is included</span>
+            </p>
+            <p begin="00:23:51.298" end="00:23:52.118">
+                <span>with free access?</span>
+            </p>
+            <p begin="00:23:53.798" end="00:23:57.108">
+                <span>Well, we got the Big Dipper dashboard, 70 plus stickers, live every sector,</span>
+            </p>
+            <p begin="00:23:58.318" end="00:24:00.058">
+                <span>one screen, all those different sectors.</span>
+            </p>
+            <p begin="00:24:00.078" end="00:24:03.698">
+                <span>Then we have the fast action alerts, the moment the dip runs.</span>
+            </p>
+            <p begin="00:24:03.758" end="00:24:06.078">
+                <span>The dip meter. Dip meter is awesome.</span>
+            </p>
+            <p begin="00:24:06.158" end="00:24:08.638">
+                <span>You get that nice little joop, that very</span>
+            </p>
+            <p begin="00:24:09.538" end="00:24:11.658">
+                <span>how far are we dipping, things like that.</span>
+            </p>
+            <p begin="00:24:12.278" end="00:24:15.958">
+                <span>So no guessing, no guesswork. You&#39;ll always know</span>
+            </p>
+            <p begin="00:24:16.078" end="00:24:17.638">
+                <span>which stocks are loaded.</span>
+            </p>
+            <p begin="00:24:18.858" end="00:24:20.118">
+                <span>You&#39;re going to have the tier ranking</span>
+            </p>
+            <p begin="00:24:21.110" end="00:24:22.070">
+                <span>Essentially where</span>
+            </p>
+            <p begin="00:24:23.310" end="00:24:27.070">
+                <span>the highest win rates on some of these plays and plain</span>
+            </p>
+            <p begin="00:24:27.090" end="00:24:30.049">
+                <span>English summary on every signal. This is going to be the summary.</span>
+            </p>
+            <p begin="00:24:30.630" end="00:24:34.470">
+                <span>So every time there&#39;s a trade, you actually get a nice little summary there saying,</span>
+            </p>
+            <p begin="00:24:34.480" end="00:24:35.680">
+                <span>&#34;Okay, hey, maybe</span>
+            </p>
+            <p begin="00:24:36.790" end="00:24:40.520">
+                <span>earnings is coming up. Maybe you shouldn&#39;t play this,&#34; or, &#34;This is what</span>
+            </p>
+            <p begin="00:24:40.530" end="00:24:42.010">
+                <span>recently happened with this stock.&#34;</span>
+            </p>
+            <p begin="00:24:43.090" end="00:24:45.930">
+                <span>Little Dipper VIP signals. This is going to be for those VIP members.</span>
+            </p>
+            <p begin="00:24:46.610" end="00:24:50.350">
+                <span>It works while you live</span>
+            </p>
+            <p begin="00:24:50.490" end="00:24:53.950">
+                <span>your life. You can be working from the day job, school run, gym,</span>
+            </p>
+            <p begin="00:24:54.750" end="00:24:57.870">
+                <span>wherever. It&#39;s going to keep scanning 24/7.</span>
+            </p>
+            <p begin="00:24:57.910" end="00:25:01.590">
+                <span>So you&#39;re going to have everything in one place, alerts, meter, tier ranking,</span>
+            </p>
+            <p begin="00:25:02.230" end="00:25:05.810">
+                <span>summaries. We got the VIP Little Dippers, and then obviously the</span>
+            </p>
+            <p begin="00:25:05.850" end="00:25:09.730">
+                <span>dashboard. But I&#39;m not stopping there because we have the</span>
+            </p>
+            <p begin="00:25:09.770" end="00:25:13.730">
+                <span>sector radar. It&#39;s a radar that&#39;s continuing to</span>
+            </p>
+            <p begin="00:25:13.890" end="00:25:17.230">
+                <span>scan the entire sector. And then obviously we have the</span>
+            </p>
+            <p begin="00:25:17.290" end="00:25:18.770">
+                <span>three-trade playbook.</span>
+            </p>
+            <p begin="00:25:20.150" end="00:25:24.130">
+                <span>That thing&#39;s pretty awesome because it actually shows you how you</span>
+            </p>
+            <p begin="00:25:24.170" end="00:25:27.030">
+                <span>can break down each specific trade with it.</span>
+            </p>
+            <p begin="00:25:27.090" end="00:25:31.050">
+                <span>The blitz options starter, so that&#39;s going to be that</span>
+            </p>
+            <p begin="00:25:31.110" end="00:25:33.790">
+                <span>aggressive options play. That&#39;s the one that I like.</span>
+            </p>
+            <p begin="00:25:34.230" end="00:25:38.090">
+                <span>And then the live track record. So you actually can see all the</span>
+            </p>
+            <p begin="00:25:38.130" end="00:25:40.090">
+                <span>trades previously in real time.</span>
+            </p>
+            <p begin="00:25:41.170" end="00:25:43.010">
+                <span>And this is going to be all included. This is everything.</span>
+            </p>
+            <p begin="00:25:43.100" end="00:25:47.030">
+                <span>All of these are going to be included for you, all these bonuses, and that&#39;s right.</span>
+            </p>
+            <p begin="00:25:47.150" end="00:25:50.970">
+                <span>So you get everything. The dashboard, alerts, summary, VIP signals, bonuses,</span>
+            </p>
+            <p begin="00:25:51.290" end="00:25:54.890">
+                <span>all that good stuff. And if you</span>
+            </p>
+            <p begin="00:25:55.050" end="00:25:58.900">
+                <span>would look around and see something like this on the internet, well, you&#39;re going</span>
+            </p>
+            <p begin="00:25:58.910" end="00:26:01.470">
+                <span>to be paying about $100 a month for just a scanner.</span>
+            </p>
+            <p begin="00:26:01.480" end="00:26:05.050">
+                <span>You&#39;re going to be paying about 200 bucks a month for just the alerts and</span>
+            </p>
+            <p begin="00:26:05.570" end="00:26:09.480">
+                <span>any kind of live trade room. And I do have plans on</span>
+            </p>
+            <p begin="00:26:09.490" end="00:26:12.470">
+                <span>doing some live stuff with you guys, but that&#39;ll be about 500 bucks.</span>
+            </p>
+            <p begin="00:26:12.930" end="00:26:14.650">
+                <span>A stock scanner, real time.</span>
+            </p>
+            <p begin="00:26:15.650" end="00:26:15.850">
+                <span>So,</span>
+            </p>
+            <p begin="00:26:16.650" end="00:26:20.540">
+                <span>that&#39;s what folks are paying for, but we&#39;re not going to be paying</span>
+            </p>
+            <p begin="00:26:20.570" end="00:26:21.550">
+                <span>that at all because</span>
+            </p>
+            <p begin="00:26:22.610" end="00:26:24.920">
+                <span>this tool replaces everything. And this is all this value,</span>
+            </p>
+            <p begin="00:26:25.850" end="00:26:29.819">
+                <span>that&#39;s about 3,981 bucks. That&#39;s a lot of</span>
+            </p>
+            <p begin="00:26:29.910" end="00:26:33.550">
+                <span>value in a dashboard like this. Easily, I&#39;ve seen it go over</span>
+            </p>
+            <p begin="00:26:33.790" end="00:26:36.710">
+                <span>this, so about 5,000 bucks a year.</span>
+            </p>
+            <p begin="00:26:38.150" end="00:26:41.410">
+                <span>And guessing gets expensive fast.</span>
+            </p>
+            <p begin="00:26:41.730" end="00:26:45.030">
+                <span>And you&#39;ll see the dip before the crowd piles in.</span>
+            </p>
+            <p begin="00:26:45.270" end="00:26:48.870">
+                <span>So by the time it&#39;s headlined, the move is half over, and this wasn&#39;t</span>
+            </p>
+            <p begin="00:26:48.990" end="00:26:52.950">
+                <span>a cheap build either. In fact, we have a lot of expenses</span>
+            </p>
+            <p begin="00:26:52.990" end="00:26:56.490">
+                <span>going on. All the live data, the years of market history, all the</span>
+            </p>
+            <p begin="00:26:56.550" end="00:27:00.190">
+                <span>testing, all the back testing, all the hours, and the blood, sweat, and</span>
+            </p>
+            <p begin="00:27:00.270" end="00:27:03.010">
+                <span>tears with this thing. It&#39;s not free.</span>
+            </p>
+            <p begin="00:27:03.130" end="00:27:06.750">
+                <span>So every quote, the live market data, definitely not free.</span>
+            </p>
+            <p begin="00:27:07.650" end="00:27:09.800">
+                <span>It is every quote, every 30-minute bar, every ticker.</span>
+            </p>
+            <p begin="00:27:10.310" end="00:27:12.830">
+                <span>Stream professional market feed, that costs real money.</span>
+            </p>
+            <p begin="00:27:13.330" end="00:27:17.030">
+                <span>So this took months and months of tuning one ticker at a</span>
+            </p>
+            <p begin="00:27:17.070" end="00:27:19.410">
+                <span>time, over 70. So</span>
+            </p>
+            <p begin="00:27:20.410" end="00:27:24.250">
+                <span>if you try to build this yourself, you&#39;re talking about thousands and thousands and</span>
+            </p>
+            <p begin="00:27:24.330" end="00:27:28.150">
+                <span>probably many months, maybe even a year of time</span>
+            </p>
+            <p begin="00:27:28.630" end="00:27:32.590">
+                <span>to try to do this. And so you&#39;re not just buying a software, you&#39;re buying back</span>
+            </p>
+            <p begin="00:27:32.670" end="00:27:36.630">
+                <span>your time as well. And so I wanted this to be as</span>
+            </p>
+            <p begin="00:27:36.750" end="00:27:40.380">
+                <span>easy as possible, an easy yes. And so what this is worth is about</span>
+            </p>
+            <p begin="00:27:40.590" end="00:27:44.050">
+                <span>3,981 bucks. I actually think it&#39;s probably more than that.</span>
+            </p>
+            <p begin="00:27:44.130" end="00:27:46.130">
+                <span>And what should this cost for a year?</span>
+            </p>
+            <p begin="00:27:46.250" end="00:27:50.130">
+                <span>Well, $1,997 a year. That&#39;s probably what this would be a going</span>
+            </p>
+            <p begin="00:27:50.190" end="00:27:53.370">
+                <span>rate. So here&#39;s what it&#39;s going to cost you today. Free.</span>
+            </p>
+            <p begin="00:27:54.610" end="00:27:57.370">
+                <span>100% free, no credit card required.</span>
+            </p>
+            <p begin="00:27:57.470" end="00:28:00.990">
+                <span>And why free? Why am I doing this? And</span>
+            </p>
+            <p begin="00:28:01.330" end="00:28:04.750">
+                <span>this is an early group, so I&#39;d rather have real traders using this,</span>
+            </p>
+            <p begin="00:28:05.150" end="00:28:08.259">
+                <span>spreading the word, than a paywall on day one.</span>
+            </p>
+            <p begin="00:28:09.270" end="00:28:12.940">
+                <span>Not a stripped-down demo, the real full dashboard, you legit get all</span>
+            </p>
+            <p begin="00:28:12.950" end="00:28:16.550">
+                <span>those trades. Full access, nothing is held</span>
+            </p>
+            <p begin="00:28:16.560" end="00:28:20.090">
+                <span>back. Today, you get the entire Big Dipper system.</span>
+            </p>
+            <p begin="00:28:20.130" end="00:28:24.000">
+                <span>So why free? Well, because once you see it work, I think</span>
+            </p>
+            <p begin="00:28:24.010" end="00:28:26.010">
+                <span>you&#39;re never going to leave. I really don&#39;t think.</span>
+            </p>
+            <p begin="00:28:26.090" end="00:28:29.920">
+                <span>I&#39;ve been talking with my guys here, and they&#39;re just like, &#34;This</span>
+            </p>
+            <p begin="00:28:29.970" end="00:28:31.890">
+                <span>thing&#39;s sick.&#34; And so,</span>
+            </p>
+            <p begin="00:28:33.250" end="00:28:37.230">
+                <span>all I ask is just actually use it. Just actually go in there, jump in there,</span>
+            </p>
+            <p begin="00:28:37.259" end="00:28:39.889">
+                <span>and use it. We have a lot of money going in on this thing.</span>
+            </p>
+            <p begin="00:28:39.930" end="00:28:43.680">
+                <span>We&#39;re spending thousands every month just to keep this thing alive, just to keep</span>
+            </p>
+            <p begin="00:28:43.710" end="00:28:46.430">
+                <span>this thing working. So I want you to just jump in there and enjoy it.</span>
+            </p>
+            <p begin="00:28:47.350" end="00:28:48.390">
+                <span>But I can only open this</span>
+            </p>
+            <p begin="00:28:49.350" end="00:28:53.170">
+                <span>to a limited group, so if we cap this early group, free access may not come</span>
+            </p>
+            <p begin="00:28:53.210" end="00:28:57.190">
+                <span>back at this price. Right now, we do have it free access, but this probably won&#39;t</span>
+            </p>
+            <p begin="00:28:57.270" end="00:29:00.740">
+                <span>stay free for very long. The lowest entry point we&#39;ll ever offer,</span>
+            </p>
+            <p begin="00:29:01.290" end="00:29:05.230">
+                <span>100% free. So don&#39;t watch from the sidelines on the next dip.</span>
+            </p>
+            <p begin="00:29:06.630" end="00:29:10.050">
+                <span>But before I give you the link, let me read your mind.</span>
+            </p>
+            <p begin="00:29:10.110" end="00:29:13.910">
+                <span>So you&#39;re probably thinking, &#34;I don&#39;t have time to trade.&#34; Well, the system</span>
+            </p>
+            <p begin="00:29:13.990" end="00:29:17.850">
+                <span>watches all of these for you. You show up when the alerts happen</span>
+            </p>
+            <p begin="00:29:17.930" end="00:29:21.830">
+                <span>and not a minute before. So you also might be thinking, &#34;Well,</span>
+            </p>
+            <p begin="00:29:21.890" end="00:29:22.459">
+                <span>I&#39;m not</span>
+            </p>
+            <p begin="00:29:23.330" end="00:29:26.890">
+                <span>advanced enough for this. This sounds a little bit too confusing.&#34; If you can</span>
+            </p>
+            <p begin="00:29:26.990" end="00:29:30.750">
+                <span>read a gauge from the no dip to the deep dip, if you can</span>
+            </p>
+            <p begin="00:29:30.790" end="00:29:34.310">
+                <span>read simple numbers, if you can read when it</span>
+            </p>
+            <p begin="00:29:34.430" end="00:29:37.170">
+                <span>actually happened, these are only buy trades, by the way.</span>
+            </p>
+            <p begin="00:29:37.190" end="00:29:38.760">
+                <span>So if you get an alert, you know</span>
+            </p>
+            <p begin="00:29:39.630" end="00:29:42.890">
+                <span>we want to go up. So it&#39;s not even like, &#34;Well, I don&#39;t know, do I sell?</span>
+            </p>
+            <p begin="00:29:42.990" end="00:29:46.850">
+                <span>Do I buy?&#34; It&#39;s legit. Every single alert is going to be a</span>
+            </p>
+            <p begin="00:29:46.890" end="00:29:48.350">
+                <span>buying opportunity.</span>
+            </p>
+            <p begin="00:29:49.730" end="00:29:53.210">
+                <span>And then, maybe you might even be asking, &#34;Well, I&#39;ve been burned by trading</span>
+            </p>
+            <p begin="00:29:53.930" end="00:29:57.680">
+                <span>products or dashboard things before.&#34; Well, so have I, and this is why</span>
+            </p>
+            <p begin="00:29:58.050" end="00:30:02.030">
+                <span>it&#39;s free. It&#39;s legit free. This is why I wanted to offer it because I want</span>
+            </p>
+            <p begin="00:30:02.630" end="00:30:06.190">
+                <span>everybody to jump in and get in there first and try this thing out.</span>
+            </p>
+            <p begin="00:30:07.890" end="00:30:11.250">
+                <span>And then, you might also be thinking, &#34;Well, what if I miss a signal?&#34; Well, alert</span>
+            </p>
+            <p begin="00:30:11.350" end="00:30:13.180">
+                <span>comes to you the second the dip rips.</span>
+            </p>
+            <p begin="00:30:13.510" end="00:30:16.240">
+                <span>The dashboard keeps every live setup on the board.</span>
+            </p>
+            <p begin="00:30:16.320" end="00:30:18.930">
+                <span>So if you missed it, you can actually go back and be like, &#34;Oh, okay.</span>
+            </p>
+            <p begin="00:30:18.970" end="00:30:22.640">
+                <span>Well, we&#39;re still in this. Let me go actually and jump in this.&#34; And also, this is</span>
+            </p>
+            <p begin="00:30:22.670" end="00:30:26.166">
+                <span>another one. &#34;I don&#39;t have a big account.&#34; Well Start with a single share.</span>
+            </p>
+            <p begin="00:30:26.206" end="00:30:29.766">
+                <span>Just trade one share. If a share is 10 bucks, if a share is 100 bucks, just start</span>
+            </p>
+            <p begin="00:30:29.806" end="00:30:32.066">
+                <span>with that. You can even trade fractional shares as well.</span>
+            </p>
+            <p begin="00:30:32.106" end="00:30:34.826">
+                <span>So you can even legit start with just a $10 account.</span>
+            </p>
+            <p begin="00:30:37.086" end="00:30:39.556">
+                <span>So what&#39;s the catch? You might also be thinking, what&#39;s the catch?</span>
+            </p>
+            <p begin="00:30:39.646" end="00:30:43.526">
+                <span>Well, there&#39;s no card, full access. This is going to be 30 days.</span>
+            </p>
+            <p begin="00:30:43.706" end="00:30:47.326">
+                <span>30 days, the honest catch is after 30 days, well, it&#39;s going to</span>
+            </p>
+            <p begin="00:30:47.426" end="00:30:50.146">
+                <span>actually lock. So no more reasons to wait</span>
+            </p>
+            <p begin="00:30:50.946" end="00:30:54.886">
+                <span>and yeah. So this is the free. This is my</span>
+            </p>
+            <p begin="00:30:54.906" end="00:30:58.366">
+                <span>offer for you. Free 30 days. Before I drop the link, though,</span>
+            </p>
+            <p begin="00:30:58.746" end="00:30:59.206">
+                <span>here&#39;s the deal.</span>
+            </p>
+            <p begin="00:31:00.526" end="00:31:02.006">
+                <span>Free is going to get you in,</span>
+            </p>
+            <p begin="00:31:03.466" end="00:31:03.806">
+                <span>but</span>
+            </p>
+            <p begin="00:31:05.066" end="00:31:08.706">
+                <span>I want to do one better because I want you to have access to this, not</span>
+            </p>
+            <p begin="00:31:08.766" end="00:31:10.066">
+                <span>now, not</span>
+            </p>
+            <p begin="00:31:11.546" end="00:31:15.526">
+                <span>five months from now, but I want to give you this access for</span>
+            </p>
+            <p begin="00:31:16.426" end="00:31:20.366">
+                <span>not a regular price of $997 a year. But this is actually, I want you to lock</span>
+            </p>
+            <p begin="00:31:20.376" end="00:31:24.166">
+                <span>this in for not just one year, but I&#39;m going to actually give you an</span>
+            </p>
+            <p begin="00:31:24.246" end="00:31:27.906">
+                <span>additional two years for just $497.</span>
+            </p>
+            <p begin="00:31:28.186" end="00:31:31.586">
+                <span>But hold on. Hold on a second, because like I said, this is free for you.</span>
+            </p>
+            <p begin="00:31:31.686" end="00:31:34.066">
+                <span>This is free for you today, and in a few seconds, I&#39;m going to drop the link.</span>
+            </p>
+            <p begin="00:31:34.886" end="00:31:38.856">
+                <span>Now, when you get to that page, do not close the page because I</span>
+            </p>
+            <p begin="00:31:38.926" end="00:31:40.466">
+                <span>have a special</span>
+            </p>
+            <p begin="00:31:41.366" end="00:31:45.306">
+                <span>one-time offer for you on there. So when the link drops, claim your</span>
+            </p>
+            <p begin="00:31:45.346" end="00:31:48.706">
+                <span>free access, and if you leave that page open, come right back.</span>
+            </p>
+            <p begin="00:31:48.746" end="00:31:51.546">
+                <span>There&#39;s one more thing that I need to show you. So here we go.</span>
+            </p>
+            <p begin="00:31:51.606" end="00:31:53.286">
+                <span>I&#39;m going to drop the link in the chat right now.</span>
+            </p>
+            <p begin="00:31:53.326" end="00:31:56.686">
+                <span>So go to www.findbettertrades.com/big.</span>
+            </p>
+            <p begin="00:31:56.706" end="00:31:56.796">
+                <span>The</span>
+            </p>
+            <p begin="00:31:57.906" end="00:32:01.296">
+                <span>link will be in the chat, and like I said, first thing you&#39;re going to do is you&#39;re</span>
+            </p>
+            <p begin="00:32:01.306" end="00:32:04.236">
+                <span>going to click that link. The second thing, you&#39;re going to claim your access.</span>
+            </p>
+            <p begin="00:32:04.306" end="00:32:06.966">
+                <span>You&#39;re going to put your information in there, and you&#39;re actually going to claim</span>
+            </p>
+            <p begin="00:32:07.006" end="00:32:07.106">
+                <span>it.</span>
+            </p>
+            <p begin="00:32:08.026" end="00:32:09.426">
+                <span>Like I said, don&#39;t close that page.</span>
+            </p>
+            <p begin="00:32:09.906" end="00:32:13.206">
+                <span>I have a special offer for you because you do not close it.</span>
+            </p>
+            <p begin="00:32:13.246" end="00:32:16.936">
+                <span>So you got it open, everybody type in the chat, &#34;Yes, I got it open,&#34; &#34;I&#39;m in,&#34;</span>
+            </p>
+            <p begin="00:32:17.246" end="00:32:18.376">
+                <span>or, &#34;I&#39;m about to get in there.&#34;</span>
+            </p>
+            <p begin="00:32:19.226" end="00:32:23.086">
+                <span>And you can even just wait for me to tell you what I got in here, because</span>
+            </p>
+            <p begin="00:32:23.426" end="00:32:26.446">
+                <span>by the time we&#39;re done, you&#39;ll have your first</span>
+            </p>
+            <p begin="00:32:27.086" end="00:32:30.686">
+                <span>signal. And so this is yours. You&#39;re going to try it for 30 days free,</span>
+            </p>
+            <p begin="00:32:31.206" end="00:32:33.826">
+                <span>just like I promised. Nothing to pay today.</span>
+            </p>
+            <p begin="00:32:33.906" end="00:32:35.546">
+                <span>You just put your information on that page.</span>
+            </p>
+            <p begin="00:32:36.666" end="00:32:39.386">
+                <span>So here&#39;s what&#39;s actually on that page, your 30-day access.</span>
+            </p>
+            <p begin="00:32:40.506" end="00:32:44.486">
+                <span>But after 31 days, so we have 30 days, after 31</span>
+            </p>
+            <p begin="00:32:44.546" end="00:32:48.026">
+                <span>days, it&#39;s going to lock you out. It&#39;s going to lock your trial</span>
+            </p>
+            <p begin="00:32:48.786" end="00:32:50.966">
+                <span>to full dashboard, and I don&#39;t want that to happen.</span>
+            </p>
+            <p begin="00:32:51.006" end="00:32:54.635">
+                <span>So every single, every alert, everything free for 30 days, but after that, it&#39;s</span>
+            </p>
+            <p begin="00:32:54.646" end="00:32:57.526">
+                <span>going to get you locked out. So I built you a way</span>
+            </p>
+            <p begin="00:32:58.406" end="00:33:01.546">
+                <span>to continue to have access to this.</span>
+            </p>
+            <p begin="00:33:01.626" end="00:33:04.626">
+                <span>And this is why. So this is what I&#39;m going to do.</span>
+            </p>
+            <p begin="00:33:04.686" end="00:33:04.846">
+                <span>So</span>
+            </p>
+            <p begin="00:33:05.926" end="00:33:09.066">
+                <span>I&#39;m not locking it for one year. I&#39;m actually going to give you an additional year</span>
+            </p>
+            <p begin="00:33:09.146" end="00:33:11.646">
+                <span>for just being here and tuning in and watching this.</span>
+            </p>
+            <p begin="00:33:11.706" end="00:33:15.386">
+                <span>So you&#39;re actually not going to get one year, you&#39;re going to get two years of</span>
+            </p>
+            <p begin="00:33:15.586" end="00:33:19.366">
+                <span>access to this things for just 497 bucks.</span>
+            </p>
+            <p begin="00:33:19.766" end="00:33:22.766">
+                <span>And I&#39;m telling you guys, this is one trade, two trades.</span>
+            </p>
+            <p begin="00:33:23.346" end="00:33:25.246">
+                <span>You&#39;re paying that back in no time.</span>
+            </p>
+            <p begin="00:33:25.706" end="00:33:28.766">
+                <span>And so the going rate is going to be $997.</span>
+            </p>
+            <p begin="00:33:28.806" end="00:33:32.666">
+                <span>So that page is going to get you, it&#39;s going to unlock you</span>
+            </p>
+            <p begin="00:33:32.766" end="00:33:36.146">
+                <span>two years, an additional year. So you&#39;re going to get two years for</span>
+            </p>
+            <p begin="00:33:36.226" end="00:33:39.936">
+                <span>that, for just the price of $497.</span>
+            </p>
+            <p begin="00:33:42.546" end="00:33:46.506">
+                <span>That&#39;s a one-time offer. And man, this thing is going to be a beast.</span>
+            </p>
+            <p begin="00:33:46.546" end="00:33:50.086">
+                <span>I&#39;m so glad that you guys will be able to get this for two years.</span>
+            </p>
+            <p begin="00:33:50.166" end="00:33:52.135">
+                <span>I&#39;m so glad we&#39;re opening it up and locking it in.</span>
+            </p>
+            <p begin="00:33:52.146" end="00:33:54.656">
+                <span>And like I said, this is not a subscription.</span>
+            </p>
+            <p begin="00:33:54.666" end="00:33:56.855">
+                <span>You&#39;re not going to be paying monthly or yearly or anything like that.</span>
+            </p>
+            <p begin="00:33:56.866" end="00:34:00.766">
+                <span>This is just going to unlock you two years of access.</span>
+            </p>
+            <p begin="00:34:01.126" end="00:34:04.646">
+                <span>You pay once, and you&#39;re covered for an entire two years.</span>
+            </p>
+            <p begin="00:34:04.666" end="00:34:08.306">
+                <span>And like I said, you&#39;re also going to, once you get the two years,</span>
+            </p>
+            <p begin="00:34:08.707" end="00:34:10.926">
+                <span>I&#39;m going to give you the ability to actually have more than that.</span>
+            </p>
+            <p begin="00:34:10.996" end="00:34:14.946">
+                <span>And you&#39;ll see in that next page what it&#39;s all about, but you&#39;ll be</span>
+            </p>
+            <p begin="00:34:14.986" end="00:34:18.796">
+                <span>able to get more longer-dated access and things like that.</span>
+            </p>
+            <p begin="00:34:19.866" end="00:34:22.656">
+                <span>But I&#39;m excited for this. If you just want to try it for 30 days, try it for 30</span>
+            </p>
+            <p begin="00:34:22.667" end="00:34:25.566">
+                <span>days. But man, this thing is great.</span>
+            </p>
+            <p begin="00:34:25.607" end="00:34:28.147">
+                <span>So why lock in right now? So get it now.</span>
+            </p>
+            <p begin="00:34:29.167" end="00:34:30.187">
+                <span>You&#39;re going to be grandfathered in.</span>
+            </p>
+            <p begin="00:34:30.266" end="00:34:34.086">
+                <span>So like I said, this is going to be the cheapest, the most cheapest access</span>
+            </p>
+            <p begin="00:34:34.147" end="00:34:36.707">
+                <span>to this, full access to this today.</span>
+            </p>
+            <p begin="00:34:36.846" end="00:34:40.506">
+                <span>So this is why it&#39;s important to lock in and get your rate</span>
+            </p>
+            <p begin="00:34:40.726" end="00:34:44.707">
+                <span>set for a full two years. I don&#39;t want you to just 30 days from now,</span>
+            </p>
+            <p begin="00:34:44.866" end="00:34:48.667">
+                <span>31 days from now, be like, &#34;Oh, man, I no longer have access.</span>
+            </p>
+            <p begin="00:34:48.707" end="00:34:51.976">
+                <span>That&#39;s a bummer because this was such a great 30 days.&#34; This is why I wanted</span>
+            </p>
+            <p begin="00:34:52.886" end="00:34:55.667">
+                <span>to offer you this at a special rate.</span>
+            </p>
+            <p begin="00:34:56.746" end="00:35:00.166">
+                <span>You set the price once and forget it for two full years.</span>
+            </p>
+            <p begin="00:35:00.196" end="00:35:04.086">
+                <span>And like I said, the link is in the chat, so we&#39;re going to drop</span>
+            </p>
+            <p begin="00:35:04.106" end="00:35:06.446">
+                <span>it. Yeah, we&#39;re going to continue to drop the link in the chat.</span>
+            </p>
+            <p begin="00:35:06.506" end="00:35:07.166">
+                <span>Let us know</span>
+            </p>
+            <p begin="00:35:08.046" end="00:35:11.866">
+                <span>if you are in, if you are getting in, because like I</span>
+            </p>
+            <p begin="00:35:11.906" end="00:35:15.546">
+                <span>said, you&#39;re going to be getting two years of this</span>
+            </p>
+            <p begin="00:35:15.586" end="00:35:19.546">
+                <span>thing for just an insane price.</span>
+            </p>
+            <p begin="00:35:19.606" end="00:35:22.846">
+                <span>Like I said, guys, this is thousands and thousands of dollars a month that you</span>
+            </p>
+            <p begin="00:35:22.866" end="00:35:26.726">
+                <span>would be building this. We&#39;re covering all that cost, and in fact, we&#39;re giving you</span>
+            </p>
+            <p begin="00:35:26.766" end="00:35:30.166">
+                <span>this for free to try. But like I said, that two-year</span>
+            </p>
+            <p begin="00:35:30.266" end="00:35:34.026">
+                <span>price is not going to be available</span>
+            </p>
+            <p begin="00:35:34.106" end="00:35:37.986">
+                <span>much longer than that. And so this may be the only page where you can actually</span>
+            </p>
+            <p begin="00:35:38.026" end="00:35:41.786">
+                <span>see this price. And so once you run your 30 days</span>
+            </p>
+            <p begin="00:35:41.846" end="00:35:45.166">
+                <span>first, that&#39;s totally fine. You can try it for 30 days. You can jump in there.</span>
+            </p>
+            <p begin="00:35:45.706" end="00:35:49.486">
+                <span>But like I said, you&#39;re going to want to lock that two-year</span>
+            </p>
+            <p begin="00:35:49.496" end="00:35:53.166">
+                <span>access. And in fact, what I&#39;ll even do, I&#39;ll give you two years and 30 days.</span>
+            </p>
+            <p begin="00:35:54.146" end="00:35:56.506">
+                <span>So I&#39;ll still give you that 30 days on top of all that.</span>
+            </p>
+            <p begin="00:35:57.766" end="00:36:01.036">
+                <span>And so the receipts are there. We have</span>
+            </p>
+            <p begin="00:36:01.606" end="00:36:04.055">
+                <span>anywhere from 75. Right now, we have</span>
+            </p>
+            <p begin="00:36:04.906" end="00:36:07.506">
+                <span>our longer-dated two-year historical back test.</span>
+            </p>
+            <p begin="00:36:07.546" end="00:36:11.206">
+                <span>We had around 82%, and this was really good on some of our best</span>
+            </p>
+            <p begin="00:36:11.246" end="00:36:14.406">
+                <span>trades, some of our best takers. We actually have 2,500 signals</span>
+            </p>
+            <p begin="00:36:14.946" end="00:36:15.786">
+                <span>tested as well.</span>
+            </p>
+            <p begin="00:36:16.786" end="00:36:19.666">
+                <span>So here&#39;s my promise. Like I said, I told you it was going to be free.</span>
+            </p>
+            <p begin="00:36:19.736" end="00:36:23.606">
+                <span>And like I said, go to www.findbettertrades.com/big</span>
+            </p>
+            <p begin="00:36:23.666" end="00:36:25.786">
+                <span>right now if you haven&#39;t done already.</span>
+            </p>
+            <p begin="00:36:25.846" end="00:36:28.456">
+                <span>Or like I said, if you&#39;re still sticking around and seeing what I have to say here</span>
+            </p>
+            <p begin="00:36:31.046" end="00:36:34.626">
+                <span>This is important. This is really awesome, and I want</span>
+            </p>
+            <p begin="00:36:34.726" end="00:36:37.536">
+                <span>this in your hands. This is why I did this.</span>
+            </p>
+            <p begin="00:36:38.066" end="00:36:41.826">
+                <span>So that&#39;s my promise to you. It&#39;s free to start, and the system even tells you</span>
+            </p>
+            <p begin="00:36:41.846" end="00:36:45.716">
+                <span>no when a setup does not qualify. So quick</span>
+            </p>
+            <p begin="00:36:45.806" end="00:36:48.146">
+                <span>Q&amp;A. Do I need options experience? No.</span>
+            </p>
+            <p begin="00:36:48.246" end="00:36:49.666">
+                <span>You don&#39;t even have to take the options trade.</span>
+            </p>
+            <p begin="00:36:49.706" end="00:36:51.726">
+                <span>You can actually just take the shares.</span>
+            </p>
+            <p begin="00:36:53.716" end="00:36:56.006">
+                <span>Well, what if I work full time? Awesome.</span>
+            </p>
+            <p begin="00:36:56.046" end="00:36:59.226">
+                <span>That&#39;s even better because perfect, that&#39;s where it watches the market for you, and</span>
+            </p>
+            <p begin="00:36:59.246" end="00:37:02.666">
+                <span>it&#39;ll give you the trades in real time. Is it really free? Yes.</span>
+            </p>
+            <p begin="00:37:03.006" end="00:37:06.816">
+                <span>Yes, I&#39;m giving you access to this for the next 30 days, 100%</span>
+            </p>
+            <p begin="00:37:06.866" end="00:37:09.986">
+                <span>free. How many trades will I get? I</span>
+            </p>
+            <p begin="00:37:11.206" end="00:37:13.606">
+                <span>always say quality over quantity.</span>
+            </p>
+            <p begin="00:37:13.786" end="00:37:15.906">
+                <span>You&#39;ll definitely get a few trades a week.</span>
+            </p>
+            <p begin="00:37:16.206" end="00:37:19.415">
+                <span>I definitely wouldn&#39;t guarantee anything more than that, but you definitely get</span>
+            </p>
+            <p begin="00:37:19.666" end="00:37:23.386">
+                <span>some trades. Honestly, it just depends on what the sector and what the</span>
+            </p>
+            <p begin="00:37:23.426" end="00:37:27.386">
+                <span>markets are doing at the time. Some days, some weeks will be a</span>
+            </p>
+            <p begin="00:37:27.446" end="00:37:30.466">
+                <span>lot more trades than others. Some trades will be a lot dead.</span>
+            </p>
+            <p begin="00:37:30.786" end="00:37:34.516">
+                <span>If we&#39;re going sideways, if we&#39;re chopping, probably have a little bit</span>
+            </p>
+            <p begin="00:37:34.546" end="00:37:34.836">
+                <span>less.</span>
+            </p>
+            <p begin="00:37:35.906" end="00:37:39.826">
+                <span>What if the stock keeps dipping? Well, the system waits for the</span>
+            </p>
+            <p begin="00:37:39.866" end="00:37:42.466">
+                <span>rip, and it rejects the weak ones. Remember</span>
+            </p>
+            <p begin="00:37:43.326" end="00:37:44.386">
+                <span>my Microsoft trade.</span>
+            </p>
+            <p begin="00:37:45.426" end="00:37:49.305">
+                <span>So picture 30 days from now, a red morning hits, everyone&#39;s panicking, and your</span>
+            </p>
+            <p begin="00:37:49.326" end="00:37:52.466">
+                <span>dashboard just lit, a loaded dip starting to rip.</span>
+            </p>
+            <p begin="00:37:53.026" end="00:37:56.246">
+                <span>So the next dip is coming. Next dip is coming now.</span>
+            </p>
+            <p begin="00:37:56.346" end="00:37:59.666">
+                <span>It&#39;s coming quick, and the only question is whether you&#39;ll watch from the</span>
+            </p>
+            <p begin="00:37:59.746" end="00:38:03.426">
+                <span>sidelines or hold on a signal. So it comes down to</span>
+            </p>
+            <p begin="00:38:03.546" end="00:38:07.326">
+                <span>one small decision. Claim the next 30 days, and you&#39;re going to</span>
+            </p>
+            <p begin="00:38:07.426" end="00:38:11.266">
+                <span>instantly save that 50% on this, or</span>
+            </p>
+            <p begin="00:38:11.306" end="00:38:12.846">
+                <span>more, probably actually more than that.</span>
+            </p>
+            <p begin="00:38:12.866" end="00:38:16.566">
+                <span>So if you go ahead and raise $997 a year, I&#39;m giving you this not for just one</span>
+            </p>
+            <p begin="00:38:16.606" end="00:38:20.366">
+                <span>year, I&#39;m giving you this for two full years for just $497.</span>
+            </p>
+            <p begin="00:38:20.806" end="00:38:24.396">
+                <span>So go ahead and lock in this price, lock in this deal,</span>
+            </p>
+            <p begin="00:38:24.926" end="00:38:27.466">
+                <span>because like I said, it will not last forever.</span>
+            </p>
+            <p begin="00:38:28.066" end="00:38:30.806">
+                <span>And so this is going to be the ball&#39;s in your court, honestly, because I gave you</span>
+            </p>
+            <p begin="00:38:30.846" end="00:38:31.536">
+                <span>free access.</span>
+            </p>
+            <p begin="00:38:32.546" end="00:38:36.346">
+                <span>You have the ability to use this thing for 30 days, or just</span>
+            </p>
+            <p begin="00:38:36.406" end="00:38:39.746">
+                <span>instantly upgrade that right now, so you can just lock that two years</span>
+            </p>
+            <p begin="00:38:39.866" end="00:38:43.746">
+                <span>in. And like I said, I&#39;m going to give you the 30 days 100%</span>
+            </p>
+            <p begin="00:38:43.806" end="00:38:46.426">
+                <span>free, and I actually didn&#39;t even mention this.</span>
+            </p>
+            <p begin="00:38:46.706" end="00:38:48.046">
+                <span>I have a 30-day</span>
+            </p>
+            <p begin="00:38:48.966" end="00:38:52.906">
+                <span>money-back guarantee as well. So once you lock in that additional</span>
+            </p>
+            <p begin="00:38:52.966" end="00:38:56.896">
+                <span>two years, you can actually try it for that additional 30 days as</span>
+            </p>
+            <p begin="00:38:56.926" end="00:38:59.086">
+                <span>well for that. So you&#39;re double covered.</span>
+            </p>
+            <p begin="00:38:59.126" end="00:39:02.966">
+                <span>You have free access, but then you also have the refund guarantee as</span>
+            </p>
+            <p begin="00:39:03.006" end="00:39:03.386">
+                <span>well. So,</span>
+            </p>
+            <p begin="00:39:04.686" end="00:39:08.166">
+                <span>yeah, this is all here for you. I did this all here for you.</span>
+            </p>
+            <p begin="00:39:08.186" end="00:39:12.126">
+                <span>If you guys have any questions, you can hit them in the chat, or you can message</span>
+            </p>
+            <p begin="00:39:12.186" end="00:39:14.066">
+                <span>us at support@findbettertrades.com.</span>
+            </p>
+            <p begin="00:39:14.726" end="00:39:17.486">
+                <span>I appreciate everybody coming today.</span>
+            </p>
+            <p begin="00:39:17.606" end="00:39:19.746">
+                <span>I appreciate everybody being here.</span>
+            </p>
+            <p begin="00:39:19.826" end="00:39:22.626">
+                <span>And, man, the dashboard is ripping.</span>
+            </p>
+            <p begin="00:39:22.666" end="00:39:26.336">
+                <span>The dashboard is waiting for you guys to jump in</span>
+            </p>
+            <p begin="00:39:26.426" end="00:39:28.075">
+                <span>and get some of these trades. Like I said,</span>
+            </p>
+            <p begin="00:39:29.066" end="00:39:32.916">
+                <span>a special offer today is 100% free access for</span>
+            </p>
+            <p begin="00:39:32.946" end="00:39:36.836">
+                <span>30 days, and then you can actually lock</span>
+            </p>
+            <p begin="00:39:36.946" end="00:39:39.106">
+                <span>in on that next page. So don&#39;t close it.</span>
+            </p>
+            <p begin="00:39:39.406" end="00:39:42.926">
+                <span>You can actually lock in that $497 deal</span>
+            </p>
+            <p begin="00:39:43.546" end="00:39:47.326">
+                <span>for a full two-year access. Is that</span>
+            </p>
+            <p begin="00:39:47.366" end="00:39:50.015">
+                <span>not awesome? Hopefully you guys are</span>
+            </p>
+            <p begin="00:39:51.286" end="00:39:54.746">
+                <span>excited. And if you&#39;re still with me here, put in the chat,</span>
+            </p>
+            <p begin="00:39:54.956" end="00:39:57.106">
+                <span>&#34;I am in, and I am</span>
+            </p>
+            <p begin="00:39:57.986" end="00:40:01.786">
+                <span>going to get the two...&#34; So just type in &#34;two-year.&#34; Type in &#34;two-year&#34;</span>
+            </p>
+            <p begin="00:40:01.966" end="00:40:05.706">
+                <span>if you are going to get this thing, if you&#39;re going to jump into the next two</span>
+            </p>
+            <p begin="00:40:05.766" end="00:40:08.106">
+                <span>years. Okay, let me see if we have... Okay, yeah, here we go.</span>
+            </p>
+            <p begin="00:40:08.146" end="00:40:11.286">
+                <span>So we have, yeah, we got a bunch of folks jumping in.</span>
+            </p>
+            <p begin="00:40:11.306" end="00:40:14.936">
+                <span>So we got John, we got Bob. Awesome, guys. Awesome.</span>
+            </p>
+            <p begin="00:40:15.866" end="00:40:17.966">
+                <span>I see everybody&#39;s-- Okay, this is awesome.</span>
+            </p>
+            <p begin="00:40:18.146" end="00:40:22.006">
+                <span>I&#39;m actually pretty pumped. I&#39;m actually pretty pumped</span>
+            </p>
+            <p begin="00:40:22.046" end="00:40:25.036">
+                <span>because, it almost gave me a little emotional because</span>
+            </p>
+            <p begin="00:40:25.036" end="00:40:28.906">
+                <span>this is just awesome because you&#39;re going to get two years of this</span>
+            </p>
+            <p begin="00:40:28.966" end="00:40:32.726">
+                <span>thing. And I think in the next two years, we&#39;re going to have some of the best dip</span>
+            </p>
+            <p begin="00:40:32.806" end="00:40:34.906">
+                <span>trades out there. I really am excited about it.</span>
+            </p>
+            <p begin="00:40:34.946" end="00:40:38.896">
+                <span>So, keep jumping in. We continue to just have</span>
+            </p>
+            <p begin="00:40:39.066" end="00:40:41.286">
+                <span>folks jumping in and saying, &#34;Yeah, I&#39;m getting the two-year.&#34;</span>
+            </p>
+            <p begin="00:40:42.526" end="00:40:46.496">
+                <span>And like I said, don&#39;t jump. Once you get the two-year, we actually have</span>
+            </p>
+            <p begin="00:40:46.686" end="00:40:48.666">
+                <span>some cool upgrades as well for that as well.</span>
+            </p>
+            <p begin="00:40:48.776" end="00:40:52.606">
+                <span>So, make sure that-- And we might have a lifetime offer.</span>
+            </p>
+            <p begin="00:40:53.526" end="00:40:57.456">
+                <span>So keep going there, and man, we have so many</span>
+            </p>
+            <p begin="00:40:57.466" end="00:41:00.166">
+                <span>folks jumping in, so I appreciate you guys. I really do.</span>
+            </p>
+            <p begin="00:41:00.366" end="00:41:04.306">
+                <span>I&#39;m so pumped about this. And like I said, all these different things that we got</span>
+            </p>
+            <p begin="00:41:04.846" end="00:41:08.565">
+                <span>with the Big Dipper, and none of this is possible without you.</span>
+            </p>
+            <p begin="00:41:08.906" end="00:41:11.546">
+                <span>So, I really am just</span>
+            </p>
+            <p begin="00:41:11.566" end="00:41:15.246">
+                <span>super pumped, and I want you guys in here.</span>
+            </p>
+            <p begin="00:41:15.286" end="00:41:16.546">
+                <span>I want you guys to trade</span>
+            </p>
+            <p begin="00:41:17.666" end="00:41:21.366">
+                <span>to be in the Big Dipper. So, all right, well, that&#39;s going to be</span>
+            </p>
+            <p begin="00:41:21.826" end="00:41:25.746">
+                <span>my presentation here today. So like I said, I just wanted this to be short.</span>
+            </p>
+            <p begin="00:41:25.806" end="00:41:29.706">
+                <span>I wanted this to be quick. I wanted you to get access to the Big Dipper,</span>
+            </p>
+            <p begin="00:41:30.216" end="00:41:33.886">
+                <span>and so if you have any questions, make sure you either hit us</span>
+            </p>
+            <p begin="00:41:33.986" end="00:41:36.276">
+                <span>up in chat there or message us at</span>
+            </p>
+            <p begin="00:41:36.286" end="00:41:38.126">
+                <span>support@findbettertrades.</span>
+            </p>
+            <p begin="00:41:39.446" end="00:41:41.506">
+                <span>Like I said, I don&#39;t think there&#39;ll be a ton of</span>
+            </p>
+            <p begin="00:41:44.206" end="00:41:46.446">
+                <span>questions. Oh, yeah. So we actually do have a couple</span>
+            </p>
+            <p begin="00:41:48.026" end="00:41:51.976">
+                <span>questions here as well. So some of them are like, what</span>
+            </p>
+            <p begin="00:41:52.346" end="00:41:56.266">
+                <span>dated</span>
+            </p>
+            <p begin="00:41:56.346" end="00:41:58.935">
+                <span>option will be chosen on some of these?</span>
+            </p>
+            <p begin="00:41:58.946" end="00:42:01.136">
+                <span>So the blitz play, this is a great question.</span>
+            </p>
+            <p begin="00:42:01.406" end="00:42:04.616">
+                <span>So the blitz play is actually anywhere from seven to nine days.</span>
+            </p>
+            <p begin="00:42:04.646" end="00:42:05.576">
+                <span>So it&#39;s going to be a quicker</span>
+            </p>
+            <p begin="00:42:06.826" end="00:42:07.126">
+                <span>trade.</span>
+            </p>
+            <p begin="00:42:08.306" end="00:42:10.746">
+                <span>It&#39;s going to be a more risky play, but it&#39;s going to be cheaper.</span>
+            </p>
+            <p begin="00:42:11.036" end="00:42:14.186">
+                <span>It&#39;s going to be a lot cheaper. So we&#39;re going to be, a lot of these options,</span>
+            </p>
+            <p begin="00:42:15.046" end="00:42:18.046">
+                <span>obviously, if you know anything about options, it&#39;ll go cheaper as the</span>
+            </p>
+            <p begin="00:42:19.026" end="00:42:20.586">
+                <span>dates get shorter and shorter.</span>
+            </p>
+            <p begin="00:42:21.726" end="00:42:25.526">
+                <span>But it&#39;ll be a lot more lucrative if the stock goes up anywhere</span>
+            </p>
+            <p begin="00:42:25.566" end="00:42:29.106">
+                <span>from 3% to 5%. Some of those are honestly best if</span>
+            </p>
+            <p begin="00:42:29.826" end="00:42:33.626">
+                <span>it just had a big drawdown, a big strong pullback, and it&#39;s</span>
+            </p>
+            <p begin="00:42:33.666" end="00:42:35.486">
+                <span>starting to maybe do that V-shape recovery.</span>
+            </p>
+            <p begin="00:42:36.766" end="00:42:40.065">
+                <span>And then the standard one, yeah, that&#39;s anywhere from 30 to 45 days.</span>
+            </p>
+            <p begin="00:42:40.286" end="00:42:40.486">
+                <span>So</span>
+            </p>
+            <p begin="00:42:41.576" end="00:42:42.876">
+                <span>Yeah. So right at the money.</span>
+            </p>
+            <p begin="00:42:43.896" end="00:42:44.076">
+                <span>So,</span>
+            </p>
+            <p begin="00:42:47.716" end="00:42:50.256">
+                <span>is there any other...</span>
+            </p>
+            <p begin="00:42:51.916" end="00:42:54.456">
+                <span>Yeah. So yeah, we&#39;re just doing stocks.</span>
+            </p>
+            <p begin="00:42:55.556" end="00:42:58.036">
+                <span>That&#39;s a great question. So this is</span>
+            </p>
+            <p begin="00:42:58.936" end="00:43:02.586">
+                <span>a stock dashboard. So, we do have gold, like GLDs,</span>
+            </p>
+            <p begin="00:43:02.796" end="00:43:06.736">
+                <span>SLV, so if you&#39;re a gold, silver trade, you will be getting those</span>
+            </p>
+            <p begin="00:43:06.776" end="00:43:09.836">
+                <span>alerts as well. So those did pass. Those just pass.</span>
+            </p>
+            <p begin="00:43:10.396" end="00:43:12.226">
+                <span>And so, those are on the</span>
+            </p>
+            <p begin="00:43:13.356" end="00:43:16.945">
+                <span>list. And you&#39;ll be able to see all, once you get in there, you&#39;ll see all</span>
+            </p>
+            <p begin="00:43:17.056" end="00:43:19.216">
+                <span>of the cool stuff in there.</span>
+            </p>
+            <p begin="00:43:20.276" end="00:43:22.506">
+                <span>So I want you to jump in. So go ahead.</span>
+            </p>
+            <p begin="00:43:23.816" end="00:43:27.786">
+                <span>Go to 5MinuteTrades/big. That is where you get access,</span>
+            </p>
+            <p begin="00:43:27.896" end="00:43:31.596">
+                <span>free access, 30 days. And like I said, you get that two-year</span>
+            </p>
+            <p begin="00:43:31.616" end="00:43:31.905">
+                <span>price,</span>
+            </p>
+            <p begin="00:43:33.856" end="00:43:37.256">
+                <span>two full years for just $497. And like I said, that&#39;s not a subscription.</span>
+            </p>
+            <p begin="00:43:37.265" end="00:43:40.656">
+                <span>Not a subscription at all. It&#39;s actually something that we&#39;ll just give you for two</span>
+            </p>
+            <p begin="00:43:40.716" end="00:43:43.936">
+                <span>years. And then if you want to renew, then that can be</span>
+            </p>
+            <p begin="00:43:44.336" end="00:43:45.156">
+                <span>100% up to you.</span>
+            </p>
+            <p begin="00:43:46.055" end="00:43:49.676">
+                <span>But yeah, like I said, that&#39;ll be two full years, and there&#39;ll be more</span>
+            </p>
+            <p begin="00:43:49.756" end="00:43:53.356">
+                <span>options as well to gain additional access to it. Okay?</span>
+            </p>
+            <p begin="00:43:54.816" end="00:43:55.456">
+                <span>Any other</span>
+            </p>
+            <p begin="00:43:56.596" end="00:43:59.176">
+                <span>questions we got here? I&#39;m not really seeing anything else.</span>
+            </p>
+            <p begin="00:43:59.596" end="00:44:02.456">
+                <span>I think we pretty much covered the majority</span>
+            </p>
+            <p begin="00:44:03.716" end="00:44:04.056">
+                <span>of it.</span>
+            </p>
+            <p begin="00:44:05.896" end="00:44:09.796">
+                <span>As far as trades, how many trades? So, we get, like I</span>
+            </p>
+            <p begin="00:44:09.856" end="00:44:10.036">
+                <span>said,</span>
+            </p>
+            <p begin="00:44:10.856" end="00:44:12.796">
+                <span>like the other day we had five, right?</span>
+            </p>
+            <p begin="00:44:13.176" end="00:44:14.776">
+                <span>So that should just show you something right there.</span>
+            </p>
+            <p begin="00:44:14.836" end="00:44:17.536">
+                <span>We had a big dip in the market, and we had five.</span>
+            </p>
+            <p begin="00:44:17.596" end="00:44:21.516">
+                <span>We had five fire off that day. But it really just depends on how many trades</span>
+            </p>
+            <p begin="00:44:21.556" end="00:44:25.316">
+                <span>are already active. So we&#39;ll have anywhere from, there could be 30</span>
+            </p>
+            <p begin="00:44:25.336" end="00:44:28.856">
+                <span>trades active at any given time. And how</span>
+            </p>
+            <p begin="00:44:28.976" end="00:44:29.376">
+                <span>long?</span>
+            </p>
+            <p begin="00:44:31.236" end="00:44:33.856">
+                <span>How long typically? Well,</span>
+            </p>
+            <p begin="00:44:35.676" end="00:44:39.536">
+                <span>that&#39;d actually be a good thing to add into the dashboard as</span>
+            </p>
+            <p begin="00:44:39.636" end="00:44:43.096">
+                <span>far as average time in. But I&#39;ve seen them</span>
+            </p>
+            <p begin="00:44:43.816" end="00:44:47.136">
+                <span>rip one day, two days, three days.</span>
+            </p>
+            <p begin="00:44:47.716" end="00:44:48.996">
+                <span>But some of them,</span>
+            </p>
+            <p begin="00:44:49.996" end="00:44:53.145">
+                <span>it takes a little bit longer to get up there.</span>
+            </p>
+            <p begin="00:44:54.496" end="00:44:57.836">
+                <span>And it&#39;ll take anywhere from maybe two weeks, a week to two weeks. It could be.</span>
+            </p>
+            <p begin="00:44:58.396" end="00:45:01.585">
+                <span>And so that&#39;s why the blitz play is a little bit risky sometimes, and</span>
+            </p>
+            <p begin="00:45:02.456" end="00:45:06.236">
+                <span>usually I only try blitz on stocks that I know could rip quickly.</span>
+            </p>
+            <p begin="00:45:06.816" end="00:45:08.896">
+                <span>Something like that, something like a Tesla, right?</span>
+            </p>
+            <p begin="00:45:09.016" end="00:45:10.836">
+                <span>Or NVIDIA, even NVIDIA or AMD.</span>
+            </p>
+            <p begin="00:45:12.236" end="00:45:15.996">
+                <span>Those can rip really quick. And so that&#39;s when I like to introduce the blitz</span>
+            </p>
+            <p begin="00:45:16.036" end="00:45:17.026">
+                <span>play. And</span>
+            </p>
+            <p begin="00:45:18.136" end="00:45:21.805">
+                <span>if the spread is a little too crazy, we actually would say, &#34;We don&#39;t</span>
+            </p>
+            <p begin="00:45:21.856" end="00:45:24.896">
+                <span>recommend this option. Actually, just take the share.&#34; So that&#39;s actually cool as</span>
+            </p>
+            <p begin="00:45:24.956" end="00:45:28.936">
+                <span>well. But yeah. Three different ways to trade</span>
+            </p>
+            <p begin="00:45:28.956" end="00:45:32.036">
+                <span>it, three different criteria, all these different sectors.</span>
+            </p>
+            <p begin="00:45:35.216" end="00:45:38.196">
+                <span>Yeah. Well, that&#39;s a great question, if I have a</span>
+            </p>
+            <p begin="00:45:39.076" end="00:45:41.456">
+                <span>ticker that I want. Yeah. So</span>
+            </p>
+            <p begin="00:45:41.536" end="00:45:45.456">
+                <span>that&#39;s actually a VIP, and I&#39;ll give you an</span>
+            </p>
+            <p begin="00:45:45.856" end="00:45:48.116">
+                <span>option to actually become a VIP member.</span>
+            </p>
+            <p begin="00:45:48.776" end="00:45:52.476">
+                <span>VIP members can actually run a test on their favorite</span>
+            </p>
+            <p begin="00:45:52.496" end="00:45:56.256">
+                <span>ticker. So let&#39;s just say you like, I think Palantir&#39;s already in there, but let&#39;s</span>
+            </p>
+            <p begin="00:45:56.296" end="00:46:00.256">
+                <span>just say you like Palantir, PLTR. Plug that in there, you&#39;ll actually be</span>
+            </p>
+            <p begin="00:46:00.296" end="00:46:01.786">
+                <span>able to see the historical</span>
+            </p>
+            <p begin="00:46:02.616" end="00:46:06.446">
+                <span>track record of it, and then you can actually tell me, &#34;Hey, Ben, I want</span>
+            </p>
+            <p begin="00:46:06.476" end="00:46:10.356">
+                <span>this added,&#34; and then I&#39;ll review it, and I&#39;ll most likely add</span>
+            </p>
+            <p begin="00:46:10.396" end="00:46:13.336">
+                <span>it. If you run it and it&#39;s good, yeah, I&#39;ll add it for sure.</span>
+            </p>
+            <p begin="00:46:13.396" end="00:46:16.496">
+                <span>So, and I&#39;m excited. That&#39;s what I&#39;m excited about.</span>
+            </p>
+            <p begin="00:46:17.336" end="00:46:21.316">
+                <span>Again, that&#39;s only for VIP members, but you guys would love, if you guys</span>
+            </p>
+            <p begin="00:46:21.356" end="00:46:23.906">
+                <span>love tinkering and stuff, that&#39;s something that you could add.</span>
+            </p>
+            <p begin="00:46:23.936" end="00:46:27.466">
+                <span>So if you have a penny stock that you&#39;re watching or something, I&#39;m probably not</span>
+            </p>
+            <p begin="00:46:27.496" end="00:46:31.046">
+                <span>going to add every single one, but go ahead and jump and</span>
+            </p>
+            <p begin="00:46:31.216" end="00:46:34.636">
+                <span>request that. And, yeah, I probably will add that for you.</span>
+            </p>
+            <p begin="00:46:35.256" end="00:46:37.656">
+                <span>So, that&#39;s a cool little feature, though. Pretty awesome.</span>
+            </p>
+            <p begin="00:46:39.576" end="00:46:43.516">
+                <span>Any other questions? So yeah, but if I missed your question, I do apologize.</span>
+            </p>
+            <p begin="00:46:43.976" end="00:46:46.836">
+                <span>We have a lot of chats, and people were just jumping in.</span>
+            </p>
+            <p begin="00:46:46.856" end="00:46:49.416">
+                <span>I think most folks are in there right now just playing around with it.</span>
+            </p>
+            <p begin="00:46:50.396" end="00:46:53.056">
+                <span>But yeah, like I said, in the link in the chat,</span>
+            </p>
+            <p begin="00:46:54.696" end="00:46:58.316">
+                <span>5MinuteTrades/big. Get in there, get yourself</span>
+            </p>
+            <p begin="00:46:58.416" end="00:47:01.496">
+                <span>access to this thing, and I will be</span>
+            </p>
+            <p begin="00:47:02.976" end="00:47:06.656">
+                <span>gladly in there, helping you guys out and trading with you and</span>
+            </p>
+            <p begin="00:47:06.696" end="00:47:09.486">
+                <span>showing you some really awesome stuff. So, all right.</span>
+            </p>
+            <p begin="00:47:09.516" end="00:47:11.716">
+                <span>Well, that&#39;s going to be it for today&#39;s presentation.</span>
+            </p>
+            <p begin="00:47:11.796" end="00:47:15.456">
+                <span>I appreciate you joining me. I really do. I appreciate it.</span>
+            </p>
+            <p begin="00:47:15.516" end="00:47:18.296">
+                <span>And like I said, I cannot say this enough.</span>
+            </p>
+            <p begin="00:47:20.016" end="00:47:22.916">
+                <span>Drink a sip of water. I cannot say this enough.</span>
+            </p>
+            <p begin="00:47:23.036" end="00:47:26.816">
+                <span>I thank you guys every single day. I really do, because we can&#39;t do this</span>
+            </p>
+            <p begin="00:47:26.856" end="00:47:30.136">
+                <span>stuff without you. And enjoy this thing.</span>
+            </p>
+            <p begin="00:47:30.416" end="00:47:33.616">
+                <span>Get yourself access to it. Play around with it for 30 days if you want to play</span>
+            </p>
+            <p begin="00:47:33.676" end="00:47:37.556">
+                <span>around with it. But like I said, you are going to want to lock in this</span>
+            </p>
+            <p begin="00:47:37.776" end="00:47:40.536">
+                <span>$497 offer because it&#39;s not going to be around.</span>
+            </p>
+            <p begin="00:47:42.056" end="00:47:45.536">
+                <span>We actually physically can&#39;t keep this price this low</span>
+            </p>
+            <p begin="00:47:45.916" end="00:47:49.176">
+                <span>because, just with all the fees that we&#39;re running with this thing in the</span>
+            </p>
+            <p begin="00:47:49.256" end="00:47:50.656">
+                <span>background. But we&#39;re doing it for you.</span>
+            </p>
+            <p begin="00:47:51.276" end="00:47:55.256">
+                <span>We&#39;re doing it for you because I think this kind of stuff is important, and this</span>
+            </p>
+            <p begin="00:47:55.336" end="00:47:55.836">
+                <span>is where</span>
+            </p>
+            <p begin="00:47:56.696" end="00:48:00.376">
+                <span>we want to be. This is where I want to be, and I want to be here with</span>
+            </p>
+            <p begin="00:48:00.456" end="00:48:03.785">
+                <span>you in the next year, two, three, four, five years from</span>
+            </p>
+            <p begin="00:48:03.836" end="00:48:06.566">
+                <span>now, trading this thing, trading systems like this</span>
+            </p>
+            <p begin="00:48:06.636" end="00:48:10.576">
+                <span>because the market is always going to dip.</span>
+            </p>
+            <p begin="00:48:10.616" end="00:48:14.556">
+                <span>It always will dip. Right? The market is always going to</span>
+            </p>
+            <p begin="00:48:14.796" end="00:48:18.556">
+                <span>have a pullback. I don&#39;t care if you&#39;re a permabull.</span>
+            </p>
+            <p begin="00:48:18.676" end="00:48:20.636">
+                <span>I&#39;m always bullish.</span>
+            </p>
+            <p begin="00:48:21.836" end="00:48:23.656">
+                <span>Well, I shouldn&#39;t say always, but I&#39;m a big</span>
+            </p>
+            <p begin="00:48:24.536" end="00:48:28.276">
+                <span>time bull, so I definitely love bullish</span>
+            </p>
+            <p begin="00:48:28.296" end="00:48:30.136">
+                <span>trades more than bearish. And</span>
+            </p>
+            <p begin="00:48:30.996" end="00:48:34.336">
+                <span>yeah, this thing is a monster for some of these</span>
+            </p>
+            <p begin="00:48:35.236" end="00:48:35.716">
+                <span>trades. So,</span>
+            </p>
+            <p begin="00:48:37.176" end="00:48:37.476">
+                <span>all right.</span>
+            </p>
+            <p begin="00:48:38.736" end="00:48:42.536">
+                <span>Do I need to pay? No. So yeah.</span>
+            </p>
+            <p begin="00:48:42.776" end="00:48:42.916">
+                <span>So</span>
+            </p>
+            <p begin="00:48:43.736" end="00:48:44.066">
+                <span>again</span>
+            </p>
+            <p begin="00:48:45.592" end="00:48:48.892">
+                <span>John, that&#39;s a great question. No, you don&#39;t</span>
+            </p>
+            <p begin="00:48:48.972" end="00:48:52.892">
+                <span>need to pay today to get access. Like I said, you&#39;re going to get access for</span>
+            </p>
+            <p begin="00:48:53.032" end="00:48:53.511">
+                <span>30 days.</span>
+            </p>
+            <p begin="00:48:54.952" end="00:48:56.642">
+                <span>But that next page has</span>
+            </p>
+            <p begin="00:48:57.572" end="00:49:01.442">
+                <span>that offer for you to extend for the next</span>
+            </p>
+            <p begin="00:49:01.472" end="00:49:04.732">
+                <span>two years, right? So in 30 days from now, you&#39;re going to</span>
+            </p>
+            <p begin="00:49:04.812" end="00:49:07.672">
+                <span>want to continue to have access, correct?</span>
+            </p>
+            <p begin="00:49:07.792" end="00:49:11.712">
+                <span>And so that gives you an additional access for</span>
+            </p>
+            <p begin="00:49:11.732" end="00:49:15.442">
+                <span>the next two years, and some other goodies in there as</span>
+            </p>
+            <p begin="00:49:15.492" end="00:49:18.872">
+                <span>well. But yeah, like I said, 30 days does give you access to the whole dashboard.</span>
+            </p>
+            <p begin="00:49:18.972" end="00:49:22.212">
+                <span>So yeah. So great question. A lot of great questions today.</span>
+            </p>
+            <p begin="00:49:22.252" end="00:49:25.052">
+                <span>A lot of great things happening today, actually.</span>
+            </p>
+            <p begin="00:49:25.202" end="00:49:27.312">
+                <span>Really awesome, and I appreciate you guys</span>
+            </p>
+            <p begin="00:49:28.352" end="00:49:30.192">
+                <span>tuning in. So,</span>
+            </p>
+            <p begin="00:49:32.432" end="00:49:36.292">
+                <span>yeah. So, all right. Well, that is going to be it for me.</span>
+            </p>
+            <p begin="00:49:36.722" end="00:49:40.282">
+                <span>And like I said, if you guys have any other additional questions, say if I missed</span>
+            </p>
+            <p begin="00:49:40.332" end="00:49:40.792">
+                <span>it,</span>
+            </p>
+            <p begin="00:49:41.592" end="00:49:45.012">
+                <span>hit us up at support@findbettertrades.com.</span>
+            </p>
+            <p begin="00:49:45.042" end="00:49:48.692">
+                <span>Make sure you email us, and we&#39;ll make sure that</span>
+            </p>
+            <p begin="00:49:48.912" end="00:49:52.872">
+                <span>we-- And hopefully we&#39;ve answered some of your other questions as</span>
+            </p>
+            <p begin="00:49:52.912" end="00:49:53.672">
+                <span>well. Hopefully Michael</span>
+            </p>
+            <p begin="00:49:54.852" end="00:49:58.362">
+                <span>was going in there and answering some of your additional</span>
+            </p>
+            <p begin="00:49:58.412" end="00:50:01.952">
+                <span>questions. But yeah. Jump in</span>
+            </p>
+            <p begin="00:50:02.072" end="00:50:05.302">
+                <span>and get this thing for free. Try it for 30 days.</span>
+            </p>
+            <p begin="00:50:05.812" end="00:50:09.692">
+                <span>And like I said, on day 31 though, you&#39;re going to be sad that you</span>
+            </p>
+            <p begin="00:50:09.732" end="00:50:13.632">
+                <span>didn&#39;t upgrade. So that&#39;s why I recommend you jump in and upgrade and lock</span>
+            </p>
+            <p begin="00:50:13.692" end="00:50:17.112">
+                <span>in that two years, additional two years. Two years and 30 days.</span>
+            </p>
+            <p begin="00:50:18.572" end="00:50:20.632">
+                <span>And yeah, that&#39;s going to be awesome.</span>
+            </p>
+            <p begin="00:50:20.712" end="00:50:24.602">
+                <span>So, I&#39;m excited to see what people think of this, and I actually have some</span>
+            </p>
+            <p begin="00:50:24.632" end="00:50:27.992">
+                <span>feedback that I have in there that you can actually give me as well.</span>
+            </p>
+            <p begin="00:50:28.612" end="00:50:32.592">
+                <span>But man, I am pumped up for you guys, and I think you&#39;re going to love it.</span>
+            </p>
+            <p begin="00:50:32.872" end="00:50:36.472">
+                <span>All right. Well, that&#39;s it. I&#39;ll see you guys in the next</span>
+            </p>
+            <p begin="00:50:36.532" end="00:50:37.992">
+                <span>presentation or the next video, wherever.</span>
+            </p>
+            <p begin="00:50:38.752" end="00:50:40.972">
+                <span>But I thank you for tuning in, jumping in.</span>
+            </p>
+            <p begin="00:50:41.612" end="00:50:43.572">
+                <span>Like I said, we&#39;re gonna spam that.</span>
+            </p>
+            <p begin="00:50:43.612" end="00:50:46.692">
+                <span>Michael, can you spam the link in the-- Yeah, spam it.</span>
+            </p>
+            <p begin="00:50:47.892" end="00:50:51.752">
+                <span>We&#39;re spamming the link. Jump in and make sure you get access because this is</span>
+            </p>
+            <p begin="00:50:52.352" end="00:50:53.732">
+                <span>really the only place you can get access.</span>
+            </p>
+            <p begin="00:50:53.832" end="00:50:55.492">
+                <span>I don&#39;t have it any other place you can do it.</span>
+            </p>
+            <p begin="00:50:55.911" end="00:50:59.612">
+                <span>So make sure you save that link, you jump in, you get your access,</span>
+            </p>
+            <p begin="00:51:00.252" end="00:51:01.272">
+                <span>and you</span>
+            </p>
+            <p begin="00:51:03.012" end="00:51:06.692">
+                <span>take the two-year deal, right? Because I want you to have it for two years.</span>
+            </p>
+            <p begin="00:51:07.332" end="00:51:08.732">
+                <span>All right. Well, that&#39;s going to be it.</span>
+            </p>
+            <p begin="00:51:09.372" end="00:51:12.912">
+                <span>See you guys in the next one, and I appreciate you being</span>
+            </p>
+            <p begin="00:51:13.092" end="00:51:13.862">
+                <span>here today</span>
+            </p>
+        </div>
+    </body>
+</tt>
