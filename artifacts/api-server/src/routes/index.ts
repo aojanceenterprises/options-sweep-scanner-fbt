@@ -5,6 +5,7 @@ import authRouter from "./auth";
 import webhookRouter from "./webhook";
 import adminRouter from "./admin";
 import feedbackRouter from "./feedback";
+import webinarRouter from "./webinar";
 
 const router: IRouter = Router();
 
@@ -13,6 +14,7 @@ router.use(authRouter);
 router.use(webhookRouter);
 router.use(adminRouter);
 router.use(feedbackRouter);
+router.use(webinarRouter);
 router.use(snapbackRouter);
 
 export default router;

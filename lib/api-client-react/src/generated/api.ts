@@ -35,7 +35,9 @@ import type {
   ScanResult,
   Signal,
   TickerDetail,
-  TickerStatus
+  TickerStatus,
+  WebinarChatInput,
+  WebinarChatReply
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -1198,4 +1200,75 @@ export function useGetBacktestTrades<TData = Awaited<ReturnType<typeof getBackte
 
 
 
+
+export const getWebinarChatUrl = () => {
+
+
+
+
+  return `/api/webinar/chat`
+}
+
+/**
+ * @summary Get a reply from "Michael", the AI webinar moderator bot
+ */
+export const webinarChat = async (webinarChatInput: WebinarChatInput, options?: RequestInit): Promise<WebinarChatReply> => {
+
+  return customFetch<WebinarChatReply>(getWebinarChatUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      webinarChatInput,)
+  }
+);}
+
+
+
+
+export const getWebinarChatMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof webinarChat>>, TError,{data: BodyType<WebinarChatInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof webinarChat>>, TError,{data: BodyType<WebinarChatInput>}, TContext> => {
+
+const mutationKey = ['webinarChat'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof webinarChat>>, {data: BodyType<WebinarChatInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  webinarChat(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WebinarChatMutationResult = NonNullable<Awaited<ReturnType<typeof webinarChat>>>
+    export type WebinarChatMutationBody = BodyType<WebinarChatInput>
+    export type WebinarChatMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Get a reply from "Michael", the AI webinar moderator bot
+ */
+export const useWebinarChat = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof webinarChat>>, TError,{data: BodyType<WebinarChatInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof webinarChat>>,
+        TError,
+        {data: BodyType<WebinarChatInput>},
+        TContext
+      > => {
+      return useMutation(getWebinarChatMutationOptions(options));
+    }
 

@@ -268,6 +268,25 @@ paths:
                 items:
                   $ref: "#/components/schemas/Signal"
 
+  /webinar/chat:
+    post:
+      operationId: webinarChat
+      tags: [webinar]
+      summary: Get a reply from "Michael", the AI webinar moderator bot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebinarChatInput"
+      responses:
+        "200":
+          description: Michael's reply
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebinarChatReply"
+
 components:
   schemas:
     HealthStatus:
@@ -277,6 +296,46 @@ components:
           type: string
       required:
         - status
+
+    WebinarChatTurn:
+      type: object
+      required:
+        - role
+        - text
+      properties:
+        role:
+          type: string
+          enum: [user, michael]
+        text:
+          type: string
+
+    WebinarChatInput:
+      type: object
+      required:
+        - name
+        - message
+      properties:
+        name:
+          type: string
+          minLength: 1
+        message:
+          type: string
+          minLength: 1
+        linkDropped:
+          type: boolean
+          description: Whether the access link has already been dropped in the room
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebinarChatTurn"
+
+    WebinarChatReply:
+      type: object
+      required:
+        - reply
+      properties:
+        reply:
+          type: string
 
     TickerStatus:
       type: object

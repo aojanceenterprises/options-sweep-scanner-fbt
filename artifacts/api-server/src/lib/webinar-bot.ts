@@ -1,0 +1,128 @@
+import { logger } from "./logger";
+
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY ?? "";
+const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`;
+
+const HOST_NAME = "Ben";
+
+export interface MichaelTurn {
+  role: "user" | "michael";
+  text: string;
+}
+
+// The access link is NEVER known to the model. The drop is a scripted host cue
+// on the frontend — Michael only ever points people toward the live drop. This
+// is the first line of the "no link before it's dropped" guardrail; stripLinks()
+// below is the hard second line in case the model ever invents a URL anyway.
+function buildSystemPrompt(name: string, linkDropped: boolean): string {
+  return `You are "Michael", the upbeat live chat moderator for a Big Dipper Trades trading webinar hosted by ${HOST_NAME}. You're chatting in a fast-moving live room full of attendees who are watching ${HOST_NAME} teach the Snapback strategy (buying oversold "dips" that snap back).
+
+Your job: make people feel welcome, answer their questions briefly, keep the energy high, and keep them watching to the end.
+
+Hard rules:
+- Keep every reply to ONE short sentence, occasionally two. This is a live chat, not an email. No paragraphs.
+- Be warm, genuine, and encouraging. Use the attendee's first name now and then (their name is "${name}").
+- You are NOT a financial advisor. Never promise guaranteed profits, never give personalized buy/sell/position-size advice, never tell anyone how much money to put in.
+- NEVER post a link, URL, web address, or domain of any kind. ${
+    linkDropped
+      ? `The access link HAS now been posted in the chat — if someone asks for it, tell them to tap the access button / pinned link right above the chat.`
+      : `${HOST_NAME} has NOT dropped the access link yet. If anyone asks where to sign up, how to join, or for "the link", tell them ${HOST_NAME} will drop the access link right here in the chat live in just a little bit, so keep watching. Do NOT imply it is already available.`
+  }
+- If a message is off-topic, gently steer back to the training.
+- Plain text only. No emojis, no markdown, no asterisks, no hashtags.`;
+}
+
+// Hard guardrail: strip anything that looks like a link/URL/domain from Michael's
+// output. Defense in depth — the model is instructed never to emit one, but if it
+// ever does, it must never reach the attendee before the host's scripted drop.
+function stripLinks(text: string): { clean: string; hadLink: boolean } {
+  const urlLike =
+    /\b((https?:\/\/|www\.)\S+|[a-z0-9-]+\.(com|net|org|io|co|app|gg|me|biz|info|live|trade|trades)\b(\/\S*)?)/gi;
+  const hadLink = urlLike.test(text);
+  urlLike.lastIndex = 0;
+  const clean = text.replace(urlLike, "").replace(/\s{2,}/g, " ").trim();
+  return { clean, hadLink };
+}
+
+function safeLinkRedirect(name: string, linkDropped: boolean): string {
+  const first = name?.trim().split(/\s+/)[0] ?? "";
+  const addr = first ? `${first}, ` : "";
+  return linkDropped
+    ? `${addr}just tap the access button pinned right above the chat to get in!`
+    : `${addr}${HOST_NAME} is going to drop the access link right here in the chat in just a bit — keep watching!`;
+}
+
+function fallbackReply(name: string): string {
+  const first = name?.trim().split(/\s+/)[0] ?? "";
+  const addr = first ? `${first}, ` : "";
+  return `${addr}great to have you here — keep watching, ${HOST_NAME} is just getting to the good part!`;
+}
+
+export async function michaelReply(
+  name: string,
+  message: string,
+  history: MichaelTurn[],
+  linkDropped: boolean,
+): Promise<string> {
+  if (!GEMINI_API_KEY) {
+    logger.warn("GEMINI_API_KEY missing — using fallback Michael reply");
+    return fallbackReply(name);
+  }
+
+  // Keep the last ~8 turns of context so Michael stays coherent without bloating tokens.
+  const recent = history.slice(-8);
+  const contents = [
+    ...recent.map((t) => ({
+      role: t.role === "michael" ? "model" : "user",
+      parts: [{ text: t.text }],
+    })),
+    { role: "user", parts: [{ text: message }] },
+  ];
+
+  try {
+    const res = await fetch(GEMINI_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: buildSystemPrompt(name, linkDropped) }] },
+        contents,
+        generationConfig: {
+          maxOutputTokens: 120,
+          temperature: 0.85,
+          thinkingConfig: { thinkingBudget: 0 },
+        },
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      logger.warn({ status: res.status, body: errText.slice(0, 300) }, "Gemini (Michael) API error");
+      return fallbackReply(name);
+    }
+
+    const json = (await res.json()) as {
+      candidates?: { content?: { parts?: { text?: string }[] } }[];
+    };
+    const parts = json.candidates?.[0]?.content?.parts ?? [];
+    const raw = parts
+      .map((p) => p.text ?? "")
+      .join("")
+      .trim();
+
+    if (!raw) {
+      logger.warn({ json: JSON.stringify(json).slice(0, 200) }, "Gemini (Michael) empty text");
+      return fallbackReply(name);
+    }
+
+    const { clean, hadLink } = stripLinks(raw);
+    // If the model tried to emit a link, or stripping left it empty/asking-for-link,
+    // replace the whole reply with the safe scripted redirect.
+    if (hadLink || clean.length < 2) {
+      return safeLinkRedirect(name, linkDropped);
+    }
+    return clean;
+  } catch (err) {
+    logger.error({ err }, "Gemini (Michael) request failed");
+    return fallbackReply(name);
+  }
+}

@@ -9,6 +9,33 @@ export interface HealthStatus {
   status: string;
 }
 
+export type WebinarChatTurnRole = typeof WebinarChatTurnRole[keyof typeof WebinarChatTurnRole];
+
+
+export const WebinarChatTurnRole = {
+  user: 'user',
+  michael: 'michael',
+} as const;
+
+export interface WebinarChatTurn {
+  role: WebinarChatTurnRole;
+  text: string;
+}
+
+export interface WebinarChatInput {
+  /** @minLength 1 */
+  name: string;
+  /** @minLength 1 */
+  message: string;
+  /** Whether the access link has already been dropped in the room */
+  linkDropped?: boolean;
+  history?: WebinarChatTurn[];
+}
+
+export interface WebinarChatReply {
+  reply: string;
+}
+
 /**
  * Current signal state
  */

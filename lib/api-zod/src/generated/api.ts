@@ -583,3 +583,25 @@ export const GetBacktestTradesResponseItem = zod.object({
 export const GetBacktestTradesResponse = zod.array(GetBacktestTradesResponseItem)
 
 
+/**
+ * @summary Get a reply from "Michael", the AI webinar moderator bot
+ */
+
+
+
+
+export const WebinarChatBody = zod.object({
+  "name": zod.string().min(1),
+  "message": zod.string().min(1),
+  "linkDropped": zod.boolean().optional().describe('Whether the access link has already been dropped in the room'),
+  "history": zod.array(zod.object({
+  "role": zod.enum(['user', 'michael']),
+  "text": zod.string()
+})).optional()
+})
+
+export const WebinarChatResponse = zod.object({
+  "reply": zod.string()
+})
+
+

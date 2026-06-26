@@ -5,7 +5,8 @@ A professional trading signal dashboard that runs the Snapback strategy on 30-mi
 ## Run & Operate
 
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
-- `pnpm --filter @workspace/snapback run dev` — run the frontend (port 21275)
+- `pnpm --filter @workspace/snapback run dev` — run the dashboard frontend (port 21275)
+- `pnpm --filter @workspace/freeaccess run dev` — run the "Big Dipper LIVE" webinar funnel (port 21284, served at `/freeaccess`)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
@@ -48,11 +49,13 @@ A professional trading signal dashboard that runs the Snapback strategy on 30-mi
 - **Watchlist** (`/tickers`): all 45+ tickers with tier badge, RSI, price, win rate, signal status
 - **Ticker Detail** (`/tickers/:symbol`): candlestick+RSI charts, entry/SL/TP overlays, AI insight, signal history
 - **Signals** (`/signals`): filterable signal log (all/active/won/lost/pending)
+- **Big Dipper LIVE** (`artifacts/freeaccess`, served at `/freeaccess`): an evergreen webinar funnel — Vimeo video with a "CLICK TO START" gate, a simulated "live" chat (real attendees enter a name only), a Gemini moderator "Michael" (backend `POST /api/webinar/chat`), and a timestamp-driven cue engine (`src/lib/cue-schedule.ts`) that fires ambient chatter, affirmation waves, real recent winners (`useListSignals({status:'won'})`), and a one-time link drop. Edit `cue-schedule.ts` to wire real transcript timestamps.
 
 ## User preferences
 
 - **Never show raw RSI numbers or the word "RSI" anywhere in the UI.** The indicator is rebranded as "the Dip" and shown only as a fuel-gauge / fear-greed style meter with descriptive zones (NO DIP → DEEP DIP). Internal code/variable names may keep `rsi`. See `artifacts/snapback/src/components/dip-meter.tsx`.
 - Keep the "Little Dipper" (VIP) / "Big Dipper" signal concept.
+- **Webinar funnel (`/freeaccess`) access link is a HARD guardrail: the URL `https://www.findbettertrades.com/big` must NEVER appear in the UI before the host's scripted "dropLink" cue fires.** Three layers enforce this: (1) the Gemini moderator is never given the link and is told to refuse to share it; (2) the backend `stripLinks()` removes any URL the model emits; (3) the frontend only renders the CTA/anchor when `linkDropped === true` (set solely by the `dropLink` cue). The link is a client constant (in the JS bundle) — that is acceptable; it must not be *displayed* pre-drop. See `.agents/memory/webinar-funnel-guardrail.md`.
 - **Telegram alerts: send ONLY the setup/entry alert — NO Stop-Loss or Take-Profit "trade closed" alerts.** Trades still close internally (dashboard track record stays honest); the close pings are silenced. Gated by `SEND_TRADE_CLOSE_ALERTS` in `scanner.ts` (set env `BDT_SEND_CLOSE_ALERTS=1` to re-enable).
 - **Setup alerts fire ONLY for setups that trigger the current trading day (ET).** A setup carried over from a prior session is still tracked on the dashboard but must NOT be re-announced as "just fired" at the next open (this was the ORCL/ARM next-morning bug). Gated by `freshSignalSince` in `scanner.ts` (env `BDT_ALERT_PRIOR_DAY=1` restores prior-day alerts). The `/signals/hot` feed + dashboard `hotSetups` share the same helper.
 

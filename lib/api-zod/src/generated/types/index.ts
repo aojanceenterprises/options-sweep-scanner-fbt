@@ -43,3 +43,7 @@ export * from './tickerDetailSignalType';
 export * from './tickerStatus';
 export * from './tickerStatusSignalStatus';
 export * from './tickerStatusSignalType';
+export * from './webinarChatInput';
+export * from './webinarChatReply';
+export * from './webinarChatTurn';
+export * from './webinarChatTurnRole';
