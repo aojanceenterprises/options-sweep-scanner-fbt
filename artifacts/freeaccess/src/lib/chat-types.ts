@@ -6,5 +6,7 @@ export interface ChatMessageData {
   kind: AuthorKind;
   text: string;
   timestamp: number; // Unix timestamp
-  variant?: "winner";
+  variant?: "winner" | "link";
+  /** For variant "link": the clickable access URL (only ever set AFTER the dropLink cue fires). */
+  href?: string;
 }

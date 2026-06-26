@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from "react";
+import React, { useState, useCallback, useRef, useEffect } from "react";
 import { VimeoPlayer } from "../components/vimeo-player";
 import { WebinarChat } from "../components/webinar-chat";
 import { StarfieldBg } from "../components/starfield-bg";
@@ -25,6 +25,14 @@ export function WebinarRoom() {
   // Prefetch winners for the showWinner cue
   const { data: winners } = useListSignals({ status: "won", limit: 5 });
   const winnerIndexRef = useRef(0);
+  const spamTimers = useRef<NodeJS.Timeout[]>([]);
+
+  // Clear any pending link-spam timers on unmount
+  useEffect(() => {
+    return () => {
+      spamTimers.current.forEach(clearTimeout);
+    };
+  }, []);
 
   const addMessage = useCallback((msg: Omit<ChatMessageData, "id" | "timestamp">) => {
     setMessages(prev => [
@@ -56,11 +64,12 @@ export function WebinarRoom() {
         break;
 
       case "affirmation":
-        // A wave of short "yes", "ready" messages within 1-3 seconds
-        const responses = ["I'm in", "count me in", "yes!", "ready", "let's go", "100%", "let's do it"];
-        const attendees = ["Sarah", "Jonathan", "Chris", "Kevin", "Robert", "Alex_99", "David"];
+        // A wave of short "ready" / "yes" messages within 1-3 seconds — fires
+        // when the host prompts the room (e.g. "type READY in the chat").
+        const responses = ["READY", "ready!", "im ready", "yes!", "lets go", "count me in", "🙋", "ready when you are", "👍", "100%"];
+        const attendees = ["Sarah", "Jonathan", "Chris", "Kevin", "Robert", "Alex_99", "Megan", "Tony", "Priya", "Derek"];
         
-        const count = Math.floor(Math.random() * 3) + 3; // 3 to 5 rapid responses
+        const count = Math.floor(Math.random() * 4) + 4; // 4 to 7 rapid responses
         for (let i = 0; i < count; i++) {
           setTimeout(() => {
             addMessage({
@@ -72,22 +81,49 @@ export function WebinarRoom() {
         }
         break;
 
-      case "dropLink":
+      case "dropLink": {
         addMessage({
           author: "Ben",
           kind: "host",
-          text: "Michael, drop the link for everyone."
+          text: "Alright Michael — go ahead and drop the link in the chat for everyone."
         });
-        
+
         setTimeout(() => {
           setLinkDropped(true);
           addMessage({
             author: "Michael",
             kind: "mod",
-            text: "Access is now open. Tap the Claim Full Access button at the top of the page to lock in your spot."
+            variant: "link",
+            href: ACCESS_URL,
+            text: "🔓 Access is OPEN! Tap the button below to claim your FREE spot before Ben wraps up:"
           });
-        }, 1500);
+        }, 1800);
+
+        // A few attendees react to the drop so it feels like a real rush
+        const reactNames = ["Sarah", "TraderTom", "Megan", "Marcus"];
+        const reactLines = ["just signed up! 🙌", "got mine, thanks Ben!", "done ✅ that was easy", "in! lets gooo"];
+        [3400, 5200, 7600, 10500].forEach((d, i) => {
+          const t = setTimeout(() => {
+            addMessage({ author: reactNames[i], kind: "attendee", text: reactLines[i] });
+          }, d);
+          spamTimers.current.push(t);
+        });
+
+        // Michael re-posts the link periodically for latecomers (the "spam")
+        const reminders = [
+          "Reminder for anyone just joining — the link is right here 👇",
+          "Still open! Don't wait, grab your free access here:",
+          "Lots of you coming in — link's still live, tap below:",
+          "We'll be closing access soon, lock in your free spot now:"
+        ];
+        reminders.forEach((text, i) => {
+          const t = setTimeout(() => {
+            addMessage({ author: "Michael", kind: "mod", variant: "link", href: ACCESS_URL, text });
+          }, 35000 * (i + 1)); // +35s, +70s, +105s, +140s
+          spamTimers.current.push(t);
+        });
         break;
+      }
 
       case "showWinner":
         if (winners && winners.length > 0) {
@@ -217,8 +253,8 @@ export function WebinarRoom() {
             <div className="animate-in zoom-in-95 duration-700 bg-gradient-to-r from-amber-500/20 to-orange-600/20 border border-amber-500/40 p-6 md:p-8 rounded-xl flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
               <div className="absolute inset-0 bg-amber-500/10 animate-pulse pointer-events-none" style={{ animationDuration: '3s' }} />
               <div>
-                <h3 className="text-2xl font-bold text-white mb-1">The doors are open.</h3>
-                <p className="text-amber-200/80">Claim your grandfathered rate before the session ends.</p>
+                <h3 className="text-2xl font-bold text-white mb-1">Your free access is unlocked.</h3>
+                <p className="text-amber-200/80">Tap below to claim your spot before Ben wraps up the session.</p>
               </div>
               <a 
                 href={ACCESS_URL} 
@@ -226,7 +262,7 @@ export function WebinarRoom() {
                 rel="noopener noreferrer"
                 className="w-full md:w-auto text-center bg-amber-500 hover:bg-amber-400 text-black px-8 py-4 rounded-lg font-bold text-lg shadow-[0_0_30px_rgba(245,158,11,0.5)] transition-all hover:scale-105"
               >
-                Join Big Dipper Trades
+                Claim Free Access
               </a>
             </div>
           )}

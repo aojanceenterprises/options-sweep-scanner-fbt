@@ -32,6 +32,8 @@ export function ChatMessage({ message }: { message: ChatMessageData }) {
     textClasses = "text-emerald-400 font-semibold ";
   }
 
+  const isLink = message.variant === "link" && !!message.href;
+
   return (
     <div className={containerClasses}>
       <div className="flex-1 min-w-0">
@@ -47,6 +49,17 @@ export function ChatMessage({ message }: { message: ChatMessageData }) {
         </span>
         <span className="opacity-40 px-1.5 text-xs select-none">:</span>
         <span className={textClasses}>{message.text}</span>
+        {isLink && (
+          <a
+            href={message.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 text-black font-bold text-sm px-4 py-2.5 rounded-md shadow-[0_0_20px_rgba(245,158,11,0.45)] transition-all hover:scale-[1.02] animate-pulse"
+            style={{ animationDuration: "2.5s" }}
+          >
+            Claim Free Access →
+          </a>
+        )}
       </div>
     </div>
   );

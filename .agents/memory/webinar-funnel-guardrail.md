@@ -29,6 +29,11 @@ breaks the pitch.
   The rule is about *display*, not bundle secrecy. Do not treat it as a secret.
 - Chat renders as plain-text React nodes (no `dangerouslySetInnerHTML`), so user
   input / model replies / cue text can't inject an `<a href>`. Keep it that way.
+- The ONE exception is the `variant:"link"` chat message (clickable amber CTA in
+  `chat-message.tsx`, rendered only when `variant==="link" && href`). Its `href`
+  is set to `ACCESS_URL` ONLY inside the `dropLink` case of webinar-room.tsx (the
+  initial drop + Michael's periodic re-post "spam"), so it can never appear
+  pre-drop. Never set `href`/`variant:"link"` from any cue that runs before drop.
 - If you ever need the link truly absent from the client until drop, fetch it
   from the backend at drop time instead of baking the constant.
 
