@@ -191,6 +191,23 @@ export function WebinarRoom() {
         
         {/* Main Content Area (Video) */}
         <div className="flex-1 flex flex-col gap-6">
+          {/* Headline */}
+          <div className="text-center md:text-left">
+            <div className="inline-flex items-center gap-2 mb-3">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
+              </span>
+              <span className="text-red-400 font-mono text-xs tracking-[0.2em] uppercase font-bold">Live Training In Progress</span>
+            </div>
+            <h1 className="text-2xl md:text-4xl lg:text-5xl font-bold tracking-tight text-white leading-tight">
+              How Everyday Traders Are Spotting the <span className="text-primary">"Big Dip"</span> Setups Before They Snap Back
+            </h1>
+            <p className="mt-3 text-white/60 text-sm md:text-base max-w-2xl">
+              Stay until the end — Ben reveals exactly how to get your <span className="text-white font-semibold">free access</span> to the full system.
+            </p>
+          </div>
+
           <VimeoPlayer 
             videoId={1204552472}
             isPlaying={isPlaying}
