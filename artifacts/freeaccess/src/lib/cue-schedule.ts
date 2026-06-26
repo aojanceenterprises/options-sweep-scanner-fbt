@@ -316,6 +316,19 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   // try. NOTE: link-free — guardrail holds (fires after the 31:53 drop anyway).
   { id: "nancy-redeem", at: 1968, type: "chat", payload: { author: "Nancy", text: "got it open on the first try this time 🙌 thank you Micheal" } },
 
+  // ~33:30 — right after the drop, open the help channel so nobody trying to sign
+  // up gets stuck. Reveals the support bubble (bottom-right) + Micheal offers to
+  // personally help them finish signing up — keeps the conversion going. NO access
+  // URL here. (Always AFTER dropLink @ 1913.)
+  {
+    id: "support-reveal",
+    at: 2010,
+    type: "revealSupport",
+    payload: {
+      text: "If you're claiming your spot and hit ANY snag, don't drop off — tap the chat bubble in the bottom-right corner and I'll personally help you get signed up 👉",
+    },
+  },
+
   // ~35:00 — first reminder after the drop
   {
     id: "link-rem-1",
@@ -335,19 +348,11 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     payload: { text: "Still open if you're just deciding now 👉 www.findbettertrades.com/big" },
   },
 
-  // ~42:00 — open the door to 1:1 help near the end. The support widget has been
-  // loaded HIDDEN this whole time; this reveals the bubble (bottom-right) and
-  // Micheal points people to it for follow-up / email. NO access URL here.
-  {
-    id: "support-reveal",
-    at: 2520,
-    type: "revealSupport",
-    payload: {
-      text: "By the way — if you'd rather chat with me one-on-one, or you've got a question after the session, just tap the chat bubble in the bottom-right corner anytime and you can reach our team there 👉",
-    },
-  },
-
   { id: "claimed-react", at: 2600, type: "chat", payload: { author: "Kev", text: "just claimed mine 🙌 thanks Ben" } },
+
+  // Keep the conversion going — Micheal points anyone still deciding back to the
+  // (already revealed) support chat button so they can get help before they go.
+  { id: "support-help-1", at: 2650, type: "chat", payload: { author: "Micheal", text: "If you've got a question before you claim your spot, I'm right here — just tap the chat bubble in the bottom-right corner and I'll help you out 👇" } },
 
   // 46:50 — "the link is in the chat"
   {
@@ -356,6 +361,8 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     type: "linkReminder",
     payload: { text: "Ben's wrapping up soon — last good time to claim 👉 www.findbettertrades.com/big" },
   },
+
+  { id: "support-help-2", at: 2950, type: "chat", payload: { author: "Micheal", text: "Don't let anything hold you back from getting in — if you need a hand, hit the chat bubble in the bottom-right corner and we'll sort it out together." } },
 
   // ~51:00 — final call
   {

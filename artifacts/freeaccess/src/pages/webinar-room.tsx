@@ -8,7 +8,7 @@ import { useWebinarChat, useListSignals } from "@workspace/api-client-react";
 import { WebinarCue, PRE_ROLL_CHAT } from "../lib/cue-schedule";
 import { ArrowRight } from "lucide-react";
 import { OfferRecap } from "../components/offer-recap";
-import { loadSupportWidget, revealSupportWidget, openSupportWidget } from "../lib/support-widget";
+import { loadSupportWidget, revealSupportWidget } from "../lib/support-widget";
 import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 
 // Hard Guardrail Constant
@@ -227,10 +227,10 @@ export function WebinarRoom() {
         break;
 
       case "revealSupport": {
-        // The support widget loaded hidden on mount. Near the end we reveal the
-        // bubble and Micheal points people to it for 1:1 / email follow-up.
-        // One-shot. On desktop we gently pop it open once; on mobile we only
-        // reveal the bubble (auto-open would cover the video).
+        // The support widget loaded hidden on mount. After the link drop we reveal
+        // the bubble (bottom-right) and Micheal points people to it for help so
+        // nobody trying to sign up gets stuck. One-shot. We deliberately do NOT
+        // auto-open the panel — it must never cover the offer / access link.
         if (supportRevealed.current) break;
         supportRevealed.current = true;
         revealSupportWidget();
@@ -239,12 +239,8 @@ export function WebinarRoom() {
           kind: "mod",
           text:
             cue.payload?.text ??
-            "If you'd rather chat one-on-one or have a question after, tap the chat bubble in the bottom-right corner anytime 👉",
+            "If you hit any snag claiming your spot, tap the chat bubble in the bottom-right corner and I'll help you get signed up 👉",
         });
-        if (typeof window !== "undefined" && window.innerWidth >= 768) {
-          const t = setTimeout(() => openSupportWidget(), 4000);
-          spamTimers.current.push(t);
-        }
         break;
       }
 
