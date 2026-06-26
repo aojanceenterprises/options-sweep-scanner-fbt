@@ -1,4 +1,13 @@
-import { HelpCircle, PlayCircle, Mail, MessageSquare, ExternalLink } from "lucide-react";
+import { HelpCircle, PlayCircle, Mail, MessageSquare, ExternalLink, type LucideIcon } from "lucide-react";
+import { useIsVip } from "@/lib/auth";
+
+type QuickLink = {
+  label: string;
+  desc: string;
+  href: string;
+  icon: LucideIcon;
+  vip?: boolean;
+};
 
 const VIDEOS = [
   {
@@ -9,7 +18,7 @@ const VIDEOS = [
   },
 ];
 
-const QUICK_LINKS = [
+const QUICK_LINKS: QuickLink[] = [
   {
     label: "Support Email",
     desc: "Questions, issues, or account help",
@@ -21,6 +30,7 @@ const QUICK_LINKS = [
     desc: "Join the private signal channel",
     href: "https://t.me/bigdippertrades",
     icon: MessageSquare,
+    vip: true,
   },
   {
     label: "Upgrade / Account",
@@ -31,6 +41,11 @@ const QUICK_LINKS = [
 ];
 
 export default function HelpResources() {
+  const isVip = useIsVip();
+  // The private Telegram signal channel is a VIP-only perk — hide it for
+  // free-trial and 2-year (standard) members.
+  const quickLinks = QUICK_LINKS.filter((link) => !link.vip || isVip);
+
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -51,7 +66,7 @@ export default function HelpResources() {
       <div>
         <div className="text-[10px] font-mono text-muted-foreground tracking-widest mb-3">QUICK LINKS</div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {QUICK_LINKS.map((link) => (
+          {quickLinks.map((link) => (
             <a
               key={link.label}
               href={link.href}
