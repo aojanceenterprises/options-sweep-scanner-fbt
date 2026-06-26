@@ -48,6 +48,18 @@
  *   Kev     — agreeable regular. relates, short, affirming.
  *   Megan   — reacts to the numbers / big moves.
  *   Renee   — wants proof. skeptical of the claims until shown.
+ *   Nancy   — "Negative Nancy." frustrated, self-deprecating, a little tech-
+ *             challenged; convinced nothing ever works for HER. Michael
+ *             personally helps her by name and she slowly comes around (arc:
+ *             "never works for me" -> "is my video buffering 😩" -> "oh THIS is
+ *             the part i always got wrong" -> "got it open first try 🙌"). Her
+ *             frustration is always about her own past/tech, NEVER that the Big
+ *             Dipper system itself fails — she's relatable proof Michael's got
+ *             the room handled, not a reason to doubt the product.
+ *
+ * Michael is the moderator YOU control: besides answering questions, he jumps in
+ * by name to reassure strugglers and skeptics, so the room always feels actively
+ * run. Keep his lines short, warm, and on-message.
  *
  * HARD GUARDRAIL: no chat/qa line may contain the access URL or a "claim the
  * link" CTA. The link ONLY appears via dropLink / linkReminder cues, which are
@@ -102,6 +114,18 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   // 1:34 — AMD opening example
   { id: "amd-react", at: 100, type: "chat", payload: { author: "Ty", text: "ok the AMD one already 🤯" } },
 
+  // Nancy arc (1/4): she introduces herself as the person nothing works for.
+  // Michael personally welcomes her by name → sets up the "room is handled" feel.
+  {
+    id: "qa-nancy-intro",
+    at: 126,
+    type: "qa",
+    payload: {
+      asks: [{ author: "Nancy", text: "ngl ive tried stuff like this before and it never works out for me 😞" }],
+      answer: "Really glad you're here Nancy — give it the next few minutes with an open mind, I've got a feeling this one clicks for you.",
+    },
+  },
+
   // 3:15 — "112 wins ... is that exciting?"
   { id: "excited-yes", at: 198, type: "affirmation", payload: { kind: "yes", intensity: "high" } },
 
@@ -121,6 +145,9 @@ export const CUE_SCHEDULE: WebinarCue[] = [
 
   // 4:47 — "buy the dip is destroying accounts"
   { id: "dip-pain", at: 290, type: "chat", payload: { author: "Marcus", text: "yep... bought every dip last year and got wrecked 😅" } },
+
+  // Michael moderates the room: jumps in on Marcus by name (in charge of the room)
+  { id: "mod-marcus", at: 301, type: "chat", payload: { author: "Michael", text: "Been there Marcus — that's the exact trap Ben's about to flip on its head. Hang with us 👊" } },
 
   // 5:58 — "who is ready to go?"
   { id: "ready", at: 360, type: "affirmation", payload: { kind: "ready" } },
@@ -184,6 +211,18 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   // 15:25 — Shopify winner
   { id: "shopify-react", at: 926, type: "chat", payload: { author: "Ty", text: "shopify 66% are you kidding 🤯" } },
 
+  // Nancy arc (2/4): the classic tech hiccup. Michael handles it (and reinforces
+  // the "don't refresh" rule), proving the room is moderated and she's looked after.
+  {
+    id: "qa-nancy-tech",
+    at: 1035,
+    type: "qa",
+    payload: {
+      asks: [{ author: "Nancy", text: "is anyone elses video buffering or is it just me 😩 of course its just me" }],
+      answer: "Hang tight Nancy — give it a few seconds, just don't refresh or you'll lose your spot. You're not missing a thing, I'll catch you up if you need.",
+    },
+  },
+
   // 19:17 — "pull up our recent trades in the chat"
   { id: "winners-call", at: 1157, type: "chat", payload: { author: "Michael", text: "On it Ben — dropping a few of our most recent signals 👇" } },
   { id: "winner-1", at: 1162, type: "showWinner" },
@@ -210,6 +249,18 @@ export const CUE_SCHEDULE: WebinarCue[] = [
 
   // 24:50 — "works while you live your life"
   { id: "life-react", at: 1491, type: "chat", payload: { author: "Greg", text: "this is perfect honestly, im at work half the day 😅" } },
+
+  // Nancy arc (3/4): the turn. She realizes the hands-off part is what she always
+  // got wrong. Michael affirms her by name.
+  {
+    id: "qa-nancy-clicks",
+    at: 1505,
+    type: "qa",
+    payload: {
+      asks: [{ author: "Nancy", text: "ok wait... the fact that it does the watching FOR you is the part ive always gotten wrong 😮" }],
+      answer: "That's exactly it Nancy — no babysitting charts, it just pings you when it's time. Love watching it click for you.",
+    },
+  },
 
   // ~26:xx — the value stack
   { id: "pricing-react", at: 1600, type: "chat", payload: { author: "Hassan", text: "ok so whats this actually gonna cost" } },
@@ -247,6 +298,10 @@ export const CUE_SCHEDULE: WebinarCue[] = [
 
   // 32:13 — "everybody type 'Yes I got it open', 'I'm in'"
   { id: "got-it-open", at: 1935, type: "affirmation", payload: { kind: "in", intensity: "high" } },
+
+  // Nancy arc (4/4): payoff. The person nothing works for gets it on the first
+  // try. NOTE: link-free — guardrail holds (fires after the 31:53 drop anyway).
+  { id: "nancy-redeem", at: 1968, type: "chat", payload: { author: "Nancy", text: "got it open on the first try this time 🙌 thank you Michael" } },
 
   // ~35:00 — first reminder after the drop
   {
