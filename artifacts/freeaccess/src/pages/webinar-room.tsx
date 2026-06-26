@@ -7,7 +7,8 @@ import { useAmbientChatter } from "../hooks/use-ambient-chatter";
 import { useCueEngine } from "../hooks/use-cue-engine";
 import { useWebinarChat, useListSignals } from "@workspace/api-client-react";
 import { CUE_SCHEDULE, WebinarCue } from "../lib/cue-schedule";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 
 // Hard Guardrail Constant
 const ACCESS_URL = "https://www.findbettertrades.com/big";
@@ -169,12 +170,8 @@ export function WebinarRoom() {
       {/* Top Banner */}
       <header className="sticky top-0 z-40 bg-black/60 backdrop-blur-xl border-b border-white/10 h-16 flex items-center justify-between px-4 md:px-8">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-primary flex items-center justify-center">
-            <Sparkles className="w-5 h-5 text-black" />
-          </div>
-          <span className="font-bold text-lg tracking-tight text-white hidden md:block">
-            Big Dipper <span className="text-primary font-mono text-sm tracking-widest ml-1 bg-primary/10 px-1.5 py-0.5 rounded border border-primary/20">LIVE</span>
-          </span>
+          <img src={bdtLogoWide} alt="Big Dipper Trades" className="h-9 md:h-10 w-auto" />
+          <span className="text-primary font-mono text-xs md:text-sm tracking-widest bg-primary/10 px-2 py-1 rounded border border-primary/20 font-bold">LIVE</span>
         </div>
         
         {/* Pinned Access Button (Only after linkDropped) */}

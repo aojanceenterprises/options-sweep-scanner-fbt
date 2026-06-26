@@ -31,8 +31,20 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     payload: { author: "Ben", text: "Great to have you all here. Grab a notepad, we have a lot to cover." } 
   },
   { 
+    id: "c-access-q", 
+    at: 11, 
+    type: "chat", 
+    payload: { author: "Jonathan", text: "quick question - when do we actually get the free access?" } 
+  },
+  { 
+    id: "c-access-a", 
+    at: 16, 
+    type: "chat", 
+    payload: { author: "Michael", text: "Great question Jonathan! Just stick around and Ben will share exactly how to get your free access. It's coming, I promise - you're in the right place." } 
+  },
+  { 
     id: "c-affirm-1", 
-    at: 15, 
+    at: 20, 
     type: "affirmation" 
     // This triggers a wave of simulated attendees saying "I'm ready", "let's go", etc.
   },
