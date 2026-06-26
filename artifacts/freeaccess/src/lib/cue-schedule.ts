@@ -88,6 +88,18 @@ export interface WebinarCue {
   payload?: any;
 }
 
+/**
+ * Pre-roll: a few people already chatting in the "waiting room" BEFORE the video
+ * starts, so the chat never loads as an empty black box (it looked broken on
+ * mobile). Greetings ONLY — never a link/CTA (guardrail). Scripted, not random.
+ */
+export const PRE_ROLL_CHAT: { author: string; text: string; kind: "attendee" | "mod" }[] = [
+  { author: "Diane", text: "so excited for this, been counting down all week!", kind: "attendee" },
+  { author: "Greg", text: "caught it on my lunch break 🙌", kind: "attendee" },
+  { author: "Sandra", text: "first time here, hope i'm in the right place?", kind: "attendee" },
+  { author: "Michael", text: "You're in the right spot Sandra 👋 grab a seat — Ben's starting any minute. Hit play up top whenever you're ready.", kind: "mod" },
+];
+
 export const CUE_SCHEDULE: WebinarCue[] = [
   // ── Intro: a few people trickle in, not a flood ─────────────────────────
   {

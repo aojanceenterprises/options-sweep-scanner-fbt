@@ -50,21 +50,25 @@ export function ChatMessage({ message }: { message: ChatMessageData }) {
 
   const isLink = message.variant === "link" && !!message.href;
 
-  // Avatar — a little circular "guy" for every chatter.
+  // Avatar — a little circular "guy" for every chatter. Some personas (the support
+  // team) carry a real photo; everyone else gets a deterministic colored initial.
   const avatarBg = isHost
     ? "bg-primary text-primary-foreground"
     : isMod
     ? "bg-blue-500 text-white"
     : `${colorForName(message.author)} text-white`;
   const initial = (message.author.trim()[0] ?? "?").toUpperCase();
+  const hasPhoto = !!message.avatarUrl;
 
   return (
     <div className={containerClasses}>
       <div
-        className={`shrink-0 w-7 h-7 mt-0.5 rounded-full flex items-center justify-center text-xs font-bold select-none shadow-sm ring-1 ring-black/20 ${avatarBg}`}
+        className={`shrink-0 w-7 h-7 mt-0.5 rounded-full flex items-center justify-center text-xs font-bold select-none shadow-sm ring-1 ring-black/20 overflow-hidden ${hasPhoto ? "bg-black/30" : avatarBg}`}
         aria-hidden="true"
       >
-        {isHost ? (
+        {hasPhoto ? (
+          <img src={message.avatarUrl} alt="" className="w-full h-full object-cover" />
+        ) : isHost ? (
           <Star className="w-3.5 h-3.5 fill-current" />
         ) : isMod ? (
           <Shield className="w-3.5 h-3.5 fill-current" />
@@ -73,16 +77,16 @@ export function ChatMessage({ message }: { message: ChatMessageData }) {
         )}
       </div>
       <div className="flex-1 min-w-0">
-        <span className={nameClasses}>
+        {/* Name on its own line, message below — clean modern chat look, no colon. */}
+        <div className={nameClasses}>
           {message.author}
           {(isHost || isMod) && (
-            <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm bg-black/40 border border-white/10 font-bold ml-1 opacity-80">
+            <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm bg-black/40 border border-white/10 font-bold opacity-80">
               {isHost ? "Host" : "Mod"}
             </span>
           )}
-        </span>
-        <span className="opacity-40 px-1.5 text-xs select-none">:</span>
-        <span className={textClasses}>{message.text}</span>
+        </div>
+        <div className={`${textClasses} break-words`}>{message.text}</div>
         {isLink && (
           <a
             href={message.href}

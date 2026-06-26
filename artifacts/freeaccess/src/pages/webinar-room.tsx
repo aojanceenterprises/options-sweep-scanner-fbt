@@ -5,7 +5,7 @@ import { StarfieldBg } from "../components/starfield-bg";
 import { ChatMessageData } from "../lib/chat-types";
 import { useCueEngine } from "../hooks/use-cue-engine";
 import { useWebinarChat, useListSignals } from "@workspace/api-client-react";
-import { WebinarCue } from "../lib/cue-schedule";
+import { WebinarCue, PRE_ROLL_CHAT } from "../lib/cue-schedule";
 import { ArrowRight } from "lucide-react";
 import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 
@@ -16,7 +16,17 @@ export function WebinarRoom() {
   const [videoTime, setVideoTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [linkDropped, setLinkDropped] = useState(false);
-  const [messages, setMessages] = useState<ChatMessageData[]>([]);
+  // Seed a few "waiting room" greetings so the chat is alive on load instead of an
+  // empty black box (looked broken on mobile). Cue messages append after these.
+  const [messages, setMessages] = useState<ChatMessageData[]>(() =>
+    PRE_ROLL_CHAT.map((m, i) => ({
+      id: `preroll-${i}`,
+      author: m.author,
+      kind: m.kind,
+      text: m.text,
+      timestamp: Date.now(),
+    }))
+  );
   const [isMichaelTyping, setIsMichaelTyping] = useState(false);
   
   const chatMutation = useWebinarChat();
