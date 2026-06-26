@@ -73,7 +73,8 @@ export type CueType =
   | "showWinner"
   | "dropLink"
   | "linkReminder"
-  | "revealSupport";
+  | "revealSupport"
+  | "accessPopup";
 
 export interface QaAsk {
   author: string;
@@ -371,4 +372,9 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     type: "linkReminder",
     payload: { text: "Last call — save your link and lock in your free access 👇" },
   },
+
+  // ~51:10 — Ben wraps up (transcript ends 51:13). Fire the big closeable
+  // "claim now" popup so the final thing on screen is the branded free-access
+  // CTA. Post-drop + one-shot (gated in the handler).
+  { id: "access-popup", at: 3070, type: "accessPopup" },
 ];

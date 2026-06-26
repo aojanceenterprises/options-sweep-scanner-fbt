@@ -56,9 +56,15 @@ breaks the pitch.
   from the backend at drop time instead of baking the constant.
 - Display surfaces gated by `linkDropped` now also include the `OfferRecap` card
   under the video (`components/offer-recap.tsx` — price/value stack + URL chip +
-  CTA, mirrors the closing slide) and the pinned access bar at the top of the chat
-  (`webinar-chat.tsx`). ANY new surface that shows the URL/CTA must be gated by
-  `linkDropped` (or `dropLinkFired` for chat cues). When screenshotting the drop
+  CTA, mirrors the closing slide), the pinned access bar at the top of the chat
+  (`webinar-chat.tsx`), and the `AccessModal` (`components/access-modal.tsx`) — a
+  big closeable branded popup with the URL + CTA, fired two ways: a one-shot
+  desktop exit-intent (`mouseout` w/ `!relatedTarget && clientY<=0`, armed only
+  after `linkDropped`) and the end-of-talk `accessPopup` cue (~51:10, also hard-
+  gated on `dropLinkFired`). It is rendered behind `{accessModal && linkDropped}`,
+  so even a mis-scheduled `accessPopup` cue can't leak the URL. ANY new surface
+  that shows the URL/CTA must be gated by `linkDropped` (or `dropLinkFired` for
+  chat cues). When screenshotting the drop
   UI, you may temporarily flip `useState(false)`→`true` on `linkDropped`, but you
   MUST revert it — shipping it `true` is a full guardrail breach.
 
@@ -67,10 +73,13 @@ breaks the pitch.
 - `src/lib/support-widget.ts` loads the ClickFunnels/Chatwoot "MessageHub" widget
   (`baseUrl https://messagehub.myclickfunnels.com`, SDK `/packs/js/sdk.js`,
   public websiteToken — NOT a secret) HIDDEN on mount (`hideMessageBubble:true`).
-- It is revealed LATE via the `revealSupport` cue (`cue-schedule.ts`, ~42:00 /
-  `at:2520`, scheduled AFTER `dropLink`): shows the bubble + Micheal posts a
-  pointer line + auto-opens once on desktop only (`innerWidth>=768`; mobile would
-  cover the video). Reveal is one-shot (`supportRevealed` ref in webinar-room.tsx).
+- It is revealed via the `revealSupport` cue (`cue-schedule.ts`, scheduled AFTER
+  `dropLink`) — now RIGHT AFTER the drop (not late), framed as conversion/help so
+  anyone stuck signing up can reach Micheal. It shows the bubble + Micheal posts a
+  "tap the chat bubble bottom-right and I'll help you sign up" line, with follow-up
+  reminder cues through the back half. Reveal is one-shot (`supportRevealed` ref).
+  We deliberately do NOT auto-open the panel anymore — it must never cover the
+  offer / access link (auto-open competes with the primary conversion click).
 - The widget is purely a contact channel and carries NO access URL — keep it that
   way. SDK calls are optional-chained so they're safe no-ops if Chatwoot isn't
   ready. This is how attendees message the team (the funnel captures email at the

@@ -85,6 +85,9 @@ export function OfferRecap({ accessUrl }: OfferRecapProps) {
             <p className="text-center text-[11px] text-white/40">
               {OFFER.stackValue} in tools &amp; bonuses — yours free for 30 days
             </p>
+            <p className="text-center text-[11px] font-semibold text-amber-400/80">
+              Free access could close when this session ends — we can't promise it'll stay open.
+            </p>
           </div>
         </div>
       </div>

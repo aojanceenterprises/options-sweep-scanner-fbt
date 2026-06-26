@@ -8,6 +8,7 @@ import { useWebinarChat, useListSignals } from "@workspace/api-client-react";
 import { WebinarCue, PRE_ROLL_CHAT } from "../lib/cue-schedule";
 import { ArrowRight } from "lucide-react";
 import { OfferRecap } from "../components/offer-recap";
+import { AccessModal } from "../components/access-modal";
 import { loadSupportWidget, revealSupportWidget } from "../lib/support-widget";
 import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 
@@ -43,6 +44,11 @@ export function WebinarRoom() {
   const dropLinkFired = useRef(false);
   // Support-widget reveal is one-shot (see the revealSupport cue).
   const supportRevealed = useRef(false);
+  // Access modal — the exit-intent reminder + the big end-of-talk CTA popup.
+  // One-shot each; both only ever fire after the link drop.
+  const [accessModal, setAccessModal] = useState<{ headline: string; sub: string; cta: string } | null>(null);
+  const exitIntentFired = useRef(false);
+  const accessPopupFired = useRef(false);
 
   // Load the support chat widget HIDDEN on mount; it's revealed near the end.
   useEffect(() => {
@@ -55,6 +61,27 @@ export function WebinarRoom() {
       spamTimers.current.forEach(clearTimeout);
     };
   }, []);
+
+  // Exit-intent (desktop): if someone moves to leave the tab AFTER the link has
+  // dropped, surface a one-time reminder that their free access is one click away.
+  // Guardrail-safe: only ever armed once linkDropped is true.
+  useEffect(() => {
+    if (!linkDropped) return;
+    const onMouseOut = (e: MouseEvent) => {
+      if (exitIntentFired.current) return;
+      if (!e.relatedTarget && e.clientY <= 0) {
+        exitIntentFired.current = true;
+        // Don't clobber a modal that's already open (e.g. the end-of-talk popup).
+        setAccessModal((prev) => prev ?? {
+          headline: "Wait — your free link is right here",
+          sub: "Don't lose your spot. Your free 30-day access is one click away — claim it before you go.",
+          cta: "Claim my free access",
+        });
+      }
+    };
+    document.addEventListener("mouseout", onMouseOut);
+    return () => document.removeEventListener("mouseout", onMouseOut);
+  }, [linkDropped]);
 
   const addMessage = useCallback((msg: Omit<ChatMessageData, "id" | "timestamp">) => {
     setMessages(prev => [
@@ -244,14 +271,39 @@ export function WebinarRoom() {
         break;
       }
 
+      case "accessPopup": {
+        // The big closeable "claim now" popup near the end (when Ben finishes).
+        // Guardrail: only ever after the real link drop. One-shot.
+        if (accessPopupFired.current || !dropLinkFired.current) break;
+        accessPopupFired.current = true;
+        // Don't clobber a modal that's already open (e.g. the exit-intent one).
+        setAccessModal((prev) => prev ?? {
+          headline: "Click now to get FREE access",
+          sub: "Your free 30-day access to the full Big Dipper Dashboard is open. Grab it before this session ends.",
+          cta: "Get my free access",
+        });
+        break;
+      }
+
       case "showWinner":
         if (winners && winners.length > 0) {
-          const winner = winners[winnerIndexRef.current % winners.length];
+          const idx = winnerIndexRef.current;
+          const winner = winners[idx % winners.length];
           winnerIndexRef.current++;
           
-          // Just the clean stock entry-to-exit gain — the options/calls figure was
-          // dropped (it could round a tiny value to a broken "+-0%").
-          const text = `Recent Big Dipper winner: ${winner.symbol} entry to exit +${winner.pnlPercent?.toFixed(1)}%`;
+          // Clean stock entry-to-exit gain only (no options figure — it could round
+          // a tiny value to a broken "+-0%"). Rotate the phrasing so several winners
+          // in a row don't read like the exact same template.
+          const sym = winner.symbol;
+          const pct = winner.pnlPercent?.toFixed(1);
+          const WINNER_LINES = [
+            `Recent Big Dipper winner: ${sym} ran +${pct}% entry to exit 📈`,
+            `Another Big Dipper hit — ${sym} closed +${pct}% from our entry ✅`,
+            `${sym} just booked +${pct}% entry to exit 🟢`,
+            `Big Dipper signal on ${sym}: +${pct}% locked in`,
+            `Here's one — ${sym} popped +${pct}% from the dip entry 🚀`,
+          ];
+          const text = WINNER_LINES[idx % WINNER_LINES.length];
 
           addMessage({
             author: "Micheal",
@@ -394,6 +446,19 @@ export function WebinarRoom() {
         />
         
       </main>
+
+      {/* Access modal — exit-intent reminder + the big end-of-talk CTA. Gated on
+          linkDropped so the access URL can never surface before the drop. */}
+      {accessModal && linkDropped && (
+        <AccessModal
+          open
+          onClose={() => setAccessModal(null)}
+          accessUrl={ACCESS_URL}
+          headline={accessModal.headline}
+          sub={accessModal.sub}
+          cta={accessModal.cta}
+        />
+      )}
     </div>
   );
 }
