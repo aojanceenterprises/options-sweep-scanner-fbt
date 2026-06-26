@@ -72,7 +72,8 @@ export type CueType =
   | "affirmation"
   | "showWinner"
   | "dropLink"
-  | "linkReminder";
+  | "linkReminder"
+  | "revealSupport";
 
 export interface QaAsk {
   author: string;
@@ -332,6 +333,18 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     at: 2406,
     type: "linkReminder",
     payload: { text: "Still open if you're just deciding now 👉 www.findbettertrades.com/big" },
+  },
+
+  // ~42:00 — open the door to 1:1 help near the end. The support widget has been
+  // loaded HIDDEN this whole time; this reveals the bubble (bottom-right) and
+  // Micheal points people to it for follow-up / email. NO access URL here.
+  {
+    id: "support-reveal",
+    at: 2520,
+    type: "revealSupport",
+    payload: {
+      text: "By the way — if you'd rather chat with me one-on-one, or you've got a question after the session, just tap the chat bubble in the bottom-right corner anytime and you can reach our team there 👉",
+    },
   },
 
   { id: "claimed-react", at: 2600, type: "chat", payload: { author: "Kev", text: "just claimed mine 🙌 thanks Ben" } },

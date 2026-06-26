@@ -8,6 +8,7 @@ import { useWebinarChat, useListSignals } from "@workspace/api-client-react";
 import { WebinarCue, PRE_ROLL_CHAT } from "../lib/cue-schedule";
 import { ArrowRight } from "lucide-react";
 import { OfferRecap } from "../components/offer-recap";
+import { loadSupportWidget, revealSupportWidget, openSupportWidget } from "../lib/support-widget";
 import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 
 // Hard Guardrail Constant
@@ -40,6 +41,13 @@ export function WebinarRoom() {
   // fired. This ref is the single gate every link-bearing message must pass, so
   // a mis-scheduled linkReminder can never leak the URL before the host drops it.
   const dropLinkFired = useRef(false);
+  // Support-widget reveal is one-shot (see the revealSupport cue).
+  const supportRevealed = useRef(false);
+
+  // Load the support chat widget HIDDEN on mount; it's revealed near the end.
+  useEffect(() => {
+    loadSupportWidget();
+  }, []);
 
   // Clear any pending link-spam timers on unmount
   useEffect(() => {
@@ -217,6 +225,28 @@ export function WebinarRoom() {
           text: cue.payload?.text ?? "Link's still open 👉 www.findbettertrades.com/big"
         });
         break;
+
+      case "revealSupport": {
+        // The support widget loaded hidden on mount. Near the end we reveal the
+        // bubble and Micheal points people to it for 1:1 / email follow-up.
+        // One-shot. On desktop we gently pop it open once; on mobile we only
+        // reveal the bubble (auto-open would cover the video).
+        if (supportRevealed.current) break;
+        supportRevealed.current = true;
+        revealSupportWidget();
+        addMessage({
+          author: "Micheal",
+          kind: "mod",
+          text:
+            cue.payload?.text ??
+            "If you'd rather chat one-on-one or have a question after, tap the chat bubble in the bottom-right corner anytime 👉",
+        });
+        if (typeof window !== "undefined" && window.innerWidth >= 768) {
+          const t = setTimeout(() => openSupportWidget(), 4000);
+          spamTimers.current.push(t);
+        }
+        break;
+      }
 
       case "showWinner":
         if (winners && winners.length > 0) {

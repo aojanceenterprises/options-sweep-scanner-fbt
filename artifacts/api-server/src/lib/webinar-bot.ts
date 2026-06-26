@@ -48,18 +48,28 @@ A few examples of your voice:
 // output. Defense in depth — the model is instructed never to emit one, but if it
 // ever does, it must never reach the attendee before the host's scripted drop.
 function stripLinks(text: string): { clean: string; hadLink: boolean } {
-  // The support email is the ONE allowed contact — it contains a .com domain, so
-  // protect it from the URL/domain stripper, then restore it after stripping.
+  // The support email is the ONE allowed contact. Protect it ONLY when it stands
+  // alone — NEVER when something is appended that would turn it into a URL/path
+  // (e.g. "support@findbettertrades.com/big" or "...com?x="). The negative
+  // lookahead refuses to protect the email if it's followed by a path/query char
+  // or another domain label, so an access path can never ride along on the
+  // allowed address; anything appended falls through to the stripper below and
+  // trips hadLink, replacing the whole reply with the safe redirect.
   const SENTINEL = "\u0000SUPPORT_EMAIL\u0000";
-  const protectedText = text.replace(/support@findbettertrades\.com/gi, SENTINEL);
+  const protectedText = text.replace(
+    /support@findbettertrades\.com(?![\w/?#=&-]|\.\w)/gi,
+    SENTINEL,
+  );
   const urlLike =
-    /\b((https?:\/\/|www\.)\S+|[a-z0-9-]+\.(com|net|org|io|co|app|gg|me|biz|info|live|trade|trades)\b(\/\S*)?)/gi;
+    /\b((https?:\/\/|www\.)\S+|[a-z0-9-]+\.(com|net|org|io|co|app|gg|me|biz|info|live|trade|trades|ai|ly|dev|xyz|link|site|online|click|page|to|tv)\b(\/\S*)?)/gi;
   const hadLink = urlLike.test(protectedText);
   urlLike.lastIndex = 0;
   const clean = protectedText
     .replace(urlLike, "")
     .replace(/\s{2,}/g, " ")
     .trim()
+    // Restore can only ever produce the exact literal email (the SENTINEL was
+    // only placed on a standalone match), so this is the single allowed address.
     .replace(new RegExp(SENTINEL, "g"), SUPPORT_EMAIL);
   return { clean, hadLink };
 }

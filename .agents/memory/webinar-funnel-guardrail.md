@@ -10,12 +10,23 @@ The "Big Dipper LIVE" funnel must NEVER show the access URL
 ("dropLink") fires. This is a hard product rule, enforced in depth:
 
 1. **Model never knows it.** `artifacts/api-server/src/lib/webinar-bot.ts` never
-   puts the real URL in the Gemini prompt and instructs the moderator "Michael"
-   to refuse to share/guess any link.
+   puts the real URL in the Gemini prompt and instructs the moderator "Micheal"
+   (display name; internal identifiers keep `michael`/`Michael`) to refuse to
+   share/guess any link.
 2. **Backend strips URLs.** `stripLinks()` removes any URL-like output the model
    emits; `safeLinkRedirect()` swaps unsafe link attempts for scripted copy. The
    client-supplied `linkDropped` flag can't leak the URL because the server
    doesn't know it either.
+   - **ONE allowed contact: `support@findbettertrades.com`.** `stripLinks()`
+     protects it via a SENTINEL before stripping, then restores it. CRITICAL: the
+     protect regex only matches the email when it stands ALONE
+     (`/support@findbettertrades\.com(?![\w/?#=&-]|\.\w)/gi`) — if the model
+     appends a path/query/subdomain (`...com/big`, `...com?x=`, `...com.evil.com`)
+     the lookahead refuses to protect it, so it falls through to the stripper,
+     trips `hadLink`, and the WHOLE reply is replaced by `safeLinkRedirect`. Never
+     loosen this to an unbounded `.replace(/support@.../)` — that let an access
+     path ride along on the allowed address. Sentence punctuation after the email
+     (`.`/`,`/`!`) is still protected.
 3. **Client gates rendering.** `artifacts/freeaccess/src/pages/webinar-room.tsx`
    only renders the CTA button/anchor when state `linkDropped === true`, set
    solely by the `dropLink` cue in `src/lib/cue-schedule.ts`.
@@ -50,6 +61,20 @@ breaks the pitch.
   `linkDropped` (or `dropLinkFired` for chat cues). When screenshotting the drop
   UI, you may temporarily flip `useState(false)`→`true` on `linkDropped`, but you
   MUST revert it — shipping it `true` is a full guardrail breach.
+
+## Support chat widget (reach-the-team, separate from the access link)
+
+- `src/lib/support-widget.ts` loads the ClickFunnels/Chatwoot "MessageHub" widget
+  (`baseUrl https://messagehub.myclickfunnels.com`, SDK `/packs/js/sdk.js`,
+  public websiteToken — NOT a secret) HIDDEN on mount (`hideMessageBubble:true`).
+- It is revealed LATE via the `revealSupport` cue (`cue-schedule.ts`, ~42:00 /
+  `at:2520`, scheduled AFTER `dropLink`): shows the bubble + Micheal posts a
+  pointer line + auto-opens once on desktop only (`innerWidth>=768`; mobile would
+  cover the video). Reveal is one-shot (`supportRevealed` ref in webinar-room.tsx).
+- The widget is purely a contact channel and carries NO access URL — keep it that
+  way. SDK calls are optional-chained so they're safe no-ops if Chatwoot isn't
+  ready. This is how attendees message the team (the funnel captures email at the
+  dropped link, so there is intentionally NO in-room email field / no chat DB).
 
 ## Cue engine
 
