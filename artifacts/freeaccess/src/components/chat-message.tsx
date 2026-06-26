@@ -1,14 +1,30 @@
 import React from "react";
 import { ChatMessageData } from "../lib/chat-types";
-import { Shield, Star, User } from "lucide-react";
+import { Shield, Star } from "lucide-react";
+
+// Deterministic avatar color per attendee name — same name always gets the
+// same circle color, so the chat feels like consistent real people.
+const AVATAR_PALETTE = [
+  "bg-rose-500", "bg-orange-500", "bg-amber-500", "bg-emerald-500",
+  "bg-teal-500", "bg-cyan-500", "bg-sky-500", "bg-indigo-500",
+  "bg-violet-500", "bg-fuchsia-500", "bg-pink-500", "bg-lime-600",
+];
+
+function colorForName(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
+}
 
 export function ChatMessage({ message }: { message: ChatMessageData }) {
   const isHost = message.kind === "host";
   const isMod = message.kind === "mod";
   const isUser = message.kind === "user";
-  
+
   // Choose visual styling based on the author kind
-  let containerClasses = "flex gap-3 text-sm py-1.5 px-3 rounded-md transition-colors ";
+  let containerClasses = "flex items-start gap-2.5 text-sm py-1.5 px-3 rounded-md transition-colors ";
   let nameClasses = "font-bold whitespace-nowrap flex items-center gap-1.5 ";
   let textClasses = "text-foreground leading-relaxed ";
 
@@ -34,12 +50,30 @@ export function ChatMessage({ message }: { message: ChatMessageData }) {
 
   const isLink = message.variant === "link" && !!message.href;
 
+  // Avatar — a little circular "guy" for every chatter.
+  const avatarBg = isHost
+    ? "bg-primary text-primary-foreground"
+    : isMod
+    ? "bg-blue-500 text-white"
+    : `${colorForName(message.author)} text-white`;
+  const initial = (message.author.trim()[0] ?? "?").toUpperCase();
+
   return (
     <div className={containerClasses}>
+      <div
+        className={`shrink-0 w-7 h-7 mt-0.5 rounded-full flex items-center justify-center text-xs font-bold select-none shadow-sm ring-1 ring-black/20 ${avatarBg}`}
+        aria-hidden="true"
+      >
+        {isHost ? (
+          <Star className="w-3.5 h-3.5 fill-current" />
+        ) : isMod ? (
+          <Shield className="w-3.5 h-3.5 fill-current" />
+        ) : (
+          initial
+        )}
+      </div>
       <div className="flex-1 min-w-0">
         <span className={nameClasses}>
-          {isHost && <Star className="w-3.5 h-3.5 fill-primary" />}
-          {isMod && <Shield className="w-3.5 h-3.5 fill-blue-400 text-blue-400" />}
           {message.author}
           {(isHost || isMod) && (
             <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm bg-black/40 border border-white/10 font-bold ml-1 opacity-80">

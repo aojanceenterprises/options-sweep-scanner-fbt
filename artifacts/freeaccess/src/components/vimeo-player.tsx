@@ -12,6 +12,8 @@ interface VimeoPlayerProps {
 export function VimeoPlayer({ videoId, onTimeUpdate, isPlaying, onPlayStart }: VimeoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<Player | null>(null);
+  const hasStartedRef = useRef(false);
+  const endedRef = useRef(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [isReady, setIsReady] = useState(false);
 
@@ -21,7 +23,7 @@ export function VimeoPlayer({ videoId, onTimeUpdate, isPlaying, onPlayStart }: V
     const player = new Player(containerRef.current, {
       id: videoId,
       width: 1280,
-      controls: true,
+      controls: false,
       dnt: true,
       responsive: true,
       title: false,
@@ -40,10 +42,23 @@ export function VimeoPlayer({ videoId, onTimeUpdate, isPlaying, onPlayStart }: V
     });
 
     player.on("play", () => {
-      if (!hasStarted) {
+      if (!hasStartedRef.current) {
+        hasStartedRef.current = true;
         setHasStarted(true);
         onPlayStart();
       }
+    });
+
+    player.on("ended", () => {
+      endedRef.current = true;
+    });
+
+    // Block pausing once the webinar is live — any pause attempt (click,
+    // keyboard, mobile tap) immediately resumes playback. The guard is skipped
+    // before the video has started and after it has naturally ended.
+    player.on("pause", () => {
+      if (!hasStartedRef.current || endedRef.current) return;
+      player.play().catch(() => {});
     });
 
     return () => {
@@ -68,9 +83,16 @@ export function VimeoPlayer({ videoId, onTimeUpdate, isPlaying, onPlayStart }: V
         <div 
           className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/60 backdrop-blur-md cursor-pointer transition-all duration-500 group-hover:bg-black/50"
           onClick={() => {
+            hasStartedRef.current = true;
             setHasStarted(true);
             onPlayStart();
-            playerRef.current?.play().catch(err => console.error(err));
+            playerRef.current?.play().catch((err) => {
+              console.error(err);
+              // Playback failed to start — restore the gate so the user can retry
+              // instead of being left on a hidden, control-less iframe.
+              hasStartedRef.current = false;
+              setHasStarted(false);
+            });
           }}
         >
           <div className="bg-primary/20 p-6 rounded-full border border-primary/50 mb-6 group-hover:scale-110 transition-transform duration-300">
