@@ -39,7 +39,7 @@ export function WebinarChat({ messages, onSendMessage, isMichaelTyping }: Webina
   };
 
   return (
-    <div className="flex flex-col h-[500px] md:h-full bg-card/80 border border-white/10 rounded-xl overflow-hidden backdrop-blur-sm shadow-2xl flex-shrink-0 w-full md:w-[380px] lg:w-[420px]">
+    <div className="flex flex-col h-[440px] md:h-[600px] md:sticky md:top-20 bg-card/80 border border-white/10 rounded-xl overflow-hidden backdrop-blur-sm shadow-2xl flex-shrink-0 w-full md:w-[320px] lg:w-[360px]">
       
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-black/40">

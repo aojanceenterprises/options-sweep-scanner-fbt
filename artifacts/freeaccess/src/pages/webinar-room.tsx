@@ -190,7 +190,7 @@ export function WebinarRoom() {
         )}
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-6 md:py-8 lg:py-12 flex flex-col md:flex-row gap-6 lg:gap-8">
+      <main className="max-w-[1600px] mx-auto px-4 py-6 md:py-8 lg:py-12 flex flex-col md:flex-row gap-6 lg:gap-8">
         
         {/* Main Content Area (Video) */}
         <div className="flex-1 flex flex-col gap-6">
@@ -201,16 +201,6 @@ export function WebinarRoom() {
             onTimeUpdate={setVideoTime}
           />
           
-          <div className="bg-card/40 border border-white/5 p-6 rounded-xl backdrop-blur-sm">
-            <h1 className="text-2xl md:text-3xl font-bold text-white mb-2 tracking-tight">
-              The Snapback Trading Masterclass
-            </h1>
-            <p className="text-white/60 leading-relaxed text-sm md:text-base">
-              Learn the exact framework for catching deep pullbacks before they reverse. 
-              Keep this tab open. The chat is live and the host will drop exclusive access links during the presentation.
-            </p>
-          </div>
-
           {/* Prominent Access Banner (Only after linkDropped) */}
           {linkDropped && (
             <div className="animate-in zoom-in-95 duration-700 bg-gradient-to-r from-amber-500/20 to-orange-600/20 border border-amber-500/40 p-6 md:p-8 rounded-xl flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
