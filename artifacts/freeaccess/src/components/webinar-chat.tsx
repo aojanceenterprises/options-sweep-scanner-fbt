@@ -1,16 +1,19 @@
 import React, { useState, useRef, useEffect } from "react";
 import { ChatMessageData } from "../lib/chat-types";
 import { ChatMessage } from "./chat-message";
-import { Send, Users } from "lucide-react";
+import { Send, Users, Pin, ArrowRight } from "lucide-react";
 import { useDriftingCount } from "../hooks/use-drifting-count";
 
 interface WebinarChatProps {
   messages: ChatMessageData[];
   onSendMessage: (text: string, name: string) => void;
   isMichaelTyping: boolean;
+  /** Once the host drops the link, a pinned access bar sticks to the top of the chat. */
+  linkDropped?: boolean;
+  accessUrl?: string;
 }
 
-export function WebinarChat({ messages, onSendMessage, isMichaelTyping }: WebinarChatProps) {
+export function WebinarChat({ messages, onSendMessage, isMichaelTyping, linkDropped, accessUrl }: WebinarChatProps) {
   const [visitorName, setVisitorName] = useState("");
   const [hasJoined, setHasJoined] = useState(false);
   const [inputValue, setInputValue] = useState("");
@@ -52,6 +55,25 @@ export function WebinarChat({ messages, onSendMessage, isMichaelTyping }: Webina
           <span>{viewerCount} watching</span>
         </div>
       </div>
+
+      {/* Pinned access bar — only after the host drops the link */}
+      {linkDropped && accessUrl && (
+        <a
+          href={accessUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group flex items-center gap-2.5 px-4 py-2.5 bg-amber-500/15 border-b border-amber-500/30 hover:bg-amber-500/25 transition-colors animate-in fade-in slide-in-from-top-2 duration-500"
+        >
+          <Pin className="w-3.5 h-3.5 text-amber-400 shrink-0 fill-current" />
+          <div className="flex-1 min-w-0">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-amber-400/90">
+              Pinned · Free Access
+            </div>
+            <div className="text-xs text-white/80 truncate">Tap to claim your free 30-day access</div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-amber-400 shrink-0 transition-transform group-hover:translate-x-0.5" />
+        </a>
+      )}
 
       {/* Message Feed */}
       <div 

@@ -43,6 +43,13 @@ breaks the pitch.
   pre-drop. Never set `href`/`variant:"link"` from any cue that runs before drop.
 - If you ever need the link truly absent from the client until drop, fetch it
   from the backend at drop time instead of baking the constant.
+- Display surfaces gated by `linkDropped` now also include the `OfferRecap` card
+  under the video (`components/offer-recap.tsx` — price/value stack + URL chip +
+  CTA, mirrors the closing slide) and the pinned access bar at the top of the chat
+  (`webinar-chat.tsx`). ANY new surface that shows the URL/CTA must be gated by
+  `linkDropped` (or `dropLinkFired` for chat cues). When screenshotting the drop
+  UI, you may temporarily flip `useState(false)`→`true` on `linkDropped`, but you
+  MUST revert it — shipping it `true` is a full guardrail breach.
 
 ## Cue engine
 

@@ -7,6 +7,7 @@ import { useCueEngine } from "../hooks/use-cue-engine";
 import { useWebinarChat, useListSignals } from "@workspace/api-client-react";
 import { WebinarCue, PRE_ROLL_CHAT } from "../lib/cue-schedule";
 import { ArrowRight } from "lucide-react";
+import { OfferRecap } from "../components/offer-recap";
 import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 
 // Hard Guardrail Constant
@@ -177,6 +178,29 @@ export function WebinarRoom() {
           }, 2600 + i * 1300);
           spamTimers.current.push(t);
         });
+
+        // Michael "spams" the link a couple more times right at the drop so nobody
+        // misses it — one points at the pin, one re-posts the clickable link.
+        const modSpam: { text: string; link?: boolean; at: number }[] = [
+          { text: "Pinned it to the top of the chat too 📌 so you won't lose it", at: 5200 },
+          {
+            text: "Free for the next 30 days — the full dashboard, every signal 👉 www.findbettertrades.com/big",
+            link: true,
+            at: 9000,
+          },
+        ];
+        modSpam.forEach((m) => {
+          const t = setTimeout(() => {
+            addMessage({
+              author: "Michael",
+              kind: "mod",
+              variant: m.link ? "link" : undefined,
+              href: m.link ? ACCESS_URL : undefined,
+              text: m.text,
+            });
+          }, m.at);
+          spamTimers.current.push(t);
+        });
         break;
       }
 
@@ -299,9 +323,9 @@ export function WebinarRoom() {
             href={ACCESS_URL} 
             target="_blank" 
             rel="noopener noreferrer"
-            className="animate-in fade-in slide-in-from-top-4 duration-500 bg-amber-500 hover:bg-amber-400 text-black px-4 py-2 rounded-md font-bold text-sm md:text-base flex items-center gap-2 shadow-[0_0_20px_rgba(245,158,11,0.4)] transition-all hover:scale-105"
+            className="animate-in fade-in slide-in-from-top-4 duration-500 whitespace-nowrap bg-amber-500 hover:bg-amber-400 text-black px-3 md:px-4 py-2 rounded-md font-bold text-sm md:text-base flex items-center gap-1.5 md:gap-2 shadow-[0_0_20px_rgba(245,158,11,0.4)] transition-all hover:scale-105"
           >
-            Claim Full Access <ArrowRight className="w-4 h-4" />
+            Claim Access <ArrowRight className="w-4 h-4 shrink-0" />
           </a>
         )}
       </header>
@@ -331,24 +355,8 @@ export function WebinarRoom() {
             onTimeUpdate={setVideoTime}
           />
           
-          {/* Prominent Access Banner (Only after linkDropped) */}
-          {linkDropped && (
-            <div className="animate-in zoom-in-95 duration-700 bg-gradient-to-r from-amber-500/20 to-orange-600/20 border border-amber-500/40 p-6 md:p-8 rounded-xl flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
-              <div className="absolute inset-0 bg-amber-500/10 animate-pulse pointer-events-none" style={{ animationDuration: '3s' }} />
-              <div>
-                <h3 className="text-2xl font-bold text-white mb-1">Your free access is unlocked.</h3>
-                <p className="text-amber-200/80">Tap below to claim your spot before Ben wraps up the session.</p>
-              </div>
-              <a 
-                href={ACCESS_URL} 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="w-full md:w-auto text-center bg-amber-500 hover:bg-amber-400 text-black px-8 py-4 rounded-lg font-bold text-lg shadow-[0_0_30px_rgba(245,158,11,0.5)] transition-all hover:scale-105"
-              >
-                Claim Free Access
-              </a>
-            </div>
-          )}
+          {/* Branded offer recap card (Only after linkDropped) */}
+          {linkDropped && <OfferRecap accessUrl={ACCESS_URL} />}
         </div>
 
         {/* Sidebar Chat */}
@@ -356,6 +364,8 @@ export function WebinarRoom() {
           messages={messages} 
           onSendMessage={handleSendMessage}
           isMichaelTyping={isMichaelTyping}
+          linkDropped={linkDropped}
+          accessUrl={ACCESS_URL}
         />
         
       </main>
