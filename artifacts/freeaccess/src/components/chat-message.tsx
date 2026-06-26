@@ -1,6 +1,7 @@
 import React from "react";
 import { ChatMessageData } from "../lib/chat-types";
 import { Shield, Star } from "lucide-react";
+import michaelPhoto from "@assets/image_1782492142094.png";
 
 // Deterministic avatar color per attendee name — same name always gets the
 // same circle color, so the chat feels like consistent real people.
@@ -58,7 +59,10 @@ export function ChatMessage({ message }: { message: ChatMessageData }) {
     ? "bg-blue-500 text-white"
     : `${colorForName(message.author)} text-white`;
   const initial = (message.author.trim()[0] ?? "?").toUpperCase();
-  const hasPhoto = !!message.avatarUrl;
+  // Michael runs the room as FBT Support — he always carries his real photo.
+  // Other personas can opt into a photo via avatarUrl.
+  const photoUrl = message.avatarUrl ?? (isMod ? michaelPhoto : undefined);
+  const hasPhoto = !!photoUrl;
 
   return (
     <div className={containerClasses}>
@@ -67,7 +71,7 @@ export function ChatMessage({ message }: { message: ChatMessageData }) {
         aria-hidden="true"
       >
         {hasPhoto ? (
-          <img src={message.avatarUrl} alt="" className="w-full h-full object-cover" />
+          <img src={photoUrl} alt="" className="w-full h-full object-cover" />
         ) : isHost ? (
           <Star className="w-3.5 h-3.5 fill-current" />
         ) : isMod ? (
@@ -82,7 +86,7 @@ export function ChatMessage({ message }: { message: ChatMessageData }) {
           {message.author}
           {(isHost || isMod) && (
             <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-sm bg-black/40 border border-white/10 font-bold opacity-80">
-              {isHost ? "Host" : "Mod"}
+              {isHost ? "Host" : "FBT Support"}
             </span>
           )}
         </div>
