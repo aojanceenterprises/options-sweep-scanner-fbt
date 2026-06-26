@@ -85,7 +85,7 @@ export function WebinarChat({ messages, onSendMessage, isMichaelTyping, linkDrop
         ))}
         {isMichaelTyping && (
           <div className="flex gap-2 items-center text-sm py-1.5 px-3 text-blue-400/70 italic">
-            <span>Michael is typing</span>
+            <span>Micheal is typing</span>
             <span className="flex gap-0.5">
               <span className="w-1 h-1 bg-blue-400/70 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
               <span className="w-1 h-1 bg-blue-400/70 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />

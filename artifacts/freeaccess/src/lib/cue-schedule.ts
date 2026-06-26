@@ -49,15 +49,15 @@
  *   Megan   — reacts to the numbers / big moves.
  *   Renee   — wants proof. skeptical of the claims until shown.
  *   Nancy   — "Negative Nancy." frustrated, self-deprecating, a little tech-
- *             challenged; convinced nothing ever works for HER. Michael
+ *             challenged; convinced nothing ever works for HER. Micheal
  *             personally helps her by name and she slowly comes around (arc:
  *             "never works for me" -> "is my video buffering 😩" -> "oh THIS is
  *             the part i always got wrong" -> "got it open first try 🙌"). Her
  *             frustration is always about her own past/tech, NEVER that the Big
- *             Dipper system itself fails — she's relatable proof Michael's got
+ *             Dipper system itself fails — she's relatable proof Micheal's got
  *             the room handled, not a reason to doubt the product.
  *
- * Michael is the moderator YOU control: besides answering questions, he jumps in
+ * Micheal is the moderator YOU control: besides answering questions, he jumps in
  * by name to reassure strugglers and skeptics, so the room always feels actively
  * run. Keep his lines short, warm, and on-message.
  *
@@ -97,7 +97,7 @@ export const PRE_ROLL_CHAT: { author: string; text: string; kind: "attendee" | "
   { author: "Diane", text: "so excited for this, been counting down all week!", kind: "attendee" },
   { author: "Greg", text: "caught it on my lunch break 🙌", kind: "attendee" },
   { author: "Sandra", text: "first time here, hope i'm in the right place?", kind: "attendee" },
-  { author: "Michael", text: "You're in the right spot Sandra 👋 grab a seat — Ben's starting any minute. Hit play up top whenever you're ready.", kind: "mod" },
+  { author: "Micheal", text: "You're in the right spot Sandra 👋 grab a seat — Ben's starting any minute. Hit play up top whenever you're ready.", kind: "mod" },
 ];
 
 export const CUE_SCHEDULE: WebinarCue[] = [
@@ -107,7 +107,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     at: 6,
     type: "chat",
     payload: {
-      author: "Michael",
+      author: "Micheal",
       text: "Morning everyone — glad you made it. Drop where you're tuning in from while Ben gets set up.",
     },
   },
@@ -127,7 +127,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   { id: "amd-react", at: 100, type: "chat", payload: { author: "Ty", text: "ok the AMD one already 🤯" } },
 
   // Nancy arc (1/4): she introduces herself as the person nothing works for.
-  // Michael personally welcomes her by name → sets up the "room is handled" feel.
+  // Micheal personally welcomes her by name → sets up the "room is handled" feel.
   {
     id: "qa-nancy-intro",
     at: 126,
@@ -158,8 +158,8 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   // 4:47 — "buy the dip is destroying accounts"
   { id: "dip-pain", at: 290, type: "chat", payload: { author: "Marcus", text: "yep... bought every dip last year and got wrecked 😅" } },
 
-  // Michael moderates the room: jumps in on Marcus by name (in charge of the room)
-  { id: "mod-marcus", at: 301, type: "chat", payload: { author: "Michael", text: "Been there Marcus — that's the exact trap Ben's about to flip on its head. Hang with us 👊" } },
+  // Micheal moderates the room: jumps in on Marcus by name (in charge of the room)
+  { id: "mod-marcus", at: 301, type: "chat", payload: { author: "Micheal", text: "Been there Marcus — that's the exact trap Ben's about to flip on its head. Hang with us 👊" } },
 
   // 5:58 — "who is ready to go?"
   { id: "ready", at: 360, type: "affirmation", payload: { kind: "ready" } },
@@ -223,7 +223,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   // 15:25 — Shopify winner
   { id: "shopify-react", at: 926, type: "chat", payload: { author: "Ty", text: "shopify 66% are you kidding 🤯" } },
 
-  // Nancy arc (2/4): the classic tech hiccup. Michael handles it (and reinforces
+  // Nancy arc (2/4): the classic tech hiccup. Micheal handles it (and reinforces
   // the "don't refresh" rule), proving the room is moderated and she's looked after.
   {
     id: "qa-nancy-tech",
@@ -236,7 +236,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   },
 
   // 19:17 — "pull up our recent trades in the chat"
-  { id: "winners-call", at: 1157, type: "chat", payload: { author: "Michael", text: "On it Ben — dropping a few of our most recent signals 👇" } },
+  { id: "winners-call", at: 1157, type: "chat", payload: { author: "Micheal", text: "On it Ben — dropping a few of our most recent signals 👇" } },
   { id: "winner-1", at: 1162, type: "showWinner" },
   { id: "winner-2", at: 1169, type: "showWinner" },
   { id: "winner-3", at: 1177, type: "showWinner" },
@@ -263,7 +263,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   { id: "life-react", at: 1491, type: "chat", payload: { author: "Greg", text: "this is perfect honestly, im at work half the day 😅" } },
 
   // Nancy arc (3/4): the turn. She realizes the hands-off part is what she always
-  // got wrong. Michael affirms her by name.
+  // got wrong. Micheal affirms her by name.
   {
     id: "qa-nancy-clicks",
     at: 1505,
@@ -313,7 +313,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
 
   // Nancy arc (4/4): payoff. The person nothing works for gets it on the first
   // try. NOTE: link-free — guardrail holds (fires after the 31:53 drop anyway).
-  { id: "nancy-redeem", at: 1968, type: "chat", payload: { author: "Nancy", text: "got it open on the first try this time 🙌 thank you Michael" } },
+  { id: "nancy-redeem", at: 1968, type: "chat", payload: { author: "Nancy", text: "got it open on the first try this time 🙌 thank you Micheal" } },
 
   // ~35:00 — first reminder after the drop
   {

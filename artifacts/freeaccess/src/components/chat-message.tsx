@@ -59,7 +59,7 @@ export function ChatMessage({ message }: { message: ChatMessageData }) {
     ? "bg-blue-500 text-white"
     : `${colorForName(message.author)} text-white`;
   const initial = (message.author.trim()[0] ?? "?").toUpperCase();
-  // Michael runs the room as FBT Support — he always carries his real photo.
+  // Micheal runs the room as FBT Support — he always carries his real photo.
   // Other personas can opt into a photo via avatarUrl.
   const photoUrl = message.avatarUrl ?? (isMod ? michaelPhoto : undefined);
   const hasPhoto = !!photoUrl;

@@ -66,7 +66,7 @@ export function WebinarRoom() {
       case "chat":
         if (cue.payload) {
           const kind = cue.payload.author === "Ben" ? "host" : 
-                       cue.payload.author === "Michael" ? "mod" : "attendee";
+                       cue.payload.author === "Micheal" ? "mod" : "attendee";
           addMessage({
             author: cue.payload.author,
             kind,
@@ -96,7 +96,7 @@ export function WebinarRoom() {
           const answerAt = typingAt + 1800 + Math.random() * 1600;
           const tAns = setTimeout(() => {
             setIsMichaelTyping(false);
-            addMessage({ author: "Michael", kind: "mod", text: answer });
+            addMessage({ author: "Micheal", kind: "mod", text: answer });
           }, answerAt);
           spamTimers.current.push(tStart, tAns);
         }
@@ -154,7 +154,7 @@ export function WebinarRoom() {
         const dropT = setTimeout(() => {
           setLinkDropped(true);
           addMessage({
-            author: "Michael",
+            author: "Micheal",
             kind: "mod",
             variant: "link",
             href: ACCESS_URL,
@@ -192,7 +192,7 @@ export function WebinarRoom() {
         modSpam.forEach((m) => {
           const t = setTimeout(() => {
             addMessage({
-              author: "Michael",
+              author: "Micheal",
               kind: "mod",
               variant: m.link ? "link" : undefined,
               href: m.link ? ACCESS_URL : undefined,
@@ -210,7 +210,7 @@ export function WebinarRoom() {
         // mis-ordered cue can never leak the URL before the host drops it.
         if (!dropLinkFired.current) break;
         addMessage({
-          author: "Michael",
+          author: "Micheal",
           kind: "mod",
           variant: "link",
           href: ACCESS_URL,
@@ -229,7 +229,7 @@ export function WebinarRoom() {
           }
           
           addMessage({
-            author: "Michael",
+            author: "Micheal",
             kind: "mod",
             variant: "winner",
             text
@@ -237,7 +237,7 @@ export function WebinarRoom() {
         } else {
           // No fabricated numbers — keep it generic until real winners load
           addMessage({
-            author: "Michael",
+            author: "Micheal",
             kind: "mod",
             text: "We've had a great run of winners lately — Ben will break down the latest setups in a moment."
           });
@@ -292,7 +292,7 @@ export function WebinarRoom() {
       const tReply = setTimeout(() => {
         setIsMichaelTyping(false);
         addMessage({
-          author: "Michael",
+          author: "Micheal",
           kind: "mod",
           text: reply
         });
