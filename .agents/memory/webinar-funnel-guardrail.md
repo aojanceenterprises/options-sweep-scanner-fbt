@@ -29,12 +29,13 @@ breaks the pitch.
   The rule is about *display*, not bundle secrecy. Do not treat it as a secret.
 - Chat renders as plain-text React nodes (no `dangerouslySetInnerHTML`), so user
   input / model replies / cue text can't inject an `<a href>`. Keep it that way.
-- Client-side ambient chat pools are ALSO guardrail surfaces: the attendee pool
-  (`use-ambient-chatter.ts`) and the periodic moderator-presence pool
-  (`use-moderator-chatter.ts`, Michael reacting/answering the room on a timer,
-  independent of real user messages) must never contain the URL or a "claim the
-  link" CTA. They emit plain-text `addMessage` only — never `variant:"link"`/`href`.
-  Audit any newly added chat line for URL/CTA text before shipping.
+- Chat is now FULLY SCRIPTED. The random ambient hooks (`use-ambient-chatter.ts`,
+  `use-moderator-chatter.ts`) were DELETED — every line lives in `CUE_SCHEDULE`
+  (`cue-schedule.ts`): `chat`, `qa` (attendee asks → Michael answers), and
+  `affirmation` waves. ALL of these are guardrail surfaces: no line may contain the
+  URL or a "claim the link" CTA. They emit plain-text `addMessage` only — never
+  `variant:"link"`/`href`. Audit every new cue line (incl. `qa.answer`, which is
+  Michael speaking) for URL/CTA text before shipping.
 - The ONE exception is the `variant:"link"` chat message (clickable amber CTA in
   `chat-message.tsx`, rendered only when `variant==="link" && href`). Its `href`
   is set to `ACCESS_URL` ONLY inside the `dropLink` case of webinar-room.tsx (the
@@ -53,3 +54,17 @@ breaks the pitch.
 - Winners shown in the `showWinner` cue come from real API data
   (`useListSignals({status:'won'})`). Never fabricate winner numbers — the
   no-data fallback is a generic, number-free line.
+
+## Transcript timing — verify against the caption file, don't trust prior values
+
+- The cue `at` seconds MUST be checked against the real transcript
+  (`attached_assets/auto_generated_captions_*.vtt`, identical to the `.ttml`). The
+  front-half cues match the video exactly, which confirms the caption file IS the
+  deployed video's timeline.
+- **The link drop is at 31:53 (`go to www.findbettertrades.com/big`), not 28:22.**
+  The old 28:22 value fired the CTA ~3.5 min before Ben says it — a live guardrail
+  violation (link shown pre-utterance) AND it left `linkReminder` cues stranded
+  before the drop. Moving the drop LATER is always guardrail-safe; moving it
+  earlier is dangerous. Re-derive timings by grepping the caption file for the
+  audience-prompt phrases ("in the chat", "say yes", "type in", "fired up") rather
+  than reusing remembered timestamps.

@@ -3,11 +3,9 @@ import { VimeoPlayer } from "../components/vimeo-player";
 import { WebinarChat } from "../components/webinar-chat";
 import { StarfieldBg } from "../components/starfield-bg";
 import { ChatMessageData } from "../lib/chat-types";
-import { useAmbientChatter } from "../hooks/use-ambient-chatter";
-import { useModeratorChatter } from "../hooks/use-moderator-chatter";
 import { useCueEngine } from "../hooks/use-cue-engine";
 import { useWebinarChat, useListSignals } from "@workspace/api-client-react";
-import { CUE_SCHEDULE, WebinarCue } from "../lib/cue-schedule";
+import { WebinarCue } from "../lib/cue-schedule";
 import { ArrowRight } from "lucide-react";
 import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 
@@ -27,6 +25,10 @@ export function WebinarRoom() {
   const { data: winners } = useListSignals({ status: "won", limit: 5 });
   const winnerIndexRef = useRef(0);
   const spamTimers = useRef<NodeJS.Timeout[]>([]);
+  // Guardrail: the clickable link may ONLY be posted once the dropLink cue has
+  // fired. This ref is the single gate every link-bearing message must pass, so
+  // a mis-scheduled linkReminder can never leak the URL before the host drops it.
+  const dropLinkFired = useRef(false);
 
   // Clear any pending link-spam timers on unmount
   useEffect(() => {
@@ -46,13 +48,8 @@ export function WebinarRoom() {
     ]);
   }, []);
 
-  // 1. Ambient Chatter (attendees)
-  useAmbientChatter(isPlaying, addMessage);
-
-  // 1b. Moderator presence (Michael reacts to / answers the room periodically)
-  useModeratorChatter(isPlaying, addMessage);
-
-  // 2. Cue Engine
+  // Cue Engine — the entire room is scripted from CUE_SCHEDULE so every line
+  // lands on a real moment in Ben's talk. No random ambient chatter.
   useCueEngine(videoTime, isPlaying, (cue: WebinarCue) => {
     switch (cue.type) {
       case "chat":
@@ -67,33 +64,68 @@ export function WebinarRoom() {
         }
         break;
 
+      case "qa": {
+        // One or more attendees ask a question, then Michael notices, "types",
+        // and answers — a real little Q&A thread instead of a canned line.
+        const asks: { author: string; text: string }[] = cue.payload?.asks ?? [];
+        const answer: string | undefined = cue.payload?.answer;
+
+        let elapsed = 0;
+        asks.forEach((ask) => {
+          const t = setTimeout(() => {
+            addMessage({ author: ask.author, kind: "attendee", text: ask.text });
+          }, elapsed);
+          spamTimers.current.push(t);
+          elapsed += 1400 + Math.random() * 900;
+        });
+
+        if (answer) {
+          const typingAt = elapsed + 500;
+          const tStart = setTimeout(() => setIsMichaelTyping(true), typingAt);
+          const answerAt = typingAt + 1800 + Math.random() * 1600;
+          const tAns = setTimeout(() => {
+            setIsMichaelTyping(false);
+            addMessage({ author: "Michael", kind: "mod", text: answer });
+          }, answerAt);
+          spamTimers.current.push(tStart, tAns);
+        }
+        break;
+      }
+
       case "affirmation": {
         // A wave of short responses that match what Ben just asked the room to
-        // type. Driven by payload.kind so it lines up with the transcript.
+        // type (payload.kind). Mixed casing, a few plain — not a chorus of
+        // identical hype.
         const POOLS: Record<string, string[]> = {
-          fired: ["FIRED UP 🔥", "fired up!!", "so fired up", "im fired up 🔥", "lets gooo", "🔥🔥🔥", "ready to roll", "pumped!"],
-          ready: ["ready", "im ready", "READY", "ready to go", "lets do it", "🙋", "ready when you are"],
-          yes: ["yes", "YES", "yes!", "yess", "100% yes", "yes please", "absolutely", "yep", "for sure"],
-          one: ["1", "1!", "1 ✋", "definitely 1", "1 for sure", "1️⃣", "thats a 1"],
-          in: ["I'm in", "im in!", "IN", "count me in", "im in 🙌", "in for sure", "lets go im in", "100% in"],
+          fired: ["fired up 🔥", "lets go", "ready", "so ready for this", "been waiting for this one", "🔥", "here we go", "pumped"],
+          ready: ["ready", "im ready", "ready to go", "lets do it", "🙋", "ready when you are", "lets get it"],
+          yes: ["yes", "yep", "yes!", "100%", "for sure", "absolutely", "ya", "yes please", "definitely"],
+          in: ["im in", "in", "count me in", "im in ✅", "got it open", "yes got it open", "in for sure", "claiming now"],
+          twoYear: ["two-year", "two-year 🙌", "2 years lets go", "in for the two-year", "two-year for me"],
         };
         const kind: string = cue.payload?.kind ?? "yes";
         const pool = POOLS[kind] ?? POOLS.yes;
-        const defaultNames = ["Sarah", "Jonathan", "Chris", "Kevin", "Robert", "Alex_99", "Megan", "Tony", "Priya", "Derek", "James", "Casey", "Nick", "Lauren"];
+        const defaultNames = ["Diane", "Greg", "Marcus", "Sandra", "Hassan", "Kev", "Megan", "Priya", "Ty", "Renee", "Sarah", "Chris", "Robert", "Lauren", "Nick"];
         const names: string[] = cue.payload?.names ?? defaultNames;
         const ordered = Array.isArray(cue.payload?.names); // keep supplied names in order
         const high = cue.payload?.intensity === "high";
         const count = ordered
           ? names.length
           : high
-          ? Math.floor(Math.random() * 4) + 7 // 7–10
-          : Math.floor(Math.random() * 3) + 4; // 4–6
+          ? Math.floor(Math.random() * 3) + 5 // 5–7
+          : Math.floor(Math.random() * 3) + 3; // 3–5
 
+        const used = new Set<number>();
         for (let i = 0; i < count; i++) {
           const author = ordered ? names[i] : names[Math.floor(Math.random() * names.length)];
+          // avoid repeating the exact same line within one wave
+          let pi = Math.floor(Math.random() * pool.length);
+          if (pool.length > count) while (used.has(pi)) pi = Math.floor(Math.random() * pool.length);
+          used.add(pi);
+          const text = pool[pi];
           const delay = ordered ? 600 + i * 1000 : Math.random() * (high ? 3500 : 2500) + 400;
           const t = setTimeout(() => {
-            addMessage({ author, kind: "attendee", text: pool[Math.floor(Math.random() * pool.length)] });
+            addMessage({ author, kind: "attendee", text });
           }, delay);
           spamTimers.current.push(t);
         }
@@ -104,9 +136,10 @@ export function WebinarRoom() {
         addMessage({
           author: "Ben",
           kind: "host",
-          text: "Okay — I'm dropping the link RIGHT NOW. Michael, post it for everyone!"
+          text: "Alright, I'm dropping the link in the chat right now 👇"
         });
 
+        dropLinkFired.current = true;
         const dropT = setTimeout(() => {
           setLinkDropped(true);
           addMessage({
@@ -114,17 +147,23 @@ export function WebinarRoom() {
             kind: "mod",
             variant: "link",
             href: ACCESS_URL,
-            text: "🎉🎉 HERE IT IS! Your FREE 30-day access to the Big Dipper Dashboard 👉 www.findbettertrades.com/big"
+            text: "Here it is 👉 www.findbettertrades.com/big — that's your free 30-day access to the Big Dipper Dashboard."
           });
         }, 1500);
         spamTimers.current.push(dropT);
 
-        // The rush — attendees react to the drop so it feels like a real room
-        const rushNames = ["Sarah", "TraderTom", "Megan", "Marcus", "Jonathan", "Priya"];
-        const rushLines = ["got it! 🙌", "signed up!", "30 days free lets gooo", "claiming now", "thank you Ben!!", "in! ✅"];
-        rushNames.forEach((name, i) => {
+        // The rush — recurring personas react in their own voices, staggered
+        const rush: { name: string; text: string }[] = [
+          { name: "Ty", text: "got it 🙌" },
+          { name: "Diane", text: "thank you Ben!" },
+          { name: "Hassan", text: "signing up now" },
+          { name: "Marcus", text: "alright... im in" },
+          { name: "Sandra", text: "got it open ✅" },
+          { name: "Kev", text: "claiming mine" },
+        ];
+        rush.forEach((r, i) => {
           const t = setTimeout(() => {
-            addMessage({ author: name, kind: "attendee", text: rushLines[i] });
+            addMessage({ author: r.name, kind: "attendee", text: r.text });
           }, 2600 + i * 1300);
           spamTimers.current.push(t);
         });
@@ -133,7 +172,9 @@ export function WebinarRoom() {
 
       case "linkReminder":
         // Michael re-posts the clickable link. These cues are ALWAYS scheduled
-        // after dropLink, so the guardrail (no link pre-drop) holds.
+        // after dropLink — but we hard-gate on dropLinkFired anyway so a future
+        // mis-ordered cue can never leak the URL before the host drops it.
+        if (!dropLinkFired.current) break;
         addMessage({
           author: "Michael",
           kind: "mod",

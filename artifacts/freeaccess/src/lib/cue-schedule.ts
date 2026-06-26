@@ -1,52 +1,97 @@
 /**
  * Cue Schedule for Big Dipper LIVE
+ *
  * This file is the script for the webinar room. The cue engine watches the
- * Vimeo playback time and fires these events as the video plays.
+ * Vimeo playback time and fires these events as the video plays. There is NO
+ * random ambient chatter anymore — every line is placed here, on purpose, tied
+ * to a real moment in Ben's talk so the room always reacts to what's actually
+ * being said. Quiet stretches are intentional; a real room isn't talking
+ * non-stop.
  *
- * Timestamps below are synced to the real auto-generated transcript
- * (attached_assets/auto_generated_captions...ttml). `at` is SECONDS into video.
+ * Timestamps (`at`, in SECONDS) are synced to the real auto-generated transcript
+ * (attached_assets/auto_generated_captions...). Verified host moments:
+ *   0:48  "who here is fired up? drop a [1] in chat"        -> fired wave
+ *   1:34  AMD opening example                                -> reaction
+ *   3:15  "112 wins ... is that exciting?"                   -> excited wave + Q&A
+ *   4:47  "buy the dip is destroying accounts"               -> reaction
+ *   5:58  "who is ready to go?"                              -> ready wave
+ *   7:29  "you actually caught a falling knife"              -> Q&A
+ *   8:50  the Microsoft "my system said no" story            -> reaction
+ *   9:44  "deep dip ... that's what we focus on"             -> Q&A
+ *  10:47  meet the dashboard                                 -> reaction
+ *  11:05  "say yes ... give me some yeses"                   -> yes wave
+ *  13:38  Big Dipper vs Little Dipper                        -> Q&A
+ *  15:25  Shopify winner                                     -> reaction
+ *  19:17  "pull up our recent trades in the chat"            -> winners
+ *  20:52  "one signal, three ways"                           -> reaction
+ *  21:00  conservative / bounce / aggressive                 -> Q&A
+ *  21:31  XLU example  /  23:30  "15% in nine days"          -> reactions
+ *  24:50  "works while you live your life"                   -> reaction
+ *  29:06  "before I give you the link..."                    -> teaser
+ *  29:49  "I've been burned before"                          -> Q&A
+ *  30:22  small account / single share                       -> Q&A
+ *  31:53  "go to www.findbettertrades.com/big"               -> LINK DROP
+ *  32:13  "type 'Yes I got it open', 'I'm in'"               -> "in" wave
+ *  39:57  "type in 'two-year'"                               -> two-year wave
+ *  46:50  "the link is in the chat"                          -> reminder
  *
- * Quick reference of the host (Ben) moments these are tied to:
- *   0:48  "who here is fired up? drop a live chat"        -> fired-up wave
- *   1:34  AMD April 2025 example (+5% / +16% option)      -> reaction
- *   2:56  76.7% win rate, 112 wins ... "is that exciting?"-> yes wave
- *   3:19  "who is ready to go?"                            -> (folded into yes)
- *   9:31  "give me a 1 in the chat if you've done that"    -> "1" wave
- *   9:40  "say yes if that makes sense"                    -> yes wave
- *  16:54  "could we drop our most recent trades in chat?"  -> recent winners
- *  19:15  "drop a yes if that's exciting"                  -> yes wave
- *  20:21  XLU +15% in 9 days example                       -> reaction
- *  23:40  "say yes ... give me some yeses"                 -> big yes wave
- *  27:54  "before I give you the link..."                  -> teaser
- *  28:22  "go to www.findbettertrades.com/big right now"   -> LINK DROP
- *  28:34  "put a one if you see the free 30-day access"    -> "1" wave
- *  31:59  "go to the link right now if you haven't"        -> link reminder
- *  40:01  "let us know in the chat if you're getting in"   -> "in" wave + link
- *  48:47  "everybody type I'm in if you're in"             -> big "in" wave
- *  50:52  "save that link, jump in"                        -> final link reminder
+ * ── Recurring personas (write every line IN their voice) ──────────────────
+ *   Marcus  — skeptical veteran. lowercase, dry. been burned before; slowly
+ *             comes around (his arc: "lets see" -> "got wrecked" -> "ok the
+ *             msft no is getting me" -> "here we go" -> "alright im in").
+ *   Diane   — warm, polite, full punctuation. grateful, a little older.
+ *   Ty      — young, hype, emoji, very short.
+ *   Priya   — analytical. precise questions about how it actually works.
+ *   Greg    — busy, multitasking at work. loves the hands-off angle.
+ *   Sandra  — beginner. unsure, asks the newbie questions.
+ *   Hassan  — practical. account size, cost, where to start.
+ *   Kev     — agreeable regular. relates, short, affirming.
+ *   Megan   — reacts to the numbers / big moves.
+ *   Renee   — wants proof. skeptical of the claims until shown.
+ *
+ * HARD GUARDRAIL: no chat/qa line may contain the access URL or a "claim the
+ * link" CTA. The link ONLY appears via dropLink / linkReminder cues, which are
+ * ALL scheduled AFTER the real 31:53 drop.
  */
 
-export type CueType = "chat" | "affirmation" | "showWinner" | "dropLink" | "linkReminder";
+export type CueType =
+  | "chat"
+  | "qa"
+  | "affirmation"
+  | "showWinner"
+  | "dropLink"
+  | "linkReminder";
+
+export interface QaAsk {
+  author: string;
+  text: string;
+}
 
 export interface WebinarCue {
   id: string;
   /** Seconds into the video when this cue should fire */
   at: number;
   type: CueType;
-  /** Custom payload (e.g. chat author/text, affirmation kind, reminder text) */
+  /** Custom payload (chat author/text, qa asks+answer, affirmation kind, etc.) */
   payload?: any;
 }
 
 export const CUE_SCHEDULE: WebinarCue[] = [
-  // ── Intro ──────────────────────────────────────────────────────────────
+  // ── Intro: a few people trickle in, not a flood ─────────────────────────
   {
     id: "intro-mod",
-    at: 5,
+    at: 6,
     type: "chat",
-    payload: { author: "Michael", text: "Welcome in everyone! 🎉 Ben's getting started — drop your name and where you're tuning in from!" },
+    payload: {
+      author: "Michael",
+      text: "Morning everyone — glad you made it. Drop where you're tuning in from while Ben gets set up.",
+    },
   },
+  { id: "checkin-diane", at: 14, type: "chat", payload: { author: "Diane", text: "Good morning from Charlotte 👋" } },
+  { id: "checkin-greg", at: 24, type: "chat", payload: { author: "Greg", text: "made it on my lunch break lol" } },
+  { id: "checkin-marcus", at: 35, type: "chat", payload: { author: "Marcus", text: "alright lets see what this is about" } },
 
-  // 0:48 — "who here is fired up? drop a live chat" (Ben reads these names ~1:02)
+  // 0:48 — "who here is fired up?" (Ben reads names back ~1:07, incl. James)
   {
     id: "fired-up",
     at: 49,
@@ -54,98 +99,188 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     payload: { kind: "fired", names: ["Jonathan", "Timothy", "Casey", "James", "Sarah", "Mike P.", "Derek"], intensity: "high" },
   },
 
-  // 1:34 — AMD April 2025 example
+  // 1:34 — AMD opening example
+  { id: "amd-react", at: 100, type: "chat", payload: { author: "Ty", text: "ok the AMD one already 🤯" } },
+
+  // 3:15 — "112 wins ... is that exciting?"
+  { id: "excited-yes", at: 198, type: "affirmation", payload: { kind: "yes", intensity: "high" } },
+
+  // 3:20 — the win-rate claim invites a fair skeptic question
   {
-    id: "amd-react",
-    at: 102,
-    type: "chat",
-    payload: { author: "TraderTom", text: "that AMD call was nuts 🤯" },
+    id: "qa-winrate",
+    at: 214,
+    type: "qa",
+    payload: {
+      asks: [
+        { author: "Renee", text: "is that win rate on real trades or a backtest?" },
+        { author: "Kev", text: "yeah whats it been actually live" },
+      ],
+      answer: "Both — there's a live track record AND a multi-year backtest, all sitting right in the dashboard. Nothing cherry-picked.",
+    },
   },
 
-  // 2:56–3:19 — 112 wins / "is that exciting? who's ready?"
+  // 4:47 — "buy the dip is destroying accounts"
+  { id: "dip-pain", at: 290, type: "chat", payload: { author: "Marcus", text: "yep... bought every dip last year and got wrecked 😅" } },
+
+  // 5:58 — "who is ready to go?"
+  { id: "ready", at: 360, type: "affirmation", payload: { kind: "ready" } },
+
+  // 7:29 — "you actually caught a falling knife"
   {
-    id: "wins-yes",
-    at: 198,
-    type: "affirmation",
-    payload: { kind: "yes", intensity: "high" },
+    id: "qa-falling-knife",
+    at: 452,
+    type: "qa",
+    payload: {
+      asks: [{ author: "Sandra", text: "how do you know its not just a falling knife though?" }],
+      answer: "That's the whole point of the rip — it waits for the bounce to confirm before you're ever in. No bounce, no trade.",
+    },
   },
 
-  // 9:31 — "give me a 1 if you've done that before"
-  { id: "one-1", at: 571, type: "affirmation", payload: { kind: "one" } },
-  // 9:40 — "say yes if that makes sense"
-  { id: "yes-1", at: 581, type: "affirmation", payload: { kind: "yes" } },
+  // 8:50 — the Microsoft "my system said no" story
+  { id: "msft-no", at: 535, type: "chat", payload: { author: "Marcus", text: "ok the 'it told me no on microsoft' part is what's getting me" } },
 
-  // 16:54 — "could we drop some of our most recent trades in the chat?"
+  // 9:44 — "deep dip ... that's what we focus on"
   {
-    id: "winners-call",
-    at: 1012,
-    type: "chat",
-    payload: { author: "Michael", text: "On it Ben — dropping our most recent signals now 👇" },
-  },
-  { id: "winner-1", at: 1016, type: "showWinner" },
-  { id: "winner-2", at: 1022, type: "showWinner" },
-  { id: "winner-3", at: 1030, type: "showWinner" },
-
-  // 19:15 — "drop a yes if that's exciting"
-  { id: "yes-2", at: 1155, type: "affirmation", payload: { kind: "yes" } },
-
-  // 20:21 — XLU +15% in 9 days
-  {
-    id: "xlu-react",
-    at: 1227,
-    type: "chat",
-    payload: { author: "Megan", text: "XLU 15% in 9 days?! 🔥" },
+    id: "qa-deepdip",
+    at: 595,
+    type: "qa",
+    payload: {
+      asks: [{ author: "Priya", text: "what actually makes it a 'deep dip' vs just a normal pullback?" }],
+      answer: "How far a name pulls back relative to its own normal range. When a quality stock gets stretched well below where it usually trades, that's the deep dip.",
+    },
   },
 
-  // 23:40 — "say yes ... give me some yeses"
-  { id: "yes-3", at: 1420, type: "affirmation", payload: { kind: "yes", intensity: "high" } },
+  // 10:47 — meet the dashboard
+  { id: "dashboard-clean", at: 655, type: "chat", payload: { author: "Diane", text: "oh that dashboard actually looks really clean" } },
 
-  // 27:54 — "before I give you the link..."
+  // 11:05 — "say yes ... give me some yeses"
+  { id: "say-yes", at: 666, type: "affirmation", payload: { kind: "yes" } },
+
+  // ~11:50 — natural follow-up while he's on what it scans
   {
-    id: "link-teaser",
-    at: 1674,
-    type: "chat",
-    payload: { author: "Jonathan", text: "here it comes 👀" },
+    id: "qa-handsoff",
+    at: 712,
+    type: "qa",
+    payload: {
+      asks: [{ author: "Greg", text: "so i dont have to sit and watch charts? it just alerts me?" }],
+      answer: "Exactly — it scans 70+ names all day and pings you the moment a setup lines up. Most folks in here have day jobs.",
+    },
   },
 
-  // 28:22 — Ben drops the link: "go to www.findbettertrades.com/big right now"
-  { id: "link-drop", at: 1702, type: "dropLink" },
+  // 13:38 — Big Dipper vs Little Dipper
+  {
+    id: "qa-dippers",
+    at: 828,
+    type: "qa",
+    payload: {
+      asks: [
+        { author: "Sandra", text: "whats the difference between the big dipper and little dipper?" },
+        { author: "Kev", text: "yeah was wondering that too" },
+      ],
+      answer: "Big Dipper = the standard signals everyone gets. Little Dipper = the VIP setups that tend to fire a little earlier 😉",
+    },
+  },
 
-  // 28:34 — "put a one if you see the free 30-day access on screen"
-  { id: "see-it-one", at: 1714, type: "affirmation", payload: { kind: "one" } },
+  // 15:25 — Shopify winner
+  { id: "shopify-react", at: 926, type: "chat", payload: { author: "Ty", text: "shopify 66% are you kidding 🤯" } },
 
-  // ~29:30 — high-intent reminder right after the drop
+  // 19:17 — "pull up our recent trades in the chat"
+  { id: "winners-call", at: 1157, type: "chat", payload: { author: "Michael", text: "On it Ben — dropping a few of our most recent signals 👇" } },
+  { id: "winner-1", at: 1162, type: "showWinner" },
+  { id: "winner-2", at: 1169, type: "showWinner" },
+  { id: "winner-3", at: 1177, type: "showWinner" },
+
+  // 20:52 — "one signal, three ways"
+  { id: "threeways-react", at: 1253, type: "chat", payload: { author: "Kev", text: "the one-signal-three-ways thing is actually really smart" } },
+
+  // 21:00 — conservative / bounce / aggressive
+  {
+    id: "qa-which-start",
+    at: 1270,
+    type: "qa",
+    payload: {
+      asks: [{ author: "Hassan", text: "im newer — which of the three should i start with?" }],
+      answer: "Most start conservative with just the shares, then add the bounce play once it clicks. The blitz options are the spicy one.",
+    },
+  },
+
+  // 21:31 — XLU example, then 23:30 "15% in nine days"
+  { id: "xlu-react", at: 1292, type: "chat", payload: { author: "Megan", text: "XLU 👀" } },
+  { id: "xlu-15", at: 1411, type: "chat", payload: { author: "Megan", text: "15% in nine days?! 🔥" } },
+
+  // 24:50 — "works while you live your life"
+  { id: "life-react", at: 1491, type: "chat", payload: { author: "Greg", text: "this is perfect honestly, im at work half the day 😅" } },
+
+  // ~26:xx — the value stack
+  { id: "pricing-react", at: 1600, type: "chat", payload: { author: "Hassan", text: "ok so whats this actually gonna cost" } },
+
+  // 29:06 — "before I give you the link..."
+  { id: "link-teaser", at: 1746, type: "chat", payload: { author: "Marcus", text: "here we go 👀" } },
+
+  // 29:49 — "I've been burned before" objection
+  {
+    id: "qa-burned",
+    at: 1792,
+    type: "qa",
+    payload: {
+      asks: [{ author: "Marcus", text: "ngl ive been burned by 'systems' before" }],
+      answer: "Totally fair Marcus — that's exactly why it'll tell you NO and sit out a bad setup. You're never forced into every dip.",
+    },
+  },
+
+  // 30:22 — small account / single share objection
+  {
+    id: "qa-small-acct",
+    at: 1826,
+    type: "qa",
+    payload: {
+      asks: [
+        { author: "Hassan", text: "what if i dont have a big account?" },
+        { author: "Sandra", text: "yeah can i start small?" },
+      ],
+      answer: "You can start with a single share — Ben even shows it working on a $10 account. Start small, scale when you're ready.",
+    },
+  },
+
+  // 31:53 — Ben drops the link: "go to www.findbettertrades.com/big"
+  { id: "link-drop", at: 1913, type: "dropLink" },
+
+  // 32:13 — "everybody type 'Yes I got it open', 'I'm in'"
+  { id: "got-it-open", at: 1935, type: "affirmation", payload: { kind: "in", intensity: "high" } },
+
+  // ~35:00 — first reminder after the drop
   {
     id: "link-rem-1",
-    at: 1770,
+    at: 2100,
     type: "linkReminder",
-    payload: { text: "Link's live 👉 www.findbettertrades.com/big — grab your 30 days FREE!" },
+    payload: { text: "If you haven't grabbed it yet, link's right here 👉 www.findbettertrades.com/big — that's your 30 days free." },
   },
 
-  // 31:59 — "go to the link right now if you haven't already"
+  { id: "value-react", at: 2210, type: "chat", payload: { author: "Diane", text: "this is honestly more than I expected for free" } },
+
+  // 39:57 — "type in 'two-year'"
+  { id: "two-year", at: 2399, type: "affirmation", payload: { kind: "twoYear" } },
   {
     id: "link-rem-2",
-    at: 1919,
+    at: 2406,
     type: "linkReminder",
-    payload: { text: "Ben said it — if you haven't claimed yet, do it now 👇" },
+    payload: { text: "Still open if you're just deciding now 👉 www.findbettertrades.com/big" },
   },
 
-  // 40:01 — "let us know in the chat if you're getting in"
-  { id: "getting-in", at: 2401, type: "affirmation", payload: { kind: "in" } },
+  { id: "claimed-react", at: 2600, type: "chat", payload: { author: "Kev", text: "just claimed mine 🙌 thanks Ben" } },
+
+  // 46:50 — "the link is in the chat"
   {
     id: "link-rem-3",
-    at: 2407,
+    at: 2812,
     type: "linkReminder",
-    payload: { text: "So many of you jumping in! Link's still open 👉 www.findbettertrades.com/big" },
+    payload: { text: "Ben's wrapping up soon — last good time to claim 👉 www.findbettertrades.com/big" },
   },
 
-  // 48:47 — "everybody type I'm in if you're in"
-  { id: "im-in", at: 2927, type: "affirmation", payload: { kind: "in", intensity: "high" } },
-
-  // 50:52 — "save that link, jump in"
+  // ~51:00 — final call
   {
     id: "link-final",
-    at: 3052,
+    at: 3055,
     type: "linkReminder",
     payload: { text: "Last call — save your link and lock in your free access 👇" },
   },
