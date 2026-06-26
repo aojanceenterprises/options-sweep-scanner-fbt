@@ -139,10 +139,10 @@ export function VimeoPlayer({ videoId, onTimeUpdate, isPlaying, onPlayStart }: V
             <Play className="w-10 h-10 sm:w-12 sm:h-12 text-primary ml-1" fill="currentColor" />
           </div>
           <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-white mb-3">
-            Your training is about to begin
+            You're in — the room is live right now
           </h2>
           <p className="text-base sm:text-lg text-white/70 font-medium tracking-wide">
-            CLICK TO START
+            CLICK TO JOIN
           </p>
         </div>
       )}
