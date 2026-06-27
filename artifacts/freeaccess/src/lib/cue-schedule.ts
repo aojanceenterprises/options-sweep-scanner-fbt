@@ -70,6 +70,7 @@ export type CueType =
   | "chat"
   | "qa"
   | "affirmation"
+  | "hypeWave"
   | "showWinner"
   | "dropLink"
   | "linkReminder"
@@ -91,16 +92,80 @@ export interface WebinarCue {
 }
 
 /**
- * Pre-roll: a few people already chatting in the "waiting room" BEFORE the video
- * starts, so the chat never loads as an empty black box (it looked broken on
- * mobile). Greetings ONLY — never a link/CTA (guardrail). Scripted, not random.
+ * Pre-roll: people already chatting in the "waiting room" BEFORE the video starts,
+ * so the chat never loads as an empty black box (it looked broken on mobile).
+ * Greetings ONLY — never a link/CTA (guardrail).
+ *
+ * `buildPreRoll()` returns a freshly RANDOMIZED handful on every page load, so the
+ * room doesn't read the exact same way to a repeat visitor. Pure greetings, no
+ * claims, no link.
  */
-export const PRE_ROLL_CHAT: { author: string; text: string; kind: "attendee" | "mod" }[] = [
-  { author: "Diane", text: "so excited for this, been counting down all week!", kind: "attendee" },
-  { author: "Greg", text: "caught it on my lunch break 🙌", kind: "attendee" },
-  { author: "Sandra", text: "first time here, hope i'm in the right place?", kind: "attendee" },
-  { author: "Micheal", text: "You're in the right spot Sandra 👋 grab a seat — Ben's starting any minute. Hit play up top whenever you're ready.", kind: "mod" },
+const PRE_ROLL_GREETINGS: string[] = [
+  "so excited for this, been counting down all week!",
+  "caught it on my lunch break 🙌",
+  "first time here, hope i'm in the right place?",
+  "good morning everyone 👋",
+  "made it! almost forgot it was today",
+  "tuning in from the truck on my break 😄",
+  "can everyone hear ok or is it just loading for me?",
+  "been looking forward to this all week",
+  "snuck away from the office for this lol",
+  "hi all, first webinar like this for me",
+  "got my coffee, ready to go ☕",
+  "on the night shift, hope i can keep up",
+  "third time trying to catch one of these live, finally made it",
+  "is it starting at the top of the hour?",
+  "hey everyone 👋 ready to learn something",
+  "wife told me to quit watching trading stuff but here i am 😂",
+  "finally a good time slot for us west coast folks",
+  "saved my spot all morning, not missing this one",
+  "hope this one's beginner friendly 🙏",
+  "checking in from Texas 🤠",
+  "new here — what do i need to know?",
+  "ready to take some notes 📝",
+  "been on the email list forever, glad i finally jumped on",
+  "anybody else's chat a little laggy or just me?",
 ];
+
+const PRE_ROLL_NAMES: string[] = [
+  "Diane", "Greg", "Sandra", "Marcus", "Hassan", "Kev", "Megan", "Priya",
+  "Ty", "Renee", "Linda", "Carlos", "Brenda", "Tom", "Yolanda", "Derek",
+  "Janet", "Mike", "Ashley", "Frank",
+];
+
+const PRE_ROLL_MOD_WELCOMES: string[] = [
+  "Morning everyone 👋 you're all in the right spot — grab a seat, Ben's starting any minute. Hit play up top whenever you're ready.",
+  "Welcome in, everybody! 🙌 Chat's open while we wait — Ben's about to kick it off, just hit play at the top when you're set.",
+  "Glad you all made it 👋 you're in the right place — hit play up top, get comfortable, Ben's starting shortly.",
+  "Hey hey 👋 good to see the room filling up. Ben's almost ready — hit play whenever you are and say hi!",
+];
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export function buildPreRoll(): { author: string; text: string; kind: "attendee" | "mod" }[] {
+  const count = 4 + Math.floor(Math.random() * 3); // 4–6 greeters
+  const greetings = shuffle(PRE_ROLL_GREETINGS).slice(0, count);
+  const names = shuffle(PRE_ROLL_NAMES).slice(0, count);
+  const msgs = greetings.map(
+    (text, i): { author: string; text: string; kind: "attendee" | "mod" } => ({
+      author: names[i],
+      text,
+      kind: "attendee",
+    }),
+  );
+  // Micheal greets the room after a few people have trickled in.
+  const welcome =
+    PRE_ROLL_MOD_WELCOMES[Math.floor(Math.random() * PRE_ROLL_MOD_WELCOMES.length)];
+  msgs.push({ author: "Micheal", text: welcome, kind: "mod" });
+  return msgs;
+}
 
 export const CUE_SCHEDULE: WebinarCue[] = [
   // ── Intro: a few people trickle in, not a flood ─────────────────────────
@@ -330,6 +395,10 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     },
   },
 
+  // ~33:35 — the offer lands and the room erupts. A burst of genuine excitement
+  // about it being FREE. Post-drop only, plain text, no URL (guardrail-safe).
+  { id: "hype-1", at: 2055, type: "hypeWave", payload: { count: 6, intensity: "high" } },
+
   // ~35:00 — first reminder after the drop
   {
     id: "link-rem-1",
@@ -340,6 +409,9 @@ export const CUE_SCHEDULE: WebinarCue[] = [
 
   { id: "value-react", at: 2210, type: "chat", payload: { author: "Diane", text: "this is honestly more than I expected for free" } },
 
+  // The skeptic finally folds — Marcus's arc pays off as a real conversion moment.
+  { id: "marcus-convert", at: 2255, type: "chat", payload: { author: "Marcus", text: "ngl did not plan on signing up today... grabbed it 😅 the 'it tells you no' part sold me" } },
+
   // 39:57 — "type in 'two-year'"
   { id: "two-year", at: 2399, type: "affirmation", payload: { kind: "twoYear" } },
   {
@@ -348,6 +420,10 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     type: "linkReminder",
     payload: { text: "Still open if you're just deciding now 👉 www.findbettertrades.com/big" },
   },
+
+  // Second eruption — reacting to the two-year / VIP value.
+  { id: "hype-2", at: 2460, type: "hypeWave", payload: { count: 6 } },
+  { id: "vip-nobrainer", at: 2525, type: "chat", payload: { author: "Sandra", text: "the VIP deal is honestly a no-brainer, did it 🙌" } },
 
   { id: "claimed-react", at: 2600, type: "chat", payload: { author: "Kev", text: "just claimed mine 🙌 thanks Ben" } },
 
@@ -362,6 +438,9 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     type: "linkReminder",
     payload: { text: "Ben's wrapping up soon — last good time to claim 👉 www.findbettertrades.com/big" },
   },
+
+  // Final wave of excitement as he wraps — last social proof before the end.
+  { id: "hype-3", at: 2870, type: "hypeWave", payload: { count: 5, intensity: "high" } },
 
   { id: "support-help-2", at: 2950, type: "chat", payload: { author: "Micheal", text: "Don't let anything hold you back from getting in — if you need a hand, hit the chat bubble in the bottom-right corner and we'll sort it out together." } },
 

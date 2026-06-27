@@ -5,7 +5,7 @@ import { StarfieldBg } from "../components/starfield-bg";
 import { ChatMessageData } from "../lib/chat-types";
 import { useCueEngine } from "../hooks/use-cue-engine";
 import { useWebinarChat, useListSignals } from "@workspace/api-client-react";
-import { WebinarCue, PRE_ROLL_CHAT } from "../lib/cue-schedule";
+import { WebinarCue, buildPreRoll } from "../lib/cue-schedule";
 import { ArrowRight } from "lucide-react";
 import { OfferRecap } from "../components/offer-recap";
 import { AccessModal } from "../components/access-modal";
@@ -22,7 +22,7 @@ export function WebinarRoom() {
   // Seed a few "waiting room" greetings so the chat is alive on load instead of an
   // empty black box (looked broken on mobile). Cue messages append after these.
   const [messages, setMessages] = useState<ChatMessageData[]>(() =>
-    PRE_ROLL_CHAT.map((m, i) => ({
+    buildPreRoll().map((m, i) => ({
       id: `preroll-${i}`,
       author: m.author,
       kind: m.kind,
@@ -143,11 +143,11 @@ export function WebinarRoom() {
         // type (payload.kind). Mixed casing, a few plain — not a chorus of
         // identical hype.
         const POOLS: Record<string, string[]> = {
-          fired: ["fired up 🔥", "lets go", "ready", "so ready for this", "been waiting for this one", "🔥", "here we go", "pumped"],
-          ready: ["ready", "im ready", "ready to go", "lets do it", "🙋", "ready when you are", "lets get it"],
-          yes: ["yes", "yep", "yes!", "100%", "for sure", "absolutely", "ya", "yes please", "definitely"],
-          in: ["im in", "in", "count me in", "im in ✅", "got it open", "yes got it open", "in for sure", "claiming now"],
-          twoYear: ["two-year", "two-year 🙌", "2 years lets go", "in for the two-year", "two-year for me"],
+          fired: ["fired up 🔥", "lets go", "ready", "so ready for this", "been waiting for this one", "🔥", "here we go", "pumped", "cant wait", "lets gooo", "🙌", "so in"],
+          ready: ["ready", "im ready", "ready to go", "lets do it", "🙋", "ready when you are", "lets get it", "born ready 😄", "yep ready"],
+          yes: ["yes", "yep", "yes!", "100%", "for sure", "absolutely", "ya", "yes please", "definitely", "yesss", "oh yeah", "yes sir", "yup"],
+          in: ["im in", "in", "count me in", "im in ✅", "got it open", "yes got it open", "in for sure", "claiming now", "im in 🙌", "just got in", "grabbing it now", "in in in"],
+          twoYear: ["two-year", "two-year 🙌", "2 years lets go", "in for the two-year", "two-year for me", "two-year no question", "locked in the two-year"],
         };
         const kind: string = cue.payload?.kind ?? "yes";
         const pool = POOLS[kind] ?? POOLS.yes;
@@ -172,6 +172,52 @@ export function WebinarRoom() {
           const delay = ordered ? 600 + i * 1000 : Math.random() * (high ? 3500 : 2500) + 400;
           const t = setTimeout(() => {
             addMessage({ author, kind: "attendee", text });
+          }, delay);
+          spamTimers.current.push(t);
+        }
+        break;
+      }
+
+      case "hypeWave": {
+        // A burst of real excitement once the FREE offer is live — reactions to
+        // the price, the VIP/two-year deal, people grabbing their spot. Staggered
+        // so it reads like the room erupting, not a chorus. Post-drop ONLY (it's a
+        // reaction to the offer existing) — plain text, never a URL (guardrail).
+        if (!dropLinkFired.current) break;
+        const HYPE_LINES: string[] = [
+          "wait this is actually FREE?? 🤯",
+          "no way this is free, i'd have paid for this",
+          "the VIP deal is honestly a no-brainer 🙌",
+          "CANNOT believe this is free lol grabbing it now",
+          "ok the 2-year option is insane value",
+          "free for 30 days?? im in",
+          "this is way more than i expected for free",
+          "just grabbed it, the VIP upgrade was a no-brainer",
+          "best free thing ive signed up for in a long time honestly",
+          "took the two-year, wasn't even a question 🔥",
+          "signed up the second the link dropped 😅",
+          "FREE?!? grabbing this right now",
+          "the value stack for free is kinda crazy",
+          "done ✅ VIP all the way",
+          "my husband thinks i lost it, i signed up instantly 😂",
+          "ok this is a no-brainer, why would you not",
+        ];
+        const hypeNames = ["Diane", "Greg", "Marcus", "Sandra", "Hassan", "Kev", "Megan", "Priya", "Ty", "Renee", "Linda", "Carlos", "Brenda", "Tom", "Janet", "Mike", "Ashley", "Derek"];
+        const lines: string[] = cue.payload?.lines ?? HYPE_LINES;
+        const high = cue.payload?.intensity === "high";
+        const count: number = cue.payload?.count ?? (high ? 6 : 4 + Math.floor(Math.random() * 2));
+        const usedLines = new Set<number>();
+        const usedNames = new Set<number>();
+        for (let i = 0; i < count; i++) {
+          let li = Math.floor(Math.random() * lines.length);
+          if (lines.length > count) while (usedLines.has(li)) li = Math.floor(Math.random() * lines.length);
+          usedLines.add(li);
+          let ni = Math.floor(Math.random() * hypeNames.length);
+          if (hypeNames.length > count) while (usedNames.has(ni)) ni = Math.floor(Math.random() * hypeNames.length);
+          usedNames.add(ni);
+          const delay = Math.random() * (high ? 4200 : 3200) + 400;
+          const t = setTimeout(() => {
+            addMessage({ author: hypeNames[ni], kind: "attendee", text: lines[li] });
           }, delay);
           spamTimers.current.push(t);
         }

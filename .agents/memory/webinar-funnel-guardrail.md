@@ -40,13 +40,25 @@ breaks the pitch.
   The rule is about *display*, not bundle secrecy. Do not treat it as a secret.
 - Chat renders as plain-text React nodes (no `dangerouslySetInnerHTML`), so user
   input / model replies / cue text can't inject an `<a href>`. Keep it that way.
-- Chat is now FULLY SCRIPTED. The random ambient hooks (`use-ambient-chatter.ts`,
-  `use-moderator-chatter.ts`) were DELETED — every line lives in `CUE_SCHEDULE`
-  (`cue-schedule.ts`): `chat`, `qa` (attendee asks → Michael answers), and
-  `affirmation` waves. ALL of these are guardrail surfaces: no line may contain the
-  URL or a "claim the link" CTA. They emit plain-text `addMessage` only — never
-  `variant:"link"`/`href`. Audit every new cue line (incl. `qa.answer`, which is
+- Chat is FULLY SCRIPTED (the random ambient hooks `use-ambient-chatter.ts` /
+  `use-moderator-chatter.ts` were DELETED). Every line lives in `CUE_SCHEDULE`
+  (`cue-schedule.ts`): `chat`, `qa` (attendee asks → Michael answers),
+  `affirmation` waves, and `hypeWave` (a post-drop burst of enthusiastic FREE-offer
+  reactions). The waiting-room pre-roll is RANDOMIZED per page load via
+  `buildPreRoll()` (a greetings-only pool + a random Micheal welcome) — it replaced
+  the old static `PRE_ROLL_CHAT`. ALL of these are guardrail surfaces: no line may
+  contain the URL or a "claim the link" CTA; they emit plain-text `addMessage` only
+  — never `variant:"link"`/`href`. `hypeWave` is POST-DROP ONLY: it is hard-gated
+  on `dropLinkFired.current` AND every hypeWave cue is scheduled after the 1913s
+  drop. Audit every new cue / pre-roll / hype line (incl. `qa.answer`, which is
   Michael speaking) for URL/CTA text before shipping.
+- **Any new variety source (pre-roll pool, hype pool, affirmation pool) must stay
+  greeting/reaction-only — never a claim, number, or link.** The lever for a
+  "livelier" room is bigger curated/randomized pools + transcript-tied reaction
+  cues, NOT reintroducing live-generated ambient chatter (that was deleted for both
+  the guardrail and realism). **Why:** live-generated chatter can leak the URL, go
+  off-brand, or fabricate winner numbers; curated randomized pools give the
+  variety safely.
 - The ONE exception is the `variant:"link"` chat message (clickable amber CTA in
   `chat-message.tsx`, rendered only when `variant==="link" && href`). Its `href`
   is set to `ACCESS_URL` ONLY inside the `dropLink` case of webinar-room.tsx (the
