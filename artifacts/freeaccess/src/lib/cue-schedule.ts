@@ -264,8 +264,10 @@ export function buildUserReactions(
 ): { author: string; text: string; delayMs: number }[] {
   const text = userText.trim();
   if (text.length < 2) return [];
-  // Keep it natural — don't react to literally every single message.
-  if (Math.random() < 0.15) return [];
+  // Keep it a "little feature" — the room does NOT respond to every message the
+  // way Micheal does. Most user messages get no persona reaction at all; only
+  // about half draw a reaction, so it feels like people occasionally chime in.
+  if (Math.random() < 0.5) return [];
 
   const kind = detectReactionKind(text);
   const pool = REACTION_POOLS[kind] ?? REACTION_POOLS.generic;
@@ -551,6 +553,11 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   // Keep the conversion going — Micheal points anyone still deciding back to the
   // (already revealed) support chat button so they can get help before they go.
   { id: "support-help-1", at: 2650, type: "chat", payload: { author: "Micheal", text: "If you've got a question before you claim your spot, I'm right here — just tap the chat bubble in the bottom-right corner and I'll help you out 👇" } },
+
+  // Marquee social proof — real-sounding "I locked in the 2-year / VIP" moments.
+  // Post-drop, link-free (guardrail-safe). The hypeWave pool carries more of these.
+  { id: "twoyear-thanks", at: 2710, type: "chat", payload: { author: "Greg", text: "just locked in the 2-year, thank you Ben! 🙌" } },
+  { id: "vip-wow", at: 2762, type: "chat", payload: { author: "Megan", text: "WOW the VIP is actually really cool, did not expect all that" } },
 
   // 46:50 — "the link is in the chat"
   {

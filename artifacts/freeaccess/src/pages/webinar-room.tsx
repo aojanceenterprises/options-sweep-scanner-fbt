@@ -201,6 +201,18 @@ export function WebinarRoom() {
           "done ✅ VIP all the way",
           "my husband thinks i lost it, i signed up instantly 😂",
           "ok this is a no-brainer, why would you not",
+          "locked in the 2-year, thank you Ben! 🙌",
+          "just locked in the two-year, thanks Ben 🔥",
+          "WOW the VIP is actually really cool",
+          "the VIP perks are way cooler than i expected",
+          "grabbed the VIP, so worth it 🙌",
+          "2-year locked in 🔒 best decision lol",
+          "thank you Ben, this is awesome",
+          "appreciate you Ben, just signed up 🙏",
+          "did the two-year, no regrets, thanks Ben!",
+          "honestly the VIP stuff alone is worth it wow",
+          "locked in 🔒 thanks Ben, been waiting for this",
+          "VIP is so cool, did NOT expect all that",
         ];
         const hypeNames = ["Diane", "Greg", "Marcus", "Sandra", "Hassan", "Kev", "Megan", "Priya", "Ty", "Renee", "Linda", "Carlos", "Brenda", "Tom", "Janet", "Mike", "Ashley", "Derek"];
         const lines: string[] = cue.payload?.lines ?? HYPE_LINES;
