@@ -64,6 +64,11 @@
  * HARD GUARDRAIL: no chat/qa line may contain the access URL or a "claim the
  * link" CTA. The link ONLY appears via dropLink / linkReminder cues, which are
  * ALL scheduled AFTER the real 31:53 drop.
+ *
+ * Besides CUE_SCHEDULE, the ONE other source of room lines is buildUserReactions()
+ * below: curated, link-free persona reactions to a REAL attendee's own message.
+ * It is never model-generated and its pools contain no URL/CTA, so it is held to
+ * the same guardrail. Any future reaction line must stay curated/link-free.
  */
 
 export type CueType =
@@ -165,6 +170,122 @@ export function buildPreRoll(): { author: string; text: string; kind: "attendee"
     PRE_ROLL_MOD_WELCOMES[Math.floor(Math.random() * PRE_ROLL_MOD_WELCOMES.length)];
   msgs.push({ author: "Micheal", text: welcome, kind: "mod" });
   return msgs;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Live reactions to the REAL attendee                                        */
+/* -------------------------------------------------------------------------- */
+/**
+ * When a real attendee posts a message, a couple of the room personas react to
+ * it — agreeing, empathizing, or piling onto a question — so the room feels like
+ * it's actually listening to the user, not just running the script.
+ *
+ * Reactions are drawn from curated, LINK-FREE pools (NEVER model-generated), so
+ * this can never leak the access URL — it's the same guardrail philosophy as the
+ * rest of the scripted room. Reacting to a real user message is consistent with
+ * "the room only reacts when something is actually being said".
+ *
+ * Returns staggered reactions to schedule via setTimeout; an empty array means
+ * "no reaction this time" (kept natural so it isn't robotic).
+ */
+const REACTION_NAMES: string[] = [
+  "Diane", "Greg", "Sandra", "Marcus", "Hassan", "Kev", "Megan", "Priya",
+  "Ty", "Renee", "Linda", "Carlos", "Brenda", "Tom", "Yolanda", "Derek",
+];
+
+const REACTION_POOLS: Record<string, string[]> = {
+  question: [
+    "good question",
+    "oo i was wondering that too",
+    "+1 to this",
+    "following 👀",
+    "same, curious about that",
+    "great question actually",
+    "yeah id like to know this too",
+    "was about to ask the same thing",
+  ],
+  skeptic: [
+    "i had the same doubt at first tbh",
+    "fair question honestly",
+    "i was skeptical too",
+    "thought the same thing going in",
+    "same, i wanted to see proof too",
+    "felt that way before i saw the track record",
+    "asked myself the same thing lol",
+  ],
+  excited: [
+    "same!! 🙌",
+    "right there with you",
+    "lets gooo",
+    "feeling the same way",
+    "🔥🔥",
+    "yes same here",
+    "love the energy 😄",
+  ],
+  greeting: [
+    "welcome! 👋",
+    "hey welcome in",
+    "glad you made it",
+    "new here too 🙌",
+    "welcome aboard",
+    "hey 👋",
+    "morning! 👋",
+  ],
+  generic: [
+    "totally agree",
+    "same here",
+    "for real",
+    "100%",
+    "facts",
+    "well said",
+    "makes sense",
+    "👍",
+    "yep same",
+    "couldnt agree more",
+  ],
+};
+
+function detectReactionKind(text: string): keyof typeof REACTION_POOLS {
+  const t = text.toLowerCase();
+  if (/\b(scam|legit|real|too good|catch|risk|risky|lose|lost|guarantee|guaranteed|proof|prove|skeptic|skeptical|trust|doubt|sketch|sketchy|fake)\b/.test(t))
+    return "skeptic";
+  if (text.trim().endsWith("?") || /^(how|what|whats|what's|when|why|where|who|does|do|is|are|can|could|should|will|would)\b/.test(t))
+    return "question";
+  if (/\b(love|awesome|great|amazing|wow|nice|excited|cant wait|can't wait|lets go|let's go|ready|pumped|so in|im in|i'm in|yess+|woo|stoked)\b/.test(t) || /[🔥🙌🚀]/.test(text))
+    return "excited";
+  if (/\b(hi|hello|hey|hiya|howdy|good morning|good afternoon|good evening|just joined|just got here|first time|new here|joining|checking in)\b/.test(t))
+    return "greeting";
+  return "generic";
+}
+
+export function buildUserReactions(
+  userText: string,
+  excludeName?: string,
+): { author: string; text: string; delayMs: number }[] {
+  const text = userText.trim();
+  if (text.length < 2) return [];
+  // Keep it natural — don't react to literally every single message.
+  if (Math.random() < 0.15) return [];
+
+  const kind = detectReactionKind(text);
+  const pool = REACTION_POOLS[kind] ?? REACTION_POOLS.generic;
+
+  // Questions get a touch more engagement than a plain remark.
+  const max = kind === "question" ? 3 : 2;
+  const count = 1 + Math.floor(Math.random() * max); // 1..max
+
+  const names = shuffle(REACTION_NAMES).filter(
+    (n) => n.toLowerCase() !== (excludeName ?? "").trim().toLowerCase(),
+  );
+  const lines = shuffle(pool);
+
+  const out: { author: string; text: string; delayMs: number }[] = [];
+  let delay = 700 + Math.random() * 900; // first reaction ~0.7–1.6s after the user posts
+  for (let i = 0; i < count && i < names.length && i < lines.length; i++) {
+    out.push({ author: names[i], text: lines[i], delayMs: Math.round(delay) });
+    delay += 800 + Math.random() * 1400; // space the rest out believably
+  }
+  return out;
 }
 
 export const CUE_SCHEDULE: WebinarCue[] = [

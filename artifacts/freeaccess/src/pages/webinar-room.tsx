@@ -5,7 +5,7 @@ import { StarfieldBg } from "../components/starfield-bg";
 import { ChatMessageData } from "../lib/chat-types";
 import { useCueEngine } from "../hooks/use-cue-engine";
 import { useWebinarChat, useListSignals } from "@workspace/api-client-react";
-import { WebinarCue, buildPreRoll } from "../lib/cue-schedule";
+import { WebinarCue, buildPreRoll, buildUserReactions } from "../lib/cue-schedule";
 import { ArrowRight } from "lucide-react";
 import { OfferRecap } from "../components/offer-recap";
 import { AccessModal } from "../components/access-modal";
@@ -371,11 +371,29 @@ export function WebinarRoom() {
 
   // Handle real user messages
   const handleSendMessage = async (text: string, name: string) => {
+    // Guardrail: never render the access URL pre-drop even if the attendee types
+    // it into their OWN message. Strip any URL/domain from the displayed text
+    // until the link has officially dropped. (The raw text still goes to the
+    // backend, which has its own stripLinks + the model is link-blind.)
+    const displayText = linkDropped
+      ? text
+      : text.replace(/(https?:\/\/\S+|\b[\w-]+\.(?:com|net|org|io|co|app)\b\S*)/gi, "[link]");
     addMessage({
       author: name,
       kind: "user",
-      text
+      text: displayText
     });
+
+    // The room reacts to YOU — a couple of personas agree / empathize / pile onto
+    // your question, so it feels like people are actually listening, not just the
+    // script running. Lines come from curated, link-free pools (never the model),
+    // so this can't leak the access URL.
+    for (const r of buildUserReactions(text, name)) {
+      const tReact = setTimeout(() => {
+        addMessage({ author: r.author, kind: "attendee", text: r.text });
+      }, r.delayMs);
+      spamTimers.current.push(tReact);
+    }
 
     // Human pacing: in a busy live room Michael doesn't reply the instant you hit
     // send. There's a beat before he "notices", THEN the "typing…" indicator

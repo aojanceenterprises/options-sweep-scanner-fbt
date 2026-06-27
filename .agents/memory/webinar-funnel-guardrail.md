@@ -23,6 +23,12 @@ The "Big Dipper LIVE" funnel must NEVER show the access URL
      prompt must be sanitized the same way. **Why:** without this, room context is
      a pre-drop URL-leak / jailbreak vector that bypasses the "model never knows
      it" layer.
+   - **Persona reactions to the real user** (`buildUserReactions()` in
+     `cue-schedule.ts`): when the attendee posts, 1–3 room personas react
+     (agree/empathize/pile-on, vibe-matched). These come from curated hardcoded
+     pools, NOT the model, so they cannot leak the URL. **Rule:** any room line
+     that reacts to live user input must stay curated/link-free OR pass through
+     `stripLinks()` — never echo user text verbatim into a persona line.
 2. **Backend strips URLs.** `stripLinks()` removes any URL-like output the model
    emits; `safeLinkRedirect()` swaps unsafe link attempts for scripted copy. The
    client-supplied `linkDropped` flag can't leak the URL because the server
