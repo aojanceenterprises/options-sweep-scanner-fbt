@@ -328,6 +328,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/WebinarChatTurn"
+        roomContext:
+          type: array
+          description: Recent lines from the live room (other attendees + host moments) so Michael can react to what's actually being said. Untrusted client input — sanitized server-side before use.
+          maxItems: 12
+          items:
+            type: string
+            maxLength: 280
 
     WebinarChatReply:
       type: object

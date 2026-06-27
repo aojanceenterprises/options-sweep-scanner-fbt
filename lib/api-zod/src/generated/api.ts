@@ -588,6 +588,10 @@ export const GetBacktestTradesResponse = zod.array(GetBacktestTradesResponseItem
  */
 
 
+export const webinarChatBodyRoomContextItemMax = 280;
+
+export const webinarChatBodyRoomContextMax = 12;
+
 
 
 export const WebinarChatBody = zod.object({
@@ -597,7 +601,8 @@ export const WebinarChatBody = zod.object({
   "history": zod.array(zod.object({
   "role": zod.enum(['user', 'michael']),
   "text": zod.string()
-})).optional()
+})).optional(),
+  "roomContext": zod.array(zod.string().max(webinarChatBodyRoomContextItemMax)).max(webinarChatBodyRoomContextMax).optional().describe('Recent lines from the live room (other attendees + host moments) so Michael can react to what\'s actually being said. Untrusted client input — sanitized server-side before use.')
 })
 
 export const WebinarChatResponse = zod.object({

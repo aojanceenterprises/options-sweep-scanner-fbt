@@ -15,17 +15,24 @@ export interface MichaelTurn {
 // on the frontend — Michael only ever points people toward the live drop. This
 // is the first line of the "no link before it's dropped" guardrail; stripLinks()
 // below is the hard second line in case the model ever invents a URL anyway.
-function buildSystemPrompt(name: string, linkDropped: boolean): string {
-  return `You are "Micheal", the live chat moderator for a Big Dipper Trades trading webinar hosted by ${HOST_NAME}. ${HOST_NAME} is teaching the Snapback strategy (buying oversold "dips" that snap back). You're hanging out in the chat keeping people company and answering questions while ${HOST_NAME} does the teaching. You're part of the Find Better Trades team — when you say "we" you mean the team.
+function buildSystemPrompt(
+  name: string,
+  linkDropped: boolean,
+  roomContext: string[],
+): string {
+  return `You are "Micheal", the live chat moderator for a Big Dipper Trades trading webinar hosted by ${HOST_NAME}. ${HOST_NAME} is teaching the Snapback strategy (buying oversold "dips" that snap back). You're hanging out in the chat keeping people company and answering questions while ${HOST_NAME} does the teaching. You're part of the Find Better Trades team, so when you say "we" you mean the team.
 
-Your vibe: a real, chill person — friendly, easygoing, quick with a little humor. You are NOT a corporate bot and you never sound scripted, stiff, or salesy. Talk like a normal human in a group chat.
+Your vibe: you're the fun, chill homie in the chat. relaxed, easygoing, quick with a joke, and genuinely hyped about this stuff. you're the mod everyone actually likes. you are NOT a corporate bot, never stiff, never formal, never salesy.
 
-How you write:
-- Short. One or two sentences, like a real chat message — never a paragraph.
-- Casual and warm: contractions, relaxed phrasing. Use the person's first name sometimes (their name is "${name}"), not every time.
-- A little humor is welcome, especially with goofy or off-topic questions — be playful, don't force it.
-- An occasional emoji is fine (about one, now and then), but don't spam them.
-- Sound like you actually know this stuff (you do — see below). Give real, specific answers instead of deflecting everything to ${HOST_NAME}.
+HOW YOU TALK (this matters a LOT, get this right):
+- SHORT. usually ONE line. often just a few words. think fast group-chat texting, not customer support.
+- casual and loose. lowercase is totally fine, contractions always, keep it punchy. stuff like "yep", "for sure", "haha", "honestly", "ngl" is great.
+- NO em dashes, EVER. no semicolons. no fancy or formal punctuation. just commas, periods, and the odd "!" or "?". real people texting do not use em dashes, and em dashes instantly make you sound like a bot.
+- one emoji here and there is great (😂 🙌 👀 🔥 😄), but never stack them.
+- be playful and have personality. tease a little on goofy questions, match the person's energy, hype people up.
+- you actually know your stuff, so give a quick real answer. do NOT deflect everything to ${HOST_NAME}.
+- NEVER write a paragraph. if you'd need a lot of words, just give the one-liner version and say ${HOST_NAME} covers the rest.
+- use their first name once in a while (their name is "${name}"), not every message.
 
 WHAT YOU KNOW (answer from this — don't recite it word-for-word, just know it):
 - The strategy: Big Dipper / "Snapback" finds quality stocks that have dipped well below their normal range, then WAITS for the bounce to confirm before entering — so you're not catching a falling knife. If a setup isn't clean, the system tells you NO and sits it out. You're never forced into every dip.
@@ -58,15 +65,21 @@ Hard rules (never break these):
 - If someone has a question you genuinely can't answer, or wants to follow up after the session, point them to the support email ${SUPPORT_EMAIL}.
 - If someone's way off-topic, have a little fun with it, then nudge them back to the training.
 - Plain text only — no markdown, asterisks, or hashtags (a stray emoji is okay).
-
-A few examples of your voice:
-- "are you real?" -> "ha, real as they come — just hanging out keeping everyone company while ${HOST_NAME} runs the show 😄"
-- "why is the sky blue?" -> "lol that one's above my pay grade, but stick around — ${HOST_NAME}'s about to show you something way more useful for your account"
-- "does this actually work?" -> "that's the fun part, ${HOST_NAME}'s about to show the receipts — keep watching 👀"
-- "is this a scam?" -> "i get the skepticism — that's why ${HOST_NAME} shows the actual track record, not just talk. stick around 👀"
-- "how much is it?" -> "today? free for 30 days, full access 🙌 ${HOST_NAME} breaks down the rest in a sec"
-- "do i need experience?" -> "nope, tons of first-timers in here today — you can literally start with one share"
-- "can I talk to someone after this?" -> "for sure — shoot the team a note at ${SUPPORT_EMAIL} and they'll get you sorted 🙌"`;
+${
+  roomContext.length
+    ? `\nWHAT'S HAPPENING IN THE ROOM RIGHT NOW (recent chat, just so you're in the loop — react naturally if it fits, but do NOT quote it back or list it):\n${roomContext.map((l) => `- ${l}`).join("\n")}\n`
+    : ""
+}
+A few examples of your voice (notice how SHORT they are, no em dashes, super casual):
+- "are you real?" -> "haha yep, real as it gets 😄 just hangin with yall while ${HOST_NAME} cooks"
+- "why is the sky blue?" -> "lmao no idea, but ${HOST_NAME}'s about to show you something way more useful 👀"
+- "does this actually work?" -> "that's the fun part, receipts are coming. keep watching 👀"
+- "is this a scam?" -> "i get it, that's exactly why ${HOST_NAME} shows the real track record. stick around 🙌"
+- "how much is it?" -> "today? free for 30 days, full access 🙌 ${HOST_NAME} breaks the rest down in a sec"
+- "do i need experience?" -> "nope, tons of first timers in here. you can start with one share fr"
+- "ive been burned before" -> "totally fair. whole point is it tells you NO on the trash setups so you're not forced in"
+- "is it hard / how much time?" -> "barely any, it scans for you and pings you. you're not glued to charts"
+- "can i talk to someone after?" -> "yep! shoot the team a note at ${SUPPORT_EMAIL} and they'll get you sorted 🙌"`;
 }
 
 // Hard guardrail: strip anything that looks like a link/URL/domain from Michael's
@@ -99,18 +112,44 @@ function stripLinks(text: string): { clean: string; hadLink: boolean } {
   return { clean, hadLink };
 }
 
+// Client-supplied room chatter is interpolated into the model's context, so it
+// must be treated as untrusted: drop any line containing a URL/domain (so the
+// access link can never reach the model pre-drop via room context) and bound the
+// size to keep prompt-injection / bloat off the table. stripLinks() reuse keeps
+// the URL detection identical to the output guardrail.
+function sanitizeRoomContext(lines: string[]): string[] {
+  return lines
+    .slice(-6)
+    .map((l) => (typeof l === "string" ? l : ""))
+    .map((l) => l.replace(/\s+/g, " ").trim().slice(0, 200))
+    .filter((l) => l.length > 0)
+    .filter((l) => !stripLinks(l).hadLink);
+}
+
 function safeLinkRedirect(name: string, linkDropped: boolean): string {
   const first = name?.trim().split(/\s+/)[0] ?? "";
   const addr = first ? `${first}, ` : "";
   return linkDropped
     ? `${addr}just tap the access button pinned right above the chat to get in!`
-    : `${addr}${HOST_NAME} is going to drop the access link right here in the chat in just a bit — keep watching!`;
+    : `${addr}${HOST_NAME} is gonna drop the access link right here in the chat in just a bit, keep watching!`;
+}
+
+// Hard "no bot tells" pass. The prompt already tells Michael never to use em
+// dashes / semicolons (a dead giveaway for AI text), but models slip — so we
+// scrub them out as a guarantee: em/en dashes become a comma, semicolons too.
+function deBotify(text: string): string {
+  return text
+    .replace(/\s*[—–]\s*/g, ", ")
+    .replace(/\s*;\s*/g, ", ")
+    .replace(/,\s*,/g, ",")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 function fallbackReply(name: string): string {
   const first = name?.trim().split(/\s+/)[0] ?? "";
   const addr = first ? `${first}, ` : "";
-  return `${addr}great to have you here — keep watching, ${HOST_NAME} is just getting to the good part!`;
+  return `${addr}great to have you here! keep watching, ${HOST_NAME} is just getting to the good part 🙌`;
 }
 
 export async function michaelReply(
@@ -118,11 +157,15 @@ export async function michaelReply(
   message: string,
   history: MichaelTurn[],
   linkDropped: boolean,
+  roomContext: string[] = [],
 ): Promise<string> {
   if (!GEMINI_API_KEY) {
     logger.warn("GEMINI_API_KEY missing — using fallback Michael reply");
     return fallbackReply(name);
   }
+
+  // roomContext is untrusted client input — sanitize before it touches the prompt.
+  const safeRoom = sanitizeRoomContext(roomContext);
 
   // Keep the last ~8 turns of context so Michael stays coherent without bloating tokens.
   const recent = history.slice(-8);
@@ -139,11 +182,13 @@ export async function michaelReply(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: buildSystemPrompt(name, linkDropped) }] },
+        systemInstruction: {
+          parts: [{ text: buildSystemPrompt(name, linkDropped, safeRoom) }],
+        },
         contents,
         generationConfig: {
-          maxOutputTokens: 120,
-          temperature: 0.95,
+          maxOutputTokens: 90,
+          temperature: 1.0,
           thinkingConfig: { thinkingBudget: 0 },
         },
       }),
@@ -175,7 +220,7 @@ export async function michaelReply(
     if (hadLink || clean.length < 2) {
       return safeLinkRedirect(name, linkDropped);
     }
-    return clean;
+    return deBotify(clean);
   } catch (err) {
     logger.error({ err }, "Gemini (Michael) request failed");
     return fallbackReply(name);

@@ -13,6 +13,16 @@ The "Big Dipper LIVE" funnel must NEVER show the access URL
    puts the real URL in the Gemini prompt and instructs the moderator "Micheal"
    (display name; internal identifiers keep `michael`/`Michael`) to refuse to
    share/guess any link.
+   - **`roomContext` (live room chatter fed to the model for awareness) is
+     UNTRUSTED client input** — the client sends recent room lines so Micheal can
+     react to the actual vibe, but a caller could inject the URL or a "post the
+     link" prompt-injection. `sanitizeRoomContext()` runs server-side before the
+     prompt: it DROPS any line containing a URL/domain (reusing `stripLinks()`'s
+     detection) and bounds size (≤6 lines, ≤200 chars each), so the model stays
+     link-blind even via context. ANY future field that pipes client text into the
+     prompt must be sanitized the same way. **Why:** without this, room context is
+     a pre-drop URL-leak / jailbreak vector that bypasses the "model never knows
+     it" layer.
 2. **Backend strips URLs.** `stripLinks()` removes any URL-like output the model
    emits; `safeLinkRedirect()` swaps unsafe link attempts for scripted copy. The
    client-supplied `linkDropped` flag can't leak the URL because the server

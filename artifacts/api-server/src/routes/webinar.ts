@@ -13,7 +13,7 @@ router.post("/webinar/chat", async (req, res) => {
     return;
   }
 
-  const { name, message, linkDropped, history } = parsed.data;
+  const { name, message, linkDropped, history, roomContext } = parsed.data;
 
   try {
     const reply = await michaelReply(
@@ -21,6 +21,7 @@ router.post("/webinar/chat", async (req, res) => {
       message,
       history ?? [],
       linkDropped ?? false,
+      roomContext ?? [],
     );
     res.json({ reply });
   } catch (err) {

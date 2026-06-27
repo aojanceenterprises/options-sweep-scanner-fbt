@@ -388,7 +388,7 @@ export function WebinarRoom() {
     spamTimers.current.push(tNotice);
 
     try {
-      // Format history for context
+      // Format history for context — Michael's own back-and-forth with attendees.
       const history = messages
         .filter(m => m.kind === "user" || m.kind === "mod")
         .slice(-5)
@@ -397,12 +397,20 @@ export function WebinarRoom() {
           text: m.text
         }));
 
+      // Room awareness — the last few lines being said in the room (other
+      // attendees + host moments) so Michael can react to the actual vibe
+      // instead of answering in a vacuum. "Author: text", newest last.
+      const roomContext = messages
+        .slice(-6)
+        .map(m => `${m.author}: ${m.text}`);
+
       const res = await chatMutation.mutateAsync({
         data: {
           name,
           message: text,
           linkDropped,
-          history
+          history,
+          roomContext
         }
       });
 

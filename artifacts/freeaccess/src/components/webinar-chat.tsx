@@ -99,26 +99,29 @@ export function WebinarChat({ messages, onSendMessage, isMichaelTyping, linkDrop
       <div className="p-4 border-t border-white/10 bg-black/40">
         {!hasJoined ? (
           <form onSubmit={handleJoin} className="flex flex-col gap-2">
-            <label className="text-xs font-medium text-white/60 uppercase tracking-wider">
-              Join the conversation
-            </label>
+            <div className="flex items-center gap-2 text-sm font-bold text-amber-300">
+              <span className="text-lg inline-block animate-bounce">👋</span>
+              <span>Enter your name to join the live chat</span>
+            </div>
             <div className="flex gap-2">
               <input
                 type="text"
-                placeholder="Enter your first name..."
+                autoFocus
+                placeholder="Your first name..."
                 value={visitorName}
                 onChange={e => setVisitorName(e.target.value)}
-                className="flex-1 bg-black/50 border border-white/20 rounded-md px-3 py-2 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 transition-all"
+                className="flex-1 bg-black/60 border-2 border-amber-400/70 rounded-md px-3 py-2.5 text-sm text-white placeholder:text-white/40 focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/40 transition-all shadow-[0_0_20px_rgba(251,191,36,0.3)]"
                 required
               />
               <button 
                 type="submit"
                 disabled={!visitorName.trim()}
-                className="bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-md text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed border border-white/10"
+                className="bg-amber-400 hover:bg-amber-300 text-black px-5 py-2.5 rounded-md text-sm font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-amber-500/30 whitespace-nowrap"
               >
                 Join
               </button>
             </div>
+            <p className="text-[11px] text-white/45">It's free, say hi and chat live with everyone 👇</p>
           </form>
         ) : (
           <form onSubmit={handleSend} className="flex gap-2">

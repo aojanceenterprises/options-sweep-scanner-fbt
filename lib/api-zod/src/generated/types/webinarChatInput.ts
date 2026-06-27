@@ -15,4 +15,9 @@ export interface WebinarChatInput {
   /** Whether the access link has already been dropped in the room */
   linkDropped?: boolean;
   history?: WebinarChatTurn[];
+  /**
+     * Recent lines from the live room (other attendees + host moments) so Michael can react to what's actually being said. Untrusted client input — sanitized server-side before use.
+     * @maxItems 12
+     */
+  roomContext?: string[];
 }
