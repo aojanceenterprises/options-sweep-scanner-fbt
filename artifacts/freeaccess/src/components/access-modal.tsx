@@ -1,4 +1,4 @@
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, X } from "lucide-react";
 import { OFFER } from "../lib/offer";
 import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 
@@ -70,6 +70,15 @@ export function AccessModal({ open, onClose, accessUrl, headline, sub, cta }: Ac
           <p className="text-[11px] text-white/40">
             {OFFER.stackValue} in tools &amp; bonuses — yours free for 30 days
           </p>
+
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5">
+            {OFFER.riskReversal.map((r) => (
+              <span key={r} className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300/90">
+                <CheckCircle2 className="h-3 w-3 shrink-0" />
+                {r}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
     </div>

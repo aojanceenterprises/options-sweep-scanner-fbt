@@ -1,10 +1,16 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, Flame } from "lucide-react";
 import { OFFER } from "../lib/offer";
+import { useCountdown } from "../hooks/use-countdown";
+import { useSpotsRemaining } from "../hooks/use-spots-remaining";
 import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 
 interface OfferRecapProps {
   /** Live access URL — only ever passed in once linkDropped is true. */
   accessUrl: string;
+  /** Attendee's first name (from the chat join). Personalizes the recap when present. */
+  name?: string;
+  /** Timestamp the urgency countdown runs to — set when the link drops. */
+  deadline?: number | null;
 }
 
 /**
@@ -12,7 +18,12 @@ interface OfferRecapProps {
  * (free 30-day access + the price stack) with the big CTA. Rendered ONLY after
  * the host's dropLink cue fires (gated by the parent), per the funnel guardrail.
  */
-export function OfferRecap({ accessUrl }: OfferRecapProps) {
+export function OfferRecap({ accessUrl, name, deadline = null }: OfferRecapProps) {
+  const { minutes, seconds, done } = useCountdown(deadline);
+  const spots = useSpotsRemaining(true, OFFER.spotsStart, OFFER.spotsFloor);
+  const mm = String(minutes).padStart(2, "0");
+  const ss = String(seconds).padStart(2, "0");
+
   return (
     <div className="animate-in zoom-in-95 fade-in duration-700 relative overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-card/90 via-black/60 to-card/90 p-6 md:p-8 shadow-[0_0_60px_rgba(34,211,238,0.15)]">
       {/* ambient glows */}
@@ -28,6 +39,29 @@ export function OfferRecap({ accessUrl }: OfferRecapProps) {
           </span>
         </div>
 
+        {/* urgency countdown */}
+        {deadline != null && (
+          <div
+            className={`flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-bold ${
+              done
+                ? "border-red-500/40 bg-red-500/10 text-red-300"
+                : "border-amber-500/40 bg-amber-500/10 text-amber-300"
+            }`}
+          >
+            <Clock className="h-4 w-4 shrink-0" />
+            {done ? (
+              <span>Closing now — claim before it's gone</span>
+            ) : (
+              <span>
+                Free access closes in{" "}
+                <span className="font-mono tabular-nums">
+                  {mm}:{ss}
+                </span>
+              </span>
+            )}
+          </div>
+        )}
+
         <div className="grid gap-6 md:grid-cols-[1.1fr_1fr] md:items-center">
           {/* left: headline + price stack */}
           <div>
@@ -35,7 +69,8 @@ export function OfferRecap({ accessUrl }: OfferRecapProps) {
               className="text-2xl md:text-3xl font-black tracking-tight text-white"
               style={{ textShadow: "0 0 40px rgba(34,211,238,0.35)" }}
             >
-              Your <span className="text-primary">free 30-day access</span> is unlocked.
+              {name ? `${name}, your ` : "Your "}
+              <span className="text-primary">free 30-day access</span> is unlocked.
             </h3>
             <p className="mt-2 text-sm md:text-base text-white/60">
               The full Big Dipper Dashboard — every signal, every setup — free for 30 days.
@@ -73,6 +108,13 @@ export function OfferRecap({ accessUrl }: OfferRecapProps) {
                 {OFFER.url}
               </div>
             </div>
+
+            {name && (
+              <p className="text-center text-[11px] font-semibold text-white/55">
+                Reserved for {name} 👇
+              </p>
+            )}
+
             <a
               href={accessUrl}
               target="_blank"
@@ -82,6 +124,12 @@ export function OfferRecap({ accessUrl }: OfferRecapProps) {
               Claim Free Access
               <ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-0.5" />
             </a>
+
+            <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-amber-300">
+              <Flame className="h-3.5 w-3.5 shrink-0" />
+              Only {spots} free spots left in this session
+            </div>
+
             <p className="text-center text-[11px] text-white/40">
               {OFFER.stackValue} in tools &amp; bonuses — yours free for 30 days
             </p>
@@ -89,6 +137,16 @@ export function OfferRecap({ accessUrl }: OfferRecapProps) {
               Free access could close when this session ends — we can't promise it'll stay open.
             </p>
           </div>
+        </div>
+
+        {/* risk reversal */}
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-white/10 pt-4">
+          {OFFER.riskReversal.map((r) => (
+            <span key={r} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300/90">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              {r}
+            </span>
+          ))}
         </div>
       </div>
     </div>

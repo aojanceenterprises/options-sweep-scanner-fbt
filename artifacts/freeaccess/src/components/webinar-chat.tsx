@@ -8,12 +8,14 @@ interface WebinarChatProps {
   messages: ChatMessageData[];
   onSendMessage: (text: string, name: string) => void;
   isMichaelTyping: boolean;
+  /** Called once when the attendee enters their name and joins — lifts the name up for personalization. */
+  onJoin?: (name: string) => void;
   /** Once the host drops the link, a pinned access bar sticks to the top of the chat. */
   linkDropped?: boolean;
   accessUrl?: string;
 }
 
-export function WebinarChat({ messages, onSendMessage, isMichaelTyping, linkDropped, accessUrl }: WebinarChatProps) {
+export function WebinarChat({ messages, onSendMessage, isMichaelTyping, onJoin, linkDropped, accessUrl }: WebinarChatProps) {
   const [visitorName, setVisitorName] = useState("");
   const [hasJoined, setHasJoined] = useState(false);
   const [inputValue, setInputValue] = useState("");
@@ -31,6 +33,7 @@ export function WebinarChat({ messages, onSendMessage, isMichaelTyping, linkDrop
     e.preventDefault();
     if (visitorName.trim()) {
       setHasJoined(true);
+      onJoin?.(visitorName.trim());
     }
   };
 

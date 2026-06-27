@@ -9,6 +9,8 @@ import { WebinarCue, buildPreRoll, buildUserReactions } from "../lib/cue-schedul
 import { ArrowRight } from "lucide-react";
 import { OfferRecap } from "../components/offer-recap";
 import { AccessModal } from "../components/access-modal";
+import { ClaimToasts } from "../components/claim-toasts";
+import { OFFER } from "../lib/offer";
 import { loadSupportWidget, revealSupportWidget } from "../lib/support-widget";
 import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 
@@ -19,6 +21,12 @@ export function WebinarRoom() {
   const [videoTime, setVideoTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [linkDropped, setLinkDropped] = useState(false);
+  // Attendee's first name (entered to join the chat) — personalizes the offer.
+  // A ref mirror keeps event/cue closures reading the latest name.
+  const [attendeeName, setAttendeeName] = useState("");
+  const attendeeNameRef = useRef("");
+  // Urgency countdown deadline — set the moment the link drops.
+  const [offerDeadline, setOfferDeadline] = useState<number | null>(null);
   // Seed a few "waiting room" greetings so the chat is alive on load instead of an
   // empty black box (looked broken on mobile). Cue messages append after these.
   const [messages, setMessages] = useState<ChatMessageData[]>(() =>
@@ -67,20 +75,33 @@ export function WebinarRoom() {
   // Guardrail-safe: only ever armed once linkDropped is true.
   useEffect(() => {
     if (!linkDropped) return;
-    const onMouseOut = (e: MouseEvent) => {
+    const fireExitReminder = () => {
       if (exitIntentFired.current) return;
-      if (!e.relatedTarget && e.clientY <= 0) {
-        exitIntentFired.current = true;
-        // Don't clobber a modal that's already open (e.g. the end-of-talk popup).
-        setAccessModal((prev) => prev ?? {
-          headline: "Wait — your free link is right here",
-          sub: "Don't lose your spot. Your free 30-day access is one click away — claim it before you go.",
-          cta: "Claim my free access",
-        });
-      }
+      exitIntentFired.current = true;
+      const nm = attendeeNameRef.current;
+      // Don't clobber a modal that's already open (e.g. the end-of-talk popup).
+      setAccessModal((prev) => prev ?? {
+        headline: nm ? `${nm}, your free link is right here` : "Wait — your free link is right here",
+        sub: "Don't lose your spot. Your free 30-day access is one click away — claim it before you go.",
+        cta: "Claim my free access",
+      });
+    };
+    // Desktop: the cursor leaves the top of the viewport (intent to close the tab).
+    const onMouseOut = (e: MouseEvent) => {
+      if (!e.relatedTarget && e.clientY <= 0) fireExitReminder();
+    };
+    // Mobile + desktop: they switched apps/tabs and came BACK — re-surface the
+    // offer. This is the safe mobile exit-intent: it only reacts to returning
+    // focus and NEVER touches navigation/history, so it can't break the back button.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") fireExitReminder();
     };
     document.addEventListener("mouseout", onMouseOut);
-    return () => document.removeEventListener("mouseout", onMouseOut);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("mouseout", onMouseOut);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [linkDropped]);
 
   const addMessage = useCallback((msg: Omit<ChatMessageData, "id" | "timestamp">) => {
@@ -244,6 +265,8 @@ export function WebinarRoom() {
         });
 
         dropLinkFired.current = true;
+        // Start the on-offer urgency countdown the instant the link drops.
+        setOfferDeadline(Date.now() + OFFER.countdownMinutes * 60_000);
         const dropT = setTimeout(() => {
           setLinkDropped(true);
           addMessage({
@@ -335,10 +358,14 @@ export function WebinarRoom() {
         if (accessPopupFired.current || !dropLinkFired.current) break;
         accessPopupFired.current = true;
         // Don't clobber a modal that's already open (e.g. the exit-intent one).
-        setAccessModal((prev) => prev ?? {
-          headline: "Click now to get FREE access",
-          sub: "Your free 30-day access to the full Big Dipper Dashboard is open. Grab it before this session ends.",
-          cta: "Get my free access",
+        setAccessModal((prev) => {
+          if (prev) return prev;
+          const nm = attendeeNameRef.current;
+          return {
+            headline: nm ? `${nm}, click now to get FREE access` : "Click now to get FREE access",
+            sub: "Your free 30-day access to the full Big Dipper Dashboard is open. Grab it before this session ends.",
+            cta: "Get my free access",
+          };
         });
         break;
       }
@@ -470,6 +497,10 @@ export function WebinarRoom() {
   return (
     <div className="min-h-screen relative font-sans selection:bg-primary/30">
       <StarfieldBg />
+
+      {/* Post-drop social proof — "someone just claimed" toasts. Link-free + gated
+          on linkDropped, so it can't surface the access URL before the drop. */}
+      <ClaimToasts active={linkDropped} />
       
       {/* Top Banner */}
       <header className="sticky top-0 z-40 bg-black/60 backdrop-blur-xl border-b border-white/10 h-16 flex items-center justify-between px-4 md:px-8">
@@ -517,7 +548,7 @@ export function WebinarRoom() {
           />
           
           {/* Branded offer recap card (Only after linkDropped) */}
-          {linkDropped && <OfferRecap accessUrl={ACCESS_URL} />}
+          {linkDropped && <OfferRecap accessUrl={ACCESS_URL} name={attendeeName} deadline={offerDeadline} />}
         </div>
 
         {/* Sidebar Chat */}
@@ -525,6 +556,7 @@ export function WebinarRoom() {
           messages={messages} 
           onSendMessage={handleSendMessage}
           isMichaelTyping={isMichaelTyping}
+          onJoin={(n) => { setAttendeeName(n); attendeeNameRef.current = n; }}
           linkDropped={linkDropped}
           accessUrl={ACCESS_URL}
         />
