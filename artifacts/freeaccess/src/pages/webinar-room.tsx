@@ -9,6 +9,8 @@ import { WebinarCue, buildPreRoll, buildUserReactions } from "../lib/cue-schedul
 import { ArrowRight } from "lucide-react";
 import { OfferRecap } from "../components/offer-recap";
 import { AccessModal } from "../components/access-modal";
+import { WaitModal } from "../components/wait-modal";
+import { sanitizeName } from "../lib/sanitize-name";
 import { ClaimToasts } from "../components/claim-toasts";
 import { OFFER } from "../lib/offer";
 import { loadSupportWidget, revealSupportWidget } from "../lib/support-widget";
@@ -52,10 +54,13 @@ export function WebinarRoom() {
   const dropLinkFired = useRef(false);
   // Support-widget reveal is one-shot (see the revealSupport cue).
   const supportRevealed = useRef(false);
-  // Access modal — the exit-intent reminder + the big end-of-talk CTA popup.
-  // One-shot each; both only ever fire after the link drop.
+  // Access modal — the post-drop exit-intent reminder + the big end-of-talk CTA
+  // popup (both render the live link, so both only fire AFTER the link drop).
   const [accessModal, setAccessModal] = useState<{ headline: string; sub: string; cta: string } | null>(null);
+  // Pre-drop exit-intent: a link-free "WAIT, you'll miss free access" save.
+  const [waitModal, setWaitModal] = useState(false);
   const exitIntentFired = useRef(false);
+  const preDropExitFired = useRef(false);
   const accessPopupFired = useRef(false);
 
   // Load the support chat widget HIDDEN on mount; it's revealed near the end.
@@ -70,31 +75,39 @@ export function WebinarRoom() {
     };
   }, []);
 
-  // Exit-intent (desktop): if someone moves to leave the tab AFTER the link has
-  // dropped, surface a one-time reminder that their free access is one click away.
-  // Guardrail-safe: only ever armed once linkDropped is true.
+  // Exit-intent (desktop mouseout + safe mobile return-to-tab), in TWO phases:
+  //  • BEFORE the link drops — a one-time, LINK-FREE "WAIT, you'll miss your free
+  //    access if you leave" save that urges them to stay and keep watching.
+  //  • AFTER the link drops — the AccessModal with their one-click free link.
+  // Each phase fires once. The mobile path only reacts to returning focus and
+  // NEVER touches navigation/history, so it can't break the back button.
   useEffect(() => {
-    if (!linkDropped) return;
-    const fireExitReminder = () => {
-      if (exitIntentFired.current) return;
-      exitIntentFired.current = true;
-      const nm = attendeeNameRef.current;
-      // Don't clobber a modal that's already open (e.g. the end-of-talk popup).
-      setAccessModal((prev) => prev ?? {
-        headline: nm ? `${nm}, your free link is right here` : "Wait — your free link is right here",
-        sub: "Don't lose your spot. Your free 30-day access is one click away — claim it before you go.",
-        cta: "Claim my free access",
-      });
+    const fireExit = () => {
+      if (linkDropped) {
+        if (exitIntentFired.current) return;
+        exitIntentFired.current = true;
+        const nm = attendeeNameRef.current;
+        // Don't clobber a modal that's already open (e.g. the end-of-talk popup).
+        setAccessModal((prev) => prev ?? {
+          headline: nm ? `${nm}, your free link is right here` : "Wait — your free link is right here",
+          sub: "Don't lose your spot. Your free 30-day access is one click away — claim it before you go.",
+          cta: "Claim my free access",
+        });
+      } else {
+        // Pre-drop: NO link exists yet — just urge them to stay. WaitModal is
+        // link-free, so this can never surface the URL early.
+        if (preDropExitFired.current) return;
+        preDropExitFired.current = true;
+        setWaitModal(true);
+      }
     };
     // Desktop: the cursor leaves the top of the viewport (intent to close the tab).
     const onMouseOut = (e: MouseEvent) => {
-      if (!e.relatedTarget && e.clientY <= 0) fireExitReminder();
+      if (!e.relatedTarget && e.clientY <= 0) fireExit();
     };
-    // Mobile + desktop: they switched apps/tabs and came BACK — re-surface the
-    // offer. This is the safe mobile exit-intent: it only reacts to returning
-    // focus and NEVER touches navigation/history, so it can't break the back button.
+    // Mobile + desktop: they switched apps/tabs and came BACK — re-surface the nudge.
     const onVisible = () => {
-      if (document.visibilityState === "visible") fireExitReminder();
+      if (document.visibilityState === "visible") fireExit();
     };
     document.addEventListener("mouseout", onMouseOut);
     document.addEventListener("visibilitychange", onVisible);
@@ -556,12 +569,22 @@ export function WebinarRoom() {
           messages={messages} 
           onSendMessage={handleSendMessage}
           isMichaelTyping={isMichaelTyping}
-          onJoin={(n) => { setAttendeeName(n); attendeeNameRef.current = n; }}
+          onJoin={(n) => { const clean = sanitizeName(n); setAttendeeName(clean); attendeeNameRef.current = clean; }}
           linkDropped={linkDropped}
           accessUrl={ACCESS_URL}
         />
         
       </main>
+
+      {/* Pre-drop exit-intent — a LINK-FREE "wait, don't miss free access" save.
+          Hard-gated on !linkDropped so it can never show alongside/after the URL. */}
+      {waitModal && !linkDropped && (
+        <WaitModal
+          open
+          onClose={() => setWaitModal(false)}
+          name={attendeeName}
+        />
+      )}
 
       {/* Access modal — exit-intent reminder + the big end-of-talk CTA. Gated on
           linkDropped so the access URL can never surface before the drop. */}

@@ -40,6 +40,16 @@ The "Big Dipper LIVE" funnel must NEVER show the access URL
      URL is one token); only the link-strip check closes the leak. Same rule as
      roomContext: ANY user-controlled field that reaches the prompt or a reply
      must pass the link-strip gate.
+   - **This is TWO-SIDED — the name also feeds FRONTEND display surfaces.** The
+     attendee name is echoed in the exit-intent WaitModal, the AccessModal /
+     OfferRecap headlines, and the personalized CTA, so a URL-as-name could
+     render pre-drop on the client even though the backend reply path is clean.
+     The client mirrors the sanitizer in `freeaccess/src/lib/sanitize-name.ts`
+     and applies it at the SINGLE storage point (`onJoin`, so every surface gets
+     the clean value) PLUS defensively inside the strict pre-drop WaitModal. Any
+     new client surface that renders the attendee name must run it through
+     `sanitizeName`. **Why:** the backend fix alone does NOT cover client-only
+     echoes — both sides need the same gate.
 2. **Backend strips URLs.** `stripLinks()` removes any URL-like output the model
    emits; `safeLinkRedirect()` swaps unsafe link attempts for scripted copy. The
    client-supplied `linkDropped` flag can't leak the URL because the server
