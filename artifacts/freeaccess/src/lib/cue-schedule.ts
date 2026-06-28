@@ -51,8 +51,8 @@
  *   Nancy   — "Negative Nancy." frustrated, self-deprecating, a little tech-
  *             challenged; convinced nothing ever works for HER. Micheal
  *             personally helps her by name and she slowly comes around (arc:
- *             "never works for me" -> "is my video buffering 😩" -> "oh THIS is
- *             the part i always got wrong" -> "got it open first try 🙌"). Her
+ * "never works for me" -> "is my video buffering" -> "oh THIS is
+ * the part i always got wrong" -> "got it open first try"). Her
  *             frustration is always about her own past/tech, NEVER that the Big
  *             Dipper system itself fails — she's relatable proof Micheal's got
  *             the room handled, not a reason to doubt the product.
@@ -107,27 +107,27 @@ export interface WebinarCue {
  */
 const PRE_ROLL_GREETINGS: string[] = [
   "so excited for this, been counting down all week!",
-  "caught it on my lunch break 🙌",
+  "caught it on my lunch break",
   "first time here, hope i'm in the right place?",
-  "good morning everyone 👋",
+  "hey everyone, glad i caught this one",
   "made it! almost forgot it was today",
-  "tuning in from the truck on my break 😄",
+  "tuning in from the truck on my break",
   "can everyone hear ok or is it just loading for me?",
   "been looking forward to this all week",
   "snuck away from the office for this lol",
   "hi all, first webinar like this for me",
-  "got my coffee, ready to go ☕",
+  "got my coffee, ready to go",
   "on the night shift, hope i can keep up",
   "third time trying to catch one of these live, finally made it",
   "is it starting at the top of the hour?",
-  "hey everyone 👋 ready to learn something",
-  "wife told me to quit watching trading stuff but here i am 😂",
+  "hey everyone ready to learn something",
+  "wife told me to quit watching trading stuff but here i am",
   "finally a good time slot for us west coast folks",
-  "saved my spot all morning, not missing this one",
-  "hope this one's beginner friendly 🙏",
-  "checking in from Texas 🤠",
+  "blocked off time for this, not missing it",
+  "hope this one's beginner friendly",
+  "checking in from Texas",
   "new here — what do i need to know?",
-  "ready to take some notes 📝",
+  "ready to take some notes",
   "been on the email list forever, glad i finally jumped on",
   "anybody else's chat a little laggy or just me?",
 ];
@@ -139,10 +139,10 @@ const PRE_ROLL_NAMES: string[] = [
 ];
 
 const PRE_ROLL_MOD_WELCOMES: string[] = [
-  "Morning everyone 👋 you're all in the right spot — grab a seat, Ben's starting any minute. Hit play up top whenever you're ready.",
-  "Welcome in, everybody! 🙌 Chat's open while we wait — Ben's about to kick it off, just hit play at the top when you're set.",
-  "Glad you all made it 👋 you're in the right place — hit play up top, get comfortable, Ben's starting shortly.",
-  "Hey hey 👋 good to see the room filling up. Ben's almost ready — hit play whenever you are and say hi!",
+  "{g} everyone, you're all in the right spot. grab a seat, Ben's starting any minute. hit play up top whenever you're ready.",
+  "Welcome in everybody, chat's open while we wait. Ben's about to kick it off, just hit play at the top when you're set.",
+  "{g} all, you're in the right place. hit play up top, get comfortable, Ben's starting shortly.",
+  "Hey hey, good to see the room filling up. Ben's almost ready, hit play whenever you are and say hi.",
 ];
 
 function shuffle<T>(arr: T[]): T[] {
@@ -152,6 +152,17 @@ function shuffle<T>(arr: T[]): T[] {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
+}
+
+/**
+ * Evergreen webinar: viewers watch at any hour, so greet by THEIR local time of
+ * day instead of a hardcoded "Morning" (a dead giveaway when it's 9pm for them).
+ */
+function timeGreeting(d: Date = new Date()): string {
+  const h = d.getHours();
+  if (h < 12) return "Morning";
+  if (h < 17) return "Afternoon";
+  return "Evening";
 }
 
 export function buildPreRoll(): { author: string; text: string; kind: "attendee" | "mod" }[] {
@@ -166,8 +177,9 @@ export function buildPreRoll(): { author: string; text: string; kind: "attendee"
     }),
   );
   // Micheal greets the room after a few people have trickled in.
-  const welcome =
-    PRE_ROLL_MOD_WELCOMES[Math.floor(Math.random() * PRE_ROLL_MOD_WELCOMES.length)];
+  const welcome = PRE_ROLL_MOD_WELCOMES[
+    Math.floor(Math.random() * PRE_ROLL_MOD_WELCOMES.length)
+  ].replace("{g}", timeGreeting());
   msgs.push({ author: "Micheal", text: welcome, kind: "mod" });
   return msgs;
 }
@@ -198,7 +210,7 @@ const REACTION_POOLS: Record<string, string[]> = {
     "good question",
     "oo i was wondering that too",
     "+1 to this",
-    "following 👀",
+    "following",
     "same, curious about that",
     "great question actually",
     "yeah id like to know this too",
@@ -214,22 +226,21 @@ const REACTION_POOLS: Record<string, string[]> = {
     "asked myself the same thing lol",
   ],
   excited: [
-    "same!! 🙌",
+    "same!!",
     "right there with you",
     "lets gooo",
     "feeling the same way",
-    "🔥🔥",
     "yes same here",
-    "love the energy 😄",
+    "love the energy",
   ],
   greeting: [
-    "welcome! 👋",
+    "welcome!",
     "hey welcome in",
     "glad you made it",
-    "new here too 🙌",
+    "new here too",
     "welcome aboard",
-    "hey 👋",
-    "morning! 👋",
+    "hey",
+    "hey there",
   ],
   generic: [
     "totally agree",
@@ -239,7 +250,6 @@ const REACTION_POOLS: Record<string, string[]> = {
     "facts",
     "well said",
     "makes sense",
-    "👍",
     "yep same",
     "couldnt agree more",
   ],
@@ -298,10 +308,10 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     type: "chat",
     payload: {
       author: "Micheal",
-      text: "Morning everyone — glad you made it. Drop where you're tuning in from while Ben gets set up.",
+      text: "Hey everyone, glad you made it. Drop where you're tuning in from while Ben gets set up.",
     },
   },
-  { id: "checkin-diane", at: 14, type: "chat", payload: { author: "Diane", text: "Good morning from Charlotte 👋" } },
+  { id: "checkin-diane", at: 14, type: "chat", payload: { author: "Diane", text: "checking in from Charlotte" } },
   { id: "checkin-greg", at: 24, type: "chat", payload: { author: "Greg", text: "made it on my lunch break lol" } },
   { id: "checkin-marcus", at: 35, type: "chat", payload: { author: "Marcus", text: "alright lets see what this is about" } },
 
@@ -314,16 +324,16 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   },
 
   // 1:34 — AMD opening example
-  { id: "amd-react", at: 100, type: "chat", payload: { author: "Ty", text: "ok the AMD one already 🤯" } },
+  { id: "amd-react", at: 100, type: "chat", payload: { author: "Ty", text: "ok the AMD one already" } },
 
   // Nancy arc (1/4): she introduces herself as the person nothing works for.
-  // Micheal personally welcomes her by name → sets up the "room is handled" feel.
+  // Micheal personally welcomes her by name sets up the "room is handled" feel.
   {
     id: "qa-nancy-intro",
     at: 126,
     type: "qa",
     payload: {
-      asks: [{ author: "Nancy", text: "ngl ive tried stuff like this before and it never works out for me 😞" }],
+      asks: [{ author: "Nancy", text: "ngl ive tried stuff like this before and it never works out for me" }],
       answer: "Really glad you're here Nancy — give it the next few minutes with an open mind, I've got a feeling this one clicks for you.",
     },
   },
@@ -346,10 +356,10 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   },
 
   // 4:47 — "buy the dip is destroying accounts"
-  { id: "dip-pain", at: 290, type: "chat", payload: { author: "Marcus", text: "yep... bought every dip last year and got wrecked 😅" } },
+  { id: "dip-pain", at: 290, type: "chat", payload: { author: "Marcus", text: "yep... bought every dip last year and got wrecked" } },
 
   // Micheal moderates the room: jumps in on Marcus by name (in charge of the room)
-  { id: "mod-marcus", at: 301, type: "chat", payload: { author: "Micheal", text: "Been there Marcus — that's the exact trap Ben's about to flip on its head. Hang with us 👊" } },
+  { id: "mod-marcus", at: 301, type: "chat", payload: { author: "Micheal", text: "Been there Marcus — that's the exact trap Ben's about to flip on its head. Hang with us" } },
 
   // 5:58 — "who is ready to go?"
   { id: "ready", at: 360, type: "affirmation", payload: { kind: "ready" } },
@@ -406,12 +416,12 @@ export const CUE_SCHEDULE: WebinarCue[] = [
         { author: "Sandra", text: "whats the difference between the big dipper and little dipper?" },
         { author: "Kev", text: "yeah was wondering that too" },
       ],
-      answer: "Big Dipper = the standard signals everyone gets. Little Dipper = the VIP setups that tend to fire a little earlier 😉",
+      answer: "Big Dipper = the standard signals everyone gets. Little Dipper = the VIP setups that tend to fire a little earlier",
     },
   },
 
   // 15:25 — Shopify winner
-  { id: "shopify-react", at: 926, type: "chat", payload: { author: "Ty", text: "shopify 66% are you kidding 🤯" } },
+  { id: "shopify-react", at: 926, type: "chat", payload: { author: "Ty", text: "shopify 66% are you kidding" } },
 
   // Nancy arc (2/4): the classic tech hiccup. Micheal handles it (and reinforces
   // the "don't refresh" rule), proving the room is moderated and she's looked after.
@@ -420,13 +430,13 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     at: 1035,
     type: "qa",
     payload: {
-      asks: [{ author: "Nancy", text: "is anyone elses video buffering or is it just me 😩 of course its just me" }],
+      asks: [{ author: "Nancy", text: "is anyone elses video buffering or is it just me of course its just me" }],
       answer: "Hang tight Nancy — give it a few seconds, just don't refresh or you'll lose your spot. You're not missing a thing, I'll catch you up if you need.",
     },
   },
 
   // 19:17 — "pull up our recent trades in the chat"
-  { id: "winners-call", at: 1157, type: "chat", payload: { author: "Micheal", text: "On it Ben — dropping a few of our most recent signals 👇" } },
+  { id: "winners-call", at: 1157, type: "chat", payload: { author: "Micheal", text: "On it Ben — dropping a few of our most recent signals" } },
   { id: "winner-1", at: 1162, type: "showWinner" },
   { id: "winner-2", at: 1169, type: "showWinner" },
   { id: "winner-3", at: 1177, type: "showWinner" },
@@ -446,11 +456,11 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   },
 
   // 21:31 — XLU example, then 23:30 "15% in nine days"
-  { id: "xlu-react", at: 1292, type: "chat", payload: { author: "Megan", text: "XLU 👀" } },
-  { id: "xlu-15", at: 1411, type: "chat", payload: { author: "Megan", text: "15% in nine days?! 🔥" } },
+  { id: "xlu-react", at: 1292, type: "chat", payload: { author: "Megan", text: "XLU" } },
+  { id: "xlu-15", at: 1411, type: "chat", payload: { author: "Megan", text: "15% in nine days?!" } },
 
   // 24:50 — "works while you live your life"
-  { id: "life-react", at: 1491, type: "chat", payload: { author: "Greg", text: "this is perfect honestly, im at work half the day 😅" } },
+  { id: "life-react", at: 1491, type: "chat", payload: { author: "Greg", text: "this is perfect honestly, im at work half the day" } },
 
   // Nancy arc (3/4): the turn. She realizes the hands-off part is what she always
   // got wrong. Micheal affirms her by name.
@@ -459,7 +469,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     at: 1505,
     type: "qa",
     payload: {
-      asks: [{ author: "Nancy", text: "ok wait... the fact that it does the watching FOR you is the part ive always gotten wrong 😮" }],
+      asks: [{ author: "Nancy", text: "ok wait... the fact that it does the watching FOR you is the part ive always gotten wrong" }],
       answer: "That's exactly it Nancy — no babysitting charts, it just pings you when it's time. Love watching it click for you.",
     },
   },
@@ -468,7 +478,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   { id: "pricing-react", at: 1600, type: "chat", payload: { author: "Hassan", text: "ok so whats this actually gonna cost" } },
 
   // 29:06 — "before I give you the link..."
-  { id: "link-teaser", at: 1746, type: "chat", payload: { author: "Marcus", text: "here we go 👀" } },
+  { id: "link-teaser", at: 1746, type: "chat", payload: { author: "Marcus", text: "here we go" } },
 
   // 29:49 — "I've been burned before" objection
   {
@@ -503,7 +513,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
 
   // Nancy arc (4/4): payoff. The person nothing works for gets it on the first
   // try. NOTE: link-free — guardrail holds (fires after the 31:53 drop anyway).
-  { id: "nancy-redeem", at: 1968, type: "chat", payload: { author: "Nancy", text: "got it open on the first try this time 🙌 thank you Micheal" } },
+  { id: "nancy-redeem", at: 1968, type: "chat", payload: { author: "Nancy", text: "got it open on the first try this time thank you Micheal" } },
 
   // ~33:30 — right after the drop, open the help channel so nobody trying to sign
   // up gets stuck. Reveals the support bubble (bottom-right) + Micheal offers to
@@ -514,7 +524,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     at: 2010,
     type: "revealSupport",
     payload: {
-      text: "If you're claiming your spot and hit ANY snag, don't drop off — tap the chat bubble in the bottom-right corner and I'll personally help you get signed up 👉",
+      text: "If you're claiming your spot and hit ANY snag, don't drop off — tap the chat bubble in the bottom-right corner and I'll personally help you get signed up",
     },
   },
 
@@ -527,13 +537,13 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     id: "link-rem-1",
     at: 2100,
     type: "linkReminder",
-    payload: { text: "If you haven't grabbed it yet, link's right here 👉 www.findbettertrades.com/big — that's your 30 days free." },
+    payload: { text: "If you haven't grabbed it yet, link's right here www.findbettertrades.com/big — that's your 30 days free." },
   },
 
   { id: "value-react", at: 2210, type: "chat", payload: { author: "Diane", text: "this is honestly more than I expected for free" } },
 
   // The skeptic finally folds — Marcus's arc pays off as a real conversion moment.
-  { id: "marcus-convert", at: 2255, type: "chat", payload: { author: "Marcus", text: "ngl did not plan on signing up today... grabbed it 😅 the 'it tells you no' part sold me" } },
+  { id: "marcus-convert", at: 2255, type: "chat", payload: { author: "Marcus", text: "ngl did not plan on signing up today... grabbed it the 'it tells you no' part sold me" } },
 
   // 39:57 — "type in 'two-year'"
   { id: "two-year", at: 2399, type: "affirmation", payload: { kind: "twoYear" } },
@@ -541,22 +551,22 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     id: "link-rem-2",
     at: 2406,
     type: "linkReminder",
-    payload: { text: "Still open if you're just deciding now 👉 www.findbettertrades.com/big" },
+    payload: { text: "Still open if you're just deciding now www.findbettertrades.com/big" },
   },
 
   // Second eruption — reacting to the two-year / VIP value.
   { id: "hype-2", at: 2460, type: "hypeWave", payload: { count: 6 } },
-  { id: "vip-nobrainer", at: 2525, type: "chat", payload: { author: "Sandra", text: "the VIP deal is honestly a no-brainer, did it 🙌" } },
+  { id: "vip-nobrainer", at: 2525, type: "chat", payload: { author: "Sandra", text: "the VIP deal is honestly a no-brainer, did it" } },
 
-  { id: "claimed-react", at: 2600, type: "chat", payload: { author: "Kev", text: "just claimed mine 🙌 thanks Ben" } },
+  { id: "claimed-react", at: 2600, type: "chat", payload: { author: "Kev", text: "just claimed mine thanks Ben" } },
 
   // Keep the conversion going — Micheal points anyone still deciding back to the
   // (already revealed) support chat button so they can get help before they go.
-  { id: "support-help-1", at: 2650, type: "chat", payload: { author: "Micheal", text: "If you've got a question before you claim your spot, I'm right here — just tap the chat bubble in the bottom-right corner and I'll help you out 👇" } },
+  { id: "support-help-1", at: 2650, type: "chat", payload: { author: "Micheal", text: "If you've got a question before you claim your spot, I'm right here — just tap the chat bubble in the bottom-right corner and I'll help you out" } },
 
   // Marquee social proof — real-sounding "I locked in the 2-year / VIP" moments.
   // Post-drop, link-free (guardrail-safe). The hypeWave pool carries more of these.
-  { id: "twoyear-thanks", at: 2710, type: "chat", payload: { author: "Greg", text: "just locked in the 2-year, thank you Ben! 🙌" } },
+  { id: "twoyear-thanks", at: 2710, type: "chat", payload: { author: "Greg", text: "just locked in the 2-year, thank you Ben!" } },
   { id: "vip-wow", at: 2762, type: "chat", payload: { author: "Megan", text: "WOW the VIP is actually really cool, did not expect all that" } },
 
   // 46:50 — "the link is in the chat"
@@ -564,7 +574,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     id: "link-rem-3",
     at: 2812,
     type: "linkReminder",
-    payload: { text: "Ben's wrapping up soon — last good time to claim 👉 www.findbettertrades.com/big" },
+    payload: { text: "Ben's wrapping up soon — last good time to claim www.findbettertrades.com/big" },
   },
 
   // Final wave of excitement as he wraps — last social proof before the end.
@@ -577,7 +587,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     id: "link-final",
     at: 3055,
     type: "linkReminder",
-    payload: { text: "Last call — save your link and lock in your free access 👇" },
+    payload: { text: "Last call — save your link and lock in your free access" },
   },
 
   // ~51:10 — Ben wraps up (transcript ends 51:13). Fire the big closeable

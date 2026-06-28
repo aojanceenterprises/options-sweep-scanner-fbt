@@ -177,11 +177,11 @@ export function WebinarRoom() {
         // type (payload.kind). Mixed casing, a few plain — not a chorus of
         // identical hype.
         const POOLS: Record<string, string[]> = {
-          fired: ["fired up 🔥", "lets go", "ready", "so ready for this", "been waiting for this one", "🔥", "here we go", "pumped", "cant wait", "lets gooo", "🙌", "so in"],
-          ready: ["ready", "im ready", "ready to go", "lets do it", "🙋", "ready when you are", "lets get it", "born ready 😄", "yep ready"],
+          fired: ["fired up", "lets go", "ready", "so ready for this", "been waiting for this one", "here we go", "pumped", "cant wait", "lets gooo", "so in"],
+          ready: ["ready", "im ready", "ready to go", "lets do it", "ready when you are", "lets get it", "born ready", "yep ready"],
           yes: ["yes", "yep", "yes!", "100%", "for sure", "absolutely", "ya", "yes please", "definitely", "yesss", "oh yeah", "yes sir", "yup"],
-          in: ["im in", "in", "count me in", "im in ✅", "got it open", "yes got it open", "in for sure", "claiming now", "im in 🙌", "just got in", "grabbing it now", "in in in"],
-          twoYear: ["two-year", "two-year 🙌", "2 years lets go", "in for the two-year", "two-year for me", "two-year no question", "locked in the two-year"],
+          in: ["im in", "in", "count me in", "im in", "got it open", "yes got it open", "in for sure", "claiming now", "im in", "just got in", "grabbing it now", "in in in"],
+          twoYear: ["two-year", "two-year", "2 years lets go", "in for the two-year", "two-year for me", "two-year no question", "locked in the two-year"],
         };
         const kind: string = cue.payload?.kind ?? "yes";
         const pool = POOLS[kind] ?? POOLS.yes;
@@ -219,33 +219,33 @@ export function WebinarRoom() {
         // reaction to the offer existing) — plain text, never a URL (guardrail).
         if (!dropLinkFired.current) break;
         const HYPE_LINES: string[] = [
-          "wait this is actually FREE?? 🤯",
+          "wait this is actually FREE??",
           "no way this is free, i'd have paid for this",
-          "the VIP deal is honestly a no-brainer 🙌",
+          "the VIP deal is honestly a no-brainer",
           "CANNOT believe this is free lol grabbing it now",
           "ok the 2-year option is insane value",
           "free for 30 days?? im in",
           "this is way more than i expected for free",
           "just grabbed it, the VIP upgrade was a no-brainer",
           "best free thing ive signed up for in a long time honestly",
-          "took the two-year, wasn't even a question 🔥",
-          "signed up the second the link dropped 😅",
+          "took the two-year, wasn't even a question",
+          "signed up the second the link dropped",
           "FREE?!? grabbing this right now",
           "the value stack for free is kinda crazy",
-          "done ✅ VIP all the way",
-          "my husband thinks i lost it, i signed up instantly 😂",
+          "done VIP all the way",
+          "my husband thinks i lost it, i signed up instantly",
           "ok this is a no-brainer, why would you not",
-          "locked in the 2-year, thank you Ben! 🙌",
-          "just locked in the two-year, thanks Ben 🔥",
+          "locked in the 2-year, thank you Ben!",
+          "just locked in the two-year, thanks Ben",
           "WOW the VIP is actually really cool",
           "the VIP perks are way cooler than i expected",
-          "grabbed the VIP, so worth it 🙌",
-          "2-year locked in 🔒 best decision lol",
+          "grabbed the VIP, so worth it",
+          "2-year locked in best decision lol",
           "thank you Ben, this is awesome",
-          "appreciate you Ben, just signed up 🙏",
+          "appreciate you Ben, just signed up",
           "did the two-year, no regrets, thanks Ben!",
           "honestly the VIP stuff alone is worth it wow",
-          "locked in 🔒 thanks Ben, been waiting for this",
+          "locked in thanks Ben, been waiting for this",
           "VIP is so cool, did NOT expect all that",
         ];
         const hypeNames = ["Diane", "Greg", "Marcus", "Sandra", "Hassan", "Kev", "Megan", "Priya", "Ty", "Renee", "Linda", "Carlos", "Brenda", "Tom", "Janet", "Mike", "Ashley", "Derek"];
@@ -274,7 +274,7 @@ export function WebinarRoom() {
         addMessage({
           author: "Ben",
           kind: "host",
-          text: "Alright, I'm dropping the link in the chat right now 👇"
+          text: "Alright, I'm dropping the link in the chat right now"
         });
 
         dropLinkFired.current = true;
@@ -287,18 +287,18 @@ export function WebinarRoom() {
             kind: "mod",
             variant: "link",
             href: ACCESS_URL,
-            text: "Here it is 👉 www.findbettertrades.com/big — that's your free 30-day access to the Big Dipper Dashboard."
+            text: "Here it is www.findbettertrades.com/big — that's your free 30-day access to the Big Dipper Dashboard."
           });
         }, 1500);
         spamTimers.current.push(dropT);
 
         // The rush — recurring personas react in their own voices, staggered
         const rush: { name: string; text: string }[] = [
-          { name: "Ty", text: "got it 🙌" },
+          { name: "Ty", text: "got it" },
           { name: "Diane", text: "thank you Ben!" },
           { name: "Hassan", text: "signing up now" },
           { name: "Marcus", text: "alright... im in" },
-          { name: "Sandra", text: "got it open ✅" },
+          { name: "Sandra", text: "got it open" },
           { name: "Kev", text: "claiming mine" },
         ];
         rush.forEach((r, i) => {
@@ -311,9 +311,9 @@ export function WebinarRoom() {
         // Michael "spams" the link a couple more times right at the drop so nobody
         // misses it — one points at the pin, one re-posts the clickable link.
         const modSpam: { text: string; link?: boolean; at: number }[] = [
-          { text: "Pinned it to the top of the chat too 📌 so you won't lose it", at: 5200 },
+          { text: "Pinned it to the top of the chat too so you won't lose it", at: 5200 },
           {
-            text: "Free for the next 30 days — the full dashboard, every signal 👉 www.findbettertrades.com/big",
+            text: "Free for the next 30 days — the full dashboard, every signal www.findbettertrades.com/big",
             link: true,
             at: 9000,
           },
@@ -343,7 +343,7 @@ export function WebinarRoom() {
           kind: "mod",
           variant: "link",
           href: ACCESS_URL,
-          text: cue.payload?.text ?? "Link's still open 👉 www.findbettertrades.com/big"
+          text: cue.payload?.text ?? "Link's still open www.findbettertrades.com/big"
         });
         break;
 
@@ -360,7 +360,7 @@ export function WebinarRoom() {
           kind: "mod",
           text:
             cue.payload?.text ??
-            "If you hit any snag claiming your spot, tap the chat bubble in the bottom-right corner and I'll help you get signed up 👉",
+            "If you hit any snag claiming your spot, tap the chat bubble in the bottom-right corner and I'll help you get signed up",
         });
         break;
       }
@@ -395,11 +395,11 @@ export function WebinarRoom() {
           const sym = winner.symbol;
           const pct = winner.pnlPercent?.toFixed(1);
           const WINNER_LINES = [
-            `Recent Big Dipper winner: ${sym} ran +${pct}% entry to exit 📈`,
-            `Another Big Dipper hit — ${sym} closed +${pct}% from our entry ✅`,
-            `${sym} just booked +${pct}% entry to exit 🟢`,
+            `Recent Big Dipper winner: ${sym} ran +${pct}% entry to exit`,
+            `Another Big Dipper hit — ${sym} closed +${pct}% from our entry`,
+            `${sym} just booked +${pct}% entry to exit`,
             `Big Dipper signal on ${sym}: +${pct}% locked in`,
-            `Here's one — ${sym} popped +${pct}% from the dip entry 🚀`,
+            `Here's one — ${sym} popped +${pct}% from the dip entry`,
           ];
           const text = WINNER_LINES[idx % WINNER_LINES.length];
 
