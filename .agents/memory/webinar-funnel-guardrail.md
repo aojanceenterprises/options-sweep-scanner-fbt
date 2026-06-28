@@ -29,6 +29,17 @@ The "Big Dipper LIVE" funnel must NEVER show the access URL
      pools, NOT the model, so they cannot leak the URL. **Rule:** any room line
      that reacts to live user input must stay curated/link-free OR pass through
      `stripLinks()` — never echo user text verbatim into a persona line.
+   - **The attendee NAME field is untrusted too.** It is interpolated into the
+     system prompt AND echoed back as a prefix in `fallbackReply()` /
+     `safeLinkRedirect()`, so a visitor could set their "name" to the access URL
+     and surface it pre-drop via either path. `sanitizeAttendeeName()` is the
+     single chokepoint: take the FIRST whitespace token only, DROP it entirely if
+     `stripLinks()` flags it as a URL/domain, keep only `\p{L}\p{N}'-`, cap ~24
+     chars. Use it everywhere the name is rendered or prompted — never prefix a
+     reply with a raw name. **Why:** first-token-only is NOT enough on its own (a
+     URL is one token); only the link-strip check closes the leak. Same rule as
+     roomContext: ANY user-controlled field that reaches the prompt or a reply
+     must pass the link-strip gate.
 2. **Backend strips URLs.** `stripLinks()` removes any URL-like output the model
    emits; `safeLinkRedirect()` swaps unsafe link attempts for scripted copy. The
    client-supplied `linkDropped` flag can't leak the URL because the server

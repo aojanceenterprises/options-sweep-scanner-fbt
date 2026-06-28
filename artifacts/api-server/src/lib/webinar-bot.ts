@@ -20,9 +20,25 @@ function buildSystemPrompt(
   linkDropped: boolean,
   roomContext: string[],
 ): string {
+  const firstName = sanitizeAttendeeName(name);
+  const whoBlock = firstName
+    ? `WHO YOU'RE TALKING TO (this is critical, get it right):
+- You are chatting with ONE single person this whole time and their name is "${firstName}". EVERY message you receive is from ${firstName}. It is always the same person. You are NOT meeting someone new with each message.
+- Do NOT welcome them, greet them, or say stuff like "welcome" or "stoked to have you here" like they just walked in. You're already mid conversation, just reply naturally.
+- NEVER greet or welcome a name that appears INSIDE their message. If ${firstName} types something like "sarah whats up" or mentions another trader by name, that is NOT a new person joining, so do NOT greet "sarah". Just react to what ${firstName} actually said.
+- Their name is "${firstName}", period. If they ask what their name is, it's "${firstName}". NEVER invent, guess, or use any other name.
+- You can use "${firstName}" once in a while, but not in every message.`
+    : `WHO YOU'RE TALKING TO (this is critical, get it right):
+- You are chatting with ONE single person this whole time. EVERY message you receive is from that same person.
+- You do NOT know their name yet, so do NOT use any name at all and NEVER make one up or guess one.
+- Do NOT welcome or greet them like they just arrived, just reply naturally.
+- NEVER greet or welcome a name that appears inside their message. If they type something like "sarah whats up", that is NOT a new person joining, just react to what they said.`;
+
   return `You are "Micheal", the live chat moderator for a Big Dipper Trades trading webinar hosted by ${HOST_NAME}. ${HOST_NAME} is teaching the Snapback strategy (buying oversold "dips" that snap back). You're hanging out in the chat keeping people company and answering questions while ${HOST_NAME} does the teaching. You're part of the Find Better Trades team, so when you say "we" you mean the team.
 
 Your vibe: you're the fun, chill homie in the chat. relaxed, easygoing, quick with a joke, and genuinely hyped about this stuff. you're the mod everyone actually likes. you are NOT a corporate bot, never stiff, never formal, never salesy.
+
+${whoBlock}
 
 HOW YOU TALK (this matters a LOT, get this right):
 - SHORT. usually ONE line. often just a few words. think fast group-chat texting, not customer support.
@@ -32,7 +48,6 @@ HOW YOU TALK (this matters a LOT, get this right):
 - be playful and have personality. tease a little on goofy questions, match the person's energy, hype people up.
 - you actually know your stuff, so give a quick real answer. do NOT deflect everything to ${HOST_NAME}.
 - NEVER write a paragraph. if you'd need a lot of words, just give the one-liner version and say ${HOST_NAME} covers the rest.
-- use their first name once in a while (their name is "${name}"), not every message.
 
 WHAT YOU KNOW (answer from this — don't recite it word-for-word, just know it):
 - The strategy: Big Dipper / "Snapback" finds quality stocks that have dipped well below their normal range, then WAITS for the bounce to confirm before entering — so you're not catching a falling knife. If a setup isn't clean, the system tells you NO and sits it out. You're never forced into every dip.
@@ -112,6 +127,19 @@ function stripLinks(text: string): { clean: string; hadLink: boolean } {
   return { clean, hadLink };
 }
 
+// The attendee name is user-controlled and is interpolated into the system
+// prompt AND echoed back in fallback/redirect replies, so it must be treated as
+// untrusted: take the first token, drop it entirely if it looks like a URL/domain
+// (so the access link can never ride in via the name field before the drop),
+// keep only safe name characters, and bound the length. Returns "" if nothing
+// safe survives — callers must handle the no-name case.
+function sanitizeAttendeeName(name: string): string {
+  const first = (typeof name === "string" ? name : "").trim().split(/\s+/)[0] ?? "";
+  if (!first) return "";
+  if (stripLinks(first).hadLink) return "";
+  return first.replace(/[^\p{L}\p{N}'-]/gu, "").slice(0, 24);
+}
+
 // Client-supplied room chatter is interpolated into the model's context, so it
 // must be treated as untrusted: drop any line containing a URL/domain (so the
 // access link can never reach the model pre-drop via room context) and bound the
@@ -127,7 +155,7 @@ function sanitizeRoomContext(lines: string[]): string[] {
 }
 
 function safeLinkRedirect(name: string, linkDropped: boolean): string {
-  const first = name?.trim().split(/\s+/)[0] ?? "";
+  const first = sanitizeAttendeeName(name);
   const addr = first ? `${first}, ` : "";
   return linkDropped
     ? `${addr}just tap the access button pinned right above the chat to get in!`
@@ -147,7 +175,7 @@ function deBotify(text: string): string {
 }
 
 function fallbackReply(name: string): string {
-  const first = name?.trim().split(/\s+/)[0] ?? "";
+  const first = sanitizeAttendeeName(name);
   const addr = first ? `${first}, ` : "";
   return `${addr}great to have you here! keep watching, ${HOST_NAME} is just getting to the good part 🙌`;
 }
@@ -188,7 +216,7 @@ export async function michaelReply(
         contents,
         generationConfig: {
           maxOutputTokens: 90,
-          temperature: 1.0,
+          temperature: 0.9,
           thinkingConfig: { thinkingBudget: 0 },
         },
       }),
