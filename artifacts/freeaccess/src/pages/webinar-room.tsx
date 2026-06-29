@@ -216,6 +216,29 @@ export function WebinarRoom() {
             "fired!!", "hyped fr", "ready to learn", "lets get it!!",
             "pumped!", "fired and ready", "HERE WE GO", "so stoked for this",
             "hyped up", "lets goooo", "all in baby", "ready and fired!!",
+            "FIRED", "oh yes lets gooo", "so ready omg", "HERE FOR IT",
+            "hyped and ready", "finally!!", "been waiting for this", "LETS GET IT",
+            "so fired up rn", "ready and locked in", "lets do this!!",
+            "pumped to be here", "fired and focused", "hyped af lol", "YESSSS",
+            "fired up no question", "so in for this", "letsssss gooo",
+            "all the way fired up", "oh im ready", "so ready for this one",
+            "here we go!!!", "fired up and present", "dialed in and ready",
+            "couldn't be more ready", "100% fired up", "so hyped rn",
+            "born ready lol", "LFG", "fired up and locked in",
+            "LETS FREAKING GO", "im hyped", "ready ready ready",
+            "oh im HERE for this", "can't wait to see this", "ready to roll!!",
+            "pumped and ready", "FIRED AND READY", "lets gooooo",
+            "here for every second of this", "im ready to learn",
+            "so amped up", "just got here, fired up!!", "HYPED",
+            "SO stoked", "locked and loaded", "here we gooo!!",
+            "fired up since yesterday lol", "yesss lets do it",
+            "pumped!! lets go", "ready for this", "SO IN",
+            "oh we going", "fired and focused fr", "lets get this!!",
+            "dialed in", "all gas no brakes", "ready to go!!!",
+            "LETS GOOOOO", "fired up!!! lets go", "here for it!!",
+            "SO fired up omg", "pumped af", "ready to take notes",
+            "been looking forward to this all week", "LET'S GO!!",
+            "fired. up. lets. go.", "energy is THERE", "ready!!",
           ],
           ready: [
             "ready!!", "im ready", "ready lets do it", "READY", "born ready lol",
@@ -273,26 +296,30 @@ export function WebinarRoom() {
           "Derek", "Linda", "Carlos", "Brenda", "Tom", "Janet", "Mike", "Yolanda",
         ];
         const names: string[] = cue.payload?.names ?? FLOOD_NAMES;
-        const ordered = Array.isArray(cue.payload?.names); // keep explicitly-supplied names in order (e.g. fired-up cue)
+        const ordered = Array.isArray(cue.payload?.names); // keep explicitly-supplied names in order
         const high = cue.payload?.intensity === "high";
-        // FLOOD counts — much larger than before to match an 800-person room
-        const count = ordered
+        // floodCount lets a specific cue request an exact size (e.g. the opening fired-up wave)
+        const count = cue.payload?.floodCount != null
+          ? cue.payload.floodCount as number
+          : ordered
           ? names.length
           : high
           ? Math.floor(Math.random() * 10) + 25  // 25–34
           : Math.floor(Math.random() * 8)  + 18; // 18–25
 
         // Shuffle both pools so picks are non-repeating
-        const shuffledNames = [...names].sort(() => Math.random() - 0.5);
+        const shuffledNames = [...FLOOD_NAMES].sort(() => Math.random() - 0.5);
         const shuffledPool  = [...pool].sort(() => Math.random() - 0.5);
-        // Spread the flood over ~15 seconds with a burst in the first 3s
+        // Large floods (≥50) spread over 25s; normal waves spread over 15s
+        const window = count >= 50 ? 25000 : 15000;
+        const burstCount = Math.min(15, Math.floor(count * 0.15));
         for (let i = 0; i < count; i++) {
           const author = shuffledNames[i % shuffledNames.length];
           const text   = shuffledPool[i % shuffledPool.length];
-          // First 8 messages burst fast (0.2–3s), rest trickle through to ~15s
-          const delay = i < 8
-            ? 200 + Math.random() * 2800
-            : 3000 + Math.random() * 12000;
+          // First burstCount messages pop fast (0.1–4s), rest fill the window
+          const delay = i < burstCount
+            ? 100 + Math.random() * 3900
+            : 4000 + Math.random() * (window - 4000);
           const t = setTimeout(() => {
             addMessage({ author, kind: "attendee", text });
           }, Math.round(delay));

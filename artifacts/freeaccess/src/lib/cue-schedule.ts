@@ -315,12 +315,12 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   { id: "checkin-greg", at: 24, type: "chat", payload: { author: "Greg", text: "made it on my lunch break lol" } },
   { id: "checkin-marcus", at: 35, type: "chat", payload: { author: "Marcus", text: "alright lets see what this is about" } },
 
-  // 0:48 — "who here is fired up?" (Ben reads names back ~1:07, incl. James)
+  // 0:48 — "who here is fired up?" — big opening wave, ~100 messages
   {
     id: "fired-up",
     at: 49,
     type: "affirmation",
-    payload: { kind: "fired", names: ["Jonathan", "Timothy", "Casey", "James", "Sarah", "Mike P.", "Derek"], intensity: "high" },
+    payload: { kind: "fired", intensity: "high", flood: true, floodCount: 100 },
   },
 
   // 1:34 — AMD opening example
