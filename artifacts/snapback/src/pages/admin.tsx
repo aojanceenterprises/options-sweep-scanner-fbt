@@ -1046,14 +1046,18 @@ function WebinarFunnelSection() {
         </div>
 
         {/* Attribution by source */}
-        {data?.attribution && data.attribution.length > 0 && (
+        {data?.attribution && data.attribution.length > 0 && (() => {
+          const totalSessions = data.attribution.reduce((s, r) => s + (r.sessions ?? 0), 0);
+          const totalPaid     = data.attribution.reduce((s, r) => s + (r.paid     ?? 0), 0);
+          const maxSessions   = Math.max(...data.attribution.map(r => r.sessions ?? 0), 1);
+          return (
           <div className="border border-border/40 rounded-lg overflow-hidden">
             <div className="px-3 py-2 bg-muted/10 border-b border-border/40 font-mono text-[10px] text-muted-foreground tracking-widest">
               ATTRIBUTION BY SOURCE
             </div>
             {/* Column headers */}
             <div className="grid font-mono text-[9px] text-muted-foreground/50 px-3 py-1.5 border-b border-border/20"
-                 style={{ gridTemplateColumns: "1fr 52px 44px 44px 44px 44px 48px 52px" }}>
+                 style={{ gridTemplateColumns: "1fr 64px 44px 44px 44px 44px 64px 52px" }}>
               <span>SOURCE</span>
               <span className="text-right text-cyan-400/60">WEBINAR</span>
               <span className="text-right text-green-400/60">FREE</span>
@@ -1065,38 +1069,69 @@ function WebinarFunnelSection() {
             </div>
             <div className="divide-y divide-border/20">
               {data.attribution.map((row, i) => {
-                const convPct = row.sessions > 0
-                  ? +((row.paid / row.sessions) * 100).toFixed(1) : null;
+                const convPct      = row.sessions > 0 ? +((row.paid / row.sessions) * 100).toFixed(1) : null;
+                const trafficPct   = totalSessions > 0 ? +((row.sessions / totalSessions) * 100).toFixed(1) : null;
+                const paidSharePct = totalPaid > 0 && row.paid > 0 ? +((row.paid / totalPaid) * 100).toFixed(1) : null;
+                const barWidth     = totalSessions > 0 ? (row.sessions / maxSessions) * 100 : 0;
+                const isTopConv    = convPct != null && convPct >= 10;
+                const isTopVol     = row.sessions === maxSessions && row.sessions > 0;
                 return (
-                <div key={i} className="grid items-center px-3 py-2.5 hover:bg-muted/5 transition-colors"
-                     style={{ gridTemplateColumns: "1fr 52px 44px 44px 44px 44px 48px 52px" }}>
-                  <div className="min-w-0 pr-2">
-                    <div className="font-mono text-xs font-semibold text-foreground truncate">
-                      {sourceLabel(row.source)}
+                <div key={i} className="relative">
+                  {/* Traffic volume bar — behind the row */}
+                  {barWidth > 0 && (
+                    <div
+                      className="absolute inset-y-0 left-0 bg-cyan-400/5 pointer-events-none"
+                      style={{ width: `${barWidth}%` }}
+                    />
+                  )}
+                  <div className="relative grid items-center px-3 py-2.5 hover:bg-muted/5 transition-colors"
+                       style={{ gridTemplateColumns: "1fr 64px 44px 44px 44px 44px 64px 52px" }}>
+                    <div className="min-w-0 pr-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-xs font-semibold text-foreground truncate">
+                          {sourceLabel(row.source)}
+                        </span>
+                        {isTopVol  && <span className="font-mono text-[8px] px-1 py-0.5 rounded bg-cyan-400/15 text-cyan-400 shrink-0">TOP VOL</span>}
+                        {isTopConv && <span className="font-mono text-[8px] px-1 py-0.5 rounded bg-orange-400/15 text-orange-400 shrink-0">HOT</span>}
+                      </div>
+                      {sourceLabel(row.source) !== row.source && (
+                        <div className="font-mono text-[9px] text-muted-foreground/40 truncate">{row.source}</div>
+                      )}
                     </div>
-                    {sourceLabel(row.source) !== row.source && (
-                      <div className="font-mono text-[9px] text-muted-foreground/40 truncate">{row.source}</div>
-                    )}
+                    {/* WEBINAR + % of traffic */}
+                    <div className="text-right">
+                      <div className="font-mono text-xs text-cyan-400">{row.sessions || "—"}</div>
+                      {trafficPct != null && row.sessions > 0 && (
+                        <div className="font-mono text-[9px] text-cyan-400/50">{trafficPct}% of all</div>
+                      )}
+                    </div>
+                    <span className="font-mono text-xs text-right text-green-400">{row.free || "—"}</span>
+                    <span className={cn("font-mono text-xs text-right", row.standard > 0 ? "text-amber-400 font-bold" : "text-muted-foreground/30")}>{row.standard || "—"}</span>
+                    <span className={cn("font-mono text-xs text-right", row.pro > 0      ? "text-violet-400 font-bold" : "text-muted-foreground/30")}>{row.pro      || "—"}</span>
+                    <span className={cn("font-mono text-xs text-right", row.lifetime > 0 ? "text-rose-400 font-bold"   : "text-muted-foreground/30")}>{row.lifetime || "—"}</span>
+                    {/* PAID + % of total paid */}
+                    <div className="text-right">
+                      <div className={cn("font-mono text-xs font-bold", row.paid > 0 ? "text-amber-400" : "text-muted-foreground/30")}>{row.paid || "—"}</div>
+                      {paidSharePct != null && (
+                        <div className="font-mono text-[9px] text-amber-400/50">{paidSharePct}% of paid</div>
+                      )}
+                    </div>
+                    <span className={cn("font-mono text-xs text-right font-bold",
+                      convPct == null ? "text-muted-foreground/30" :
+                      convPct >= 10   ? "text-orange-300 font-black" :
+                      convPct >= 3    ? "text-orange-400" :
+                      convPct >= 1    ? "text-orange-400/70" : "text-muted-foreground/50"
+                    )}>
+                      {convPct != null ? `${convPct}%` : "—"}
+                    </span>
                   </div>
-                  <span className="font-mono text-xs text-right text-cyan-400">{row.sessions || "—"}</span>
-                  <span className="font-mono text-xs text-right text-green-400">{row.free || "—"}</span>
-                  <span className={cn("font-mono text-xs text-right", row.standard > 0 ? "text-amber-400 font-bold" : "text-muted-foreground/30")}>{row.standard || "—"}</span>
-                  <span className={cn("font-mono text-xs text-right", row.pro > 0      ? "text-violet-400 font-bold" : "text-muted-foreground/30")}>{row.pro      || "—"}</span>
-                  <span className={cn("font-mono text-xs text-right", row.lifetime > 0 ? "text-rose-400 font-bold"   : "text-muted-foreground/30")}>{row.lifetime || "—"}</span>
-                  <span className={cn("font-mono text-xs text-right font-bold", row.paid > 0 ? "text-amber-400" : "text-muted-foreground/30")}>{row.paid || "—"}</span>
-                  <span className={cn("font-mono text-xs text-right font-bold",
-                    convPct == null     ? "text-muted-foreground/30" :
-                    convPct >= 3        ? "text-orange-400" :
-                    convPct >= 1        ? "text-orange-400/70" : "text-muted-foreground/50"
-                  )}>
-                    {convPct != null ? `${convPct}%` : "—"}
-                  </span>
                 </div>
                 );
               })}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {data?.attribution && data.attribution.length === 0 && enabled && !isLoading && (
           <div className="font-mono text-[10px] text-muted-foreground/50 text-center py-2">
