@@ -147,14 +147,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   </a>
                 )}
                 {user.tier === "standard" && (
-                  <a
-                    href="http://www.findbettertrades.com/vipupgrade?utm_campaign=bigdipper&utm_source=big-dipper-upgrade-page-sidebar-vip&utm_medium=sup"
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <Link
+                    href="/vip"
                     className="block mt-1 text-xs font-black text-amber-400 hover:text-amber-300 transition-colors tracking-wide"
                   >
-                    ⚡ UPGRADE TO VIP →
-                  </a>
+                    ⚡ SEE VIP FEATURES →
+                  </Link>
                 )}
               </div>
               <span className={cn(

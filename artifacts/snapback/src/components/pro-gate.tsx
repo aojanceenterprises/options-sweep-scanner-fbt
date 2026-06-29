@@ -45,9 +45,11 @@ export function ProBlur({
 
 // ─── Full-page Pro paywall ─────────────────────────────────────────────────────
 
-export function ProPaywall({ feature }: { feature: string }) {
+export function ProPaywall({ feature, vipOnly = false }: { feature: string; vipOnly?: boolean }) {
   const { user } = useAuth();
-  const isFree = !user || user.tier === "free" || user.tier === "none";
+  // isFree = true when the feature is accessible at the standard (2-year) tier.
+  // When vipOnly=true the feature requires VIP regardless — never mislead with "2-YEAR".
+  const isFree = !vipOnly && (!user || user.tier === "free" || user.tier === "none");
 
   const upgradeUrl = isFree
     ? "http://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-upgrade-page-pro-gate-free&utm_medium=sup"

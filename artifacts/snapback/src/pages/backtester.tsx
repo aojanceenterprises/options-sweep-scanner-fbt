@@ -217,7 +217,7 @@ export default function Backtester() {
   const { isPro } = useProTier();
   const { user } = useAuth();
   const isAdmin = !!user && user.email === ADMIN_EMAIL;
-  if (!isPro) return <ProPaywall feature="THE LAB" />;
+  if (!isPro) return <ProPaywall feature="THE LAB" vipOnly />;
 
   const [, navigate] = useLocation();
   const [input, setInput] = useState("");

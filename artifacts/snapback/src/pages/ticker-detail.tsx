@@ -1452,15 +1452,40 @@ export default function TickerDetail() {
                 />
               )
               : !isVip && (
-                <Card className="bg-card/80 backdrop-blur border-amber-500/20">
-                  <CardContent className="p-4 flex items-center gap-3">
-                    <Lock className="w-4 h-4 text-amber-400 shrink-0" />
-                    <div className="font-mono text-sm">
-                      <span className="text-amber-400 font-bold">OPTIONS SIGNAL</span>
-                      <span className="text-muted-foreground ml-2">— VIP access required</span>
+                <div className="relative rounded-xl overflow-hidden">
+                  {/* Ghost / blurred preview of the option card */}
+                  <div className="blur-sm pointer-events-none select-none opacity-50 bg-green-950/30 border border-green-500/25 rounded-xl px-5 py-4">
+                    <div className="flex items-center gap-2 mb-3">
+                      <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" />
+                      <span className="font-mono text-xs font-bold text-green-400/80 tracking-widest">CALL OPTION PLAY · ESTIMATED</span>
                     </div>
-                  </CardContent>
-                </Card>
+                    <div className="font-mono text-lg font-bold text-green-200 mb-4">{safeSymbol} $000C 00/00/00</div>
+                    <div className="grid grid-cols-3 gap-3 font-mono mb-3">
+                      {["OPTION ENTRY", "OPTION NOW", "GAIN / LOSS"].map(label => (
+                        <div key={label} className="bg-green-900/20 rounded-lg p-4">
+                          <div className="text-green-400/60 text-xs mb-1 tracking-wide">{label}</div>
+                          <div className="text-green-300 font-black text-3xl">$0.00</div>
+                          <div className="text-green-400/50 text-xs mt-1">per contract</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  {/* Lock overlay */}
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/20 backdrop-blur-[1px]">
+                    <div className="flex items-center gap-2 bg-amber-500/20 border border-amber-500/40 rounded-full px-4 py-1.5">
+                      <Lock className="w-3.5 h-3.5 text-amber-400" />
+                      <span className="font-mono text-xs font-bold text-amber-400 tracking-widest">VIP FEATURE</span>
+                    </div>
+                    <a
+                      href="http://www.findbettertrades.com/vipupgrade?utm_campaign=bigdipper&utm_source=big-dipper-options-lock&utm_medium=sup"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono text-[11px] text-amber-400/70 hover:text-amber-300 underline underline-offset-2 transition-colors"
+                    >
+                      See what VIP unlocks →
+                    </a>
+                  </div>
+                </div>
               )
           )}
 

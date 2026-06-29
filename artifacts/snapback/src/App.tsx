@@ -17,6 +17,7 @@ import StatsPage from "@/pages/stats";
 import HelpResources from "@/pages/help-resources";
 import Playbook from "@/pages/playbook";
 import AdminPanel from "@/pages/admin";
+import VipFeatures from "@/pages/vip-features";
 import Login from "@/pages/login";
 
 const queryClient = new QueryClient({
@@ -104,6 +105,7 @@ function ProtectedLayout() {
         <Route path="/playbook" component={Playbook} />
         <Route path="/lab" component={Backtester} />
         <Route path="/admin" component={AdminPanel} />
+        <Route path="/vip" component={VipFeatures} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
