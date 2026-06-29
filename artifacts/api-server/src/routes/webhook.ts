@@ -109,21 +109,28 @@ interface NormalizedEvent {
   referralSource: string | null;
 }
 
-// Try to extract a utm_source string from deep inside a CF payload object.
-// CF stores UTM params in different places depending on the event type and funnel config.
+// Extract referral source from a CF webhook payload.
+// Priority: custom_attributes.utm_source → visits.last_visit_with_utm.utm_source → affiliate.name
 function extractUtmSource(body: Record<string, unknown>): string | null {
   const data = (body.data ?? body.resource_data ?? {}) as Record<string, unknown>;
   const innerData = (data.data ?? {}) as Record<string, unknown>;
   const contact = (data.contact ?? innerData.contact ?? {}) as Record<string, unknown>;
   const customAttrs = (contact.custom_attributes ?? contact.customAttributes ?? {}) as Record<string, unknown>;
+  const visits = (data.visits ?? contact.visits ?? {}) as Record<string, unknown>;
+  const lastUtmVisit = (visits.last_visit_with_utm ?? {}) as Record<string, unknown>;
+  const affiliate = (data.affiliate ?? {}) as Record<string, unknown>;
 
   const candidates = [
+    // Best: UTM params set explicitly on the link the customer clicked
     customAttrs.utm_source,
     customAttrs.utmSource,
     contact.utm_source,
+    lastUtmVisit.utm_source,
     data.utm_source,
     innerData.utm_source,
     body.utm_source,
+    // Fallback: CF affiliate name (e.g. "FBT SMS Subscriber", "FBT | Ryan Brooks")
+    affiliate.name,
   ];
   for (const c of candidates) {
     if (typeof c === "string" && c.trim()) return c.trim().slice(0, 200);
