@@ -430,27 +430,54 @@ router.get("/admin/stats/webinar", requireAdmin, async (req, res) => {
     return totalVisitors > 0 ? +((n / totalVisitors) * 100).toFixed(1) : 0;
   }
 
-  // Source breakdown — group sessions by utm_source/medium/campaign/aff_id in the same window
-  const sourceRows = await db.execute(sql`
+  // Attribution — webinar sessions + webhook conversions joined per utm_source
+  const attrRows = await db.execute(sql`
+    WITH webinar_by_source AS (
+      SELECT
+        coalesce(utm_source, '(direct)') AS source,
+        count(*)::int AS sessions
+      FROM webinar_sessions
+      WHERE visited_at >= ${since}
+      GROUP BY 1
+    ),
+    conversions_by_source AS (
+      SELECT
+        coalesce(
+          raw_payload::jsonb -> 'data' -> 'contact' -> 'custom_attributes' ->> 'utm_source',
+          raw_payload::jsonb -> 'data' -> 'visits' -> 'last_visit_with_utm' ->> 'utm_source',
+          raw_payload::jsonb ->> 'utm_source',
+          '(direct)'
+        ) AS source,
+        tier,
+        count(*)::int AS cnt
+      FROM webhook_events
+      WHERE created_at >= ${since}
+        AND event IN ('purchase', 'optin')
+        AND raw_payload IS NOT NULL
+      GROUP BY 1, 2
+    )
     SELECT
-      coalesce(utm_source, '(direct)')   AS source,
-      coalesce(utm_medium, '')           AS medium,
-      coalesce(utm_campaign, '')         AS campaign,
-      coalesce(aff_id, '')               AS aff_id,
-      count(*)::int                      AS sessions
-    FROM webinar_sessions
-    WHERE visited_at >= ${since}
-    GROUP BY 1, 2, 3, 4
-    ORDER BY sessions DESC
-    LIMIT 50
+      coalesce(w.source, c.source)                                                AS source,
+      coalesce(w.sessions, 0)                                                     AS sessions,
+      coalesce(sum(CASE WHEN c.tier = 'free'     THEN c.cnt ELSE 0 END), 0)::int AS free_cnt,
+      coalesce(sum(CASE WHEN c.tier = 'standard' THEN c.cnt ELSE 0 END), 0)::int AS standard_cnt,
+      coalesce(sum(CASE WHEN c.tier = 'pro'      THEN c.cnt ELSE 0 END), 0)::int AS pro_cnt,
+      coalesce(sum(CASE WHEN c.tier = 'lifetime' THEN c.cnt ELSE 0 END), 0)::int AS lifetime_cnt
+    FROM webinar_by_source w
+    FULL OUTER JOIN conversions_by_source c ON w.source = c.source
+    GROUP BY 1, 2
+    ORDER BY (free_cnt + standard_cnt + pro_cnt + lifetime_cnt) DESC, sessions DESC
+    LIMIT 30
   `);
 
-  const sources = (sourceRows.rows as Record<string, unknown>[]).map(r => ({
+  const attribution = (attrRows.rows as Record<string, unknown>[]).map(r => ({
     source:   String(r.source),
-    medium:   String(r.medium),
-    campaign: String(r.campaign),
-    affId:    String(r.aff_id),
     sessions: Number(r.sessions),
+    free:     Number(r.free_cnt),
+    standard: Number(r.standard_cnt),
+    pro:      Number(r.pro_cnt),
+    lifetime: Number(r.lifetime_cnt),
+    paid:     Number(r.standard_cnt) + Number(r.pro_cnt) + Number(r.lifetime_cnt),
   }));
 
   res.json({
@@ -468,7 +495,7 @@ router.get("/admin/stats/webinar", requireAdmin, async (req, res) => {
       lifetimeConvPct: pct(totalLifetime),
       paidConvPct:     pct(totalPaid),
     },
-    sources,
+    attribution,
   });
 });
 

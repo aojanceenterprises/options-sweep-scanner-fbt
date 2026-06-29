@@ -793,25 +793,26 @@ type WebinarStats = {
     lifetimeConvPct: number;
     paidConvPct:     number;
   };
-  sources: { source: string; medium: string; campaign: string; affId: string; sessions: number }[];
+  attribution: { source: string; sessions: number; free: number; standard: number; pro: number; lifetime: number; paid: number }[];
 };
 
-// CF affiliate hash → human-readable name (provided by Ben)
-const AFF_NAMES: Record<string, string> = {
-  "9085084e3bc855fedb836894682d20daafa4fa6135c2e2105433048f34e6082b": "Trading Strategy Guides",
-  "82375efd": "Find Better Trades",
-  "6167f475": "Ryan Brooks",
-  "00a62354": "Ben Losier",
-  "4c30e0da": "Casey Stubbs",
-  "09b2c909": "Beehiiv Buyers",
+// utm_source → friendly display name
+const SOURCE_LABELS: Record<string, string> = {
+  "fbt-tg":                  "Telegram",
+  "sms":                     "SMS List",
+  "fbt-de":                  "FBT Email",
+  "fbt-dedicated-email":     "FBT Email",
+  "ryan-dedicated-email":    "Ryan Brooks",
+  "automated-email-tool-tsg":"TSG Automated",
+  "google":                  "Google / YouTube Ads",
+  "newsletter":              "Newsletter",
+  "fbt-funnel":              "FBT Funnel",
+  "tsg-dedicated-email":     "Trading Strategy Guides",
+  "(direct)":                "Direct",
 };
 
-function affLabel(affId: string): string | null {
-  if (!affId) return null;
-  // Try exact match first, then prefix match (for truncated hashes)
-  if (AFF_NAMES[affId]) return AFF_NAMES[affId]!;
-  const key = Object.keys(AFF_NAMES).find(k => affId.startsWith(k) || k.startsWith(affId));
-  return key ? AFF_NAMES[key]! : null;
+function sourceLabel(src: string): string {
+  return SOURCE_LABELS[src] ?? src;
 }
 
 const WEBINAR_RANGE_OPTIONS = [
@@ -1014,102 +1015,50 @@ function WebinarFunnelSection() {
           ))}
         </div>
 
-        {/* Conversion funnel breakdown */}
-        {s && s.visitors > 0 && (() => {
-          const rows = [
-            { label: "Free Access (30-day)",  count: s.freeSignups,     pct: s.freeConvPct,     color: "#4ade80" },
-            { label: "2-Year (Standard)",      count: s.standardSignups, pct: s.standardConvPct, color: "#fbbf24" },
-            { label: "VIP (Pro)",              count: s.proSignups,      pct: s.proConvPct,      color: "#a78bfa" },
-            { label: "Lifetime",               count: s.lifetimeSignups, pct: s.lifetimeConvPct, color: "#f87171" },
-          ];
-          const maxPct = Math.max(...rows.map(r => r.pct), 0.1);
-          return (
-            <div className="border border-border/40 rounded-lg overflow-hidden">
-              <div className="px-3 py-2 bg-muted/10 border-b border-border/40 font-mono text-[10px] text-muted-foreground tracking-widest">
-                CONVERSION BREAKDOWN <span className="text-muted-foreground/40 normal-case">% of {s.visitors.toLocaleString()} attendees</span>
-              </div>
-              <div className="divide-y divide-border/20">
-                {rows.map(row => (
-                  <div key={row.label} className="flex items-center gap-3 px-3 py-2.5">
-                    <div className="w-36 shrink-0 font-mono text-[10px] text-muted-foreground">{row.label}</div>
-                    <div className="flex-1 min-w-0">
-                      <div className="w-full bg-muted/20 rounded-full h-1.5 overflow-hidden">
-                        <div
-                          className="h-1.5 rounded-full transition-all duration-500"
-                          style={{
-                            width: `${Math.max((row.pct / maxPct) * 100, row.count > 0 ? 2 : 0)}%`,
-                            background: row.color,
-                          }}
-                        />
-                      </div>
-                    </div>
-                    <div className="shrink-0 flex items-center gap-2 text-right">
-                      <span className="font-mono text-[10px] text-muted-foreground/60 w-4 text-right">{row.count}</span>
-                      <span className="font-mono text-xs font-bold w-10 text-right" style={{ color: row.color }}>
-                        {row.pct > 0 ? `${row.pct}%` : "—"}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-                {/* Total paid row */}
-                <div className="flex items-center gap-3 px-3 py-2.5 bg-muted/5">
-                  <div className="w-36 shrink-0 font-mono text-[10px] text-amber-400 font-semibold">Total Paid</div>
-                  <div className="flex-1 min-w-0">
-                    <div className="w-full bg-muted/20 rounded-full h-1.5 overflow-hidden">
-                      <div
-                        className="h-1.5 rounded-full transition-all duration-500 bg-amber-400"
-                        style={{ width: `${Math.max((s.paidConvPct / maxPct) * 100, s.paidSignups > 0 ? 2 : 0)}%` }}
-                      />
-                    </div>
-                  </div>
-                  <div className="shrink-0 flex items-center gap-2 text-right">
-                    <span className="font-mono text-[10px] text-muted-foreground/60 w-4 text-right">{s.paidSignups}</span>
-                    <span className="font-mono text-xs font-bold w-10 text-right text-amber-400">
-                      {s.paidConvPct > 0 ? `${s.paidConvPct}%` : "—"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* UTM Source breakdown */}
-        {data?.sources && data.sources.length > 0 && (
+        {/* Attribution by source */}
+        {data?.attribution && data.attribution.length > 0 && (
           <div className="border border-border/40 rounded-lg overflow-hidden">
             <div className="px-3 py-2 bg-muted/10 border-b border-border/40 font-mono text-[10px] text-muted-foreground tracking-widest">
-              TRAFFIC SOURCES
+              ATTRIBUTION BY SOURCE
             </div>
-            <div className="divide-y divide-border/30">
-              {data.sources.map((row, i) => {
-                const affiliate = affLabel(row.affId);
-                return (
-                <div key={i} className="flex items-center gap-3 px-3 py-2.5">
-                  <div className="flex-1 min-w-0">
+            {/* Column headers */}
+            <div className="grid font-mono text-[9px] text-muted-foreground/50 px-3 py-1.5 border-b border-border/20"
+                 style={{ gridTemplateColumns: "1fr 52px 44px 44px 44px 44px 52px" }}>
+              <span>SOURCE</span>
+              <span className="text-right text-cyan-400/60">WEBINAR</span>
+              <span className="text-right text-green-400/60">FREE</span>
+              <span className="text-right text-amber-400/60">2-YR</span>
+              <span className="text-right text-violet-400/60">VIP</span>
+              <span className="text-right text-rose-400/60">LIFE</span>
+              <span className="text-right text-amber-400/80">PAID</span>
+            </div>
+            <div className="divide-y divide-border/20">
+              {data.attribution.map((row, i) => (
+                <div key={i} className="grid items-center px-3 py-2.5 hover:bg-muted/5 transition-colors"
+                     style={{ gridTemplateColumns: "1fr 52px 44px 44px 44px 44px 52px" }}>
+                  <div className="min-w-0 pr-2">
                     <div className="font-mono text-xs font-semibold text-foreground truncate">
-                      {row.source}
-                      {affiliate && <span className="ml-2 text-[10px] font-normal text-cyan-400/70">({affiliate})</span>}
+                      {sourceLabel(row.source)}
                     </div>
-                    <div className="font-mono text-[10px] text-muted-foreground/60 flex gap-2 mt-0.5 flex-wrap">
-                      {row.medium   && <span>medium: <span className="text-muted-foreground">{row.medium}</span></span>}
-                      {row.campaign && <span>campaign: <span className="text-muted-foreground">{row.campaign}</span></span>}
-                      {row.affId    && !affiliate && <span>aff: <span className="text-muted-foreground">{row.affId.slice(0, 8)}…</span></span>}
-                    </div>
+                    {sourceLabel(row.source) !== row.source && (
+                      <div className="font-mono text-[9px] text-muted-foreground/40 truncate">{row.source}</div>
+                    )}
                   </div>
-                  <div className="shrink-0 text-right">
-                    <div className="font-mono text-sm font-bold text-cyan-400">{row.sessions}</div>
-                    <div className="font-mono text-[9px] text-muted-foreground/50">sessions</div>
-                  </div>
+                  <span className="font-mono text-xs text-right text-cyan-400">{row.sessions || "—"}</span>
+                  <span className="font-mono text-xs text-right text-green-400">{row.free || "—"}</span>
+                  <span className={cn("font-mono text-xs text-right", row.standard > 0 ? "text-amber-400 font-bold" : "text-muted-foreground/30")}>{row.standard || "—"}</span>
+                  <span className={cn("font-mono text-xs text-right", row.pro > 0      ? "text-violet-400 font-bold" : "text-muted-foreground/30")}>{row.pro      || "—"}</span>
+                  <span className={cn("font-mono text-xs text-right", row.lifetime > 0 ? "text-rose-400 font-bold"   : "text-muted-foreground/30")}>{row.lifetime || "—"}</span>
+                  <span className={cn("font-mono text-xs text-right font-bold", row.paid > 0 ? "text-amber-400" : "text-muted-foreground/30")}>{row.paid || "—"}</span>
                 </div>
-                );
-              })}
+              ))}
             </div>
           </div>
         )}
 
-        {data?.sources && data.sources.length === 0 && enabled && !isLoading && (
+        {data?.attribution && data.attribution.length === 0 && enabled && !isLoading && (
           <div className="font-mono text-[10px] text-muted-foreground/50 text-center py-2">
-            No traffic recorded yet — sessions will appear here once visitors hit the webinar page
+            No data yet — sessions will appear here once visitors hit the webinar page
           </div>
         )}
       </CardContent>
