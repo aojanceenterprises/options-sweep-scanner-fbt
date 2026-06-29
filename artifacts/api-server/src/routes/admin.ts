@@ -440,20 +440,29 @@ router.get("/admin/stats/webinar", requireAdmin, async (req, res) => {
       WHERE visited_at >= ${since}
       GROUP BY 1
     ),
-    conversions_by_source AS (
-      SELECT
+    -- Deduplicate: one row per unique email+tier, using the first event's source.
+    -- This prevents test retries / duplicate webhooks from inflating counts.
+    deduped_conversions AS (
+      SELECT DISTINCT ON (email, tier)
+        email,
+        tier,
         coalesce(
           raw_payload::jsonb -> 'data' -> 'contact' -> 'custom_attributes' ->> 'utm_source',
           raw_payload::jsonb -> 'data' -> 'visits' -> 'last_visit_with_utm' ->> 'utm_source',
           raw_payload::jsonb ->> 'utm_source',
           '(direct)'
-        ) AS source,
-        tier,
-        count(*)::int AS cnt
+        ) AS source
       FROM webhook_events
       WHERE created_at >= ${since}
         AND event IN ('purchase', 'optin')
         AND raw_payload IS NOT NULL
+        AND tier IS NOT NULL
+        AND tier != 'none'
+      ORDER BY email, tier, created_at
+    ),
+    conversions_by_source AS (
+      SELECT source, tier, count(*)::int AS cnt
+      FROM deduped_conversions
       GROUP BY 1, 2
     )
     SELECT
