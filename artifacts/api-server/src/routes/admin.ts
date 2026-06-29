@@ -416,15 +416,37 @@ router.get("/admin/stats/webinar", requireAdmin, async (req, res) => {
   const totalFree      = series.reduce((a, b) => a + b.free, 0);
   const totalPaid      = series.reduce((a, b) => a + b.paid, 0);
 
+  // Source breakdown — group sessions by utm_source/medium/campaign in the same window
+  const sourceRows = await db.execute(sql`
+    SELECT
+      coalesce(utm_source, '(direct)')   AS source,
+      coalesce(utm_medium, '')           AS medium,
+      coalesce(utm_campaign, '')         AS campaign,
+      count(*)::int                      AS sessions
+    FROM webinar_sessions
+    WHERE visited_at >= ${since}
+    GROUP BY 1, 2, 3
+    ORDER BY sessions DESC
+    LIMIT 50
+  `);
+
+  const sources = (sourceRows.rows as Record<string, unknown>[]).map(r => ({
+    source:   String(r.source),
+    medium:   String(r.medium),
+    campaign: String(r.campaign),
+    sessions: Number(r.sessions),
+  }));
+
   res.json({
     series,
     summary: {
-      visitors:       totalVisitors,
-      freeSignups:    totalFree,
-      paidSignups:    totalPaid,
-      freeConvPct:    totalVisitors > 0 ? +((totalFree  / totalVisitors) * 100).toFixed(1) : 0,
-      paidConvPct:    totalVisitors > 0 ? +((totalPaid  / totalVisitors) * 100).toFixed(1) : 0,
+      visitors:    totalVisitors,
+      freeSignups: totalFree,
+      paidSignups: totalPaid,
+      freeConvPct: totalVisitors > 0 ? +((totalFree / totalVisitors) * 100).toFixed(1) : 0,
+      paidConvPct: totalVisitors > 0 ? +((totalPaid / totalVisitors) * 100).toFixed(1) : 0,
     },
+    sources,
   });
 });
 

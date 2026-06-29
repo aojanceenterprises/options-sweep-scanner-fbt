@@ -785,6 +785,7 @@ type WebinarStats = {
     freeConvPct: number;
     paidConvPct: number;
   };
+  sources: { source: string; medium: string; campaign: string; sessions: number }[];
 };
 
 const WEBINAR_RANGE_OPTIONS = [
@@ -986,6 +987,40 @@ function WebinarFunnelSection() {
             </div>
           ))}
         </div>
+
+        {/* UTM Source breakdown */}
+        {data?.sources && data.sources.length > 0 && (
+          <div className="border border-border/40 rounded-lg overflow-hidden">
+            <div className="px-3 py-2 bg-muted/10 border-b border-border/40 font-mono text-[10px] text-muted-foreground tracking-widest">
+              TRAFFIC SOURCES
+            </div>
+            <div className="divide-y divide-border/30">
+              {data.sources.map((row, i) => (
+                <div key={i} className="flex items-center gap-3 px-3 py-2.5">
+                  <div className="flex-1 min-w-0">
+                    <div className="font-mono text-xs font-semibold text-foreground truncate">
+                      {row.source}
+                    </div>
+                    <div className="font-mono text-[10px] text-muted-foreground/60 flex gap-2 mt-0.5 flex-wrap">
+                      {row.medium   && <span>medium: <span className="text-muted-foreground">{row.medium}</span></span>}
+                      {row.campaign && <span>campaign: <span className="text-muted-foreground">{row.campaign}</span></span>}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="font-mono text-sm font-bold text-cyan-400">{row.sessions}</div>
+                    <div className="font-mono text-[9px] text-muted-foreground/50">sessions</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {data?.sources && data.sources.length === 0 && enabled && !isLoading && (
+          <div className="font-mono text-[10px] text-muted-foreground/50 text-center py-2">
+            No traffic recorded yet — sessions will appear here once visitors hit the webinar page
+          </div>
+        )}
       </CardContent>
     </Card>
   );

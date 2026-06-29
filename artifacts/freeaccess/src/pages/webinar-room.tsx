@@ -47,16 +47,26 @@ export function WebinarRoom() {
   // Fire a single visit ping per browser session so the admin funnel can track
   // unique attendees. sessionStorage deduplicates across refreshes; a new tab
   // always gets a fresh UUID (intentional — it is a new session).
+  // UTM params are read from the URL on first visit and sent with the ping.
   useEffect(() => {
-    const KEY = "bdt_webinar_sid";
-    let sid = sessionStorage.getItem(KEY);
+    const SID_KEY = "bdt_webinar_sid";
+    let sid = sessionStorage.getItem(SID_KEY);
     if (!sid) {
       sid = crypto.randomUUID();
-      sessionStorage.setItem(KEY, sid);
+      sessionStorage.setItem(SID_KEY, sid);
+
+      const p = new URLSearchParams(window.location.search);
       fetch("/api/webinar/visit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: sid }),
+        body: JSON.stringify({
+          sessionId:   sid,
+          utmSource:   p.get("utm_source")   ?? undefined,
+          utmMedium:   p.get("utm_medium")   ?? undefined,
+          utmCampaign: p.get("utm_campaign") ?? undefined,
+          utmContent:  p.get("utm_content")  ?? undefined,
+          utmTerm:     p.get("utm_term")     ?? undefined,
+        }),
       }).catch(() => {});
     }
   }, []);

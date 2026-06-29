@@ -38,17 +38,34 @@ router.post("/webinar/chat", async (req, res) => {
 // POST /api/webinar/visit — record a unique attendee session (no auth required).
 // The client generates a UUID per browser session (sessionStorage) and sends it once.
 // Duplicate sessionIds are silently ignored via the UNIQUE constraint.
+// Optional UTM fields are stored for source attribution in the admin funnel view.
 router.post("/webinar/visit", async (req, res) => {
-  const { sessionId } = req.body as { sessionId?: unknown };
+  const body = req.body as Record<string, unknown>;
+  const { sessionId, utmSource, utmMedium, utmCampaign, utmContent, utmTerm } = body;
+
   if (typeof sessionId !== "string" || sessionId.length < 8 || sessionId.length > 128) {
     res.status(400).json({ error: "sessionId required" });
     return;
   }
 
+  function cleanUtm(v: unknown): string | null {
+    if (typeof v !== "string") return null;
+    const trimmed = v.trim().slice(0, 200);
+    return trimmed || null;
+  }
+
   try {
     await db
       .insert(webinarSessionsTable)
-      .values({ id: randomUUID(), sessionId })
+      .values({
+        id: randomUUID(),
+        sessionId,
+        utmSource:   cleanUtm(utmSource),
+        utmMedium:   cleanUtm(utmMedium),
+        utmCampaign: cleanUtm(utmCampaign),
+        utmContent:  cleanUtm(utmContent),
+        utmTerm:     cleanUtm(utmTerm),
+      })
       .onConflictDoNothing({ target: webinarSessionsTable.sessionId });
     res.json({ ok: true });
   } catch (err) {
