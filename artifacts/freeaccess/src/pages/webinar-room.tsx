@@ -160,9 +160,12 @@ export function WebinarRoom() {
         });
 
         if (answer) {
-          const typingAt = elapsed + 500;
+          // Variable notice delay — sometimes Micheal jumps in fast, sometimes
+          // he lets the question breathe for a couple seconds first.
+          const noticeDelay = 800 + Math.random() * 2400; // 0.8–3.2s
+          const typingAt = elapsed + noticeDelay;
           const tStart = setTimeout(() => setIsMichaelTyping(true), typingAt);
-          const answerAt = typingAt + 1800 + Math.random() * 1600;
+          const answerAt = typingAt + 1400 + Math.random() * 2200; // 1.4–3.6s typing
           const tAns = setTimeout(() => {
             setIsMichaelTyping(false);
             addMessage({ author: "Micheal", kind: "mod", text: answer });
@@ -174,14 +177,34 @@ export function WebinarRoom() {
 
       case "affirmation": {
         // A wave of short responses that match what Ben just asked the room to
-        // type (payload.kind). Mixed casing, a few plain — not a chorus of
-        // identical hype.
+        // type (payload.kind). Mixed casing, varied energy — not a chorus of
+        // identical lines.
         const POOLS: Record<string, string[]> = {
-          fired: ["fired up", "lets go", "ready", "so ready for this", "been waiting for this one", "here we go", "pumped", "cant wait", "lets gooo", "so in"],
-          ready: ["ready", "im ready", "ready to go", "lets do it", "ready when you are", "lets get it", "born ready", "yep ready"],
-          yes: ["yes", "yep", "yes!", "100%", "for sure", "absolutely", "ya", "yes please", "definitely", "yesss", "oh yeah", "yes sir", "yup"],
-          in: ["im in", "in", "count me in", "im in", "got it open", "yes got it open", "in for sure", "claiming now", "im in", "just got in", "grabbing it now", "in in in"],
-          twoYear: ["two-year", "two-year", "2 years lets go", "in for the two-year", "two-year for me", "two-year no question", "locked in the two-year"],
+          fired: [
+            "fired up!!", "LETS GOOO", "so ready for this", "been waitin for this one",
+            "omg lets go", "here we gooo", "pumped up fr", "cant wait!!", "lets gooo",
+            "SO in for this", "heeere we go", "yessir fired up", "SO pumped",
+          ],
+          ready: [
+            "ready!!", "im ready", "ready lets do it", "READY", "born ready lol",
+            "lets get it", "been ready", "yep im ready", "SO ready",
+            "ready when you are", "lets gooo", "yep ready!!",
+          ],
+          yes: [
+            "YES", "YESSS", "omg yes", "100%", "yes!!", "absolutely",
+            "oh yeah", "yesyesyes", "YES PLEASE", "ya for sure", "big yes",
+            "YESSIR", "def yes", "oh heck yes", "1000%", "for real yes", "ya",
+          ],
+          in: [
+            "IM IN!!", "in!!", "count me in!", "GOT IT OPEN", "yes got it open!!",
+            "in for sure", "CLAIMING NOW", "im in omg", "just got in!", "grabbing it rn",
+            "IN", "done im in", "clicked it!", "im IN", "GOT IT!!",
+          ],
+          twoYear: [
+            "two-year!!", "two year no question", "TWO YEAR", "in for the two-year",
+            "2 years lets gooo", "two-year for me", "locked in 2yr!!", "did the two year",
+            "two year easy choice",
+          ],
         };
         const kind: string = cue.payload?.kind ?? "yes";
         const pool = POOLS[kind] ?? POOLS.yes;
@@ -220,8 +243,7 @@ export function WebinarRoom() {
         if (!dropLinkFired.current) break;
         const HYPE_LINES: string[] = [
           "wait this is actually FREE??",
-          "no way this is free, i'd have paid for this",
-          "the VIP deal is honestly a no-brainer",
+          "no way this is free, i wouldve paid for this",
           "CANNOT believe this is free lol grabbing it now",
           "ok the 2-year option is insane value",
           "free for 30 days?? im in",
@@ -231,13 +253,11 @@ export function WebinarRoom() {
           "took the two-year, wasn't even a question",
           "signed up the second the link dropped",
           "FREE?!? grabbing this right now",
-          "the value stack for free is kinda crazy",
           "done VIP all the way",
           "my husband thinks i lost it, i signed up instantly",
           "ok this is a no-brainer, why would you not",
           "locked in the 2-year, thank you Ben!",
           "just locked in the two-year, thanks Ben",
-          "WOW the VIP is actually really cool",
           "the VIP perks are way cooler than i expected",
           "grabbed the VIP, so worth it",
           "2-year locked in best decision lol",
@@ -246,7 +266,15 @@ export function WebinarRoom() {
           "did the two-year, no regrets, thanks Ben!",
           "honestly the VIP stuff alone is worth it wow",
           "locked in thanks Ben, been waiting for this",
-          "VIP is so cool, did NOT expect all that",
+          "wait why is this FREE lol",
+          "bro i literally just signed up before he finished talking",
+          "WOW the VIP perks actually slapped harder than expected",
+          "ok the free trial AND the 2yr option is kinda wild",
+          "just grabbed it omg",
+          "2yr locked thanks Ben!!",
+          "this one was a no brainer, did it",
+          "my wife is going to think im crazy but i did the 2yr",
+          "did it, VIP gang",
         ];
         const hypeNames = ["Diane", "Greg", "Marcus", "Sandra", "Hassan", "Kev", "Megan", "Priya", "Ty", "Renee", "Linda", "Carlos", "Brenda", "Tom", "Janet", "Mike", "Ashley", "Derek"];
         const lines: string[] = cue.payload?.lines ?? HYPE_LINES;
@@ -287,19 +315,19 @@ export function WebinarRoom() {
             kind: "mod",
             variant: "link",
             href: ACCESS_URL,
-            text: "Here it is www.findbettertrades.com/big — that's your free 30-day access to the Big Dipper Dashboard."
+            text: "Here it is www.findbettertrades.com/big. That's your free 30-day access to the Big Dipper Dashboard."
           });
         }, 1500);
         spamTimers.current.push(dropT);
 
         // The rush — recurring personas react in their own voices, staggered
         const rush: { name: string; text: string }[] = [
-          { name: "Ty", text: "got it" },
-          { name: "Diane", text: "thank you Ben!" },
-          { name: "Hassan", text: "signing up now" },
-          { name: "Marcus", text: "alright... im in" },
-          { name: "Sandra", text: "got it open" },
-          { name: "Kev", text: "claiming mine" },
+          { name: "Ty", text: "GOT IT!!" },
+          { name: "Diane", text: "thank you Ben!! just claimed it" },
+          { name: "Hassan", text: "signing up rn" },
+          { name: "Marcus", text: "alright... im in lol" },
+          { name: "Sandra", text: "got it open!! doing it now" },
+          { name: "Kev", text: "claiming mine now" },
         ];
         rush.forEach((r, i) => {
           const t = setTimeout(() => {
@@ -313,7 +341,7 @@ export function WebinarRoom() {
         const modSpam: { text: string; link?: boolean; at: number }[] = [
           { text: "Pinned it to the top of the chat too so you won't lose it", at: 5200 },
           {
-            text: "Free for the next 30 days — the full dashboard, every signal www.findbettertrades.com/big",
+            text: "Free for the next 30 days. Full dashboard, every signal www.findbettertrades.com/big",
             link: true,
             at: 9000,
           },
@@ -453,7 +481,7 @@ export function WebinarRoom() {
     // take longer). The notice timer runs independent of API latency so it always
     // feels human, and the reply waits for both the typing window AND the API.
     const startedAt = Date.now();
-    const noticeDelay = 900 + Math.random() * 2200; // ~0.9–3.1s before he notices
+    const noticeDelay = 1000 + Math.random() * 3500; // ~1–4.5s before he notices
     const tNotice = setTimeout(() => setIsMichaelTyping(true), noticeDelay);
     spamTimers.current.push(tNotice);
 

@@ -324,7 +324,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   },
 
   // 1:34 — AMD opening example
-  { id: "amd-react", at: 100, type: "chat", payload: { author: "Ty", text: "ok the AMD one already" } },
+  { id: "amd-react", at: 100, type: "chat", payload: { author: "Ty", text: "ok the AMD example already lol" } },
 
   // Nancy arc (1/4): she introduces herself as the person nothing works for.
   // Micheal personally welcomes her by name sets up the "room is handled" feel.
@@ -334,7 +334,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     type: "qa",
     payload: {
       asks: [{ author: "Nancy", text: "ngl ive tried stuff like this before and it never works out for me" }],
-      answer: "Really glad you're here Nancy — give it the next few minutes with an open mind, I've got a feeling this one clicks for you.",
+      answer: "Really glad you're here Nancy. Give it the next few minutes with an open mind, I've got a feeling this one clicks.",
     },
   },
 
@@ -351,7 +351,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
         { author: "Renee", text: "is that win rate on real trades or a backtest?" },
         { author: "Kev", text: "yeah whats it been actually live" },
       ],
-      answer: "Both — there's a live track record AND a multi-year backtest, all sitting right in the dashboard. Nothing cherry-picked.",
+      answer: "Both, live track record AND a multi-year backtest sitting right in the dashboard. Nothing cherry-picked.",
     },
   },
 
@@ -359,7 +359,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   { id: "dip-pain", at: 290, type: "chat", payload: { author: "Marcus", text: "yep... bought every dip last year and got wrecked" } },
 
   // Micheal moderates the room: jumps in on Marcus by name (in charge of the room)
-  { id: "mod-marcus", at: 301, type: "chat", payload: { author: "Micheal", text: "Been there Marcus — that's the exact trap Ben's about to flip on its head. Hang with us" } },
+  { id: "mod-marcus", at: 301, type: "chat", payload: { author: "Micheal", text: "Been there Marcus, that's the exact trap Ben's about to flip. Hang with us" } },
 
   // 5:58 — "who is ready to go?"
   { id: "ready", at: 360, type: "affirmation", payload: { kind: "ready" } },
@@ -371,7 +371,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     type: "qa",
     payload: {
       asks: [{ author: "Sandra", text: "how do you know its not just a falling knife though?" }],
-      answer: "That's the whole point of the rip — it waits for the bounce to confirm before you're ever in. No bounce, no trade.",
+      answer: "That's the whole point. It waits for the bounce to confirm before you're ever in. No bounce, no trade.",
     },
   },
 
@@ -402,7 +402,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     type: "qa",
     payload: {
       asks: [{ author: "Greg", text: "so i dont have to sit and watch charts? it just alerts me?" }],
-      answer: "Exactly — it scans 70+ names all day and pings you the moment a setup lines up. Most folks in here have day jobs.",
+      answer: "Exactly, it scans 70+ names all day and pings you when a setup lines up. Most folks in here have day jobs.",
     },
   },
 
@@ -421,7 +421,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   },
 
   // 15:25 — Shopify winner
-  { id: "shopify-react", at: 926, type: "chat", payload: { author: "Ty", text: "shopify 66% are you kidding" } },
+  { id: "shopify-react", at: 926, type: "chat", payload: { author: "Ty", text: "shopify 66%?? are you kidding me" } },
 
   // Nancy arc (2/4): the classic tech hiccup. Micheal handles it (and reinforces
   // the "don't refresh" rule), proving the room is moderated and she's looked after.
@@ -431,18 +431,18 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     type: "qa",
     payload: {
       asks: [{ author: "Nancy", text: "is anyone elses video buffering or is it just me of course its just me" }],
-      answer: "Hang tight Nancy — give it a few seconds, just don't refresh or you'll lose your spot. You're not missing a thing, I'll catch you up if you need.",
+      answer: "Hang tight Nancy, give it a few seconds and don't refresh or you'll lose your spot. You're not missing a thing.",
     },
   },
 
   // 19:17 — "pull up our recent trades in the chat"
-  { id: "winners-call", at: 1157, type: "chat", payload: { author: "Micheal", text: "On it Ben — dropping a few of our most recent signals" } },
+  { id: "winners-call", at: 1157, type: "chat", payload: { author: "Micheal", text: "On it Ben, dropping a few of our most recent signals" } },
   { id: "winner-1", at: 1162, type: "showWinner" },
   { id: "winner-2", at: 1169, type: "showWinner" },
   { id: "winner-3", at: 1177, type: "showWinner" },
 
   // 20:52 — "one signal, three ways"
-  { id: "threeways-react", at: 1253, type: "chat", payload: { author: "Kev", text: "the one-signal-three-ways thing is actually really smart" } },
+  { id: "threeways-react", at: 1253, type: "chat", payload: { author: "Kev", text: "the one signal three ways thing is genuinely smart" } },
 
   // 21:00 — conservative / bounce / aggressive
   {
@@ -451,13 +451,13 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     type: "qa",
     payload: {
       asks: [{ author: "Hassan", text: "im newer — which of the three should i start with?" }],
-      answer: "Most start conservative with just the shares, then add the bounce play once it clicks. The blitz options are the spicy one.",
+      answer: "Most start conservative with just the shares, then add the bounce play once it clicks. The blitz options are the spicy ones.",
     },
   },
 
   // 21:31 — XLU example, then 23:30 "15% in nine days"
-  { id: "xlu-react", at: 1292, type: "chat", payload: { author: "Megan", text: "XLU" } },
-  { id: "xlu-15", at: 1411, type: "chat", payload: { author: "Megan", text: "15% in nine days?!" } },
+  { id: "xlu-react", at: 1292, type: "chat", payload: { author: "Megan", text: "XLU though..." } },
+  { id: "xlu-15", at: 1411, type: "chat", payload: { author: "Megan", text: "15% in NINE DAYS?!" } },
 
   // 24:50 — "works while you live your life"
   { id: "life-react", at: 1491, type: "chat", payload: { author: "Greg", text: "this is perfect honestly, im at work half the day" } },
@@ -470,15 +470,15 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     type: "qa",
     payload: {
       asks: [{ author: "Nancy", text: "ok wait... the fact that it does the watching FOR you is the part ive always gotten wrong" }],
-      answer: "That's exactly it Nancy — no babysitting charts, it just pings you when it's time. Love watching it click for you.",
+      answer: "That's exactly it Nancy. No babysitting charts, it just pings you when it's time. Love seeing it click.",
     },
   },
 
   // ~26:xx — the value stack
-  { id: "pricing-react", at: 1600, type: "chat", payload: { author: "Hassan", text: "ok so whats this actually gonna cost" } },
+  { id: "pricing-react", at: 1600, type: "chat", payload: { author: "Hassan", text: "ok so... what's this gonna cost lol" } },
 
   // 29:06 — "before I give you the link..."
-  { id: "link-teaser", at: 1746, type: "chat", payload: { author: "Marcus", text: "here we go" } },
+  { id: "link-teaser", at: 1746, type: "chat", payload: { author: "Marcus", text: "ok here we go lol" } },
 
   // 29:49 — "I've been burned before" objection
   {
@@ -487,7 +487,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     type: "qa",
     payload: {
       asks: [{ author: "Marcus", text: "ngl ive been burned by 'systems' before" }],
-      answer: "Totally fair Marcus — that's exactly why it'll tell you NO and sit out a bad setup. You're never forced into every dip.",
+      answer: "Totally fair Marcus, that's exactly why it'll tell you NO on a bad setup. You're never forced into every dip.",
     },
   },
 
@@ -501,7 +501,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
         { author: "Hassan", text: "what if i dont have a big account?" },
         { author: "Sandra", text: "yeah can i start small?" },
       ],
-      answer: "You can start with a single share — Ben even shows it working on a $10 account. Start small, scale when you're ready.",
+      answer: "You can start with a single share. Ben even shows it on a $10 account. Start small, scale when you're ready.",
     },
   },
 
@@ -513,7 +513,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
 
   // Nancy arc (4/4): payoff. The person nothing works for gets it on the first
   // try. NOTE: link-free — guardrail holds (fires after the 31:53 drop anyway).
-  { id: "nancy-redeem", at: 1968, type: "chat", payload: { author: "Nancy", text: "got it open on the first try this time thank you Micheal" } },
+  { id: "nancy-redeem", at: 1968, type: "chat", payload: { author: "Nancy", text: "GOT IT OPEN first try this time!! thank you Micheal" } },
 
   // ~33:30 — right after the drop, open the help channel so nobody trying to sign
   // up gets stuck. Reveals the support bubble (bottom-right) + Micheal offers to
@@ -524,7 +524,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     at: 2010,
     type: "revealSupport",
     payload: {
-      text: "If you're claiming your spot and hit ANY snag, don't drop off — tap the chat bubble in the bottom-right corner and I'll personally help you get signed up",
+      text: "If you're claiming your spot and hit ANY snag, don't drop off. Tap the chat bubble in the bottom-right corner and I'll personally help you get signed up",
     },
   },
 
@@ -537,13 +537,13 @@ export const CUE_SCHEDULE: WebinarCue[] = [
     id: "link-rem-1",
     at: 2100,
     type: "linkReminder",
-    payload: { text: "If you haven't grabbed it yet, link's right here www.findbettertrades.com/big — that's your 30 days free." },
+    payload: { text: "If you haven't grabbed it yet, link's right here www.findbettertrades.com/big. That's your 30 days free." },
   },
 
-  { id: "value-react", at: 2210, type: "chat", payload: { author: "Diane", text: "this is honestly more than I expected for free" } },
+  { id: "value-react", at: 2210, type: "chat", payload: { author: "Diane", text: "this is honestly so much more than i expected for free" } },
 
   // The skeptic finally folds — Marcus's arc pays off as a real conversion moment.
-  { id: "marcus-convert", at: 2255, type: "chat", payload: { author: "Marcus", text: "ngl did not plan on signing up today... grabbed it the 'it tells you no' part sold me" } },
+  { id: "marcus-convert", at: 2255, type: "chat", payload: { author: "Marcus", text: "ngl did not plan on signing up today... the 'it tells you no' part got me lol" } },
 
   // 39:57 — "type in 'two-year'"
   { id: "two-year", at: 2399, type: "affirmation", payload: { kind: "twoYear" } },
@@ -556,38 +556,38 @@ export const CUE_SCHEDULE: WebinarCue[] = [
 
   // Second eruption — reacting to the two-year / VIP value.
   { id: "hype-2", at: 2460, type: "hypeWave", payload: { count: 6 } },
-  { id: "vip-nobrainer", at: 2525, type: "chat", payload: { author: "Sandra", text: "the VIP deal is honestly a no-brainer, did it" } },
+  { id: "vip-nobrainer", at: 2525, type: "chat", payload: { author: "Sandra", text: "the VIP deal is genuinely a no brainer, did it" } },
 
-  { id: "claimed-react", at: 2600, type: "chat", payload: { author: "Kev", text: "just claimed mine thanks Ben" } },
+  { id: "claimed-react", at: 2600, type: "chat", payload: { author: "Kev", text: "just claimed mine, thanks Ben!!" } },
 
   // Keep the conversion going — Micheal points anyone still deciding back to the
   // (already revealed) support chat button so they can get help before they go.
-  { id: "support-help-1", at: 2650, type: "chat", payload: { author: "Micheal", text: "If you've got a question before you claim your spot, I'm right here — just tap the chat bubble in the bottom-right corner and I'll help you out" } },
+  { id: "support-help-1", at: 2650, type: "chat", payload: { author: "Micheal", text: "If you've got a question before you claim your spot, I'm right here. Just tap the chat bubble in the bottom-right corner and I'll help you out" } },
 
   // Marquee social proof — real-sounding "I locked in the 2-year / VIP" moments.
   // Post-drop, link-free (guardrail-safe). The hypeWave pool carries more of these.
-  { id: "twoyear-thanks", at: 2710, type: "chat", payload: { author: "Greg", text: "just locked in the 2-year, thank you Ben!" } },
-  { id: "vip-wow", at: 2762, type: "chat", payload: { author: "Megan", text: "WOW the VIP is actually really cool, did not expect all that" } },
+  { id: "twoyear-thanks", at: 2710, type: "chat", payload: { author: "Greg", text: "just locked in the 2yr, thank you Ben!!" } },
+  { id: "vip-wow", at: 2762, type: "chat", payload: { author: "Megan", text: "WOW the VIP stuff is actually insane, did not expect all that" } },
 
   // 46:50 — "the link is in the chat"
   {
     id: "link-rem-3",
     at: 2812,
     type: "linkReminder",
-    payload: { text: "Ben's wrapping up soon — last good time to claim www.findbettertrades.com/big" },
+    payload: { text: "Ben's wrapping up soon. Last good time to claim www.findbettertrades.com/big" },
   },
 
   // Final wave of excitement as he wraps — last social proof before the end.
   { id: "hype-3", at: 2870, type: "hypeWave", payload: { count: 5, intensity: "high" } },
 
-  { id: "support-help-2", at: 2950, type: "chat", payload: { author: "Micheal", text: "Don't let anything hold you back from getting in — if you need a hand, hit the chat bubble in the bottom-right corner and we'll sort it out together." } },
+  { id: "support-help-2", at: 2950, type: "chat", payload: { author: "Micheal", text: "Don't let anything hold you back from getting in. If you need a hand, hit the chat bubble in the bottom-right corner and we'll sort it out." } },
 
   // ~51:00 — final call
   {
     id: "link-final",
     at: 3055,
     type: "linkReminder",
-    payload: { text: "Last call — save your link and lock in your free access" },
+    payload: { text: "Last call. Save your link and lock in your free access" },
   },
 
   // ~51:10 — Ben wraps up (transcript ends 51:13). Fire the big closeable
