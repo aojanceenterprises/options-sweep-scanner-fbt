@@ -1,5 +1,5 @@
 import { HelpCircle, PlayCircle, Mail, MessageSquare, ExternalLink, type LucideIcon } from "lucide-react";
-import { useIsVip } from "@/lib/auth";
+import { useIsVip, useAuth } from "@/lib/auth";
 
 type QuickLink = {
   label: string;
@@ -42,9 +42,16 @@ const QUICK_LINKS: QuickLink[] = [
 
 export default function HelpResources() {
   const isVip = useIsVip();
-  // The private Telegram signal channel is a VIP-only perk — hide it for
-  // free-trial and 2-year (standard) members.
-  const quickLinks = QUICK_LINKS.filter((link) => !link.vip || isVip);
+  const { user } = useAuth();
+
+  // Point standard (2-year) users to the VIP upgrade page, everyone else to the 2-year page.
+  const upgradeHref = user?.tier === "standard"
+    ? "http://www.findbettertrades.com/vipupgrade?utm_campaign=bigdipper&utm_source=help-page-vip&utm_medium=app"
+    : "http://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=help-page&utm_medium=app";
+
+  const quickLinks = QUICK_LINKS
+    .filter((link) => !link.vip || isVip)
+    .map((link) => link.label === "Upgrade / Account" ? { ...link, href: upgradeHref } : link);
 
   return (
     <div className="space-y-8">
