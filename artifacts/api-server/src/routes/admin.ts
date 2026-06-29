@@ -29,17 +29,18 @@ router.get("/admin/users", requireAdmin, async (req, res) => {
 
   let query = db
     .select({
-      id:            usersTable.id,
-      email:         usersTable.email,
-      firstName:     usersTable.firstName,
-      lastName:      usersTable.lastName,
-      phone:         usersTable.phone,
-      tier:          usersTable.tier,
-      tierExpiresAt: usersTable.tierExpiresAt,
-      lastLoginAt:   usersTable.lastLoginAt,
-      bannedAt:      usersTable.bannedAt,
-      createdAt:     usersTable.createdAt,
-      updatedAt:     usersTable.updatedAt,
+      id:             usersTable.id,
+      email:          usersTable.email,
+      firstName:      usersTable.firstName,
+      lastName:       usersTable.lastName,
+      phone:          usersTable.phone,
+      tier:           usersTable.tier,
+      tierExpiresAt:  usersTable.tierExpiresAt,
+      referralSource: usersTable.referralSource,
+      lastLoginAt:    usersTable.lastLoginAt,
+      bannedAt:       usersTable.bannedAt,
+      createdAt:      usersTable.createdAt,
+      updatedAt:      usersTable.updatedAt,
     })
     .from(usersTable)
     .orderBy(desc(usersTable.createdAt))
@@ -416,16 +417,17 @@ router.get("/admin/stats/webinar", requireAdmin, async (req, res) => {
   const totalFree      = series.reduce((a, b) => a + b.free, 0);
   const totalPaid      = series.reduce((a, b) => a + b.paid, 0);
 
-  // Source breakdown — group sessions by utm_source/medium/campaign in the same window
+  // Source breakdown — group sessions by utm_source/medium/campaign/aff_id in the same window
   const sourceRows = await db.execute(sql`
     SELECT
       coalesce(utm_source, '(direct)')   AS source,
       coalesce(utm_medium, '')           AS medium,
       coalesce(utm_campaign, '')         AS campaign,
+      coalesce(aff_id, '')               AS aff_id,
       count(*)::int                      AS sessions
     FROM webinar_sessions
     WHERE visited_at >= ${since}
-    GROUP BY 1, 2, 3
+    GROUP BY 1, 2, 3, 4
     ORDER BY sessions DESC
     LIMIT 50
   `);
@@ -434,6 +436,7 @@ router.get("/admin/stats/webinar", requireAdmin, async (req, res) => {
     source:   String(r.source),
     medium:   String(r.medium),
     campaign: String(r.campaign),
+    affId:    String(r.aff_id),
     sessions: Number(r.sessions),
   }));
 

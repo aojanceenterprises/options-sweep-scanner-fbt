@@ -106,6 +106,29 @@ interface NormalizedEvent {
   firstName: string | null;
   lastName: string | null;
   phone: string | null;
+  referralSource: string | null;
+}
+
+// Try to extract a utm_source string from deep inside a CF payload object.
+// CF stores UTM params in different places depending on the event type and funnel config.
+function extractUtmSource(body: Record<string, unknown>): string | null {
+  const data = (body.data ?? body.resource_data ?? {}) as Record<string, unknown>;
+  const innerData = (data.data ?? {}) as Record<string, unknown>;
+  const contact = (data.contact ?? innerData.contact ?? {}) as Record<string, unknown>;
+  const customAttrs = (contact.custom_attributes ?? contact.customAttributes ?? {}) as Record<string, unknown>;
+
+  const candidates = [
+    customAttrs.utm_source,
+    customAttrs.utmSource,
+    contact.utm_source,
+    data.utm_source,
+    innerData.utm_source,
+    body.utm_source,
+  ];
+  for (const c of candidates) {
+    if (typeof c === "string" && c.trim()) return c.trim().slice(0, 200);
+  }
+  return null;
 }
 
 function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
@@ -169,7 +192,7 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
       : eventType.includes("form_submission") || eventType.includes("form.submission") ? "optin"
       : "unknown";
 
-    return { event, email, productName, firstName, lastName, phone };
+    return { event, email, productName, firstName, lastName, phone, referralSource: extractUtmSource(body) };
   }
 
   const email       = typeof body.email     === "string" ? body.email.toLowerCase().trim() : null;
@@ -184,7 +207,7 @@ function normalizePayload(body: Record<string, unknown>): NormalizedEvent {
     : rawEvent.includes("optin") || rawEvent.includes("free")     ? "optin"
     : "unknown";
 
-  return { event, email, productName, firstName, lastName, phone };
+  return { event, email, productName, firstName, lastName, phone, referralSource: extractUtmSource(body) };
 }
 
 // ─── POST /api/webhooks/clickfunnels ──────────────────────────────────────────
@@ -239,11 +262,12 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
 
     const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, email));
 
-    // Build profile update (always freshen name/phone if provided)
+    // Build profile update (always freshen name/phone if provided; set referralSource once)
     const profilePatch: Record<string, unknown> = { updatedAt: new Date() };
-    if (normalized.firstName) profilePatch.firstName = normalized.firstName;
-    if (normalized.lastName)  profilePatch.lastName  = normalized.lastName;
-    if (normalized.phone)     profilePatch.phone     = normalized.phone;
+    if (normalized.firstName)     profilePatch.firstName     = normalized.firstName;
+    if (normalized.lastName)      profilePatch.lastName      = normalized.lastName;
+    if (normalized.phone)         profilePatch.phone         = normalized.phone;
+    if (normalized.referralSource) profilePatch.referralSource = normalized.referralSource;
 
     if (existing) {
       const existingTier = existing.tier as UserTier;
@@ -270,9 +294,10 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
       await db.insert(usersTable).values({
         id: randomUUID(),
         email,
-        firstName: normalized.firstName ?? undefined,
-        lastName:  normalized.lastName  ?? undefined,
-        phone:     normalized.phone     ?? undefined,
+        firstName:      normalized.firstName      ?? undefined,
+        lastName:       normalized.lastName       ?? undefined,
+        phone:          normalized.phone          ?? undefined,
+        referralSource: normalized.referralSource ?? undefined,
         tier: grantedTier,
         tierExpiresAt: expiry,
       });
@@ -283,11 +308,12 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
     await db.insert(webhookEventsTable).values({
       id: randomUUID(),
       email,
-      event: normalized.event,
-      productName: normalized.productName ?? undefined,
-      tier: grantedTier,
+      event:          normalized.event,
+      productName:    normalized.productName    ?? undefined,
+      tier:           grantedTier,
       source,
-      rawPayload: JSON.stringify(req.body),
+      referralSource: normalized.referralSource ?? undefined,
+      rawPayload:     JSON.stringify(req.body),
     });
 
     res.json({ ok: true, email, tier: grantedTier, expiresAt: expiry?.toISOString() ?? null });

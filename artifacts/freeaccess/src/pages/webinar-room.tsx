@@ -66,6 +66,7 @@ export function WebinarRoom() {
           utmCampaign: p.get("utm_campaign") ?? undefined,
           utmContent:  p.get("utm_content")  ?? undefined,
           utmTerm:     p.get("utm_term")     ?? undefined,
+          affId:       p.get("aff")          ?? undefined,
         }),
       }).catch(() => {});
     }

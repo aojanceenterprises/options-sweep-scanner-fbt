@@ -31,6 +31,7 @@ type UserRow = {
   phone: string | null;
   tier: string;
   tierExpiresAt: string | null;
+  referralSource: string | null;
   lastLoginAt: string | null;
   bannedAt: string | null;
   createdAt: string;
@@ -256,8 +257,9 @@ function UserRowCard({ user, qc }: { user: UserRow; qc: ReturnType<typeof useQue
           <div className="pt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 font-mono text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5"><Calendar className="w-3 h-3" />Joined: <span className="text-foreground">{fmtDateTime(user.createdAt)}</span></span>
             <span className="flex items-center gap-1.5"><Clock className="w-3 h-3" />Last login: <span className="text-foreground">{fmtDateTime(user.lastLoginAt)}</span></span>
-            {user.phone && <span className="flex items-center gap-1.5 col-span-2"><Phone className="w-3 h-3" />Phone: <span className="text-foreground">{user.phone}</span></span>}
-            {user.bannedAt && <span className="flex items-center gap-1.5 col-span-2 text-destructive"><Ban className="w-3 h-3" />Banned: {fmtDateTime(user.bannedAt)}</span>}
+            {user.phone          && <span className="flex items-center gap-1.5 col-span-2"><Phone className="w-3 h-3" />Phone: <span className="text-foreground">{user.phone}</span></span>}
+            {user.referralSource && <span className="flex items-center gap-1.5 col-span-2"><TrendingUp className="w-3 h-3" />Source: <span className="text-foreground">{user.referralSource}</span></span>}
+            {user.bannedAt       && <span className="flex items-center gap-1.5 col-span-2 text-destructive"><Ban className="w-3 h-3" />Banned: {fmtDateTime(user.bannedAt)}</span>}
           </div>
 
           {/* Actions row */}
@@ -785,8 +787,26 @@ type WebinarStats = {
     freeConvPct: number;
     paidConvPct: number;
   };
-  sources: { source: string; medium: string; campaign: string; sessions: number }[];
+  sources: { source: string; medium: string; campaign: string; affId: string; sessions: number }[];
 };
+
+// CF affiliate hash → human-readable name (provided by Ben)
+const AFF_NAMES: Record<string, string> = {
+  "9085084e3bc855fedb836894682d20daafa4fa6135c2e2105433048f34e6082b": "Trading Strategy Guides",
+  "82375efd": "Find Better Trades",
+  "6167f475": "Ryan Brooks",
+  "00a62354": "Ben Losier",
+  "4c30e0da": "Casey Stubbs",
+  "09b2c909": "Beehiiv Buyers",
+};
+
+function affLabel(affId: string): string | null {
+  if (!affId) return null;
+  // Try exact match first, then prefix match (for truncated hashes)
+  if (AFF_NAMES[affId]) return AFF_NAMES[affId]!;
+  const key = Object.keys(AFF_NAMES).find(k => affId.startsWith(k) || k.startsWith(affId));
+  return key ? AFF_NAMES[key]! : null;
+}
 
 const WEBINAR_RANGE_OPTIONS = [
   { key: "7d",     label: "7D"     },
@@ -995,15 +1015,19 @@ function WebinarFunnelSection() {
               TRAFFIC SOURCES
             </div>
             <div className="divide-y divide-border/30">
-              {data.sources.map((row, i) => (
+              {data.sources.map((row, i) => {
+                const affiliate = affLabel(row.affId);
+                return (
                 <div key={i} className="flex items-center gap-3 px-3 py-2.5">
                   <div className="flex-1 min-w-0">
                     <div className="font-mono text-xs font-semibold text-foreground truncate">
                       {row.source}
+                      {affiliate && <span className="ml-2 text-[10px] font-normal text-cyan-400/70">({affiliate})</span>}
                     </div>
                     <div className="font-mono text-[10px] text-muted-foreground/60 flex gap-2 mt-0.5 flex-wrap">
                       {row.medium   && <span>medium: <span className="text-muted-foreground">{row.medium}</span></span>}
                       {row.campaign && <span>campaign: <span className="text-muted-foreground">{row.campaign}</span></span>}
+                      {row.affId    && !affiliate && <span>aff: <span className="text-muted-foreground">{row.affId.slice(0, 8)}…</span></span>}
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
@@ -1011,7 +1035,8 @@ function WebinarFunnelSection() {
                     <div className="font-mono text-[9px] text-muted-foreground/50">sessions</div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

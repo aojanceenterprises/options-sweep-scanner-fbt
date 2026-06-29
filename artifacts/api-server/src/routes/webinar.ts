@@ -65,6 +65,7 @@ router.post("/webinar/visit", async (req, res) => {
         utmCampaign: cleanUtm(utmCampaign),
         utmContent:  cleanUtm(utmContent),
         utmTerm:     cleanUtm(utmTerm),
+        affId:       cleanUtm(body.affId),
       })
       .onConflictDoNothing({ target: webinarSessionsTable.sessionId });
     res.json({ ok: true });

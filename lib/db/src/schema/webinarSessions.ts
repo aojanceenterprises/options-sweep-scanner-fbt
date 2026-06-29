@@ -9,6 +9,7 @@ export const webinarSessionsTable = pgTable("webinar_sessions", {
   utmCampaign: text("utm_campaign"),
   utmContent:  text("utm_content"),
   utmTerm:     text("utm_term"),
+  affId:       text("aff_id"),
 });
 
 export type WebinarSession = typeof webinarSessionsTable.$inferSelect;
