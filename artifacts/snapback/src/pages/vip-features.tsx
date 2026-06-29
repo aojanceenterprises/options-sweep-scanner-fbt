@@ -11,8 +11,8 @@ const VIP_FEATURES = [
     preview: "Shown blurred on each active ticker detail page.",
   },
   {
-    title: "AI Outlook (Gemini)",
-    desc: "Tap any active ticker to get a real-time AI analysis of the setup — why the Dip fired, what the chart says, and what to watch.",
+    title: "Ticker Outlook",
+    desc: "Tap any active ticker to get a real-time breakdown of the setup — why the Dip fired, what the chart says, and what to watch.",
     preview: "Visible but locked on the ticker detail page.",
   },
   {
@@ -51,8 +51,8 @@ export default function VipFeatures() {
         {!isVip && (
           <p className="font-mono text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
             {isStandard
-              ? "You have 2-year access. VIP adds the option plays, AI analysis, and the Lab on top of everything you already have."
-              : "Everything in the standard plan, plus options signals, AI outlook, and more."}
+              ? "You have 2-year access. VIP adds the option plays, Ticker Outlook, and the Lab on top of everything you already have."
+              : "Everything in the standard plan, plus options signals, Ticker Outlook, and more."}
           </p>
         )}
       </div>
