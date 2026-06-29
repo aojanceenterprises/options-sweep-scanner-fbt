@@ -914,43 +914,73 @@ function WebinarFunnelSection() {
 
       <CardContent className="pt-4 pb-3 px-3 space-y-4">
 
-        {/* Summary stat cards */}
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            {
-              icon: <Users     className="w-3 h-3" />,
-              label: "ATTENDEES",
-              value: s?.visitors   ?? "—",
-              sub:   "unique sessions",
-              color: "text-cyan-400",
-            },
-            {
-              icon: <UserPlus  className="w-3 h-3" />,
-              label: "FREE ACCESS",
-              value: s ? `${s.freeSignups}` : "—",
-              sub:   s ? `${s.freeConvPct}% conv` : "",
-              color: "text-green-400",
-            },
-            {
-              icon: <TrendingUp className="w-3 h-3" />,
-              label: "TOTAL PAID",
-              value: s ? `${s.paidSignups}` : "—",
-              sub:   s ? `${s.paidConvPct}% conv` : "",
-              color: "text-amber-400",
-            },
-          ].map(card => (
-            <div key={card.label} className="bg-card border border-border rounded-lg px-3 py-3">
-              <div className={cn("flex items-center gap-1 font-mono text-[9px] mb-1", card.color)}>
-                {card.icon}
-                {card.label}
+        {/* Summary stat cards — row 1 */}
+        {(() => {
+          const freeToPaid = s && s.freeSignups > 0
+            ? +((s.paidSignups / s.freeSignups) * 100).toFixed(1) : null;
+          const paidSources = data?.attribution?.filter(r => r.paid > 0).length ?? 0;
+          const topSource = data?.attribution
+            ?.filter(r => r.sessions > 0 && r.paid > 0)
+            .map(r => ({ label: sourceLabel(r.source), pct: +((r.paid / r.sessions) * 100).toFixed(1) }))
+            .sort((a, b) => b.pct - a.pct)[0] ?? null;
+
+          const row1 = [
+            { icon: <Users className="w-3 h-3" />,      label: "ATTENDEES",   value: s?.visitors ?? "—",           sub: "unique sessions",              color: "text-cyan-400"   },
+            { icon: <UserPlus className="w-3 h-3" />,   label: "FREE ACCESS", value: s ? `${s.freeSignups}` : "—", sub: s ? `${s.freeConvPct}% of attendees` : "", color: "text-green-400"  },
+            { icon: <TrendingUp className="w-3 h-3" />, label: "TOTAL PAID",  value: s ? `${s.paidSignups}` : "—", sub: s ? `${s.paidConvPct}% of attendees` : "", color: "text-amber-400"  },
+          ];
+          const row2 = [
+            { icon: <TrendingUp className="w-3 h-3" />, label: "FREE → PAID",    value: freeToPaid != null ? `${freeToPaid}%` : "—", sub: "of free users upgraded",      color: freeToPaid && freeToPaid >= 10 ? "text-amber-400" : "text-amber-400/70" },
+            { icon: <Users className="w-3 h-3" />,      label: "PAID SOURCES",   value: paidSources || "—",                          sub: "channels driving sales",      color: "text-violet-400" },
+            { icon: <TrendingUp className="w-3 h-3" />, label: "TOP SOURCE",     value: topSource ? `${topSource.pct}%` : "—",        sub: topSource ? `${topSource.label} conv` : "not enough data", color: "text-cyan-400" },
+          ];
+          return (
+            <div className="space-y-2">
+              <div className="grid grid-cols-3 gap-2">
+                {row1.map(card => (
+                  <div key={card.label} className="bg-card border border-border rounded-lg px-3 py-3">
+                    <div className={cn("flex items-center gap-1 font-mono text-[9px] mb-1", card.color)}>
+                      {card.icon}{card.label}
+                    </div>
+                    <div className={cn("font-mono text-xl font-bold", card.color)}>{card.value}</div>
+                    {card.sub && <div className="font-mono text-[9px] text-muted-foreground mt-0.5">{card.sub}</div>}
+                  </div>
+                ))}
               </div>
-              <div className={cn("font-mono text-xl font-bold", card.color)}>{card.value}</div>
-              {card.sub && (
-                <div className="font-mono text-[9px] text-muted-foreground mt-0.5">{card.sub}</div>
+              <div className="grid grid-cols-3 gap-2">
+                {row2.map(card => (
+                  <div key={card.label} className="bg-card border border-border rounded-lg px-3 py-3">
+                    <div className={cn("flex items-center gap-1 font-mono text-[9px] mb-1", card.color)}>
+                      {card.icon}{card.label}
+                    </div>
+                    <div className={cn("font-mono text-xl font-bold", card.color)}>{card.value}</div>
+                    {card.sub && <div className="font-mono text-[9px] text-muted-foreground mt-0.5">{card.sub}</div>}
+                  </div>
+                ))}
+              </div>
+
+              {/* Mini funnel strip */}
+              {s && s.visitors > 0 && (
+                <div className="flex items-center gap-0 border border-border/30 rounded-lg overflow-hidden">
+                  {[
+                    { label: "ATTENDED",    n: s.visitors,    pct: "100%",                                               color: "#22d3ee", bg: "rgba(34,211,238,0.06)"  },
+                    { label: "FREE",        n: s.freeSignups, pct: `${s.freeConvPct}%`,                                  color: "#4ade80", bg: "rgba(74,222,128,0.06)"  },
+                    { label: "PAID",        n: s.paidSignups, pct: `${s.paidConvPct}% attended · ${freeToPaid ?? "—"}% of free`, color: "#fbbf24", bg: "rgba(251,191,36,0.06)"  },
+                  ].map((step, i) => (
+                    <div key={step.label} className="flex-1 flex items-center min-w-0">
+                      {i > 0 && <div className="font-mono text-muted-foreground/30 text-sm shrink-0 px-1">›</div>}
+                      <div className="flex-1 px-3 py-2.5" style={{ background: step.bg }}>
+                        <div className="font-mono text-[9px] tracking-widest mb-1" style={{ color: step.color }}>{step.label}</div>
+                        <div className="font-mono text-base font-bold" style={{ color: step.color }}>{step.n.toLocaleString()}</div>
+                        <div className="font-mono text-[9px] text-muted-foreground/60 mt-0.5">{step.pct}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
-          ))}
-        </div>
+          );
+        })()}
 
         {/* Line chart */}
         {isLoading ? (
@@ -1023,7 +1053,7 @@ function WebinarFunnelSection() {
             </div>
             {/* Column headers */}
             <div className="grid font-mono text-[9px] text-muted-foreground/50 px-3 py-1.5 border-b border-border/20"
-                 style={{ gridTemplateColumns: "1fr 52px 44px 44px 44px 44px 52px" }}>
+                 style={{ gridTemplateColumns: "1fr 52px 44px 44px 44px 44px 48px 52px" }}>
               <span>SOURCE</span>
               <span className="text-right text-cyan-400/60">WEBINAR</span>
               <span className="text-right text-green-400/60">FREE</span>
@@ -1031,11 +1061,15 @@ function WebinarFunnelSection() {
               <span className="text-right text-violet-400/60">VIP</span>
               <span className="text-right text-rose-400/60">LIFE</span>
               <span className="text-right text-amber-400/80">PAID</span>
+              <span className="text-right text-orange-400/70">CONV%</span>
             </div>
             <div className="divide-y divide-border/20">
-              {data.attribution.map((row, i) => (
+              {data.attribution.map((row, i) => {
+                const convPct = row.sessions > 0
+                  ? +((row.paid / row.sessions) * 100).toFixed(1) : null;
+                return (
                 <div key={i} className="grid items-center px-3 py-2.5 hover:bg-muted/5 transition-colors"
-                     style={{ gridTemplateColumns: "1fr 52px 44px 44px 44px 44px 52px" }}>
+                     style={{ gridTemplateColumns: "1fr 52px 44px 44px 44px 44px 48px 52px" }}>
                   <div className="min-w-0 pr-2">
                     <div className="font-mono text-xs font-semibold text-foreground truncate">
                       {sourceLabel(row.source)}
@@ -1050,8 +1084,16 @@ function WebinarFunnelSection() {
                   <span className={cn("font-mono text-xs text-right", row.pro > 0      ? "text-violet-400 font-bold" : "text-muted-foreground/30")}>{row.pro      || "—"}</span>
                   <span className={cn("font-mono text-xs text-right", row.lifetime > 0 ? "text-rose-400 font-bold"   : "text-muted-foreground/30")}>{row.lifetime || "—"}</span>
                   <span className={cn("font-mono text-xs text-right font-bold", row.paid > 0 ? "text-amber-400" : "text-muted-foreground/30")}>{row.paid || "—"}</span>
+                  <span className={cn("font-mono text-xs text-right font-bold",
+                    convPct == null     ? "text-muted-foreground/30" :
+                    convPct >= 3        ? "text-orange-400" :
+                    convPct >= 1        ? "text-orange-400/70" : "text-muted-foreground/50"
+                  )}>
+                    {convPct != null ? `${convPct}%` : "—"}
+                  </span>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
