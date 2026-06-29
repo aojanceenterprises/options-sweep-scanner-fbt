@@ -457,16 +457,17 @@ router.get("/admin/stats/webinar", requireAdmin, async (req, res) => {
       GROUP BY 1, 2
     )
     SELECT
-      coalesce(w.source, c.source)                                                AS source,
-      coalesce(w.sessions, 0)                                                     AS sessions,
-      coalesce(sum(CASE WHEN c.tier = 'free'     THEN c.cnt ELSE 0 END), 0)::int AS free_cnt,
-      coalesce(sum(CASE WHEN c.tier = 'standard' THEN c.cnt ELSE 0 END), 0)::int AS standard_cnt,
-      coalesce(sum(CASE WHEN c.tier = 'pro'      THEN c.cnt ELSE 0 END), 0)::int AS pro_cnt,
-      coalesce(sum(CASE WHEN c.tier = 'lifetime' THEN c.cnt ELSE 0 END), 0)::int AS lifetime_cnt
+      coalesce(w.source, c.source)                                                   AS source,
+      coalesce(w.sessions, 0)                                                        AS sessions,
+      coalesce(sum(CASE WHEN c.tier = 'free'     THEN c.cnt ELSE 0 END), 0)         AS free_cnt,
+      coalesce(sum(CASE WHEN c.tier = 'standard' THEN c.cnt ELSE 0 END), 0)         AS standard_cnt,
+      coalesce(sum(CASE WHEN c.tier = 'pro'      THEN c.cnt ELSE 0 END), 0)         AS pro_cnt,
+      coalesce(sum(CASE WHEN c.tier = 'lifetime' THEN c.cnt ELSE 0 END), 0)         AS lifetime_cnt,
+      coalesce(sum(CASE WHEN c.tier != 'free'    THEN c.cnt ELSE 0 END), 0)         AS paid_cnt
     FROM webinar_by_source w
     FULL OUTER JOIN conversions_by_source c ON w.source = c.source
     GROUP BY 1, 2
-    ORDER BY (free_cnt + standard_cnt + pro_cnt + lifetime_cnt) DESC, sessions DESC
+    ORDER BY 7 DESC, 2 DESC
     LIMIT 30
   `);
 
