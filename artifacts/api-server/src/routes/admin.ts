@@ -440,25 +440,26 @@ router.get("/admin/stats/webinar", requireAdmin, async (req, res) => {
       WHERE visited_at >= ${since}
       GROUP BY 1
     ),
-    -- Deduplicate: one row per unique email+tier, using the first event's source.
-    -- This prevents test retries / duplicate webhooks from inflating counts.
+    -- Only count webhook events for real users (INNER JOIN filters out test/sandbox events).
+    -- DISTINCT ON (email, tier) keeps only the first event per person per tier.
     deduped_conversions AS (
-      SELECT DISTINCT ON (email, tier)
-        email,
-        tier,
+      SELECT DISTINCT ON (we.email, we.tier)
+        we.email,
+        we.tier,
         coalesce(
-          raw_payload::jsonb -> 'data' -> 'contact' -> 'custom_attributes' ->> 'utm_source',
-          raw_payload::jsonb -> 'data' -> 'visits' -> 'last_visit_with_utm' ->> 'utm_source',
-          raw_payload::jsonb ->> 'utm_source',
+          we.raw_payload::jsonb -> 'data' -> 'contact' -> 'custom_attributes' ->> 'utm_source',
+          we.raw_payload::jsonb -> 'data' -> 'visits' -> 'last_visit_with_utm' ->> 'utm_source',
+          we.raw_payload::jsonb ->> 'utm_source',
           '(direct)'
         ) AS source
-      FROM webhook_events
-      WHERE created_at >= ${since}
-        AND event IN ('purchase', 'optin')
-        AND raw_payload IS NOT NULL
-        AND tier IS NOT NULL
-        AND tier != 'none'
-      ORDER BY email, tier, created_at
+      FROM webhook_events we
+      INNER JOIN users u ON lower(u.email) = lower(we.email) AND u.banned_at IS NULL
+      WHERE we.created_at >= ${since}
+        AND we.event IN ('purchase', 'optin')
+        AND we.raw_payload IS NOT NULL
+        AND we.tier IS NOT NULL
+        AND we.tier != 'none'
+      ORDER BY we.email, we.tier, we.created_at
     ),
     conversions_by_source AS (
       SELECT source, tier, count(*)::int AS cnt
