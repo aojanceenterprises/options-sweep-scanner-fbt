@@ -11,11 +11,12 @@ import {
   Package, AlertTriangle, Ban, UserCheck, Trash2, UserX,
   Star, Copy, ClipboardCheck, TrendingUp,
   CheckCircle2, FlaskConical, XCircle, ThumbsUp,
-  ChevronLeft, ChevronRight, BarChart2,
+  ChevronLeft, ChevronRight, BarChart2, Radio, Users, UserPlus,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+  AreaChart, Area, LineChart, Line,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 
 const ADMIN_EMAIL = import.meta.env.VITE_ADMIN_EMAIL as string;
@@ -773,6 +774,223 @@ function TickerRequestSection() {
   );
 }
 
+// ─── Webinar Funnel Analytics ─────────────────────────────────────────────────
+
+type WebinarStats = {
+  series: { date: string; visitors: number; free: number; paid: number }[];
+  summary: {
+    visitors:    number;
+    freeSignups: number;
+    paidSignups: number;
+    freeConvPct: number;
+    paidConvPct: number;
+  };
+};
+
+const WEBINAR_RANGE_OPTIONS = [
+  { key: "7d",     label: "7D"     },
+  { key: "14d",    label: "14D"    },
+  { key: "30d",    label: "30D"    },
+  { key: "90d",    label: "90D"    },
+  { key: "custom", label: "CUSTOM" },
+] as const;
+
+type WebinarRange = typeof WEBINAR_RANGE_OPTIONS[number]["key"];
+
+const WEBINAR_LINES = [
+  { key: "visitors", label: "Attendees",    color: "#22d3ee" },
+  { key: "free",     label: "Free Access",  color: "#4ade80" },
+  { key: "paid",     label: "Paid",         color: "#fbbf24" },
+] as const;
+
+function WebinarFunnelSection() {
+  const [range, setRange]   = useState<WebinarRange>("30d");
+  const [fromDate, setFrom] = useState("");
+  const [toDate,   setTo]   = useState("");
+
+  const params = new URLSearchParams();
+  if (range === "custom" && fromDate && toDate) {
+    params.set("from", fromDate);
+    params.set("to",   toDate);
+  } else if (range !== "custom") {
+    params.set("range", range);
+  }
+
+  const enabled = range !== "custom" || (!!fromDate && !!toDate);
+
+  const { data, isLoading } = useQuery<WebinarStats>({
+    queryKey: ["admin-webinar-stats", range, fromDate, toDate],
+    enabled,
+    queryFn: async () => {
+      const r = await fetch(`/api/admin/stats/webinar?${params}`, { headers: authHeader() });
+      if (!r.ok) throw new Error("Failed");
+      return r.json() as Promise<WebinarStats>;
+    },
+    staleTime: 60_000,
+  });
+
+  const s = data?.summary;
+
+  function fmtTick(dateStr: string) {
+    const d = new Date(dateStr + "T12:00:00");
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  }
+
+  const days = range === "7d" ? 7 : range === "14d" ? 14 : range === "90d" ? 90 : 30;
+  const tickInterval = days >= 90 ? 14 : days >= 30 ? 4 : days >= 14 ? 2 : 1;
+
+  return (
+    <Card>
+      <CardHeader className="py-3 px-4 border-b border-border">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <CardTitle className="text-sm font-mono text-muted-foreground flex items-center gap-2">
+            <Radio className="w-4 h-4 text-cyan-400" /> WEBINAR FUNNEL
+          </CardTitle>
+          <div className="flex gap-1 flex-wrap">
+            {WEBINAR_RANGE_OPTIONS.map(opt => (
+              <button
+                key={opt.key}
+                onClick={() => setRange(opt.key)}
+                className={cn(
+                  "font-mono text-[10px] px-2.5 py-1 rounded border transition-all",
+                  range === opt.key
+                    ? "border-cyan-500/50 bg-cyan-500/10 text-cyan-400"
+                    : "border-border text-muted-foreground hover:border-muted-foreground/40"
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Custom date pickers */}
+        {range === "custom" && (
+          <div className="flex items-center gap-2 pt-2 flex-wrap">
+            <input
+              type="date"
+              value={fromDate}
+              onChange={e => setFrom(e.target.value)}
+              className="bg-card border border-border rounded px-2 py-1 font-mono text-xs text-foreground focus:outline-none focus:border-primary/50"
+            />
+            <span className="font-mono text-[10px] text-muted-foreground">to</span>
+            <input
+              type="date"
+              value={toDate}
+              onChange={e => setTo(e.target.value)}
+              className="bg-card border border-border rounded px-2 py-1 font-mono text-xs text-foreground focus:outline-none focus:border-primary/50"
+            />
+          </div>
+        )}
+      </CardHeader>
+
+      <CardContent className="pt-4 pb-3 px-3 space-y-4">
+
+        {/* Summary stat cards */}
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            {
+              icon: <Users    className="w-3 h-3" />,
+              label: "ATTENDEES",
+              value: s?.visitors    ?? "—",
+              sub:   "unique sessions",
+              color: "text-cyan-400",
+            },
+            {
+              icon: <UserPlus className="w-3 h-3" />,
+              label: "FREE ACCESS",
+              value: s ? `${s.freeSignups}` : "—",
+              sub:   s ? `${s.freeConvPct}% of attendees` : "",
+              color: "text-green-400",
+            },
+            {
+              icon: <TrendingUp className="w-3 h-3" />,
+              label: "PAID",
+              value: s ? `${s.paidSignups}` : "—",
+              sub:   s ? `${s.paidConvPct}% of attendees` : "",
+              color: "text-amber-400",
+            },
+          ].map(card => (
+            <div key={card.label} className="bg-card border border-border rounded-lg px-3 py-3">
+              <div className={cn("flex items-center gap-1 font-mono text-[9px] mb-1", card.color)}>
+                {card.icon}
+                {card.label}
+              </div>
+              <div className={cn("font-mono text-xl font-bold", card.color)}>{card.value}</div>
+              {card.sub && (
+                <div className="font-mono text-[9px] text-muted-foreground mt-0.5">{card.sub}</div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* Line chart */}
+        {isLoading ? (
+          <div className="h-44 flex items-center justify-center font-mono text-xs text-muted-foreground">
+            LOADING…
+          </div>
+        ) : !enabled ? (
+          <div className="h-44 flex items-center justify-center font-mono text-xs text-muted-foreground">
+            SELECT A DATE RANGE
+          </div>
+        ) : (
+          <ResponsiveContainer width="100%" height={160}>
+            <LineChart data={data?.series} margin={{ top: 4, right: 8, bottom: 0, left: -28 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
+              <XAxis
+                dataKey="date"
+                tickFormatter={fmtTick}
+                interval={tickInterval}
+                tick={{ fontSize: 9, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <YAxis
+                allowDecimals={false}
+                tick={{ fontSize: 9, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <Tooltip
+                contentStyle={{
+                  background: "hsl(var(--card))",
+                  border: "1px solid hsl(var(--border))",
+                  borderRadius: 6,
+                  fontFamily: "monospace",
+                  fontSize: 11,
+                }}
+                labelFormatter={fmtTick}
+              />
+              {WEBINAR_LINES.map(l => (
+                <Line
+                  key={l.key}
+                  type="monotone"
+                  dataKey={l.key}
+                  name={l.label}
+                  stroke={l.color}
+                  strokeWidth={1.5}
+                  dot={false}
+                  activeDot={{ r: 3, strokeWidth: 0 }}
+                />
+              ))}
+            </LineChart>
+          </ResponsiveContainer>
+        )}
+
+        {/* Legend */}
+        <div className="flex items-center gap-4 px-1">
+          {WEBINAR_LINES.map(l => (
+            <div key={l.key} className="flex items-center gap-1.5 font-mono text-[10px]">
+              <div className="w-2 h-2 rounded-full shrink-0" style={{ background: l.color }} />
+              <span className="text-muted-foreground">{l.label}</span>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 // ─── Signup Analytics Chart ───────────────────────────────────────────────────
 
 type SignupStats = {
@@ -1064,6 +1282,9 @@ export default function AdminPanel() {
 
       {/* ── Signup chart ── */}
       <SignupChartSection />
+
+      {/* ── Webinar funnel ── */}
+      <WebinarFunnelSection />
 
       {/* ── Stats strip ── */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">

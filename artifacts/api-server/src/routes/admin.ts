@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { randomUUID } from "crypto";
 import { eq, desc, or, ilike, sql, isNotNull } from "drizzle-orm";
-import { db, usersTable, webhookEventsTable, signalsTable, feedbackTable, tickerRequestsTable, dynamicTickersTable } from "@workspace/db";
+import { db, usersTable, webhookEventsTable, signalsTable, feedbackTable, tickerRequestsTable, dynamicTickersTable, webinarSessionsTable } from "@workspace/db";
 import type { UserTier } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -327,6 +327,103 @@ router.get("/admin/stats/signups", requireAdmin, async (req, res) => {
       pro:      bdMap["pro"]      ?? 0,
       lifetime: bdMap["lifetime"] ?? 0,
       total,
+    },
+  });
+});
+
+// ─── GET /api/admin/stats/webinar ────────────────────────────────────────────
+// ?range=7d|14d|30d|90d  (default 30d)
+// ?from=YYYY-MM-DD&to=YYYY-MM-DD  (custom range, takes priority over range)
+// Returns daily attendees + daily new users (free / paid) for the funnel view.
+
+router.get("/admin/stats/webinar", requireAdmin, async (req, res) => {
+  let since: Date;
+  let days: number;
+
+  const fromParam = typeof req.query.from === "string" ? req.query.from : "";
+  const toParam   = typeof req.query.to   === "string" ? req.query.to   : "";
+
+  if (fromParam && toParam) {
+    const fromDate = new Date(fromParam + "T00:00:00Z");
+    const toDate   = new Date(toParam   + "T23:59:59Z");
+    if (isNaN(fromDate.getTime()) || isNaN(toDate.getTime())) {
+      res.status(400).json({ error: "Invalid from/to date" });
+      return;
+    }
+    days  = Math.max(1, Math.ceil((toDate.getTime() - fromDate.getTime()) / 86_400_000));
+    since = fromDate;
+  } else {
+    const range = typeof req.query.range === "string" ? req.query.range : "30d";
+    days  = range === "90d" ? 90 : range === "14d" ? 14 : range === "7d" ? 7 : 30;
+    since = new Date();
+    since.setDate(since.getDate() - days);
+  }
+
+  const [visitorRows, userRows] = await Promise.all([
+    db.execute(sql`
+      SELECT (visited_at AT TIME ZONE 'America/New_York')::date AS day, count(*)::int AS cnt
+      FROM webinar_sessions
+      WHERE visited_at >= ${since}
+      GROUP BY 1
+      ORDER BY 1
+    `),
+    db.execute(sql`
+      SELECT
+        (created_at AT TIME ZONE 'America/New_York')::date AS day,
+        tier,
+        count(*)::int AS cnt
+      FROM users
+      WHERE created_at >= ${since}
+        AND tier != 'none'
+        AND banned_at IS NULL
+      GROUP BY 1, 2
+      ORDER BY 1
+    `),
+  ]);
+
+  const visMap: Record<string, number> = {};
+  for (const row of visitorRows.rows as Record<string, unknown>[]) {
+    const d = row.day instanceof Date
+      ? row.day.toISOString().split("T")[0]!
+      : String(row.day).split("T")[0]!;
+    visMap[d] = Number(row.cnt);
+  }
+
+  const userMap: Record<string, Record<string, number>> = {};
+  for (const row of userRows.rows as Record<string, unknown>[]) {
+    const d = row.day instanceof Date
+      ? row.day.toISOString().split("T")[0]!
+      : String(row.day).split("T")[0]!;
+    if (!userMap[d]) userMap[d] = {};
+    userMap[d]![String(row.tier)] = Number(row.cnt);
+  }
+
+  const series: { date: string; visitors: number; free: number; paid: number }[] = [];
+  for (let i = days; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const dayStr = d.toISOString().split("T")[0]!;
+    const tiers = userMap[dayStr] ?? {};
+    series.push({
+      date:     dayStr,
+      visitors: visMap[dayStr] ?? 0,
+      free:     tiers["free"] ?? 0,
+      paid:     (tiers["standard"] ?? 0) + (tiers["pro"] ?? 0) + (tiers["lifetime"] ?? 0),
+    });
+  }
+
+  const totalVisitors  = Object.values(visMap).reduce((a, b) => a + b, 0);
+  const totalFree      = series.reduce((a, b) => a + b.free, 0);
+  const totalPaid      = series.reduce((a, b) => a + b.paid, 0);
+
+  res.json({
+    series,
+    summary: {
+      visitors:       totalVisitors,
+      freeSignups:    totalFree,
+      paidSignups:    totalPaid,
+      freeConvPct:    totalVisitors > 0 ? +((totalFree  / totalVisitors) * 100).toFixed(1) : 0,
+      paidConvPct:    totalVisitors > 0 ? +((totalPaid  / totalVisitors) * 100).toFixed(1) : 0,
     },
   });
 });

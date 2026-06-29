@@ -43,7 +43,24 @@ export function WebinarRoom() {
   const [isMichaelTyping, setIsMichaelTyping] = useState(false);
   
   const chatMutation = useWebinarChat();
-  
+
+  // Fire a single visit ping per browser session so the admin funnel can track
+  // unique attendees. sessionStorage deduplicates across refreshes; a new tab
+  // always gets a fresh UUID (intentional — it is a new session).
+  useEffect(() => {
+    const KEY = "bdt_webinar_sid";
+    let sid = sessionStorage.getItem(KEY);
+    if (!sid) {
+      sid = crypto.randomUUID();
+      sessionStorage.setItem(KEY, sid);
+      fetch("/api/webinar/visit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId: sid }),
+      }).catch(() => {});
+    }
+  }, []);
+
   // Prefetch winners for the showWinner cue
   const { data: winners } = useListSignals({ status: "won", limit: 5 });
   const winnerIndexRef = useRef(0);

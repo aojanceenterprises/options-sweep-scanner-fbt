@@ -1,6 +1,9 @@
 import { Router, type IRouter } from "express";
+import { randomUUID } from "crypto";
+import { eq } from "drizzle-orm";
 import { WebinarChatBody } from "@workspace/api-zod";
 import { michaelReply } from "../lib/webinar-bot";
+import { db, webinarSessionsTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -29,6 +32,28 @@ router.post("/webinar/chat", async (req, res) => {
     res
       .status(500)
       .json({ error: "Michael stepped away for a sec — try that again." });
+  }
+});
+
+// POST /api/webinar/visit — record a unique attendee session (no auth required).
+// The client generates a UUID per browser session (sessionStorage) and sends it once.
+// Duplicate sessionIds are silently ignored via the UNIQUE constraint.
+router.post("/webinar/visit", async (req, res) => {
+  const { sessionId } = req.body as { sessionId?: unknown };
+  if (typeof sessionId !== "string" || sessionId.length < 8 || sessionId.length > 128) {
+    res.status(400).json({ error: "sessionId required" });
+    return;
+  }
+
+  try {
+    await db
+      .insert(webinarSessionsTable)
+      .values({ id: randomUUID(), sessionId })
+      .onConflictDoNothing({ target: webinarSessionsTable.sessionId });
+    res.json({ ok: true });
+  } catch (err) {
+    req.log.error({ err }, "webinar visit record failed");
+    res.status(500).json({ error: "Failed to record visit" });
   }
 });
 

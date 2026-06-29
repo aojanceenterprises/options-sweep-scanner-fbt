@@ -4,3 +4,4 @@ export * from "./webhookEvents";
 export * from "./feedback";
 export * from "./tickerRequests";
 export * from "./dynamicTickers";
+export * from "./webinarSessions";
