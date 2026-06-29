@@ -205,59 +205,97 @@ export function WebinarRoom() {
 
       case "affirmation": {
         // A wave of short responses that match what Ben just asked the room to
-        // type (payload.kind). Mixed casing, varied energy — not a chorus of
-        // identical lines.
+        // type (payload.kind). Mixed casing, varied energy — floods the chat
+        // like a real 800-person room responding.
         const POOLS: Record<string, string[]> = {
           fired: [
             "fired up!!", "LETS GOOO", "so ready for this", "been waitin for this one",
             "omg lets go", "here we gooo", "pumped up fr", "cant wait!!", "lets gooo",
             "SO in for this", "heeere we go", "yessir fired up", "SO pumped",
+            "FIRED UP", "lets go lets go", "ready to go!!", "oh im fired up",
+            "fired!!", "hyped fr", "ready to learn", "lets get it!!",
+            "pumped!", "fired and ready", "HERE WE GO", "so stoked for this",
+            "hyped up", "lets goooo", "all in baby", "ready and fired!!",
           ],
           ready: [
             "ready!!", "im ready", "ready lets do it", "READY", "born ready lol",
             "lets get it", "been ready", "yep im ready", "SO ready",
             "ready when you are", "lets gooo", "yep ready!!",
+            "READY!!", "im so ready", "was born ready", "ready to rock",
+            "beyond ready", "ready!!", "let's get it", "im in position lol",
+            "notebook open, ready", "been looking forward to this", "ready!!",
+            "ready and waiting", "locked and loaded", "lets do this!!",
+            "100% ready", "ready for sure", "SO ready for this", "ready go!!",
           ],
           yes: [
             "YES", "YESSS", "omg yes", "100%", "yes!!", "absolutely",
             "oh yeah", "yesyesyes", "YES PLEASE", "ya for sure", "big yes",
             "YESSIR", "def yes", "oh heck yes", "1000%", "for real yes", "ya",
+            "YES!!!", "yep!", "oh absolutely", "for sure yes", "yaaaas",
+            "yes yes yes", "big YES", "absolutely yes", "oh for sure",
+            "YES omg", "definitelyyyy", "couldn't be more yes", "hard yes",
+            "YES 100%", "ya obviously", "yes!!", "yep yep yep", "for real",
+            "oh ya", "totally yes", "YES lol", "yes all day", "ya 100",
+            "obviously yes", "yes sir", "yep!!", "absolutely yes", "big yes!!",
+            "yes!!!!!", "oh yeah for sure", "100 yes", "yes obviously lol",
+            "yess", "ya!", "yes x100", "oh yeah", "YESSSS", "ya def",
           ],
           in: [
             "IM IN!!", "in!!", "count me in!", "GOT IT OPEN", "yes got it open!!",
             "in for sure", "CLAIMING NOW", "im in omg", "just got in!", "grabbing it rn",
             "IN", "done im in", "clicked it!", "im IN", "GOT IT!!",
+            "in!!", "just claimed mine", "got it!!", "im so in", "IN!!",
+            "GOT IT OPEN!!", "yes got it!!", "claiming now", "just signed up!!",
+            "done!!", "all in", "got it open first try", "grabbed mine",
+            "in and ready", "yep got it open", "claimed it!!", "in omg yes",
+            "got mine!!", "IM IN", "yes in!!", "locked in!!",
           ],
           twoYear: [
             "two-year!!", "two year no question", "TWO YEAR", "in for the two-year",
             "2 years lets gooo", "two-year for me", "locked in 2yr!!", "did the two year",
-            "two year easy choice",
+            "two year easy choice", "TWO YEAR for sure", "going 2yr", "two year!!",
+            "2yr locked", "two year all day", "two-year, no hesitation",
+            "did the 2 year", "TWO YEAR obv", "two year was obvious lol",
+            "2 year!!", "locked in two year", "two year gang",
           ],
         };
         const kind: string = cue.payload?.kind ?? "yes";
         const pool = POOLS[kind] ?? POOLS.yes;
-        const defaultNames = ["Diane", "Greg", "Marcus", "Sandra", "Hassan", "Kev", "Megan", "Priya", "Ty", "Renee", "Sarah", "Chris", "Robert", "Lauren", "Nick"];
-        const names: string[] = cue.payload?.names ?? defaultNames;
-        const ordered = Array.isArray(cue.payload?.names); // keep supplied names in order
+        // Big name pool so a flood of 30 messages uses different people
+        const FLOOD_NAMES = [
+          "Diane", "Greg", "Marcus", "Sandra", "Hassan", "Kev", "Megan", "Priya",
+          "Ty", "Renee", "Sarah", "Chris", "Robert", "Lauren", "Nick", "Amanda",
+          "Jason", "Brittany", "Kevin", "Tiffany", "Michael", "Jessica", "Brian",
+          "Ashley", "James", "Heather", "David", "Stephanie", "Ryan", "Nicole",
+          "Justin", "Melissa", "Daniel", "Rachel", "Tyler", "Samantha", "Nathan",
+          "Emily", "Brandon", "Amber", "Jonathan", "Danielle", "Timothy", "Chelsea",
+          "Aaron", "Courtney", "Andrew", "Lindsey", "Joshua", "Erin", "Kayla",
+          "Derek", "Linda", "Carlos", "Brenda", "Tom", "Janet", "Mike", "Yolanda",
+        ];
+        const names: string[] = cue.payload?.names ?? FLOOD_NAMES;
+        const ordered = Array.isArray(cue.payload?.names); // keep explicitly-supplied names in order (e.g. fired-up cue)
         const high = cue.payload?.intensity === "high";
+        // FLOOD counts — much larger than before to match an 800-person room
         const count = ordered
           ? names.length
           : high
-          ? Math.floor(Math.random() * 3) + 5 // 5–7
-          : Math.floor(Math.random() * 3) + 3; // 3–5
+          ? Math.floor(Math.random() * 10) + 25  // 25–34
+          : Math.floor(Math.random() * 8)  + 18; // 18–25
 
-        const used = new Set<number>();
+        // Shuffle both pools so picks are non-repeating
+        const shuffledNames = [...names].sort(() => Math.random() - 0.5);
+        const shuffledPool  = [...pool].sort(() => Math.random() - 0.5);
+        // Spread the flood over ~15 seconds with a burst in the first 3s
         for (let i = 0; i < count; i++) {
-          const author = ordered ? names[i] : names[Math.floor(Math.random() * names.length)];
-          // avoid repeating the exact same line within one wave
-          let pi = Math.floor(Math.random() * pool.length);
-          if (pool.length > count) while (used.has(pi)) pi = Math.floor(Math.random() * pool.length);
-          used.add(pi);
-          const text = pool[pi];
-          const delay = ordered ? 600 + i * 1000 : Math.random() * (high ? 3500 : 2500) + 400;
+          const author = shuffledNames[i % shuffledNames.length];
+          const text   = shuffledPool[i % shuffledPool.length];
+          // First 8 messages burst fast (0.2–3s), rest trickle through to ~15s
+          const delay = i < 8
+            ? 200 + Math.random() * 2800
+            : 3000 + Math.random() * 12000;
           const t = setTimeout(() => {
             addMessage({ author, kind: "attendee", text });
-          }, delay);
+          }, Math.round(delay));
           spamTimers.current.push(t);
         }
         break;

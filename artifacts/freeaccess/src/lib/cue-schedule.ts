@@ -339,7 +339,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   },
 
   // 3:15 — "112 wins ... is that exciting?"
-  { id: "excited-yes", at: 198, type: "affirmation", payload: { kind: "yes", intensity: "high" } },
+  { id: "excited-yes", at: 198, type: "affirmation", payload: { kind: "yes", intensity: "high", flood: true } },
 
   // 3:20 — the win-rate claim invites a fair skeptic question
   {
@@ -393,7 +393,7 @@ export const CUE_SCHEDULE: WebinarCue[] = [
   { id: "dashboard-clean", at: 655, type: "chat", payload: { author: "Diane", text: "oh that dashboard actually looks really clean" } },
 
   // 11:05 — "say yes ... give me some yeses"
-  { id: "say-yes", at: 666, type: "affirmation", payload: { kind: "yes" } },
+  { id: "say-yes", at: 666, type: "affirmation", payload: { kind: "yes", intensity: "high" } },
 
   // ~11:50 — natural follow-up while he's on what it scans
   {
