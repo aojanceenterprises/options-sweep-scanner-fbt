@@ -399,23 +399,36 @@ router.get("/admin/stats/webinar", requireAdmin, async (req, res) => {
     userMap[d]![String(row.tier)] = Number(row.cnt);
   }
 
-  const series: { date: string; visitors: number; free: number; paid: number }[] = [];
+  const series: { date: string; visitors: number; free: number; standard: number; pro: number; lifetime: number; paid: number }[] = [];
   for (let i = days; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
     const dayStr = d.toISOString().split("T")[0]!;
     const tiers = userMap[dayStr] ?? {};
+    const standard = tiers["standard"] ?? 0;
+    const pro       = tiers["pro"]      ?? 0;
+    const lifetime  = tiers["lifetime"] ?? 0;
     series.push({
       date:     dayStr,
       visitors: visMap[dayStr] ?? 0,
       free:     tiers["free"] ?? 0,
-      paid:     (tiers["standard"] ?? 0) + (tiers["pro"] ?? 0) + (tiers["lifetime"] ?? 0),
+      standard,
+      pro,
+      lifetime,
+      paid:     standard + pro + lifetime,
     });
   }
 
   const totalVisitors  = Object.values(visMap).reduce((a, b) => a + b, 0);
   const totalFree      = series.reduce((a, b) => a + b.free, 0);
-  const totalPaid      = series.reduce((a, b) => a + b.paid, 0);
+  const totalStandard  = series.reduce((a, b) => a + b.standard, 0);
+  const totalPro       = series.reduce((a, b) => a + b.pro, 0);
+  const totalLifetime  = series.reduce((a, b) => a + b.lifetime, 0);
+  const totalPaid      = totalStandard + totalPro + totalLifetime;
+
+  function pct(n: number) {
+    return totalVisitors > 0 ? +((n / totalVisitors) * 100).toFixed(1) : 0;
+  }
 
   // Source breakdown — group sessions by utm_source/medium/campaign/aff_id in the same window
   const sourceRows = await db.execute(sql`
@@ -443,11 +456,17 @@ router.get("/admin/stats/webinar", requireAdmin, async (req, res) => {
   res.json({
     series,
     summary: {
-      visitors:    totalVisitors,
-      freeSignups: totalFree,
-      paidSignups: totalPaid,
-      freeConvPct: totalVisitors > 0 ? +((totalFree / totalVisitors) * 100).toFixed(1) : 0,
-      paidConvPct: totalVisitors > 0 ? +((totalPaid / totalVisitors) * 100).toFixed(1) : 0,
+      visitors:        totalVisitors,
+      freeSignups:     totalFree,
+      standardSignups: totalStandard,
+      proSignups:      totalPro,
+      lifetimeSignups: totalLifetime,
+      paidSignups:     totalPaid,
+      freeConvPct:     pct(totalFree),
+      standardConvPct: pct(totalStandard),
+      proConvPct:      pct(totalPro),
+      lifetimeConvPct: pct(totalLifetime),
+      paidConvPct:     pct(totalPaid),
     },
     sources,
   });

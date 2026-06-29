@@ -779,13 +779,19 @@ function TickerRequestSection() {
 // ─── Webinar Funnel Analytics ─────────────────────────────────────────────────
 
 type WebinarStats = {
-  series: { date: string; visitors: number; free: number; paid: number }[];
+  series: { date: string; visitors: number; free: number; standard: number; pro: number; lifetime: number; paid: number }[];
   summary: {
-    visitors:    number;
-    freeSignups: number;
-    paidSignups: number;
-    freeConvPct: number;
-    paidConvPct: number;
+    visitors:        number;
+    freeSignups:     number;
+    standardSignups: number;
+    proSignups:      number;
+    lifetimeSignups: number;
+    paidSignups:     number;
+    freeConvPct:     number;
+    standardConvPct: number;
+    proConvPct:      number;
+    lifetimeConvPct: number;
+    paidConvPct:     number;
   };
   sources: { source: string; medium: string; campaign: string; affId: string; sessions: number }[];
 };
@@ -911,24 +917,24 @@ function WebinarFunnelSection() {
         <div className="grid grid-cols-3 gap-2">
           {[
             {
-              icon: <Users    className="w-3 h-3" />,
+              icon: <Users     className="w-3 h-3" />,
               label: "ATTENDEES",
-              value: s?.visitors    ?? "—",
+              value: s?.visitors   ?? "—",
               sub:   "unique sessions",
               color: "text-cyan-400",
             },
             {
-              icon: <UserPlus className="w-3 h-3" />,
+              icon: <UserPlus  className="w-3 h-3" />,
               label: "FREE ACCESS",
               value: s ? `${s.freeSignups}` : "—",
-              sub:   s ? `${s.freeConvPct}% of attendees` : "",
+              sub:   s ? `${s.freeConvPct}% conv` : "",
               color: "text-green-400",
             },
             {
               icon: <TrendingUp className="w-3 h-3" />,
-              label: "PAID",
+              label: "TOTAL PAID",
               value: s ? `${s.paidSignups}` : "—",
-              sub:   s ? `${s.paidConvPct}% of attendees` : "",
+              sub:   s ? `${s.paidConvPct}% conv` : "",
               color: "text-amber-400",
             },
           ].map(card => (
@@ -1007,6 +1013,66 @@ function WebinarFunnelSection() {
             </div>
           ))}
         </div>
+
+        {/* Conversion funnel breakdown */}
+        {s && s.visitors > 0 && (() => {
+          const rows = [
+            { label: "Free Access (30-day)",  count: s.freeSignups,     pct: s.freeConvPct,     color: "#4ade80" },
+            { label: "2-Year (Standard)",      count: s.standardSignups, pct: s.standardConvPct, color: "#fbbf24" },
+            { label: "VIP (Pro)",              count: s.proSignups,      pct: s.proConvPct,      color: "#a78bfa" },
+            { label: "Lifetime",               count: s.lifetimeSignups, pct: s.lifetimeConvPct, color: "#f87171" },
+          ];
+          const maxPct = Math.max(...rows.map(r => r.pct), 0.1);
+          return (
+            <div className="border border-border/40 rounded-lg overflow-hidden">
+              <div className="px-3 py-2 bg-muted/10 border-b border-border/40 font-mono text-[10px] text-muted-foreground tracking-widest">
+                CONVERSION BREAKDOWN <span className="text-muted-foreground/40 normal-case">% of {s.visitors.toLocaleString()} attendees</span>
+              </div>
+              <div className="divide-y divide-border/20">
+                {rows.map(row => (
+                  <div key={row.label} className="flex items-center gap-3 px-3 py-2.5">
+                    <div className="w-36 shrink-0 font-mono text-[10px] text-muted-foreground">{row.label}</div>
+                    <div className="flex-1 min-w-0">
+                      <div className="w-full bg-muted/20 rounded-full h-1.5 overflow-hidden">
+                        <div
+                          className="h-1.5 rounded-full transition-all duration-500"
+                          style={{
+                            width: `${Math.max((row.pct / maxPct) * 100, row.count > 0 ? 2 : 0)}%`,
+                            background: row.color,
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <div className="shrink-0 flex items-center gap-2 text-right">
+                      <span className="font-mono text-[10px] text-muted-foreground/60 w-4 text-right">{row.count}</span>
+                      <span className="font-mono text-xs font-bold w-10 text-right" style={{ color: row.color }}>
+                        {row.pct > 0 ? `${row.pct}%` : "—"}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+                {/* Total paid row */}
+                <div className="flex items-center gap-3 px-3 py-2.5 bg-muted/5">
+                  <div className="w-36 shrink-0 font-mono text-[10px] text-amber-400 font-semibold">Total Paid</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="w-full bg-muted/20 rounded-full h-1.5 overflow-hidden">
+                      <div
+                        className="h-1.5 rounded-full transition-all duration-500 bg-amber-400"
+                        style={{ width: `${Math.max((s.paidConvPct / maxPct) * 100, s.paidSignups > 0 ? 2 : 0)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="shrink-0 flex items-center gap-2 text-right">
+                    <span className="font-mono text-[10px] text-muted-foreground/60 w-4 text-right">{s.paidSignups}</span>
+                    <span className="font-mono text-xs font-bold w-10 text-right text-amber-400">
+                      {s.paidConvPct > 0 ? `${s.paidConvPct}%` : "—"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* UTM Source breakdown */}
         {data?.sources && data.sources.length > 0 && (
