@@ -964,8 +964,10 @@ export default function TickerDetail() {
   const isVip = useIsVip();
   const { user } = useAuth();
   const isAdmin = user?.email === ADMIN_EMAIL;
-  const { unlock, claimUnlock } = useDailyUnlock();
-  const todayUnlocked = unlock?.symbol === safeSymbol?.toUpperCase();
+  // 2-year gets 3 unlocks/day, free gets 1
+  const dailyLimit = user?.tier === "standard" ? 3 : 1;
+  const { isUnlocked, claimUnlock, canUnlockMore, unlocksLeft, unlocksUsed, limit: unlockLimit } = useDailyUnlock(dailyLimit);
+  const todayUnlocked = !!safeSymbol && isUnlocked(safeSymbol);
   const qc = useQueryClient();
 
   const deleteSignal = useMutation({
@@ -1475,18 +1477,17 @@ export default function TickerDetail() {
                   </div>
                   {/* Lock overlay — changes based on daily unlock state */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/20 backdrop-blur-[1px] px-4 text-center">
-                    {todayUnlocked ? (
-                      // Shouldn't reach here (real card shown above), but guard anyway
-                      null
-                    ) : unlock === null ? (
-                      // No unlock used today — offer the free peek
+                    {canUnlockMore ? (
+                      // Unlocks remaining — offer the free peek
                       <>
                         <div className="flex items-center gap-2 bg-green-500/15 border border-green-500/30 rounded-full px-4 py-1.5">
                           <Zap className="w-3.5 h-3.5 text-green-400" />
-                          <span className="font-mono text-xs font-bold text-green-400 tracking-widest">1 FREE SIGNAL / DAY</span>
+                          <span className="font-mono text-xs font-bold text-green-400 tracking-widest">
+                            {unlocksLeft} OF {unlockLimit} SIGNAL{unlockLimit > 1 ? "S" : ""} LEFT TODAY
+                          </span>
                         </div>
                         <p className="font-mono text-[11px] text-muted-foreground leading-relaxed max-w-[220px]">
-                          Unlock today's options signal for <span className="text-foreground font-bold">{safeSymbol}</span> — one free peek per day, resets at midnight.
+                          Unlock today's options signal for <span className="text-foreground font-bold">{safeSymbol}</span>. Resets at midnight.
                         </p>
                         <button
                           onClick={() => claimUnlock(safeSymbol!)}
@@ -1500,18 +1501,20 @@ export default function TickerDetail() {
                           rel="noopener noreferrer"
                           className="font-mono text-[10px] text-muted-foreground/50 hover:text-amber-400/70 underline underline-offset-2 transition-colors"
                         >
-                          Get all signals with VIP →
+                          Get unlimited signals with VIP →
                         </a>
                       </>
                     ) : (
-                      // Already used today's unlock on a different ticker
+                      // All unlocks used today
                       <>
                         <div className="flex items-center gap-2 bg-amber-500/20 border border-amber-500/40 rounded-full px-4 py-1.5">
                           <Lock className="w-3.5 h-3.5 text-amber-400" />
-                          <span className="font-mono text-xs font-bold text-amber-400 tracking-widest">DAILY PEEK USED</span>
+                          <span className="font-mono text-xs font-bold text-amber-400 tracking-widest">
+                            {unlockLimit}/{unlockLimit} USED TODAY
+                          </span>
                         </div>
                         <p className="font-mono text-[11px] text-muted-foreground leading-relaxed max-w-[240px]">
-                          You already unlocked <span className="text-foreground font-bold">{unlock.symbol}</span> today. Resets at midnight — or go VIP to see all signals.
+                          You've used all {unlockLimit} of today's free signal{unlockLimit > 1 ? "s" : ""}. Resets at midnight — or go VIP for unlimited access.
                         </p>
                         <a
                           href="http://www.findbettertrades.com/vipupgrade?utm_campaign=bigdipper&utm_source=big-dipper-options-lock-used&utm_medium=sup"

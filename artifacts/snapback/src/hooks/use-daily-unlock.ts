@@ -6,11 +6,16 @@ function today(): string {
   return new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
 }
 
-function readUnlock(): { symbol: string; date: string } | null {
+interface UnlockStore {
+  symbols: string[];
+  date: string;
+}
+
+function readStore(): UnlockStore | null {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { symbol: string; date: string };
+    const parsed = JSON.parse(raw) as UnlockStore;
     if (parsed.date !== today()) {
       localStorage.removeItem(KEY);
       return null;
@@ -22,17 +27,33 @@ function readUnlock(): { symbol: string; date: string } | null {
 }
 
 /**
- * Gives free/standard users one free options signal unlock per calendar day.
- * Stored in localStorage — resets automatically at midnight local time.
+ * Daily options signal unlock for free/standard users.
+ * `limit` controls how many tickers they can peek per day (1 for free, 3 for 2-year).
+ * Resets automatically at midnight local time. Stored in localStorage.
  */
-export function useDailyUnlock() {
-  const [unlock, setUnlock] = useState<{ symbol: string; date: string } | null>(readUnlock);
+export function useDailyUnlock(limit: number) {
+  const [store, setStore] = useState<UnlockStore | null>(readStore);
+
+  const unlockedSymbols = store?.symbols ?? [];
+  const unlocksUsed     = unlockedSymbols.length;
+  const unlocksLeft     = Math.max(0, limit - unlocksUsed);
+  const canUnlockMore   = unlocksLeft > 0;
+
+  const isUnlocked = useCallback(
+    (symbol: string) => unlockedSymbols.includes(symbol.toUpperCase()),
+    [unlockedSymbols],
+  );
 
   const claimUnlock = useCallback((symbol: string) => {
-    const entry = { symbol: symbol.toUpperCase(), date: today() };
-    try { localStorage.setItem(KEY, JSON.stringify(entry)); } catch { /* private mode */ }
-    setUnlock(entry);
+    const sym = symbol.toUpperCase();
+    setStore(prev => {
+      const existing = prev?.date === today() ? prev.symbols : [];
+      if (existing.includes(sym)) return prev; // already unlocked
+      const next: UnlockStore = { symbols: [...existing, sym], date: today() };
+      try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* private mode */ }
+      return next;
+    });
   }, []);
 
-  return { unlock, claimUnlock };
+  return { isUnlocked, claimUnlock, canUnlockMore, unlocksLeft, unlocksUsed, limit };
 }
