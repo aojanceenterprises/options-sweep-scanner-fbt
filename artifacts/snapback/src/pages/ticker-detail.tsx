@@ -42,6 +42,7 @@ import { StatusIndicator } from "@/components/status-indicator";
 import { dipLabelForRsi, rsiToDip, dipZoneFor } from "@/components/dip-meter";
 import { BarChart2, Activity, ChevronLeft, TrendingUp, ChevronDown, Zap, Lock, Trash2 } from "lucide-react";
 import { useIsVip, useAuth } from "@/lib/auth";
+import { useDailyUnlock } from "@/hooks/use-daily-unlock";
 import { Link } from "wouter";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceArea, BarChart, Bar, Cell } from "recharts";
 import { useRef, useEffect, useState, useCallback } from "react";
@@ -963,6 +964,8 @@ export default function TickerDetail() {
   const isVip = useIsVip();
   const { user } = useAuth();
   const isAdmin = user?.email === ADMIN_EMAIL;
+  const { unlock, claimUnlock } = useDailyUnlock();
+  const todayUnlocked = unlock?.symbol === safeSymbol?.toUpperCase();
   const qc = useQueryClient();
 
   const deleteSignal = useMutation({
@@ -1442,7 +1445,7 @@ export default function TickerDetail() {
 
           {/* Option Signal — VIP only */}
           {ticker?.signalStatus === "active" && (
-            isVip && ticker.optionSignal
+            (isVip || todayUnlocked) && ticker.optionSignal
               ? (
                 <OptionSignalCard
                   opt={ticker.optionSignal}
@@ -1453,7 +1456,7 @@ export default function TickerDetail() {
               )
               : !isVip && (
                 <div className="relative rounded-xl overflow-hidden">
-                  {/* Ghost / blurred preview of the option card */}
+                  {/* Ghost / blurred preview */}
                   <div className="blur-sm pointer-events-none select-none opacity-50 bg-green-950/30 border border-green-500/25 rounded-xl px-5 py-4">
                     <div className="flex items-center gap-2 mb-3">
                       <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" />
@@ -1470,20 +1473,56 @@ export default function TickerDetail() {
                       ))}
                     </div>
                   </div>
-                  {/* Lock overlay */}
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/20 backdrop-blur-[1px]">
-                    <div className="flex items-center gap-2 bg-amber-500/20 border border-amber-500/40 rounded-full px-4 py-1.5">
-                      <Lock className="w-3.5 h-3.5 text-amber-400" />
-                      <span className="font-mono text-xs font-bold text-amber-400 tracking-widest">VIP FEATURE</span>
-                    </div>
-                    <a
-                      href="http://www.findbettertrades.com/vipupgrade?utm_campaign=bigdipper&utm_source=big-dipper-options-lock&utm_medium=sup"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-mono text-[11px] text-amber-400/70 hover:text-amber-300 underline underline-offset-2 transition-colors"
-                    >
-                      See what VIP unlocks →
-                    </a>
+                  {/* Lock overlay — changes based on daily unlock state */}
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/20 backdrop-blur-[1px] px-4 text-center">
+                    {todayUnlocked ? (
+                      // Shouldn't reach here (real card shown above), but guard anyway
+                      null
+                    ) : unlock === null ? (
+                      // No unlock used today — offer the free peek
+                      <>
+                        <div className="flex items-center gap-2 bg-green-500/15 border border-green-500/30 rounded-full px-4 py-1.5">
+                          <Zap className="w-3.5 h-3.5 text-green-400" />
+                          <span className="font-mono text-xs font-bold text-green-400 tracking-widest">1 FREE SIGNAL / DAY</span>
+                        </div>
+                        <p className="font-mono text-[11px] text-muted-foreground leading-relaxed max-w-[220px]">
+                          Unlock today's options signal for <span className="text-foreground font-bold">{safeSymbol}</span> — one free peek per day, resets at midnight.
+                        </p>
+                        <button
+                          onClick={() => claimUnlock(safeSymbol!)}
+                          className="font-mono text-xs font-bold bg-green-500/20 hover:bg-green-500/30 border border-green-500/40 text-green-300 px-5 py-2 rounded-lg transition-colors"
+                        >
+                          UNLOCK {safeSymbol} SIGNAL →
+                        </button>
+                        <a
+                          href="http://www.findbettertrades.com/vipupgrade?utm_campaign=bigdipper&utm_source=big-dipper-options-lock&utm_medium=sup"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-mono text-[10px] text-muted-foreground/50 hover:text-amber-400/70 underline underline-offset-2 transition-colors"
+                        >
+                          Get all signals with VIP →
+                        </a>
+                      </>
+                    ) : (
+                      // Already used today's unlock on a different ticker
+                      <>
+                        <div className="flex items-center gap-2 bg-amber-500/20 border border-amber-500/40 rounded-full px-4 py-1.5">
+                          <Lock className="w-3.5 h-3.5 text-amber-400" />
+                          <span className="font-mono text-xs font-bold text-amber-400 tracking-widest">DAILY PEEK USED</span>
+                        </div>
+                        <p className="font-mono text-[11px] text-muted-foreground leading-relaxed max-w-[240px]">
+                          You already unlocked <span className="text-foreground font-bold">{unlock.symbol}</span> today. Resets at midnight — or go VIP to see all signals.
+                        </p>
+                        <a
+                          href="http://www.findbettertrades.com/vipupgrade?utm_campaign=bigdipper&utm_source=big-dipper-options-lock-used&utm_medium=sup"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-mono text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 px-5 py-2 rounded-lg transition-colors"
+                        >
+                          UPGRADE TO VIP →
+                        </a>
+                      </>
+                    )}
                   </div>
                 </div>
               )
