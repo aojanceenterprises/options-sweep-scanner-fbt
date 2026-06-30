@@ -3,7 +3,7 @@ import { db, signalsTable } from "@workspace/db";
 import { fetch30mBars, fetch30mBarsRange, fetchLastQuote } from "./polygon";
 import { detectCurrentSignal } from "./strategy";
 import { WATCHLIST, getTickerConfig, getFullWatchlist, getFullTickerConfig, calculateTier } from "./tickers";
-import { buildOptionRecommendation } from "./options";
+import { buildOptionRecommendation, lockRealOptionMeta, fetchRealOptionExitPrice } from "./options";
 import { sendSignalAlert, sendTradeCloseAlert } from "./telegram";
 import type { Logger } from "pino";
 
@@ -182,6 +182,32 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
       if (closed.length === 0) {
         log.info({ symbol: signal.symbol }, "Close skipped — signal already closed by concurrent call");
         return;
+      }
+
+      // Lock the REAL option price at the exit moment so the closed signal shows the
+      // same option gain forever without a per-row Polygon fetch (mirrors the locked
+      // entry). Non-fatal — falls back to live/BS rendering if Polygon has no trade.
+      try {
+        if (signal.optionStrike != null && signal.optionExpiry) {
+          const realExit = await fetchRealOptionExitPrice(
+            {
+              symbol: signal.symbol,
+              optionStrike: signal.optionStrike,
+              optionExpiry: signal.optionExpiry,
+              optionIv: signal.optionIv,
+              optionEntryPrice: signal.optionEntryPrice,
+            },
+            exitTime ?? new Date()
+          );
+          if (realExit != null && realExit > 0) {
+            await db
+              .update(signalsTable)
+              .set({ optionExitPrice: realExit })
+              .where(eq(signalsTable.id, signal.id));
+          }
+        }
+      } catch {
+        // Non-fatal — option exit price is optional
       }
 
       log.info(
@@ -502,25 +528,29 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
       });
 
       try {
-        // Lock the standard option contract at fire time. `estimatedCurrentPrice`
-        // here is the option's value at the entry stock price (currentPrice arg =
-        // entryPrice), i.e. the entry cost basis. We persist the FULL contract
-        // (strike/expiry/iv/contract/liquidity) so every view renders the same
-        // locked call forever — no recompute, no drift.
-        const optRec = await buildOptionRecommendation(symbol, signal.entryPrice, signal.takeProfit);
-        if (optRec?.estimatedCurrentPrice && optRec.strike && optRec.expiry) {
+        // Lock the standard option contract at fire time using the REAL Polygon
+        // price of the exact contract at the entry moment (entry-anchored strike +
+        // expiry, real 30-min bar price). We persist the FULL contract so every view
+        // renders the same locked call forever — no recompute, no drift, no
+        // Black-Scholes guess for the entry cost basis (BS only if Polygon has no
+        // trade for the contract that day). For IV/liquidity context we still pull a
+        // snapshot, but the entry PRICE is real.
+        const meta = await lockRealOptionMeta(symbol, signal.entryPrice, signalEntryTime);
+        if (meta?.optionEntryPrice && meta.optionStrike && meta.optionExpiry) {
+          // Best-effort IV + liquidity enrichment from a live snapshot (non-fatal).
+          const snapRec = await buildOptionRecommendation(symbol, signal.entryPrice, signal.takeProfit).catch(() => null);
           await db
             .update(signalsTable)
             .set({
-              optionEntryPrice: optRec.estimatedCurrentPrice,
-              optionStrike: optRec.strike,
-              optionExpiry: optRec.expiry,
-              optionIv: optRec.iv,
-              optionContract: optRec.contract,
-              optionDataSource: optRec.dataSource,
-              optionOpenInterest: optRec.openInterest,
-              optionDayVolume: optRec.dayVolume,
-              optionSpreadQuality: optRec.spreadQuality,
+              optionEntryPrice: meta.optionEntryPrice,
+              optionStrike: meta.optionStrike,
+              optionExpiry: meta.optionExpiry,
+              optionIv: snapRec?.iv ?? meta.optionIv,
+              optionContract: meta.optionContract,
+              optionDataSource: meta.optionDataSource,
+              optionOpenInterest: snapRec?.openInterest ?? null,
+              optionDayVolume: snapRec?.dayVolume ?? null,
+              optionSpreadQuality: snapRec?.spreadQuality ?? "unavailable",
             })
             .where(eq(signalsTable.id, id));
         }

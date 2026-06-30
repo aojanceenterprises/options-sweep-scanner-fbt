@@ -19,6 +19,9 @@ export const signalsTable = pgTable("signals", {
   currentPrice: real("current_price"),
   progressPercent: real("progress_percent"),
   optionEntryPrice: real("option_entry_price"),
+  // Real option price at the close/exit moment — locked once the trade closes so
+  // closed signals show the same gain forever without a per-row Polygon fetch.
+  optionExitPrice: real("option_exit_price"),
   // Standard option contract metadata — LOCKED at signal fire time so the
   // recommended call (strike/expiry/entry) is identical across every view and
   // never drifts as time passes. Nullable for legacy rows (backfilled).

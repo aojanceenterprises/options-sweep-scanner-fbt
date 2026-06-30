@@ -21,7 +21,9 @@ import {
 import { generateInsight } from "../../lib/gemini";
 import {
   buildStandardOptionView,
+  buildStandardOptionViewLive,
   deriveStandardOptionMeta,
+  lockRealOptionMeta,
   hasStoredOption,
   type OptionSignal,
 } from "../../lib/options";
@@ -252,17 +254,26 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
   let optionSignal: OptionSignal | null = null;
   if (activeSignal) {
     if (hasStoredOption(activeSignal)) {
-      optionSignal = buildStandardOptionView(activeSignal, status.lastPrice, activeSignal.takeProfit);
+      // Locked contract → render with REAL Polygon "now" price (live snapshot for the
+      // exact contract), entry stays the stored locked value.
+      optionSignal = await buildStandardOptionViewLive(
+        activeSignal,
+        status.lastPrice,
+        activeSignal.takeProfit,
+        new Date(),
+        true,
+        activeSignal.optionExitPrice
+      );
     } else {
       // No stored contract (legacy row, or scanner couldn't persist at fire time).
-      // Derive it deterministically from the signal's OWN entry (price + time) — NOT
-      // the request-time price/date — so the locked strike/expiry/entry match what
-      // the backfill script and the list endpoint produce, with zero drift.
-      const meta = deriveStandardOptionMeta(
+      // Lock it deterministically from the signal's OWN entry (price + time) — NOT
+      // the request-time price/date — fetching the REAL option entry price from
+      // Polygon so the locked strike/expiry/entry match the backfill + list endpoint,
+      // with zero drift.
+      const meta = await lockRealOptionMeta(
         symbol,
         activeSignal.entryPrice,
         activeSignal.entryTime,
-        activeSignal.optionEntryPrice,
         activeSignal.optionIv
       );
       if (meta) {
@@ -279,7 +290,14 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
           })
           .where(eq(signalsTable.id, activeSignal.id))
           .catch(() => {});
-        optionSignal = buildStandardOptionView(meta, status.lastPrice, activeSignal.takeProfit);
+        optionSignal = await buildStandardOptionViewLive(
+          meta,
+          status.lastPrice,
+          activeSignal.takeProfit,
+          new Date(),
+          true,
+          activeSignal.optionExitPrice
+        );
       }
     }
   }
@@ -417,7 +435,7 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
     );
   }
 
-  const result = rows.map((s) => {
+  const result = await Promise.all(rows.map(async (s) => {
     const currentPrice =
       s.status === "active"
         ? (priceCache[s.symbol] ?? s.currentPrice ?? null)
@@ -431,11 +449,24 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
         ? ((currentPrice - s.entryPrice) / s.entryPrice) * 100
         : s.pnlPercent ?? null;
     // "now" anchored to exit time for closed trades, now for active — entry stays
-    // locked. Renders from STORED contract metadata only (no per-row Polygon).
+    // locked. LIVE signals use REAL Polygon prices (live snapshot for active, locked
+    // optionExitPrice for closed); backtest sims keep the pure BS view (no per-row
+    // Polygon for thousands of historical rows).
     const asOf = s.status === "active" ? new Date() : (s.exitTime ?? new Date());
-    const optionSignal = hasStoredOption(s)
-      ? buildStandardOptionView(s, currentPrice ?? null, s.takeProfit, asOf)
-      : null;
+    let optionSignal: OptionSignal | null = null;
+    if (hasStoredOption(s)) {
+      optionSignal =
+        s.source === "backtest"
+          ? buildStandardOptionView(s, currentPrice ?? null, s.takeProfit, asOf)
+          : await buildStandardOptionViewLive(
+              s,
+              currentPrice ?? null,
+              s.takeProfit,
+              asOf,
+              s.status === "active",
+              s.optionExitPrice
+            );
+    }
     return {
       ...s,
       entryTime: s.entryTime.toISOString(),
@@ -445,7 +476,7 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
       pnlPercent,
       optionSignal,
     };
-  });
+  }));
 
   res.json(result);
 });
@@ -477,14 +508,15 @@ router.get("/snapback/signals/hot", async (req, res): Promise<void> => {
     })
   );
 
-  const result = rows.map((s) => {
+  const result = await Promise.all(rows.map(async (s) => {
     const currentPrice = priceCache[s.symbol] ?? null;
     const progressPercent =
       currentPrice && s.entryPrice
         ? Math.min(100, Math.max(0, ((currentPrice - s.entryPrice) / (s.takeProfit - s.entryPrice)) * 100))
         : null;
+    // All rows here are active + live → REAL Polygon "now" price.
     const optionSignal = hasStoredOption(s)
-      ? buildStandardOptionView(s, currentPrice, s.takeProfit)
+      ? await buildStandardOptionViewLive(s, currentPrice, s.takeProfit, new Date(), true, s.optionExitPrice)
       : null;
     return {
       ...s,
@@ -494,7 +526,7 @@ router.get("/snapback/signals/hot", async (req, res): Promise<void> => {
       progressPercent,
       optionSignal,
     };
-  });
+  }));
 
   res.json(result);
 });

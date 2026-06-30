@@ -189,6 +189,137 @@ export async function fetchATMOptionSnapshot(
   }
 }
 
+// ---------------------------------------------------------------------------
+// Per-contract REAL option pricing (15-min delayed). The Standard call contract
+// is locked (strike/expiry), so we can fetch the EXACT contract's real traded
+// price instead of estimating with Black-Scholes:
+//   - entry/exit  → historical 30-min bar at the entry/exit time
+//   - now (active)→ single-contract snapshot day.close
+// ---------------------------------------------------------------------------
+
+/** Build the OCC option ticker, e.g. ("QQQ","2026-07-17","call",720) → "O:QQQ260717C00720000". */
+export function buildOptionContractTicker(
+  symbol: string,
+  expiryISO: string, // YYYY-MM-DD
+  type: "call" | "put",
+  strike: number
+): string {
+  const [y, m, d] = expiryISO.split("-");
+  if (!y || !m || !d) return "";
+  const yymmdd = `${y.slice(2)}${m}${d}`;
+  const cp = type === "call" ? "C" : "P";
+  const strikeStr = String(Math.round(strike * 1000)).padStart(8, "0");
+  return `O:${symbol.toUpperCase()}${yymmdd}${cp}${strikeStr}`;
+}
+
+export interface OptionContractNow {
+  price: number;                 // real current option price (last trade, ~15-min delayed)
+  iv: number | null;
+  delta: number | null;
+  underlyingPrice: number | null;
+  openInterest: number | null;
+  dayVolume: number | null;
+}
+
+const nowCache = new Map<string, { at: number; val: OptionContractNow | null }>();
+const NOW_TTL_MS = 60_000;
+
+/** Real CURRENT price for a specific locked contract (single-contract snapshot). Cached 60s. */
+export async function fetchOptionContractNow(
+  symbol: string,
+  contractTicker: string
+): Promise<OptionContractNow | null> {
+  if (!contractTicker) return null;
+  const cached = nowCache.get(contractTicker);
+  if (cached && Date.now() - cached.at < NOW_TTL_MS) return cached.val;
+  try {
+    const json = (await polygonGet(
+      `/v3/snapshot/options/${encodeURIComponent(symbol)}/${encodeURIComponent(contractTicker)}`
+    )) as {
+      results?: {
+        day?: { close?: number; vwap?: number; volume?: number };
+        implied_volatility?: number;
+        greeks?: { delta?: number };
+        open_interest?: number;
+        underlying_asset?: { price?: number };
+      };
+    };
+    const r = json.results;
+    const price = (r?.day?.close ?? 0) > 0 ? r!.day!.close! : (r?.day?.vwap ?? 0);
+    const val: OptionContractNow | null =
+      price > 0
+        ? {
+            price,
+            iv: r?.implied_volatility ?? null,
+            delta: r?.greeks?.delta ?? null,
+            underlyingPrice: r?.underlying_asset?.price ?? null,
+            openInterest: r?.open_interest ?? null,
+            dayVolume: r?.day?.volume ?? null,
+          }
+        : null;
+    nowCache.set(contractTicker, { at: Date.now(), val });
+    return val;
+  } catch (err) {
+    logger.warn({ err, contractTicker }, "fetchOptionContractNow failed");
+    return null;
+  }
+}
+
+const histCache = new Map<string, number | null>();
+
+/**
+ * Real HISTORICAL price for a specific contract at a given moment (entry or exit).
+ * Fetches 30-min option bars for that calendar date and returns the bar covering
+ * `at` (open of the matching bar). Falls back to the daily close. Immutable once the
+ * day is over, so cached forever.
+ */
+export async function fetchOptionContractPriceOn(
+  contractTicker: string,
+  at: Date
+): Promise<number | null> {
+  if (!contractTicker) return null;
+  const dateISO = at.toISOString().slice(0, 10);
+  const key = `${contractTicker}@${dateISO}@${Math.round(at.getTime() / (30 * 60000))}`;
+  if (histCache.has(key)) return histCache.get(key)!;
+
+  let price: number | null = null;
+  try {
+    const json = (await polygonGet(
+      `/v2/aggs/ticker/${encodeURIComponent(contractTicker)}/range/30/minute/${dateISO}/${dateISO}?adjusted=true&sort=asc&limit=50`
+    )) as { results?: Array<{ t: number; o: number; c: number; vw?: number }> };
+    const bars = json.results ?? [];
+    if (bars.length) {
+      // bar covering `at`: the latest bar whose open time is <= at; else the first bar
+      const target = at.getTime();
+      let best = bars[0];
+      for (const b of bars) {
+        if (b.t <= target) best = b;
+        else break;
+      }
+      price = best.o > 0 ? best.o : (best.vw ?? best.c ?? null);
+    }
+  } catch (err) {
+    logger.warn({ err, contractTicker, dateISO }, "fetchOptionContractPriceOn (30m) failed");
+  }
+
+  if (price == null) {
+    // Daily fallback
+    try {
+      const json = (await polygonGet(
+        `/v2/aggs/ticker/${encodeURIComponent(contractTicker)}/range/1/day/${dateISO}/${dateISO}?adjusted=true`
+      )) as { results?: Array<{ o: number; c: number; vw?: number }> };
+      const b = json.results?.[0];
+      if (b) price = b.o > 0 ? b.o : (b.vw ?? b.c ?? null);
+    } catch (err) {
+      logger.warn({ err, contractTicker, dateISO }, "fetchOptionContractPriceOn (1d) failed");
+    }
+  }
+
+  const rounded = price != null && price > 0 ? parseFloat(price.toFixed(2)) : null;
+  histCache.set(key, rounded);
+  return rounded;
+}
+
 /**
  * Fetch all 30-min bars for a symbol within an explicit date range.
  * Used by the historical backtest seeder.

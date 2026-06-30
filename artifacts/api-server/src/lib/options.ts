@@ -1,5 +1,10 @@
 import { logger } from "./logger";
-import { fetchATMOptionSnapshot } from "./polygon";
+import {
+  fetchATMOptionSnapshot,
+  buildOptionContractTicker,
+  fetchOptionContractNow,
+  fetchOptionContractPriceOn,
+} from "./polygon";
 
 export type SpreadQuality = "tight" | "normal" | "wide" | "extreme" | "unavailable";
 
@@ -477,5 +482,116 @@ export function buildStandardOptionView(
     spreadQuality,
     openInterest: meta.optionOpenInterest ?? null,
     dayVolume: meta.optionDayVolume ?? null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// REAL Polygon pricing (preferred over Black-Scholes)
+//
+// The contract is deterministic (strike from entryPrice, expiry from entryTime),
+// so we can fetch the EXACT contract's real traded price from Polygon:
+//   - entry → real 30-min bar at the entry moment (historical, immutable)
+//   - exit  → real 30-min bar at the exit moment (historical, immutable)
+//   - now   → real single-contract snapshot day.close (active trades)
+// Black-Scholes remains the fallback when Polygon has no trade for the contract.
+// ---------------------------------------------------------------------------
+
+/**
+ * Lock the standard contract for a signal using its ENTRY (price + time) and fetch
+ * the REAL option price at the entry moment from Polygon. Contract selection is
+ * identical to deriveStandardOptionMeta (entry-anchored, no drift); only the entry
+ * price is real instead of Black-Scholes. Falls back to BS entry if Polygon has no
+ * trade for the contract that day.
+ */
+export async function lockRealOptionMeta(
+  symbol: string,
+  entryPrice: number,
+  entryTime: Date,
+  storedIv?: number | null
+): Promise<StoredOptionMeta | null> {
+  const base = deriveStandardOptionMeta(symbol, entryPrice, entryTime, null, storedIv);
+  if (!base || base.optionStrike == null || !base.optionExpiry) return base;
+
+  const ticker = buildOptionContractTicker(symbol, base.optionExpiry, "call", base.optionStrike);
+  const realEntry = await fetchOptionContractPriceOn(ticker, entryTime);
+  if (realEntry != null && realEntry > 0) {
+    return {
+      ...base,
+      optionEntryPrice: realEntry,
+      optionContract: ticker
+        ? `${symbol} ${strikeLabel(base.optionStrike)} CALL (${expiryLabel(base.optionExpiry)})`
+        : base.optionContract,
+      optionDataSource: "polygon",
+    };
+  }
+  return base; // BS entry fallback
+}
+
+/**
+ * Fetch the REAL option price at a closed signal's exit moment. Historical and
+ * immutable, so safe to lock once into optionExitPrice.
+ */
+export async function fetchRealOptionExitPrice(
+  meta: StoredOptionMeta,
+  exitTime: Date
+): Promise<number | null> {
+  if (meta.optionStrike == null || !meta.optionExpiry) return null;
+  const ticker = buildOptionContractTicker(meta.symbol, meta.optionExpiry, "call", meta.optionStrike);
+  return fetchOptionContractPriceOn(ticker, exitTime);
+}
+
+/**
+ * Render the stored contract using REAL Polygon "now" price instead of Black-Scholes.
+ *   - active  → real single-contract snapshot day.close (cached 60s)
+ *   - closed  → exitOptionPrice (already locked) or a real historical fetch at asOf
+ * Entry is always the stored locked value. AT-TP projection uses the real delta when
+ * available. Falls back to the pure BS view if Polygon returns nothing.
+ */
+export async function buildStandardOptionViewLive(
+  meta: StoredOptionMeta,
+  priceForNow: number | null,
+  takeProfit: number,
+  asOf: Date,
+  isActive: boolean,
+  exitOptionPrice?: number | null
+): Promise<OptionSignal | null> {
+  const base = buildStandardOptionView(meta, priceForNow, takeProfit, asOf);
+  if (!base) return null;
+  if (meta.optionStrike == null || !meta.optionExpiry) return base;
+
+  const ticker = buildOptionContractTicker(meta.symbol, meta.optionExpiry, "call", meta.optionStrike);
+  if (!ticker) return base;
+
+  let realNow: number | null = null;
+  let realDelta: number | null = null;
+  let realUnderlying: number | null = null;
+
+  if (isActive) {
+    const snap = await fetchOptionContractNow(meta.symbol, ticker);
+    if (snap) {
+      realNow = snap.price;
+      realDelta = snap.delta;
+      realUnderlying = snap.underlyingPrice;
+    }
+  } else if (exitOptionPrice != null && exitOptionPrice > 0) {
+    realNow = exitOptionPrice;
+  } else {
+    realNow = await fetchOptionContractPriceOn(ticker, asOf);
+  }
+
+  if (realNow == null || realNow <= 0) return base; // keep BS fallback
+
+  // AT-TP projection from the real delta when we have it; else keep the BS projection.
+  let estimatedGainPct = base.estimatedGainPct;
+  if (realDelta != null && realDelta > 0 && realUnderlying != null && realUnderlying > 0) {
+    const atTp = Math.max(0, realNow + realDelta * (takeProfit - realUnderlying));
+    estimatedGainPct = parseFloat((((atTp - realNow) / realNow) * 100).toFixed(1));
+  }
+
+  return {
+    ...base,
+    estimatedCurrentPrice: parseFloat(realNow.toFixed(2)),
+    estimatedGainPct,
+    dataSource: "polygon",
   };
 }

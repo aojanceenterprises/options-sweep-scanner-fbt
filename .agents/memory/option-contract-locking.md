@@ -17,12 +17,31 @@ load).
 **The rule:**
 - The contract (strike, expiry, iv, entry option price, liquidity) is LOCKED at signal
   fire time and persisted on the signal row.
-- Every surface renders the stored contract through ONE pure helper,
-  `buildStandardOptionView`. It recomputes ONLY the "now" price (BS from the stored iv +
-  the live/exit stock price); strike/expiry/entry never change. It makes NO Polygon call,
-  so it is safe to run per-row on list/hot endpoints.
+- Every surface renders the stored contract; strike/expiry/entry never change.
 - "now" is anchored by an `asOf` arg: current time for active trades, the row's exit time
-  for closed trades, so a closed row freezes its exit valuation (no post-close theta).
+  for closed trades, so a closed row freezes its exit valuation.
+
+**Prices are REAL Polygon contract prices, NOT Black-Scholes.**
+**Why:** BS with a guessed/inconsistent IV produced nonsense — a QQQ $720 call once showed
+entry $78.97 / now $20.02 (-74.6%) on an UP stock move (a call can't lose on an up move).
+Entry was BS'd with one IV (~0.85 from a bad Polygon IV) and "now" with another (~0.18).
+Ben's hard rule: use real Polygon option prices (15-min delayed), never estimates.
+**How to apply:**
+- `polygon.ts`: `buildOptionContractTicker` (OCC `O:`+SYM+YYMMDD+C/P+strike*1000 padded to 8),
+  `fetchOptionContractNow` (live single-contract snapshot `day.close`, 60s cache),
+  `fetchOptionContractPriceOn` (historical 30-min option bar at entry/exit moment, cached
+  forever — immutable). Polygon Options Starter supports BOTH per-contract snapshot and aggs.
+- Entry is locked to the real 30-min bar price at the entry moment (`lockRealOptionMeta`);
+  closed rows lock the real exit price into the new `optionExitPrice` column
+  (`fetchRealOptionExitPrice`). Active "now" = real live snapshot via
+  `buildStandardOptionViewLive`. AT-TP projection uses the real snapshot delta when present.
+- BS (`buildStandardOptionView` / `deriveStandardOptionMeta`) is the FALLBACK only when
+  Polygon has no trade for the contract (illiquid names, e.g. SLV).
+- **Performance:** `/signals` list keeps BS for `source='backtest'` sims (thousands of rows)
+  and only does real per-row fetches for LIVE rows (few). Active live = cached snapshot;
+  closed live = stored `optionExitPrice` (no fetch). Never real-price every backtest row.
+- Identical-views constraint still holds: entry/exit are stored (identical everywhere); only
+  the live "now" of active trades varies, which is inherently a live quantity.
 
 **Drift-prevention rule for rows missing metadata** (legacy rows, or fire-time persist
 failed): derive the contract DETERMINISTICALLY from the signal's OWN entry via
