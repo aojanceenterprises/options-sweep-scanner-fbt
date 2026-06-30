@@ -1505,26 +1505,48 @@ export default function TickerDetail() {
                         </a>
                       </>
                     ) : (
-                      // All unlocks used today
-                      <>
-                        <div className="flex items-center gap-2 bg-amber-500/20 border border-amber-500/40 rounded-full px-4 py-1.5">
-                          <Lock className="w-3.5 h-3.5 text-amber-400" />
-                          <span className="font-mono text-xs font-bold text-amber-400 tracking-widest">
-                            {unlockLimit}/{unlockLimit} USED TODAY
-                          </span>
-                        </div>
-                        <p className="font-mono text-[11px] text-muted-foreground leading-relaxed max-w-[240px]">
-                          You've used all {unlockLimit} of today's free signal{unlockLimit > 1 ? "s" : ""}. Resets at midnight — or go VIP for unlimited access.
-                        </p>
-                        <a
-                          href="http://www.findbettertrades.com/vipupgrade?utm_campaign=bigdipper&utm_source=big-dipper-options-lock-used&utm_medium=sup"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-mono text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 px-5 py-2 rounded-lg transition-colors"
-                        >
-                          UPGRADE TO VIP →
-                        </a>
-                      </>
+                      // All unlocks used today — free → push 2-year; standard → push VIP
+                      user?.tier === "free" ? (
+                        <>
+                          <div className="flex items-center gap-2 bg-amber-500/20 border border-amber-500/40 rounded-full px-4 py-1.5">
+                            <Lock className="w-3.5 h-3.5 text-amber-400" />
+                            <span className="font-mono text-xs font-bold text-amber-400 tracking-widest">
+                              1/1 USED TODAY
+                            </span>
+                          </div>
+                          <p className="font-mono text-[11px] text-muted-foreground leading-relaxed max-w-[240px]">
+                            You've used your free signal for today. Resets at midnight — or upgrade to 2-year access for 3 signals/day and the full dashboard.
+                          </p>
+                          <a
+                            href="http://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-options-lock-used-free&utm_medium=sup"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-mono text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 px-5 py-2 rounded-lg transition-colors"
+                          >
+                            UPGRADE TO 2-YEAR →
+                          </a>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex items-center gap-2 bg-amber-500/20 border border-amber-500/40 rounded-full px-4 py-1.5">
+                            <Lock className="w-3.5 h-3.5 text-amber-400" />
+                            <span className="font-mono text-xs font-bold text-amber-400 tracking-widest">
+                              {unlockLimit}/{unlockLimit} USED TODAY
+                            </span>
+                          </div>
+                          <p className="font-mono text-[11px] text-muted-foreground leading-relaxed max-w-[240px]">
+                            You've used all {unlockLimit} of today's signals. Resets at midnight — or go VIP for unlimited access to every signal.
+                          </p>
+                          <a
+                            href="http://www.findbettertrades.com/vipupgrade?utm_campaign=bigdipper&utm_source=big-dipper-options-lock-used-standard&utm_medium=sup"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-mono text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 px-5 py-2 rounded-lg transition-colors"
+                          >
+                            UPGRADE TO VIP →
+                          </a>
+                        </>
+                      )
                     )}
                   </div>
                 </div>
