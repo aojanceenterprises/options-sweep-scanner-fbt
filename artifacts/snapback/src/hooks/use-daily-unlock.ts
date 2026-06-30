@@ -1,9 +1,12 @@
 import { useState, useCallback } from "react";
 
-const KEY = "bdt_daily_option_unlock";
+const KEY = "bdt_weekly_option_unlock";
 
-function today(): string {
-  return new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+/** Returns the YYYY-MM-DD of the most recent Sunday (local time). Resets weekly. */
+function weekKey(): string {
+  const d = new Date();
+  d.setDate(d.getDate() - d.getDay()); // back to Sunday
+  return d.toLocaleDateString("en-CA");
 }
 
 interface UnlockStore {
@@ -16,7 +19,7 @@ function readStore(): UnlockStore | null {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as UnlockStore;
-    if (parsed.date !== today()) {
+    if (parsed.date !== weekKey()) {
       localStorage.removeItem(KEY);
       return null;
     }
@@ -47,9 +50,9 @@ export function useDailyUnlock(limit: number) {
   const claimUnlock = useCallback((symbol: string) => {
     const sym = symbol.toUpperCase();
     setStore(prev => {
-      const existing = prev?.date === today() ? prev.symbols : [];
+      const existing = prev?.date === weekKey() ? prev.symbols : [];
       if (existing.includes(sym)) return prev; // already unlocked
-      const next: UnlockStore = { symbols: [...existing, sym], date: today() };
+      const next: UnlockStore = { symbols: [...existing, sym], date: weekKey() };
       try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* private mode */ }
       return next;
     });

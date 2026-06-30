@@ -1483,11 +1483,11 @@ export default function TickerDetail() {
                         <div className="flex items-center gap-2 bg-green-500/15 border border-green-500/30 rounded-full px-4 py-1.5">
                           <Zap className="w-3.5 h-3.5 text-green-400" />
                           <span className="font-mono text-xs font-bold text-green-400 tracking-widest">
-                            {unlocksLeft} OF {unlockLimit} SIGNAL{unlockLimit > 1 ? "S" : ""} LEFT TODAY
+                            {unlocksLeft} OF {unlockLimit} SIGNAL{unlockLimit > 1 ? "S" : ""} LEFT THIS WEEK
                           </span>
                         </div>
                         <p className="font-mono text-[11px] text-muted-foreground leading-relaxed max-w-[220px]">
-                          Unlock today's options signal for <span className="text-foreground font-bold">{safeSymbol}</span>. Resets at midnight.
+                          Unlock this week's options signal for <span className="text-foreground font-bold">{safeSymbol}</span>. Resets every Sunday.
                         </p>
                         <button
                           onClick={() => claimUnlock(safeSymbol!)}
@@ -1511,11 +1511,11 @@ export default function TickerDetail() {
                           <div className="flex items-center gap-2 bg-amber-500/20 border border-amber-500/40 rounded-full px-4 py-1.5">
                             <Lock className="w-3.5 h-3.5 text-amber-400" />
                             <span className="font-mono text-xs font-bold text-amber-400 tracking-widest">
-                              1/1 USED TODAY
+                              1/1 USED THIS WEEK
                             </span>
                           </div>
                           <p className="font-mono text-[11px] text-muted-foreground leading-relaxed max-w-[240px]">
-                            You've used your free signal for today. Resets at midnight — or upgrade to 2-year access for 3 signals/day and the full dashboard.
+                            You've used your free signal for this week. Resets Sunday — or upgrade to 2-year access for 3 signals/week and the full dashboard.
                           </p>
                           <a
                             href="http://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-options-lock-used-free&utm_medium=sup"
@@ -1531,11 +1531,11 @@ export default function TickerDetail() {
                           <div className="flex items-center gap-2 bg-amber-500/20 border border-amber-500/40 rounded-full px-4 py-1.5">
                             <Lock className="w-3.5 h-3.5 text-amber-400" />
                             <span className="font-mono text-xs font-bold text-amber-400 tracking-widest">
-                              {unlockLimit}/{unlockLimit} USED TODAY
+                              {unlockLimit}/{unlockLimit} USED THIS WEEK
                             </span>
                           </div>
                           <p className="font-mono text-[11px] text-muted-foreground leading-relaxed max-w-[240px]">
-                            You've used all {unlockLimit} of today's signals. Resets at midnight — or go VIP for unlimited access to every signal.
+                            You've used all {unlockLimit} of this week's signals. Resets Sunday — or go VIP for unlimited access to every signal.
                           </p>
                           <a
                             href="http://www.findbettertrades.com/vipupgrade?utm_campaign=bigdipper&utm_source=big-dipper-options-lock-used-standard&utm_medium=sup"
