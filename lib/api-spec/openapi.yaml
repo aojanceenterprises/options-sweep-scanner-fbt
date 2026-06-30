@@ -453,8 +453,8 @@ components:
           description: "Implied/model volatility locked at fire time; used to recompute the live 'now' price"
         dataSource:
           type: string
-          enum: [polygon, black-scholes, unavailable]
-          description: "Real Polygon options data (polygon), simulated backtest model (black-scholes), or no real price available (unavailable — live signals never use Black-Scholes)"
+          enum: [polygon, yahoo, black-scholes, unavailable]
+          description: "Real options price from Polygon (polygon) or the Yahoo Finance live-chain fallback (yahoo); black-scholes is legacy/unused; unavailable when no real price exists. Estimates are never produced."
         bid:
           type: ["number", "null"]
           description: "Live bid price (from /v3/quotes, null if unavailable or after hours)"

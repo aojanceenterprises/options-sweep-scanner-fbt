@@ -535,7 +535,9 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
         // Black-Scholes guess for the entry cost basis (BS only if Polygon has no
         // trade for the contract that day). For IV/liquidity context we still pull a
         // snapshot, but the entry PRICE is real.
-        const meta = await lockRealOptionMeta(symbol, signal.entryPrice, signalEntryTime);
+        // Fire time: now ≈ entry, so Yahoo may stand in for the entry price if Polygon
+        // has no trade yet (opt in with allowYahooEntry=true). Lazy locks elsewhere do not.
+        const meta = await lockRealOptionMeta(symbol, signal.entryPrice, signalEntryTime, undefined, true);
         // Persist the contract even when Polygon had no real entry price: the
         // strike/expiry are deterministic (real), only the price is unavailable.
         // We store optionEntryPrice as null in that case — never a guessed value.

@@ -26,7 +26,7 @@ interface OptionSignal {
   estimatedGainPct?: number | null;
   estimatedCurrentPrice?: number | null;
   optionEntryPrice?: number | null;
-  dataSource?: "polygon" | "black-scholes" | "unavailable";
+  dataSource?: "polygon" | "yahoo" | "black-scholes" | "unavailable";
   bid?: number | null;
   ask?: number | null;
   spreadPct?: number | null;
@@ -750,6 +750,8 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
   stockNow: number | null;
 }) {
   const isPolygon = opt.dataSource === "polygon";
+  const isYahoo = opt.dataSource === "yahoo";
+  const isReal = isPolygon || isYahoo;
   const hasEntry = opt.optionEntryPrice != null && opt.optionEntryPrice > 0;
   const hasNow = opt.estimatedCurrentPrice != null && opt.estimatedCurrentPrice > 0;
   const hasAnyPrice = hasEntry || hasNow;
@@ -768,11 +770,11 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
           </span>
           <span className={cn(
             "text-[10px] px-2 py-0.5 rounded border font-mono",
-            isPolygon
+            isReal
               ? "border-green-500/40 text-green-400 bg-green-950/30"
               : "border-muted text-muted-foreground"
           )}>
-            {isPolygon ? "LIVE DATA" : "PRICE N/A"}
+            {isPolygon ? "LIVE DATA" : isYahoo ? "LIVE · YF" : "PRICE N/A"}
           </span>
         </CardTitle>
       </CardHeader>
@@ -922,7 +924,9 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
         <div className="text-[9px] font-mono text-muted-foreground/40">
           {isPolygon
             ? "ATM CALL · Options Starter · 15-min delayed · 25–65 DTE"
-            : "ATM CALL · ~30 DTE · Black-Scholes model"}
+            : isYahoo
+              ? "ATM CALL · Yahoo Finance live chain · 25–65 DTE"
+              : "ATM CALL · real options price not available"}
         </div>
 
         <SprintPlaySection symbol={symbol} stockEntry={stockEntry} stockNow={stockNow} />

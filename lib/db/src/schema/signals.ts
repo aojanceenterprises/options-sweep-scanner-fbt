@@ -29,7 +29,7 @@ export const signalsTable = pgTable("signals", {
   optionExpiry: text("option_expiry"), // YYYY-MM-DD
   optionIv: real("option_iv"),
   optionContract: text("option_contract"),
-  optionDataSource: text("option_data_source"), // 'polygon' | 'black-scholes'
+  optionDataSource: text("option_data_source"), // 'polygon' | 'yahoo' | 'unavailable' (legacy: 'black-scholes')
   optionOpenInterest: real("option_open_interest"),
   optionDayVolume: real("option_day_volume"),
   optionSpreadQuality: text("option_spread_quality"),

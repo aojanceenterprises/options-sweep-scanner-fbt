@@ -35,7 +35,7 @@ export interface OptionSignal {
      * @nullable
      */
   iv?: number | null;
-  /** Real Polygon options data (polygon), simulated backtest model (black-scholes), or no real price available (unavailable — live signals never use Black-Scholes) */
+  /** Real options price from Polygon (polygon) or the Yahoo Finance live-chain fallback (yahoo); black-scholes is legacy/unused; unavailable when no real price exists. Estimates are never produced. */
   dataSource?: OptionSignalDataSource;
   /**
      * Live bid price (from /v3/quotes, null if unavailable or after hours)

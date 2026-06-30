@@ -33,15 +33,29 @@ Closed rows (live AND backtest) are served by the pure `buildLockedOptionView` (
 entry/exit + realized gain, `unavailable` if no real price); active live rows by
 `buildStandardOptionViewLive`. `deriveStandardOptionMeta` is now identity-only (no guessing).
 
-**Backtest rows are real-priced too — but Polygon's plan caps option history at ~23 months.**
-**Why:** historical option aggregates 403 `NOT_AUTHORIZED` ("plan doesn't include this data
-timeframe") for dates older than ~23mo. So `backfill-options.ts backtest` real-prices what it
-can (~65% of the 24-mo book) and marks the rest `unavailable` (null prices, card hidden) —
-never estimated. The backtest WIN RATE is share-based and unaffected; only the per-signal
-option card goes dark on old rows.
-**Yahoo was considered and REJECTED:** Yahoo Finance exposes only the CURRENT option chain, no
-historical option prices, so it cannot backfill old backtest contracts. Adding it would solve
-nothing for the backtest and just add a second data source to reconcile.
+**DO NOT re-price or backfill old/backtest signals — focus only on current LIVE + new trades.**
+**Why:** Ben's explicit scope correction: "why would you need to go back and do all our old
+trades focus on the current LIVE trades and any new trades." Old backtest rows simply show no
+card / `unavailable` (BS is gone), which is acceptable. A backfill of backtest rows was
+started and then KILLED per this direction. `backfill-options.ts` still exists but should NOT
+be run against backtest. Polygon caps option history at ~23mo (403 `NOT_AUTHORIZED` older), and
+Yahoo has NO history, so old contracts can't be real-priced anyway.
+
+**Yahoo Finance IS a REAL live fallback for LIVE/active trades (Polygon → Yahoo → unavailable).**
+**Why:** Ben reversed the earlier "no Yahoo" stance: "make sure all our options prices ARE legit
+from polygon. if that doesnt work try yahoo finance as a fall back if that price doesnt show then
+just do the not available." Yahoo exposes only the CURRENT option chain (no history), so it can
+price an ACTIVE trade's live "now" and a BRAND-NEW signal's entry (now ≈ entry) — but NEVER a
+historical entry/exit (that would invent a wrong number).
+**How to apply:** `lib/yahoo.ts` `fetchYahooOptionNow(symbol, expiryISO, strike, type)` — Yahoo v7
+needs a cookie+crumb: cookie from `fc.yahoo.com` (the full quote HTML page overflows undici's
+header limit, so DON'T use it), crumb from `query2/v1/test/getcrumb`; cached 30min, refreshed on
+401. Null chain results cached only ~8s (transient-failure guard). `buildStandardOptionViewLive`
+tries Yahoo for an active trade's "now" when Polygon's snapshot is empty. `lockRealOptionMeta`
+tries Yahoo for the ENTRY only when the caller opts in (`allowYahooEntry`, true ONLY in the
+fire-time scanner) AND the fire moment is ≤90 min old — so a later lazy detail-view lock can
+never persist Yahoo's current price as a stale, wrong cost basis. `dataSource` can be `"yahoo"`;
+the frontend treats `polygon|yahoo` as real (badge "LIVE DATA" / "LIVE · YF").
 
 **LIVE trades NEVER show a Black-Scholes / guessed price — if Polygon has no real price,
 the UI shows "options price not available".**
@@ -52,8 +66,8 @@ A made-up number on a real position is worse than showing nothing.
 real entry trade — it NEVER falls back to BS. `buildStandardOptionViewLive` only treats entry
 as real when `optionDataSource === "polygon"`, derives "now" solely from a real snapshot /
 locked exit, and emits `dataSource: "unavailable"` (null prices) when nothing real exists.
-The effective `dataSource` is `"polygon" | "unavailable"` (the OpenAPI/Zod enum still lists
-`"black-scholes"` for back-compat but nothing emits it — left in to avoid codegen churn). The
+The effective `dataSource` is `"polygon" | "yahoo" | "unavailable"` (the OpenAPI/Zod enum still
+lists `"black-scholes"` for back-compat but nothing emits it — left in to avoid codegen churn). The
 backfill script UPDATES (not skips) live rows with no real price so legacy BS estimates are
 cleared to "unavailable"; it always writes `optionExitPrice` (real or null) on closed rows to
 clear stale values. The backtest pass is idempotent (skips rows already `optionDataSource=

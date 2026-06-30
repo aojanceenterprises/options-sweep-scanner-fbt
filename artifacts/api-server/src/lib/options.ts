@@ -5,6 +5,14 @@ import {
   fetchOptionContractNow,
   fetchOptionContractPriceOn,
 } from "./polygon";
+import { fetchYahooOptionNow } from "./yahoo";
+
+// Yahoo only has the CURRENT option chain, so it can fall back for the price of a
+// LIVE/recent moment (active "now", or a brand-new entry firing now) but NEVER for a
+// historical entry/exit. A Yahoo ENTRY is only valid the instant a signal fires
+// (now ≈ entry); this tight window bounds that, AND callers must opt in explicitly
+// (only the fire-time scanner does) so a later lazy lock can't persist a stale "now".
+const YAHOO_FRESH_ENTRY_MS = 90 * 60 * 1000;
 
 export type SpreadQuality = "tight" | "normal" | "wide" | "extreme" | "unavailable";
 
@@ -17,7 +25,7 @@ export interface OptionSignal {
   estimatedCurrentPrice: number | null;
   optionEntryPrice: number | null;
   iv: number | null;
-  dataSource: "polygon" | "unavailable";
+  dataSource: "polygon" | "yahoo" | "unavailable";
   // Spread data
   bid: number | null;
   ask: number | null;
@@ -363,9 +371,11 @@ export function buildLockedOptionView(
     meta.optionContract ??
     `${meta.symbol} ${strikeLabel(meta.optionStrike)} CALL (${expiryLabel(meta.optionExpiry)})`;
 
-  // Entry counts only when it is a REAL Polygon price.
+  // Entry counts only when it is a REAL price (Polygon, or a Yahoo fallback that was
+  // locked at the live moment the signal fired).
+  const entryIsReal = meta.optionDataSource === "polygon" || meta.optionDataSource === "yahoo";
   const entry =
-    meta.optionDataSource === "polygon" && meta.optionEntryPrice != null && meta.optionEntryPrice > 0
+    entryIsReal && meta.optionEntryPrice != null && meta.optionEntryPrice > 0
       ? meta.optionEntryPrice
       : null;
   const exit = meta.optionExitPrice != null && meta.optionExitPrice > 0 ? meta.optionExitPrice : null;
@@ -387,7 +397,11 @@ export function buildLockedOptionView(
     estimatedCurrentPrice: exit,
     optionEntryPrice: entry,
     iv: meta.optionIv ?? null,
-    dataSource: hasRealPrice ? "polygon" : "unavailable",
+    dataSource: hasRealPrice
+      ? meta.optionDataSource === "yahoo"
+        ? "yahoo"
+        : "polygon"
+      : "unavailable",
     bid: null,
     ask: null,
     spreadPct: null,
@@ -420,7 +434,12 @@ export async function lockRealOptionMeta(
   symbol: string,
   entryPrice: number,
   entryTime: Date,
-  storedIv?: number | null
+  storedIv?: number | null,
+  // Yahoo may stand in for the ENTRY price ONLY at the literal fire moment (now ≈
+  // entry). Callers that lock lazily/after-the-fact (e.g. ticker-detail view of an
+  // older active trade) must leave this false so Yahoo's CURRENT price is never
+  // persisted as a stale, wrong cost basis.
+  allowYahooEntry = false
 ): Promise<StoredOptionMeta | null> {
   const base = deriveStandardOptionMeta(symbol, entryPrice, entryTime, null, storedIv);
   if (!base || base.optionStrike == null || !base.optionExpiry) return base;
@@ -436,9 +455,28 @@ export async function lockRealOptionMeta(
       optionDataSource: "polygon",
     };
   }
-  // No real Polygon trade for this contract → NEVER lock a Black-Scholes guess.
-  // Keep the deterministic contract identity (strike/expiry) but mark the price
-  // unavailable so the UI shows "price not available" instead of a made-up number.
+
+  // Polygon had no real trade for this contract. If this entry is happening RIGHT NOW
+  // (a brand-new/live signal — caller opts in AND the fire moment is fresh), the current
+  // Yahoo chain price ≈ the entry price, so it's a legit REAL fallback. Otherwise (older
+  // entry, or a lazy lock) Yahoo's CURRENT price would be wrong, so we skip it and stay
+  // unavailable. NEVER a Black-Scholes guess either way.
+  const isFreshEntry =
+    allowYahooEntry && Date.now() - entryTime.getTime() <= YAHOO_FRESH_ENTRY_MS;
+  if (isFreshEntry) {
+    const yahooEntry = await fetchYahooOptionNow(symbol, base.optionExpiry, base.optionStrike, "call");
+    if (yahooEntry != null && yahooEntry > 0) {
+      return {
+        ...base,
+        optionEntryPrice: yahooEntry,
+        optionContract: label,
+        optionDataSource: "yahoo",
+      };
+    }
+  }
+
+  // Neither Polygon nor Yahoo had a real price → unavailable (UI shows "price not
+  // available"), never a made-up number.
   return {
     ...base,
     optionEntryPrice: null,
@@ -484,8 +522,9 @@ export async function buildStandardOptionViewLive(
 
   // Entry must be a REAL Polygon price — never a Black-Scholes guess. If the stored
   // entry was not sourced from Polygon, we render it as unavailable rather than fake it.
+  const entryIsReal = meta.optionDataSource === "polygon" || meta.optionDataSource === "yahoo";
   const realEntry =
-    meta.optionDataSource === "polygon" && meta.optionEntryPrice != null && meta.optionEntryPrice > 0
+    entryIsReal && meta.optionEntryPrice != null && meta.optionEntryPrice > 0
       ? meta.optionEntryPrice
       : null;
 
@@ -494,22 +533,42 @@ export async function buildStandardOptionViewLive(
   let realNow: number | null = null;
   let realDelta: number | null = null;
   let realUnderlying: number | null = null;
+  let nowSource: "polygon" | "yahoo" | null = null;
 
   if (ticker) {
     if (isActive) {
       const snap = await fetchOptionContractNow(meta.symbol, ticker);
-      if (snap) {
+      if (snap && snap.price > 0) {
         realNow = snap.price;
         realDelta = snap.delta;
         realUnderlying = snap.underlyingPrice;
+        nowSource = "polygon";
+      } else {
+        // Polygon snapshot missing → Yahoo's CURRENT chain is a legit real fallback for
+        // an ACTIVE trade's live price (greeks/underlying stay null, projection skipped).
+        const yahooNow = await fetchYahooOptionNow(
+          meta.symbol,
+          meta.optionExpiry,
+          meta.optionStrike,
+          "call"
+        );
+        if (yahooNow != null && yahooNow > 0) {
+          realNow = yahooNow;
+          nowSource = "yahoo";
+        }
       }
     } else if (exitOptionPrice != null && exitOptionPrice > 0) {
       realNow = exitOptionPrice;
+      nowSource = "polygon";
     } else {
       realNow = await fetchOptionContractPriceOn(ticker, asOf);
+      if (realNow != null && realNow > 0) nowSource = "polygon";
     }
   }
-  if (realNow != null && realNow <= 0) realNow = null;
+  if (realNow != null && realNow <= 0) {
+    realNow = null;
+    nowSource = null;
+  }
 
   // AT-TP projection only from a REAL snapshot delta; otherwise leave it null.
   // We never model a projected gain from a guessed volatility.
@@ -525,6 +584,15 @@ export async function buildStandardOptionViewLive(
 
   const hasRealPrice = realEntry != null || realNow != null;
 
+  // Source priority: Polygon if either side came from Polygon, else Yahoo if any side
+  // is a Yahoo live fallback, else unavailable. Black-Scholes is NEVER produced here.
+  const entrySource = realEntry != null ? (meta.optionDataSource === "yahoo" ? "yahoo" : "polygon") : null;
+  const liveDataSource: "polygon" | "yahoo" | "unavailable" = !hasRealPrice
+    ? "unavailable"
+    : entrySource === "polygon" || nowSource === "polygon"
+      ? "polygon"
+      : "yahoo";
+
   return {
     contract,
     strike: meta.optionStrike,
@@ -534,9 +602,7 @@ export async function buildStandardOptionViewLive(
     estimatedCurrentPrice: realNow != null ? parseFloat(realNow.toFixed(2)) : null,
     optionEntryPrice: realEntry,
     iv: meta.optionIv ?? null,
-    // Real price (entry and/or now) → "polygon"; nothing real → "unavailable".
-    // Black-Scholes is NEVER produced here.
-    dataSource: hasRealPrice ? "polygon" : "unavailable",
+    dataSource: liveDataSource,
     bid: null,
     ask: null,
     spreadPct: null,
