@@ -118,7 +118,7 @@ export const OptionSignalOptionType = {
 } as const;
 
 /**
- * Whether real Polygon options data or fallback Black-Scholes was used
+ * Real Polygon options data (polygon), simulated backtest model (black-scholes), or no real price available (unavailable — live signals never use Black-Scholes)
  */
 export type OptionSignalDataSource = typeof OptionSignalDataSource[keyof typeof OptionSignalDataSource];
 
@@ -126,6 +126,7 @@ export type OptionSignalDataSource = typeof OptionSignalDataSource[keyof typeof 
 export const OptionSignalDataSource = {
   polygon: 'polygon',
   'black-scholes': 'black-scholes',
+  unavailable: 'unavailable',
 } as const;
 
 /**
@@ -169,7 +170,7 @@ export interface OptionSignal {
      * @nullable
      */
   iv?: number | null;
-  /** Whether real Polygon options data or fallback Black-Scholes was used */
+  /** Real Polygon options data (polygon), simulated backtest model (black-scholes), or no real price available (unavailable — live signals never use Black-Scholes) */
   dataSource?: OptionSignalDataSource;
   /**
      * Live bid price (from /v3/quotes, null if unavailable or after hours)

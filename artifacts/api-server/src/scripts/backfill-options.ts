@@ -5,9 +5,11 @@
  *   Re-locked to REAL Polygon prices (FORCE — overwrites any earlier Black-Scholes
  *   estimate). The contract is entry-anchored (strike = ATM at entry price, expiry =
  *   the monthly expiry anchored to the entry DATE) so it never drifts, and the entry
- *   PRICE is the real 30-min option bar at the entry moment (BS only if Polygon has
- *   no trade). Closed live rows also get optionExitPrice = the real option price at
- *   the exit moment. A few hundred rows at most → safe on the Polygon rate limit.
+ *   PRICE is the real 30-min option bar at the entry moment. If Polygon has NO trade
+ *   for the contract, the entry is set to null and dataSource to 'unavailable' — we
+ *   NEVER lock a Black-Scholes guess on a live trade (clears any old estimate). Closed
+ *   live rows also get optionExitPrice = the real option price at the exit moment (null
+ *   if none). A few hundred rows at most → safe on the Polygon rate limit.
  *
  * BACKTEST rows:
  *   Idempotently BS-derived (only rows missing strike/expiry/entry) — we do NOT spend
@@ -27,21 +29,31 @@ async function backfillLive() {
 
   console.log(`[live] ${rows.length} live signal(s) → re-locking to REAL Polygon prices...`);
   let updated = 0;
+  let realLocked = 0;
+  let unavailable = 0;
   let exitLocked = 0;
   let skipped = 0;
 
   for (const s of rows) {
     const meta = await lockRealOptionMeta(s.symbol, s.entryPrice, s.entryTime, s.optionIv);
-    if (!meta?.optionEntryPrice || meta.optionStrike == null || !meta.optionExpiry) {
+    // Skip only if we can't even determine the contract (strike/expiry). A row with a
+    // valid contract but no real Polygon price is STILL updated — to clear any old
+    // estimate and mark it 'unavailable'.
+    if (!meta || meta.optionStrike == null || !meta.optionExpiry) {
       skipped++;
       continue;
     }
 
+    const isClosed = (s.status === "won" || s.status === "lost") && !!s.exitTime;
+    // Closed rows: lock the REAL exit price (null if Polygon has none — never guessed).
     let optionExitPrice: number | null = null;
-    if ((s.status === "won" || s.status === "lost") && s.exitTime) {
-      optionExitPrice = await fetchRealOptionExitPrice(meta, s.exitTime);
+    if (isClosed) {
+      optionExitPrice = await fetchRealOptionExitPrice(meta, s.exitTime!);
       if (optionExitPrice != null) exitLocked++;
     }
+
+    if (meta.optionDataSource === "polygon") realLocked++;
+    else unavailable++;
 
     await db
       .update(signalsTable)
@@ -49,17 +61,21 @@ async function backfillLive() {
         optionStrike: meta.optionStrike,
         optionExpiry: meta.optionExpiry,
         optionIv: meta.optionIv,
-        optionEntryPrice: meta.optionEntryPrice,
+        optionEntryPrice: meta.optionEntryPrice, // real price or null — never Black-Scholes
         optionContract: meta.optionContract,
-        optionDataSource: meta.optionDataSource,
+        optionDataSource: meta.optionDataSource, // 'polygon' | 'unavailable'
         optionSpreadQuality: meta.optionSpreadQuality,
-        ...(optionExitPrice != null ? { optionExitPrice } : {}),
+        // Always write exit for closed rows (real or null) so stale values are cleared.
+        ...(isClosed ? { optionExitPrice } : {}),
       })
       .where(eq(signalsTable.id, s.id));
     updated++;
   }
 
-  console.log(`[live] done: ${updated} re-locked, ${exitLocked} exit prices locked, ${skipped} skipped (no usable entry).`);
+  console.log(
+    `[live] done: ${updated} re-locked (${realLocked} real, ${unavailable} unavailable), ` +
+    `${exitLocked} exit prices locked, ${skipped} skipped (no contract).`
+  );
 }
 
 async function backfillBacktest() {

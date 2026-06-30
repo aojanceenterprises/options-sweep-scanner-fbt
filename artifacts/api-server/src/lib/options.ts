@@ -17,7 +17,7 @@ export interface OptionSignal {
   estimatedCurrentPrice: number | null;
   optionEntryPrice: number | null;
   iv: number | null;
-  dataSource: "polygon" | "black-scholes";
+  dataSource: "polygon" | "black-scholes" | "unavailable";
   // Spread data
   bid: number | null;
   ask: number | null;
@@ -514,17 +514,24 @@ export async function lockRealOptionMeta(
 
   const ticker = buildOptionContractTicker(symbol, base.optionExpiry, "call", base.optionStrike);
   const realEntry = await fetchOptionContractPriceOn(ticker, entryTime);
+  const label = `${symbol} ${strikeLabel(base.optionStrike)} CALL (${expiryLabel(base.optionExpiry)})`;
   if (realEntry != null && realEntry > 0) {
     return {
       ...base,
       optionEntryPrice: realEntry,
-      optionContract: ticker
-        ? `${symbol} ${strikeLabel(base.optionStrike)} CALL (${expiryLabel(base.optionExpiry)})`
-        : base.optionContract,
+      optionContract: ticker ? label : base.optionContract,
       optionDataSource: "polygon",
     };
   }
-  return base; // BS entry fallback
+  // No real Polygon trade for this contract → NEVER lock a Black-Scholes guess.
+  // Keep the deterministic contract identity (strike/expiry) but mark the price
+  // unavailable so the UI shows "price not available" instead of a made-up number.
+  return {
+    ...base,
+    optionEntryPrice: null,
+    optionContract: label,
+    optionDataSource: "unavailable",
+  };
 }
 
 /**
@@ -545,53 +552,83 @@ export async function fetchRealOptionExitPrice(
  *   - active  → real single-contract snapshot day.close (cached 60s)
  *   - closed  → exitOptionPrice (already locked) or a real historical fetch at asOf
  * Entry is always the stored locked value. AT-TP projection uses the real delta when
- * available. Falls back to the pure BS view if Polygon returns nothing.
+ * available. If Polygon has no real price, prices are returned as null with
+ * dataSource "unavailable" — Black-Scholes is NEVER used for live signals.
  */
 export async function buildStandardOptionViewLive(
   meta: StoredOptionMeta,
-  priceForNow: number | null,
+  _priceForNow: number | null,
   takeProfit: number,
   asOf: Date,
   isActive: boolean,
   exitOptionPrice?: number | null
 ): Promise<OptionSignal | null> {
-  const base = buildStandardOptionView(meta, priceForNow, takeProfit, asOf);
-  if (!base) return null;
-  if (meta.optionStrike == null || !meta.optionExpiry) return base;
+  if (meta.optionStrike == null || !meta.optionExpiry) return null;
+
+  const contract =
+    meta.optionContract ??
+    `${meta.symbol} ${strikeLabel(meta.optionStrike)} CALL (${expiryLabel(meta.optionExpiry)})`;
+
+  // Entry must be a REAL Polygon price — never a Black-Scholes guess. If the stored
+  // entry was not sourced from Polygon, we render it as unavailable rather than fake it.
+  const realEntry =
+    meta.optionDataSource === "polygon" && meta.optionEntryPrice != null && meta.optionEntryPrice > 0
+      ? meta.optionEntryPrice
+      : null;
 
   const ticker = buildOptionContractTicker(meta.symbol, meta.optionExpiry, "call", meta.optionStrike);
-  if (!ticker) return base;
 
   let realNow: number | null = null;
   let realDelta: number | null = null;
   let realUnderlying: number | null = null;
 
-  if (isActive) {
-    const snap = await fetchOptionContractNow(meta.symbol, ticker);
-    if (snap) {
-      realNow = snap.price;
-      realDelta = snap.delta;
-      realUnderlying = snap.underlyingPrice;
+  if (ticker) {
+    if (isActive) {
+      const snap = await fetchOptionContractNow(meta.symbol, ticker);
+      if (snap) {
+        realNow = snap.price;
+        realDelta = snap.delta;
+        realUnderlying = snap.underlyingPrice;
+      }
+    } else if (exitOptionPrice != null && exitOptionPrice > 0) {
+      realNow = exitOptionPrice;
+    } else {
+      realNow = await fetchOptionContractPriceOn(ticker, asOf);
     }
-  } else if (exitOptionPrice != null && exitOptionPrice > 0) {
-    realNow = exitOptionPrice;
-  } else {
-    realNow = await fetchOptionContractPriceOn(ticker, asOf);
   }
+  if (realNow != null && realNow <= 0) realNow = null;
 
-  if (realNow == null || realNow <= 0) return base; // keep BS fallback
-
-  // AT-TP projection from the real delta when we have it; else keep the BS projection.
-  let estimatedGainPct = base.estimatedGainPct;
-  if (realDelta != null && realDelta > 0 && realUnderlying != null && realUnderlying > 0) {
+  // AT-TP projection only from a REAL snapshot delta; otherwise leave it null.
+  // We never model a projected gain from a guessed volatility.
+  let estimatedGainPct: number | null = null;
+  if (
+    realNow != null &&
+    realDelta != null && realDelta > 0 &&
+    realUnderlying != null && realUnderlying > 0
+  ) {
     const atTp = Math.max(0, realNow + realDelta * (takeProfit - realUnderlying));
     estimatedGainPct = parseFloat((((atTp - realNow) / realNow) * 100).toFixed(1));
   }
 
+  const hasRealPrice = realEntry != null || realNow != null;
+
   return {
-    ...base,
-    estimatedCurrentPrice: parseFloat(realNow.toFixed(2)),
+    contract,
+    strike: meta.optionStrike,
+    expiry: meta.optionExpiry,
+    optionType: "call",
     estimatedGainPct,
-    dataSource: "polygon",
+    estimatedCurrentPrice: realNow != null ? parseFloat(realNow.toFixed(2)) : null,
+    optionEntryPrice: realEntry,
+    iv: meta.optionIv ?? null,
+    // Real price (entry and/or now) → "polygon"; nothing real → "unavailable".
+    // Black-Scholes is NEVER produced here.
+    dataSource: hasRealPrice ? "polygon" : "unavailable",
+    bid: null,
+    ask: null,
+    spreadPct: null,
+    spreadQuality: (meta.optionSpreadQuality as SpreadQuality | null) ?? "unavailable",
+    openInterest: meta.optionOpenInterest ?? null,
+    dayVolume: meta.optionDayVolume ?? null,
   };
 }

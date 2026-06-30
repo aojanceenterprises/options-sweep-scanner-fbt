@@ -536,7 +536,10 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
         // trade for the contract that day). For IV/liquidity context we still pull a
         // snapshot, but the entry PRICE is real.
         const meta = await lockRealOptionMeta(symbol, signal.entryPrice, signalEntryTime);
-        if (meta?.optionEntryPrice && meta.optionStrike && meta.optionExpiry) {
+        // Persist the contract even when Polygon had no real entry price: the
+        // strike/expiry are deterministic (real), only the price is unavailable.
+        // We store optionEntryPrice as null in that case — never a guessed value.
+        if (meta?.optionStrike && meta.optionExpiry) {
           // Best-effort IV + liquidity enrichment from a live snapshot (non-fatal).
           const snapRec = await buildOptionRecommendation(symbol, signal.entryPrice, signal.takeProfit).catch(() => null);
           await db

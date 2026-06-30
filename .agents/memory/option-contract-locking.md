@@ -26,6 +26,21 @@ load).
 entry $78.97 / now $20.02 (-74.6%) on an UP stock move (a call can't lose on an up move).
 Entry was BS'd with one IV (~0.85 from a bad Polygon IV) and "now" with another (~0.18).
 Ben's hard rule: use real Polygon option prices (15-min delayed), never estimates.
+
+**LIVE trades NEVER show a Black-Scholes / guessed price — if Polygon has no real price,
+the UI shows "options price not available".**
+**Why:** Ben's explicit rule — "i never want to see a made up price again in our dashboard."
+A made-up number on a real position is worse than showing nothing.
+**How to apply:** `lockRealOptionMeta` returns `optionEntryPrice: null` + `optionDataSource:
+"unavailable"` (keeping the deterministic strike/expiry contract identity) when Polygon has no
+real entry trade — it NEVER falls back to BS. `buildStandardOptionViewLive` only treats entry
+as real when `optionDataSource === "polygon"`, derives "now" solely from a real snapshot /
+locked exit, and emits `dataSource: "unavailable"` (null prices) when nothing real exists.
+`dataSource` enum is `"polygon" | "black-scholes" | "unavailable"`. The backfill script
+UPDATES (not skips) live rows with no real price so legacy BS estimates are cleared to
+"unavailable"; it always writes `optionExitPrice` (real or null) on closed rows to clear stale
+values. Frontend `ticker-detail.tsx` shows a "PRICE N/A" badge + "OPTION PRICE NOT AVAILABLE"
+box and renders null entry/now as "N/A".
 **How to apply:**
 - `polygon.ts`: `buildOptionContractTicker` (OCC `O:`+SYM+YYMMDD+C/P+strike*1000 padded to 8),
   `fetchOptionContractNow` (live single-contract snapshot `day.close`, 60s cache),
@@ -35,11 +50,16 @@ Ben's hard rule: use real Polygon option prices (15-min delayed), never estimate
   closed rows lock the real exit price into the new `optionExitPrice` column
   (`fetchRealOptionExitPrice`). Active "now" = real live snapshot via
   `buildStandardOptionViewLive`. AT-TP projection uses the real snapshot delta when present.
-- BS (`buildStandardOptionView` / `deriveStandardOptionMeta`) is the FALLBACK only when
-  Polygon has no trade for the contract (illiquid names, e.g. SLV).
+- BS (`buildStandardOptionView` / `deriveStandardOptionMeta`) is used ONLY for `source=
+  'backtest'` sims (thousands of historical rows, labeled "EST. MODEL"). It is NEVER used for
+  a LIVE row — illiquid live names (e.g. SLV) show "unavailable", not a BS guess.
 - **Performance:** `/signals` list keeps BS for `source='backtest'` sims (thousands of rows)
   and only does real per-row fetches for LIVE rows (few). Active live = cached snapshot;
   closed live = stored `optionExitPrice` (no fetch). Never real-price every backtest row.
+  **Route consistency:** all three live endpoints (detail, list, hot) return an explicit
+  "unavailable" optionSignal for ACTIVE live rows with a contract but no real price (the active
+  snapshot fetch happens regardless, so no added cost). Closed live rows with no real price are
+  OMITTED (`optionSignal: null`) rather than re-fetched on every list load — a perf guard.
 - Identical-views constraint still holds: entry/exit are stored (identical everywhere); only
   the live "now" of active trades varies, which is inherently a live quantity.
 
@@ -56,8 +76,12 @@ and the one-off backfill script — converge on `deriveStandardOptionMeta`, so e
 contract matches regardless of which path wrote it.
 
 **Completeness rule:** a row counts as "locked" only when strike, expiry, AND entry price
-are all present. A partial row (strike/expiry but null entry) must fall through to
-derivation so the entry is computed + persisted, never rendered null.
+are all present. For BACKTEST rows, a partial row (strike/expiry but null entry) falls through
+to BS derivation so the entry is computed + persisted. For LIVE rows, a partial row is the
+INTENTIONAL "unavailable" state (Polygon had no real price) — it must NOT be BS-filled; render
+it as "price not available". `hasStoredOption` (entry != null) therefore gates BS-derivation
+for backtest, NOT live-row rendering — live active rows render via contract identity
+(strike+expiry) so the unavailable state surfaces instead of disappearing.
 
 **BDT BLITZ is unrelated:** it is a separate short-dated weekly aggressive play with its
 own contract — do not unify it with the Standard monthly call.

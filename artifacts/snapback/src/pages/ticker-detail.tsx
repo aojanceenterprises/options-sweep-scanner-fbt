@@ -26,7 +26,7 @@ interface OptionSignal {
   estimatedGainPct?: number | null;
   estimatedCurrentPrice?: number | null;
   optionEntryPrice?: number | null;
-  dataSource?: "polygon" | "black-scholes";
+  dataSource?: "polygon" | "black-scholes" | "unavailable";
   bid?: number | null;
   ask?: number | null;
   spreadPct?: number | null;
@@ -750,7 +750,10 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
   stockNow: number | null;
 }) {
   const isPolygon = opt.dataSource === "polygon";
-  const hasPrice = opt.estimatedCurrentPrice != null && opt.estimatedCurrentPrice > 0;
+  const hasEntry = opt.optionEntryPrice != null && opt.optionEntryPrice > 0;
+  const hasNow = opt.estimatedCurrentPrice != null && opt.estimatedCurrentPrice > 0;
+  const hasAnyPrice = hasEntry || hasNow;
+  const isUnavailable = opt.dataSource === "unavailable" || !hasAnyPrice;
   const sq: NonNullable<SpreadQuality> = opt.spreadQuality ?? "unavailable";
   const spreadCfg = SPREAD_CONFIG[sq];
   const isExtremeSpread = sq === "extreme";
@@ -769,7 +772,7 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
               ? "border-green-500/40 text-green-400 bg-green-950/30"
               : "border-muted text-muted-foreground"
           )}>
-            {isPolygon ? "LIVE DATA" : "EST. MODEL"}
+            {isPolygon ? "LIVE DATA" : isUnavailable ? "PRICE N/A" : "EST. MODEL"}
           </span>
         </CardTitle>
       </CardHeader>
@@ -826,11 +829,22 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
           </div>
         )}
 
+        {/* REAL PRICE NOT AVAILABLE — we never show a Black-Scholes estimate for a live trade */}
+        {!opt.dataPending && !hasAnyPrice && (
+          <div className="rounded border border-muted bg-muted/10 p-4 space-y-1.5 text-center">
+            <div className="text-[11px] font-mono font-bold text-muted-foreground tracking-widest">OPTION PRICE NOT AVAILABLE</div>
+            <div className="text-[10px] font-mono text-muted-foreground/70 leading-relaxed">
+              No live market price for this contract right now. We only ever show the
+              real Polygon price, never an estimate. Check back shortly.
+            </div>
+          </div>
+        )}
+
         {/* 3-column price ladder: ENTRY | NOW | AT TP */}
-        {hasPrice && (() => {
-          const current = opt.estimatedCurrentPrice!;
-          const entry = opt.optionEntryPrice ?? null;
-          const pnlPct = entry && entry > 0 ? ((current - entry) / entry) * 100 : null;
+        {!opt.dataPending && hasAnyPrice && (() => {
+          const current = hasNow ? opt.estimatedCurrentPrice! : null;
+          const entry = hasEntry ? opt.optionEntryPrice! : null;
+          const pnlPct = entry != null && current != null ? ((current - entry) / entry) * 100 : null;
           const isUp = pnlPct != null && pnlPct >= 0;
           const atTpPct = opt.estimatedGainPct ?? null;
 
@@ -840,10 +854,10 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
               <div className="bg-muted/20 rounded-lg p-2.5 border border-border/40 flex flex-col gap-1">
                 <div className="text-[9px] font-mono text-muted-foreground tracking-widest">ENTRY</div>
                 <div className="font-mono text-lg font-bold text-foreground">
-                  {entry != null ? `$${entry.toFixed(2)}` : "—"}
+                  {entry != null ? `$${entry.toFixed(2)}` : "N/A"}
                 </div>
                 <div className="text-[9px] font-mono text-muted-foreground/50 mt-auto">
-                  {entry != null ? "when signal fired" : "next scan"}
+                  {entry != null ? "when signal fired" : "price not available"}
                 </div>
               </div>
 
@@ -851,7 +865,7 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
               <div className="bg-amber-500/10 rounded-lg p-2.5 border border-amber-500/30 flex flex-col gap-1">
                 <div className="text-[9px] font-mono text-amber-400/70 tracking-widest">NOW</div>
                 <div className="font-mono text-lg font-bold text-amber-300">
-                  ~${current.toFixed(2)}
+                  {current != null ? `$${current.toFixed(2)}` : "N/A"}
                 </div>
                 <div className={cn(
                   "text-[10px] font-mono font-bold mt-auto",

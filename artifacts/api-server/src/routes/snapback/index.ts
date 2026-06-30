@@ -453,19 +453,37 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
     // optionExitPrice for closed); backtest sims keep the pure BS view (no per-row
     // Polygon for thousands of historical rows).
     const asOf = s.status === "active" ? new Date() : (s.exitTime ?? new Date());
+    const hasContract = s.optionStrike != null && !!s.optionExpiry;
     let optionSignal: OptionSignal | null = null;
-    if (hasStoredOption(s)) {
-      optionSignal =
-        s.source === "backtest"
-          ? buildStandardOptionView(s, currentPrice ?? null, s.takeProfit, asOf)
-          : await buildStandardOptionViewLive(
-              s,
-              currentPrice ?? null,
-              s.takeProfit,
-              asOf,
-              s.status === "active",
-              s.optionExitPrice
-            );
+    if (s.source === "backtest") {
+      // Backtest sims keep the pure Black-Scholes view (labeled EST. MODEL) — no
+      // per-row Polygon for thousands of historical rows.
+      optionSignal = hasStoredOption(s)
+        ? buildStandardOptionView(s, currentPrice ?? null, s.takeProfit, asOf)
+        : null;
+    } else if (s.status === "active" && hasContract) {
+      // LIVE active → always render the contract: REAL Polygon "now" or an explicit
+      // "unavailable" (NEVER a guessed price), consistent with the detail route. The
+      // snapshot fetch happens for active rows regardless, so this adds no cost.
+      optionSignal = await buildStandardOptionViewLive(
+        s,
+        currentPrice ?? null,
+        s.takeProfit,
+        asOf,
+        true,
+        s.optionExitPrice
+      );
+    } else if (hasStoredOption(s)) {
+      // LIVE closed with a REAL locked price → render it. Closed rows that never had
+      // a real price (entry null) are omitted rather than re-fetched on every load.
+      optionSignal = await buildStandardOptionViewLive(
+        s,
+        currentPrice ?? null,
+        s.takeProfit,
+        asOf,
+        false,
+        s.optionExitPrice
+      );
     }
     return {
       ...s,
@@ -514,10 +532,12 @@ router.get("/snapback/signals/hot", async (req, res): Promise<void> => {
       currentPrice && s.entryPrice
         ? Math.min(100, Math.max(0, ((currentPrice - s.entryPrice) / (s.takeProfit - s.entryPrice)) * 100))
         : null;
-    // All rows here are active + live → REAL Polygon "now" price.
-    const optionSignal = hasStoredOption(s)
-      ? await buildStandardOptionViewLive(s, currentPrice, s.takeProfit, new Date(), true, s.optionExitPrice)
-      : null;
+    // All rows here are active + live → REAL Polygon "now" price, or an explicit
+    // "unavailable" when Polygon has none (NEVER a guessed price).
+    const optionSignal =
+      s.optionStrike != null && s.optionExpiry
+        ? await buildStandardOptionViewLive(s, currentPrice, s.takeProfit, new Date(), true, s.optionExitPrice)
+        : null;
     return {
       ...s,
       entryTime: s.entryTime.toISOString(),
