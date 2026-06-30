@@ -21,15 +21,52 @@ export interface RawCandle {
   volume: number;
 }
 
-async function polygonGet(path: string): Promise<unknown> {
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Exponential backoff with jitter: 0.5s, 1s, 2s, 4s, 8s (capped), + up to 250ms jitter.
+function backoffMs(attempt: number): number {
+  return Math.min(8000, 500 * 2 ** attempt) + Math.floor(Math.random() * 250);
+}
+
+/**
+ * Fetch a Polygon endpoint with bounded retry/backoff.
+ *
+ * IMPORTANT: 429 (rate limit) and 5xx / network errors are TRANSIENT and are retried — they
+ * must NEVER be treated as "no data". Only a definitive non-OK response (e.g. 403
+ * NOT_AUTHORIZED = plan doesn't cover this date, 404 = no such contract) throws so callers can
+ * correctly resolve it as "unavailable". This prevents the backfill from marking a genuinely
+ * priceable contract as `unavailable` just because we got rate-limited.
+ */
+async function polygonGet(path: string, retries = 7): Promise<unknown> {
   const url = `${POLYGON_BASE}${path}${path.includes("?") ? "&" : "?"}apiKey=${API_KEY}`;
-  const res = await fetch(url);
-  if (!res.ok) {
+  let attempt = 0;
+  for (;;) {
+    let res: Response;
+    try {
+      // Per-request timeout: fetch has no default timeout, so a hung socket (common when
+      // Polygon is rate-limiting) would otherwise park the caller forever. Abort + retry.
+      res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    } catch (err) {
+      // Network/transport error or timeout — transient, retry.
+      if (attempt >= retries) throw err;
+      await sleep(backoffMs(attempt++));
+      continue;
+    }
+    if (res.ok) return res.json();
+
+    if ((res.status === 429 || res.status >= 500) && attempt < retries) {
+      const retryAfter = Number(res.headers.get("retry-after"));
+      const waitMs =
+        Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : backoffMs(attempt);
+      attempt++;
+      await sleep(waitMs);
+      continue;
+    }
+
     const text = await res.text();
     logger.error({ status: res.status, path, text }, "Polygon API error");
     throw new Error(`Polygon API ${res.status}: ${text.slice(0, 200)}`);
   }
-  return res.json();
 }
 
 // Returns true if a UTC timestamp falls within regular US market hours (9:30–16:00 ET).

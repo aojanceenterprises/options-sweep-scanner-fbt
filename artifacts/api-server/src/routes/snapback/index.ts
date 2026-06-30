@@ -20,9 +20,8 @@ import {
 } from "../../lib/tickers";
 import { generateInsight } from "../../lib/gemini";
 import {
-  buildStandardOptionView,
+  buildLockedOptionView,
   buildStandardOptionViewLive,
-  deriveStandardOptionMeta,
   lockRealOptionMeta,
   hasStoredOption,
   type OptionSignal,
@@ -449,19 +448,13 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
         ? ((currentPrice - s.entryPrice) / s.entryPrice) * 100
         : s.pnlPercent ?? null;
     // "now" anchored to exit time for closed trades, now for active — entry stays
-    // locked. LIVE signals use REAL Polygon prices (live snapshot for active, locked
-    // optionExitPrice for closed); backtest sims keep the pure BS view (no per-row
-    // Polygon for thousands of historical rows).
+    // locked. ALL option prices are REAL Polygon: active live uses a live snapshot;
+    // every closed row (live + backtest) renders the LOCKED real entry/exit purely
+    // from stored values. Black-Scholes has been removed entirely.
     const asOf = s.status === "active" ? new Date() : (s.exitTime ?? new Date());
     const hasContract = s.optionStrike != null && !!s.optionExpiry;
     let optionSignal: OptionSignal | null = null;
-    if (s.source === "backtest") {
-      // Backtest sims keep the pure Black-Scholes view (labeled EST. MODEL) — no
-      // per-row Polygon for thousands of historical rows.
-      optionSignal = hasStoredOption(s)
-        ? buildStandardOptionView(s, currentPrice ?? null, s.takeProfit, asOf)
-        : null;
-    } else if (s.status === "active" && hasContract) {
+    if (s.status === "active" && s.source !== "backtest" && hasContract) {
       // LIVE active → always render the contract: REAL Polygon "now" or an explicit
       // "unavailable" (NEVER a guessed price), consistent with the detail route. The
       // snapshot fetch happens for active rows regardless, so this adds no cost.
@@ -473,17 +466,11 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
         true,
         s.optionExitPrice
       );
-    } else if (hasStoredOption(s)) {
-      // LIVE closed with a REAL locked price → render it. Closed rows that never had
-      // a real price (entry null) are omitted rather than re-fetched on every load.
-      optionSignal = await buildStandardOptionViewLive(
-        s,
-        currentPrice ?? null,
-        s.takeProfit,
-        asOf,
-        false,
-        s.optionExitPrice
-      );
+    } else if (hasContract) {
+      // Closed (live OR backtest) → render the LOCKED real entry/exit purely from
+      // stored values (no per-row Polygon fetch). Rows that never got a real price
+      // render as "unavailable" (the card hides them) — NEVER Black-Scholes.
+      optionSignal = buildLockedOptionView(s);
     }
     return {
       ...s,

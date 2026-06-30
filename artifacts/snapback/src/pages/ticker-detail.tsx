@@ -772,7 +772,7 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
               ? "border-green-500/40 text-green-400 bg-green-950/30"
               : "border-muted text-muted-foreground"
           )}>
-            {isPolygon ? "LIVE DATA" : isUnavailable ? "PRICE N/A" : "EST. MODEL"}
+            {isPolygon ? "LIVE DATA" : "PRICE N/A"}
           </span>
         </CardTitle>
       </CardHeader>

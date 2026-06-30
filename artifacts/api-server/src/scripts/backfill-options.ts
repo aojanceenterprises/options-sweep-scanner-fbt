@@ -1,25 +1,48 @@
 /**
- * Lock the standard option contract on signal rows.
+ * Lock the standard option contract on signal rows using REAL Polygon prices.
+ *
+ * Black-Scholes has been removed entirely. Every option PRICE on every row is a
+ * real Polygon trade or it is left null ("unavailable") — NEVER a guess.
  *
  * LIVE rows (source != 'backtest'):
- *   Re-locked to REAL Polygon prices (FORCE — overwrites any earlier Black-Scholes
- *   estimate). The contract is entry-anchored (strike = ATM at entry price, expiry =
- *   the monthly expiry anchored to the entry DATE) so it never drifts, and the entry
- *   PRICE is the real 30-min option bar at the entry moment. If Polygon has NO trade
- *   for the contract, the entry is set to null and dataSource to 'unavailable' — we
- *   NEVER lock a Black-Scholes guess on a live trade (clears any old estimate). Closed
- *   live rows also get optionExitPrice = the real option price at the exit moment (null
- *   if none). A few hundred rows at most → safe on the Polygon rate limit.
+ *   Re-locked to REAL Polygon prices (FORCE — overwrites any earlier estimate). The
+ *   contract is entry-anchored (strike = ATM at entry price, expiry = the monthly
+ *   expiry anchored to the entry DATE) so it never drifts, and the entry PRICE is the
+ *   real 30-min option bar at the entry moment. If Polygon has NO trade for the
+ *   contract, the entry is null and dataSource is 'unavailable'. Closed live rows also
+ *   get optionExitPrice = the real option price at the exit moment (null if none).
  *
  * BACKTEST rows:
- *   Idempotently BS-derived (only rows missing strike/expiry/entry) — we do NOT spend
- *   thousands of Polygon calls re-pricing historical simulations.
+ *   Also REAL-priced now (entry + exit) via Polygon historical aggregates. Idempotent:
+ *   rows already at optionDataSource='polygon' are skipped, so re-runs are cheap. A
+ *   concurrency pool keeps the Polygon rate limit happy. Rows Polygon can't price are
+ *   marked 'unavailable' (null prices) — the UI hides them rather than show a guess.
  *
- * Run: pnpm --filter @workspace/api-server exec tsx src/scripts/backfill-options.ts
+ * Run (both):     pnpm --filter @workspace/api-server exec tsx src/scripts/backfill-options.ts
+ * Run (one side): pnpm --filter @workspace/api-server exec tsx src/scripts/backfill-options.ts backtest
+ *                 pnpm --filter @workspace/api-server exec tsx src/scripts/backfill-options.ts live
  */
 import { eq, isNull, or, ne, and } from "drizzle-orm";
 import { db, signalsTable } from "@workspace/db";
-import { deriveStandardOptionMeta, lockRealOptionMeta, fetchRealOptionExitPrice } from "../lib/options";
+import { lockRealOptionMeta, fetchRealOptionExitPrice } from "../lib/options";
+
+// Run an async worker over items with a bounded concurrency pool.
+async function runPool<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<void>
+): Promise<void> {
+  let idx = 0;
+  async function next(): Promise<void> {
+    const i = idx++;
+    if (i >= items.length) return;
+    await worker(items[i]);
+    return next();
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, () => next())
+  );
+}
 
 async function backfillLive() {
   const rows = await db
@@ -79,6 +102,7 @@ async function backfillLive() {
 }
 
 async function backfillBacktest() {
+  // Only rows not already real-priced (idempotent — re-runs are cheap).
   const rows = await db
     .select()
     .from(signalsTable)
@@ -86,44 +110,75 @@ async function backfillBacktest() {
       and(
         eq(signalsTable.source, "backtest"),
         or(
-          isNull(signalsTable.optionStrike),
-          isNull(signalsTable.optionExpiry),
-          isNull(signalsTable.optionEntryPrice)
+          isNull(signalsTable.optionDataSource),
+          ne(signalsTable.optionDataSource, "polygon")
         )
       )
     );
 
-  console.log(`[backtest] ${rows.length} sim row(s) missing a contract → BS-deriving...`);
+  console.log(`[backtest] ${rows.length} sim row(s) → REAL-pricing via Polygon (entry + exit)...`);
   let updated = 0;
+  let realLocked = 0;
+  let unavailable = 0;
+  let exitLocked = 0;
   let skipped = 0;
+  let done = 0;
 
-  for (const s of rows) {
-    const meta = deriveStandardOptionMeta(s.symbol, s.entryPrice, s.entryTime, s.optionEntryPrice, s.optionIv);
-    if (!meta) {
+  // Concurrency kept low: polygonGet now backs off on 429, but a gentle pool keeps the
+  // overall run from spending most of its time in rate-limit backoff.
+  await runPool(rows, 3, async (s) => {
+    const meta = await lockRealOptionMeta(s.symbol, s.entryPrice, s.entryTime, s.optionIv);
+    if (!meta || meta.optionStrike == null || !meta.optionExpiry) {
       skipped++;
-      continue;
-    }
-    await db
-      .update(signalsTable)
-      .set({
-        optionStrike: meta.optionStrike,
-        optionExpiry: meta.optionExpiry,
-        optionIv: meta.optionIv,
-        optionEntryPrice: meta.optionEntryPrice,
-        optionContract: meta.optionContract,
-        optionDataSource: meta.optionDataSource,
-        optionSpreadQuality: meta.optionSpreadQuality,
-      })
-      .where(eq(signalsTable.id, s.id));
-    updated++;
-  }
+    } else {
+      // Backtest rows are completed trades → lock the REAL exit price too.
+      const isClosed = (s.status === "won" || s.status === "lost") && !!s.exitTime;
+      let optionExitPrice: number | null = null;
+      if (isClosed) {
+        optionExitPrice = await fetchRealOptionExitPrice(meta, s.exitTime!);
+        if (optionExitPrice != null) exitLocked++;
+      }
 
-  console.log(`[backtest] done: ${updated} updated, ${skipped} skipped (no usable entry).`);
+      if (meta.optionDataSource === "polygon") realLocked++;
+      else unavailable++;
+
+      await db
+        .update(signalsTable)
+        .set({
+          optionStrike: meta.optionStrike,
+          optionExpiry: meta.optionExpiry,
+          optionIv: meta.optionIv,
+          optionEntryPrice: meta.optionEntryPrice, // real price or null — never Black-Scholes
+          optionContract: meta.optionContract,
+          optionDataSource: meta.optionDataSource, // 'polygon' | 'unavailable'
+          optionSpreadQuality: meta.optionSpreadQuality,
+          ...(isClosed ? { optionExitPrice } : {}),
+        })
+        .where(eq(signalsTable.id, s.id));
+      updated++;
+    }
+
+    if (++done % 200 === 0) {
+      console.log(`[backtest] ${done}/${rows.length} processed (${realLocked} real, ${unavailable} unavailable)...`);
+    }
+  });
+
+  console.log(
+    `[backtest] done: ${updated} updated (${realLocked} real, ${unavailable} unavailable), ` +
+    `${exitLocked} exit prices locked, ${skipped} skipped (no contract).`
+  );
 }
 
 async function main() {
-  await backfillLive();
-  await backfillBacktest();
+  const which = process.argv[2];
+  if (which === "backtest") {
+    await backfillBacktest();
+  } else if (which === "live") {
+    await backfillLive();
+  } else {
+    await backfillLive();
+    await backfillBacktest();
+  }
   console.log("Backfill complete.");
   process.exit(0);
 }

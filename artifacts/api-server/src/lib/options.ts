@@ -17,7 +17,7 @@ export interface OptionSignal {
   estimatedCurrentPrice: number | null;
   optionEntryPrice: number | null;
   iv: number | null;
-  dataSource: "polygon" | "black-scholes" | "unavailable";
+  dataSource: "polygon" | "unavailable";
   // Spread data
   bid: number | null;
   ask: number | null;
@@ -50,7 +50,9 @@ function classifySpread(bid: number, ask: number, mid: number, oi?: number, vol?
 }
 
 // ---------------------------------------------------------------------------
-// Black-Scholes fallback — calibrated per-ticker volatility assumptions
+// Per-ticker implied-volatility fallbacks. Used ONLY as a last-resort IV value
+// for display/metadata when Polygon has no live IV. NEVER used to price options —
+// all option PRICES are real Polygon trades (Black-Scholes has been removed).
 // ---------------------------------------------------------------------------
 
 export const VOL_MAP: Record<string, number> = {
@@ -69,32 +71,6 @@ export const VOL_MAP: Record<string, number> = {
   COIN: 0.80, MSTR: 0.90, HOOD: 0.75, SQ: 0.60,
   RBLX: 0.65, SOFI: 0.70, RIVN: 0.80, MARA: 0.95, ROKU: 0.70,
 };
-
-function normCDF(x: number): number {
-  const a1 = 0.254829592, a2 = -0.284496736, a3 = 1.421413741;
-  const a4 = -1.453152027, a5 = 1.061405429, p = 0.3275911;
-  const sign = x < 0 ? -1 : 1;
-  const ax = Math.abs(x) / Math.SQRT2;
-  const t = 1 / (1 + p * ax);
-  const y = 1 - (((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t) * Math.exp(-ax * ax);
-  return 0.5 * (1 + sign * y);
-}
-
-function normPDF(x: number): number {
-  return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
-}
-
-export function blackScholesCall(S: number, K: number, T: number, r: number, sigma: number) {
-  if (S <= 0 || K <= 0 || T <= 0 || sigma <= 0) return null;
-  const sqrtT = Math.sqrt(T);
-  const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
-  const d2 = d1 - sigma * sqrtT;
-  const Nd1 = normCDF(d1), Nd2 = normCDF(d2), nd1 = normPDF(d1);
-  const price = S * Nd1 - K * Math.exp(-r * T) * Nd2;
-  const delta = Nd1;
-  const thetaPerDay = (-(S * nd1 * sigma) / (2 * sqrtT) - r * K * Math.exp(-r * T) * Nd2) / 365;
-  return { price, delta, thetaPerDay };
-}
 
 export function calcATMStrike(price: number): number {
   if (price < 10) return Math.round(price * 2) / 2;
@@ -152,8 +128,9 @@ export function expiryLabel(iso: string): string {
  *   always null). day.close is the last intraday trade price — accurate and
  *   real, just not a live quote.
  *
- * Fallback model (Black-Scholes with calibrated vol):
- *   Used only when Polygon returns no day.close (e.g. no intraday trades yet).
+ * If Polygon returns no usable snapshot, this returns null (no fallback model).
+ * This helper only enriches IV/liquidity metadata — option PRICES are always real
+ * Polygon trades fetched elsewhere. Black-Scholes has been removed.
  */
 /** True when current wall-clock ET time is in the 9:30–9:44 window.
  *  Polygon Starter only carries the prior session's option snapshot until
@@ -173,8 +150,7 @@ function isPreOptionDataWindow(): boolean {
 export async function buildOptionRecommendation(
   symbol: string,
   currentPrice: number,
-  takeProfit: number,
-  stockEntryPrice?: number   // if provided, delta-backfill the entry option price
+  takeProfit: number
 ): Promise<OptionSignal | null> {
   if (!currentPrice || currentPrice <= 0) return null;
 
@@ -188,15 +164,13 @@ export async function buildOptionRecommendation(
       // stale (or from a prior session if no trades yet today). Using it directly causes the
       // "NOW" price to appear frozen even as the stock moves significantly.
       //
-      // Better approach:
+      // Approach (REAL prices only):
       //   1. Live bid/ask (snap.bid/ask > 0) → use mid directly (most accurate).
-      //   2. No live quote but Polygon IV available → Black-Scholes with actual current
-      //      stock price + Polygon's IV. Much more accurate than stale day.close when
-      //      the underlying has moved since the option last traded.
-      //   3. Neither → fall back to snap.midPrice (day.close / vwap).
+      //   2. Neither → use snap.midPrice (day.close / vwap), still a REAL trade.
+      // We NEVER model a price with Black-Scholes.
 
       // 9:30–9:44 ET: Polygon hasn't refreshed yet — show "pending" instead of
-      // a BS estimate built on yesterday's IV. User can check back at 9:45+.
+      // a stale price built on yesterday's data. User can check back at 9:45+.
       if (isPreOptionDataWindow() && snap.impliedVolatility <= 0) {
         logger.info({ symbol, strike: snap.strike, expiry: snap.expiry }, "option data pending — pre-market window");
         return {
@@ -217,8 +191,6 @@ export async function buildOptionRecommendation(
         };
       }
 
-      const expDate = new Date(snap.expiry + 'T00:00:00Z');
-      const T = Math.max(0.001, (expDate.getTime() - Date.now()) / (365.25 * 86400000));
       // IV source priority:
       //   1. Polygon's live IV (best — reflects current market conditions)
       //   2. Calibrated vol map (pre-tuned per-ticker — safe fallback for 9:30 AM
@@ -236,12 +208,10 @@ export async function buildOptionRecommendation(
         // Best case: live bid/ask from Polygon
         estCurrentPrice = snap.midPrice;
       } else {
-        // BS with current stock price + best available IV.
-        // Works at 9:30 AM (no intraday option trades yet) because we use the
-        // actual current stock price from our bar data, not Polygon's stale underlying.
-        const bsNow = blackScholesCall(currentPrice, snap.strike, T, 0.045, iv);
-        estCurrentPrice = bsNow && bsNow.price > 0.01 ? bsNow.price : Math.max(0.01, snap.midPrice);
-        estDelta = bsNow?.delta ?? snap.delta;
+        // No live bid/ask → use Polygon's last traded price (day.close). This is a
+        // REAL traded price (may be stale), NEVER a Black-Scholes guess.
+        estCurrentPrice = Math.max(0.01, snap.midPrice);
+        estDelta = snap.delta;
       }
 
       // Project to TP from actual current price (not stale underlyingPrice)
@@ -252,17 +222,9 @@ export async function buildOptionRecommendation(
           ? parseFloat(((estAtTP - estCurrentPrice) / estCurrentPrice * 100).toFixed(1))
           : null;
 
-      // Entry price: BS with entry stock price + same IV.
-      // At 9:30 AM this uses the exact signal entry price + calibrated (or Polygon) IV —
-      // the best possible estimate of what the option was worth when the trade triggered.
-      const optionEntryPrice = (() => {
-        if (stockEntryPrice == null || stockEntryPrice <= 0) return null;
-        const bsEntry = blackScholesCall(stockEntryPrice, snap.strike, T, 0.045, iv);
-        if (bsEntry && bsEntry.price > 0.01) return parseFloat(bsEntry.price.toFixed(2));
-        return parseFloat(
-          Math.max(0.01, estCurrentPrice + estDelta * (stockEntryPrice - currentPrice)).toFixed(2)
-        );
-      })();
+      // Entry cost basis is locked separately from the REAL Polygon entry bar
+      // (lockRealOptionMeta). This enrichment path NEVER guesses an entry price.
+      const optionEntryPrice: number | null = null;
 
       const contractLabel = `${symbol} ${strikeLabel(snap.strike)} CALL (${expiryLabel(snap.expiry)})`;
 
@@ -275,13 +237,12 @@ export async function buildOptionRecommendation(
           underlyingNow: snap.underlyingPrice,
           currentPrice,
           delta: estDelta,
-          stockEntryPrice,
           optionEntryPrice,
           tp: takeProfit,
           estCurrentPrice,
           estAtTP,
         },
-        "Option priced via BS+IV (current price) + delta projection"
+        "Option enriched via Polygon snapshot (real prices + delta projection)"
       );
 
       const hasBidAsk = snap.bid > 0 && snap.ask > 0;
@@ -308,60 +269,26 @@ export async function buildOptionRecommendation(
       };
     }
   } catch (err) {
-    logger.warn({ err, symbol }, "Polygon options snapshot unavailable, falling back to Black-Scholes");
+    logger.warn({ err, symbol }, "Polygon options snapshot unavailable");
   }
 
-  // ── Fallback: Black-Scholes ──────────────────────────────────────────────
-  try {
-    const K = calcATMStrike(currentPrice);
-    const expiry = findMonthlyExpiry(28);
-    const T = (expiry.getTime() - Date.now()) / (365.25 * 86400000);
-    const sigma = VOL_MAP[symbol] ?? 0.35;
-
-    const bs = blackScholesCall(currentPrice, K, T, 0.045, sigma);
-    if (!bs || bs.price <= 0) return null;
-
-    const HOLD_DAYS = 2;
-    const deltaGain = bs.delta * (takeProfit - currentPrice);
-    const thetaDrag = Math.abs(bs.thetaPerDay) * HOLD_DAYS;
-    const netGain = deltaGain - thetaDrag;
-    const estimatedGainPct = parseFloat(((netGain / bs.price) * 100).toFixed(1));
-
-    const expiryISO = expiry.toISOString().split("T")[0];
-
-    return {
-      contract: `${symbol} ${strikeLabel(K)} CALL (${expiryLabel(expiryISO)})`,
-      strike: K,
-      expiry: expiryISO,
-      optionType: "call",
-      estimatedGainPct,
-      estimatedCurrentPrice: parseFloat(bs.price.toFixed(2)),
-      optionEntryPrice: null,
-      iv: sigma,
-      dataSource: "black-scholes",
-      bid: null,
-      ask: null,
-      spreadPct: null,
-      spreadQuality: "unavailable" as SpreadQuality,
-      openInterest: null,
-      dayVolume: null,
-    };
-  } catch (err) {
-    logger.warn({ err, symbol }, "Option recommendation failed");
-    return null;
-  }
+  // No real Polygon snapshot → return null. This helper only enriches IV/liquidity
+  // metadata; entry/now PRICES come from real Polygon bars elsewhere. We NEVER fall
+  // back to a Black-Scholes guess.
+  return null;
 }
 
 // ---------------------------------------------------------------------------
 // Single source of truth: render the STORED standard contract.
 //
-// The contract (strike/expiry/iv) and entry cost are LOCKED at signal fire time
-// (persisted on the signal row). This pure function only recomputes the "now"
-// price via Black-Scholes from the live/exit stock price + the stored IV — it
-// makes NO Polygon call, so it is safe to run per-row on list endpoints.
-// Both the signal card and the ticker-detail panel render the object it returns,
-// guaranteeing identical strike/expiry/entry/now across every view, with no
-// day-to-day drift (the entry is never recomputed).
+// The contract (strike/expiry/iv), the REAL entry cost, and (for closed rows) the
+// REAL exit price are LOCKED at signal fire/close time (persisted on the signal
+// row). buildLockedOptionView renders them PURELY from those stored values — it
+// makes NO Polygon call and NEVER computes Black-Scholes, so it is safe to run
+// per-row on list endpoints. Both the signal card and the ticker-detail panel
+// render the object it returns, guaranteeing identical strike/expiry/entry/exit
+// across every view, with no drift. When no real price was ever locked, prices
+// render as null (dataSource "unavailable") — never a guess.
 // ---------------------------------------------------------------------------
 
 export interface StoredOptionMeta {
@@ -377,19 +304,22 @@ export interface StoredOptionMeta {
   optionSpreadQuality?: string | null;
 }
 
-// A row counts as "locked" only when it has the three fields buildStandardOptionView
-// needs to render a complete contract without falling back: strike, expiry, AND the
-// locked entry price. A partial row (strike/expiry but null entry) must fall through
-// to deriveStandardOptionMeta so the entry gets computed + persisted, never rendered null.
+// A row counts as "locked" only when it has strike, expiry, AND a real locked
+// entry price. A partial row (strike/expiry but null entry) means Polygon had no
+// real entry trade — it is rendered as "unavailable", never back-filled with a guess.
 export function hasStoredOption(meta: StoredOptionMeta): boolean {
   return meta.optionStrike != null && !!meta.optionExpiry && meta.optionEntryPrice != null;
 }
 
-// Deterministically derive the standard contract from a signal's ENTRY (price +
-// time). Used to lock the contract for rows that never got fire-time metadata
-// (legacy backfill + the detail-route lazy path). Anchoring strike to entryPrice
-// and expiry to entryTime guarantees the SAME contract no matter when it is first
-// rendered — never the request-time ATM/expiry. Pure: no Polygon, no Date.now().
+// Deterministically derive the standard contract IDENTITY (strike + expiry + iv)
+// from a signal's ENTRY (price + time). Anchoring strike to entryPrice and expiry
+// to entryTime guarantees the SAME contract no matter when it is first rendered —
+// never the request-time ATM/expiry. Pure: no Polygon, no Date.now().
+//
+// This NEVER prices the option. The cost basis comes from a REAL Polygon entry bar
+// (lockRealOptionMeta), which overrides optionEntryPrice/dataSource on a hit. When
+// no real price is supplied here, the entry stays null and the source is
+// "unavailable" — Black-Scholes has been removed entirely.
 export function deriveStandardOptionMeta(
   symbol: string,
   entryPrice: number,
@@ -404,17 +334,7 @@ export function deriveStandardOptionMeta(
   const expiryDate = findMonthlyExpiry(28, entryTime);
   const expiry = expiryDate.toISOString().slice(0, 10); // YYYY-MM-DD
   const iv = storedIv ?? VOL_MAP[symbol] ?? 0.35;
-
-  let optionEntryPrice = storedEntryPrice ?? null;
-  if (optionEntryPrice == null) {
-    const T = Math.max(
-      0.0001,
-      (expiryDate.getTime() - entryTime.getTime()) / (365.25 * 86400000)
-    );
-    const bs = blackScholesCall(entryPrice, strike, T, 0.045, iv);
-    optionEntryPrice = bs && bs.price > 0 ? parseFloat(bs.price.toFixed(2)) : null;
-  }
-  if (optionEntryPrice == null) return null;
+  const optionEntryPrice = storedEntryPrice ?? null;
 
   return {
     symbol,
@@ -423,85 +343,78 @@ export function deriveStandardOptionMeta(
     optionIv: iv,
     optionEntryPrice,
     optionContract: `${symbol} ${strikeLabel(strike)} CALL (${expiryLabel(expiry)})`,
-    optionDataSource: "black-scholes",
+    optionDataSource: optionEntryPrice != null ? "polygon" : "unavailable",
     optionOpenInterest: null,
     optionDayVolume: null,
     optionSpreadQuality: "unavailable",
   };
 }
 
-export function buildStandardOptionView(
-  meta: StoredOptionMeta,
-  priceForNow: number | null,
-  takeProfit: number,
-  asOf: Date = new Date()
+// Render a fully-locked contract PURELY from stored real prices — no Polygon call,
+// no Black-Scholes. Used for ALL closed rows (live + backtest): the entry is the
+// real locked Polygon entry bar, the "now"/exit is the real locked exit bar. When
+// neither is real, prices are null and dataSource is "unavailable".
+export function buildLockedOptionView(
+  meta: StoredOptionMeta & { optionExitPrice?: number | null }
 ): OptionSignal | null {
-  const strike = meta.optionStrike;
-  const expiry = meta.optionExpiry;
-  if (strike == null || !expiry) return null;
+  if (meta.optionStrike == null || !meta.optionExpiry) return null;
 
-  const iv = meta.optionIv ?? VOL_MAP[meta.symbol] ?? 0.35;
-  const expDate = new Date(expiry + "T00:00:00Z");
-  // T is measured to the LOCKED expiry from `asOf` (now for active trades, the
-  // exit time for closed trades) so theta decay is reflected honestly.
-  const T = Math.max(0.0001, (expDate.getTime() - asOf.getTime()) / (365.25 * 86400000));
-  const entry = meta.optionEntryPrice ?? null;
+  const contract =
+    meta.optionContract ??
+    `${meta.symbol} ${strikeLabel(meta.optionStrike)} CALL (${expiryLabel(meta.optionExpiry)})`;
 
-  let estCurrent: number | null = null;
+  // Entry counts only when it is a REAL Polygon price.
+  const entry =
+    meta.optionDataSource === "polygon" && meta.optionEntryPrice != null && meta.optionEntryPrice > 0
+      ? meta.optionEntryPrice
+      : null;
+  const exit = meta.optionExitPrice != null && meta.optionExitPrice > 0 ? meta.optionExitPrice : null;
+
+  // Realized return from real entry → real exit (both locked). No projection/model.
   let estimatedGainPct: number | null = null;
-  if (priceForNow != null && priceForNow > 0) {
-    const bsNow = blackScholesCall(priceForNow, strike, T, 0.045, iv);
-    if (bsNow && bsNow.price > 0) {
-      estCurrent = parseFloat(bsNow.price.toFixed(2));
-      const bsTp = blackScholesCall(takeProfit, strike, T, 0.045, iv);
-      if (bsTp && bsTp.price > 0 && estCurrent > 0) {
-        estimatedGainPct = parseFloat((((bsTp.price - estCurrent) / estCurrent) * 100).toFixed(1));
-      }
-    }
+  if (entry != null && exit != null) {
+    estimatedGainPct = parseFloat((((exit - entry) / entry) * 100).toFixed(1));
   }
 
-  const dataSource: "polygon" | "black-scholes" =
-    meta.optionDataSource === "polygon" ? "polygon" : "black-scholes";
-  const spreadQuality = (meta.optionSpreadQuality as SpreadQuality | null) ?? "unavailable";
+  const hasRealPrice = entry != null || exit != null;
 
   return {
-    contract:
-      meta.optionContract ??
-      `${meta.symbol} ${strikeLabel(strike)} CALL (${expiryLabel(expiry)})`,
-    strike,
-    expiry,
+    contract,
+    strike: meta.optionStrike,
+    expiry: meta.optionExpiry,
     optionType: "call",
     estimatedGainPct,
-    estimatedCurrentPrice: estCurrent,
+    estimatedCurrentPrice: exit,
     optionEntryPrice: entry,
-    iv,
-    dataSource,
+    iv: meta.optionIv ?? null,
+    dataSource: hasRealPrice ? "polygon" : "unavailable",
     bid: null,
     ask: null,
     spreadPct: null,
-    spreadQuality,
+    spreadQuality: (meta.optionSpreadQuality as SpreadQuality | null) ?? "unavailable",
     openInterest: meta.optionOpenInterest ?? null,
     dayVolume: meta.optionDayVolume ?? null,
   };
 }
 
 // ---------------------------------------------------------------------------
-// REAL Polygon pricing (preferred over Black-Scholes)
+// REAL Polygon pricing (the ONLY option price source)
 //
 // The contract is deterministic (strike from entryPrice, expiry from entryTime),
 // so we can fetch the EXACT contract's real traded price from Polygon:
 //   - entry → real 30-min bar at the entry moment (historical, immutable)
 //   - exit  → real 30-min bar at the exit moment (historical, immutable)
 //   - now   → real single-contract snapshot day.close (active trades)
-// Black-Scholes remains the fallback when Polygon has no trade for the contract.
+// When Polygon has no trade for the contract, the price is "unavailable" (null) —
+// Black-Scholes has been removed; we NEVER lock or display a guessed price.
 // ---------------------------------------------------------------------------
 
 /**
  * Lock the standard contract for a signal using its ENTRY (price + time) and fetch
  * the REAL option price at the entry moment from Polygon. Contract selection is
- * identical to deriveStandardOptionMeta (entry-anchored, no drift); only the entry
- * price is real instead of Black-Scholes. Falls back to BS entry if Polygon has no
- * trade for the contract that day.
+ * identical to deriveStandardOptionMeta (entry-anchored, no drift). If Polygon has
+ * no trade for the contract that day, the entry stays null and dataSource is
+ * "unavailable" — NEVER a Black-Scholes guess.
  */
 export async function lockRealOptionMeta(
   symbol: string,

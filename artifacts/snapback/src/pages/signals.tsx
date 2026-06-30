@@ -138,7 +138,7 @@ function SignalCard({ signal }: { signal: Signal }) {
               </span>
               {optEst && (
                 <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded border border-amber-500/30 text-amber-400/80 bg-amber-500/5 tracking-wide">
-                  ~ CALL OPT
+                  CALL OPT
                 </span>
               )}
             </div>
@@ -285,7 +285,7 @@ function SignalCard({ signal }: { signal: Signal }) {
           <div className="flex items-center gap-2 mb-3">
             <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" />
             <span className="font-mono text-xs font-bold text-green-400/80 tracking-widest">
-              CALL OPTION PLAY · ESTIMATED
+              CALL OPTION PLAY
             </span>
           </div>
           <div className="font-mono text-lg font-bold text-green-200 mb-4">{optEst.contract}</div>
@@ -294,7 +294,7 @@ function SignalCard({ signal }: { signal: Signal }) {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 font-mono mb-3">
             <div className="bg-green-900/20 rounded-lg p-3 sm:p-4">
               <div className="text-green-400/60 text-[10px] sm:text-xs mb-1 tracking-wide">OPTION ENTRY</div>
-              <div className="text-green-300 font-black text-2xl sm:text-3xl">~${optEst.entryOptionPrice.toFixed(2)}</div>
+              <div className="text-green-300 font-black text-2xl sm:text-3xl">${optEst.entryOptionPrice.toFixed(2)}</div>
               <div className="text-green-400/50 text-[10px] sm:text-xs mt-1">per contract</div>
             </div>
             <div className="bg-green-900/20 rounded-lg p-3 sm:p-4">
@@ -311,7 +311,7 @@ function SignalCard({ signal }: { signal: Signal }) {
                   : "text-muted-foreground"
               )}>
                 {optEst.currentOptionPrice != null
-                  ? `~$${optEst.currentOptionPrice.toFixed(2)}`
+                  ? `$${optEst.currentOptionPrice.toFixed(2)}`
                   : "—"}
               </div>
               <div className="text-green-400/50 text-[10px] sm:text-xs mt-1">per contract</div>
