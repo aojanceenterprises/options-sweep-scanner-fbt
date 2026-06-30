@@ -23,6 +23,7 @@ import {
   buildLockedOptionView,
   buildStandardOptionViewLive,
   lockRealOptionMeta,
+  fetchRealOptionExitPrice,
   hasStoredOption,
   type OptionSignal,
 } from "../../lib/options";
@@ -1039,6 +1040,108 @@ router.post("/snapback/live/reconcile", async (req, res): Promise<void> => {
     req.log.error({ err }, "Live reconciliation failed");
     res.status(500).json({ error: "Reconciliation failed" });
   }
+});
+
+// ─── Live option re-lock ──────────────────────────────────────────────────────
+// Re-pulls the REAL Polygon entry (and exit, for closed rows) for every LIVE signal
+// and locks it onto the row. Use this after a publish to repair active trades whose
+// option entry never locked on the production server (e.g. a transient Polygon throttle
+// poisoned the in-memory cache before the null-cache fix). Paced + bounded concurrency
+// to respect the Polygon rate limit. Admin-guarded like /backtest/run and /live/reconcile.
+// Honest by design: a row with no real Polygon price stays 'unavailable' (null) — never a
+// guess. Backtest rows are intentionally left untouched.
+let relockLiveRunning = false;
+router.post("/snapback/options/relock-live", async (req, res): Promise<void> => {
+  const adminSecret = process.env.BDT_ADMIN_SECRET;
+  const provided = req.headers["x-bdt-admin"] as string | undefined;
+  if (!adminSecret || provided !== adminSecret) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  // Prevent overlapping runs from competing for the shared Polygon rate limit.
+  if (relockLiveRunning) {
+    res.status(409).json({ error: "A re-lock job is already running" });
+    return;
+  }
+
+  // Optional: limit to active rows only (the common case — fix open trades fast).
+  const activeOnly = req.query.activeOnly === "1" || req.query.activeOnly === "true";
+
+  const rows = await db
+    .select()
+    .from(signalsTable)
+    .where(
+      activeOnly
+        ? and(ne(signalsTable.source, "backtest"), eq(signalsTable.status, "active"))
+        : ne(signalsTable.source, "backtest")
+    );
+
+  req.log.info({ rows: rows.length, activeOnly }, "Live option re-lock requested");
+  // Respond immediately so the request never times out on production.
+  res.status(202).json({ status: "relocking", rows: rows.length, activeOnly });
+
+  relockLiveRunning = true;
+  (async () => {
+    let updated = 0;
+    let realLocked = 0;
+    let unavailable = 0;
+    let exitLocked = 0;
+    let skipped = 0;
+
+    for (const s of rows) {
+      try {
+        const meta = await lockRealOptionMeta(s.symbol, s.entryPrice, s.entryTime, s.optionIv);
+        // Skip only if we can't even determine the contract (strike/expiry). A valid
+        // contract with no real price is STILL written — to mark it 'unavailable'.
+        if (!meta || meta.optionStrike == null || !meta.optionExpiry) {
+          skipped++;
+          continue;
+        }
+
+        const isClosed = (s.status === "won" || s.status === "lost") && !!s.exitTime;
+        let optionExitPrice: number | null = null;
+        if (isClosed) {
+          optionExitPrice = await fetchRealOptionExitPrice(meta, s.exitTime!);
+          if (optionExitPrice != null) exitLocked++;
+        }
+
+        if (meta.optionDataSource === "polygon") realLocked++;
+        else unavailable++;
+
+        await db
+          .update(signalsTable)
+          .set({
+            optionStrike: meta.optionStrike,
+            optionExpiry: meta.optionExpiry,
+            optionIv: meta.optionIv,
+            optionEntryPrice: meta.optionEntryPrice, // real price or null — never a guess
+            optionContract: meta.optionContract,
+            optionDataSource: meta.optionDataSource, // 'polygon' | 'yahoo' | 'unavailable'
+            optionSpreadQuality: meta.optionSpreadQuality,
+            ...(isClosed ? { optionExitPrice } : {}),
+          })
+          .where(eq(signalsTable.id, s.id));
+        updated++;
+      } catch (err) {
+        req.log.warn({ err, symbol: s.symbol, id: s.id }, "relock-live: row failed");
+        skipped++;
+      }
+      // Gentle pacing between rows to stay under the Polygon rate limit on the shared key.
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+
+    req.log.info(
+      { updated, realLocked, unavailable, exitLocked, skipped },
+      "Live option re-lock complete"
+    );
+  })()
+    .catch((err) => {
+      req.log.error({ err }, "Live option re-lock background job failed");
+    })
+    .finally(() => {
+      relockLiveRunning = false;
+    });
 });
 
 // ─── Backtest: Results Summary ────────────────────────────────────────────────

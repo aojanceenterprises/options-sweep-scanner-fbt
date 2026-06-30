@@ -302,7 +302,13 @@ export async function fetchOptionContractNow(
   }
 }
 
-const histCache = new Map<string, number | null>();
+// A REAL historical price is immutable once the day is over, so it's cached forever.
+// A `null` (no price) is NOT — it's often a transient throttle/timeout, and caching it
+// permanently would poison the contract for the life of the process (the live server
+// would serve a stale "unavailable" forever and never recover). So nulls are cached only
+// briefly, letting the next lazy-lock / backfill re-attempt and self-heal.
+const HIST_NULL_TTL_MS = 10 * 60 * 1000;
+const histCache = new Map<string, { price: number | null; ts: number }>();
 
 /**
  * Real HISTORICAL price for a specific contract at a given moment (entry or exit).
@@ -317,7 +323,10 @@ export async function fetchOptionContractPriceOn(
   if (!contractTicker) return null;
   const dateISO = at.toISOString().slice(0, 10);
   const key = `${contractTicker}@${dateISO}@${Math.round(at.getTime() / (30 * 60000))}`;
-  if (histCache.has(key)) return histCache.get(key)!;
+  const cached = histCache.get(key);
+  if (cached && (cached.price != null || Date.now() - cached.ts < HIST_NULL_TTL_MS)) {
+    return cached.price;
+  }
 
   let price: number | null = null;
   try {
@@ -353,7 +362,7 @@ export async function fetchOptionContractPriceOn(
   }
 
   const rounded = price != null && price > 0 ? parseFloat(price.toFixed(2)) : null;
-  histCache.set(key, rounded);
+  histCache.set(key, { price: rounded, ts: Date.now() });
   return rounded;
 }
 
