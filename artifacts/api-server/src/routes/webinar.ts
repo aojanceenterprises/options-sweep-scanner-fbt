@@ -1,9 +1,9 @@
 import { Router, type IRouter } from "express";
 import { randomUUID } from "crypto";
-import { eq } from "drizzle-orm";
+import { eq, inArray, isNotNull, isNull, and } from "drizzle-orm";
 import { WebinarChatBody } from "@workspace/api-zod";
 import { michaelReply } from "../lib/webinar-bot";
-import { db, webinarSessionsTable } from "@workspace/db";
+import { db, webinarSessionsTable, usersTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -72,6 +72,45 @@ router.post("/webinar/visit", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "webinar visit record failed");
     res.status(500).json({ error: "Failed to record visit" });
+  }
+});
+
+// GET /api/webinar/member-names — returns real user first names + last initial for social proof.
+// Only free/standard users, no PII beyond "First L." format. Cached 5 min.
+let memberNamesCache: { names: string[]; at: number } | null = null;
+router.get("/webinar/member-names", async (_req, res) => {
+  const TTL = 5 * 60 * 1000;
+  if (memberNamesCache && Date.now() - memberNamesCache.at < TTL) {
+    res.json({ names: memberNamesCache.names });
+    return;
+  }
+  try {
+    const rows = await db
+      .select({ firstName: usersTable.firstName, lastName: usersTable.lastName })
+      .from(usersTable)
+      .where(and(
+        inArray(usersTable.tier, ["free", "standard"]),
+        isNull(usersTable.bannedAt),
+        isNotNull(usersTable.firstName),
+      ))
+      .limit(300);
+
+    const SAFE_NAME = /^[A-Za-zÀ-ÖØ-öø-ÿ'-]{1,30}$/;
+    const names = rows
+      .map(u => {
+        const first = u.firstName?.trim() ?? "";
+        const last  = u.lastName?.trim()  ?? "";
+        if (!SAFE_NAME.test(first)) return null;
+        const lastInit = SAFE_NAME.test(last) ? ` ${last[0].toUpperCase()}.` : "";
+        return `${first}${lastInit}`;
+      })
+      .filter((n): n is string => n !== null);
+
+    const shuffled = [...names].sort(() => Math.random() - 0.5).slice(0, 80);
+    memberNamesCache = { names: shuffled, at: Date.now() };
+    res.json({ names: shuffled });
+  } catch (err) {
+    res.json({ names: [] });
   }
 });
 

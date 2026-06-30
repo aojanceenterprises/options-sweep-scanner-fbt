@@ -20,7 +20,18 @@ export function WebinarChat({ messages, onSendMessage, isMichaelTyping, onJoin, 
   const [hasJoined, setHasJoined] = useState(false);
   const [inputValue, setInputValue] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
-  const viewerCount = useDriftingCount(842, -3, 4, 3000);
+  // Stable random starting count per browser session (380–430), drifts ±4
+  const [viewerSeed] = useState(() => {
+    const key = "bdt_viewer_seed";
+    try {
+      const stored = sessionStorage.getItem(key);
+      if (stored) return parseInt(stored, 10);
+    } catch { /* private browsing */ }
+    const n = 380 + Math.floor(Math.random() * 51);
+    try { sessionStorage.setItem(key, String(n)); } catch { /* ok */ }
+    return n;
+  });
+  const viewerCount = useDriftingCount(viewerSeed, -3, 4, 3000);
 
   // Auto-scroll to bottom
   useEffect(() => {

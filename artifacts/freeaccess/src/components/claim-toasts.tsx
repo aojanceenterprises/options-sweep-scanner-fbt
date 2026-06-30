@@ -6,11 +6,11 @@ import { CheckCircle2 } from "lucide-react";
  * bottom-left while the offer is live. Pure curated, LINK-FREE content (never the
  * model) — so this can't leak the access URL. Only ever mounted with
  * `active = linkDropped`, consistent with "the room only reacts once the offer
- * actually exists". Weighted heavily toward the big-ticket claims (2-year / VIP /
- * lifetime) per the host's offer.
+ * actually exists". Real member names (first + last initial) are fetched from
+ * /api/webinar/member-names and mixed with the curated pool.
  */
 
-const NAMES = [
+const FALLBACK_NAMES = [
   "Marcus", "Diane", "Ty", "Priya", "Greg", "Sandra", "Hassan", "Kev", "Megan",
   "Renee", "Linda", "Carlos", "Brenda", "Tom", "Janet", "Mike", "Ashley", "Derek",
   "Sarah", "Chris", "Robert", "Lauren", "Nick", "Karen", "Dwayne", "Maria",
@@ -57,6 +57,23 @@ function claimText(kind: ClaimKind): { text: string; tag: string; tone: string }
 export function ClaimToasts({ active }: { active: boolean }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const removalTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const namePool = useRef<string[]>(FALLBACK_NAMES);
+
+  // Fetch real member names once when the offer goes live and blend with fallback pool.
+  useEffect(() => {
+    if (!active) return;
+    fetch("/api/webinar/member-names")
+      .then(r => r.ok ? r.json() : { names: [] })
+      .then((d: { names: string[] }) => {
+        if (d.names && d.names.length > 0) {
+          // Mix: ~60% real names, 40% curated fallback, shuffled
+          const combined = [...d.names, ...d.names, ...FALLBACK_NAMES]
+            .sort(() => Math.random() - 0.5);
+          namePool.current = combined;
+        }
+      })
+      .catch(() => { /* stay on fallback */ });
+  }, [active]);
 
   useEffect(() => {
     if (!active) return;
@@ -66,7 +83,8 @@ export function ClaimToasts({ active }: { active: boolean }) {
     const push = () => {
       if (cancelled) return;
       const kind = WEIGHTED[Math.floor(Math.random() * WEIGHTED.length)];
-      const name = NAMES[Math.floor(Math.random() * NAMES.length)];
+      const pool = namePool.current;
+      const name = pool[Math.floor(Math.random() * pool.length)];
       const loc = LOCATIONS[Math.floor(Math.random() * LOCATIONS.length)];
       const id = Math.random().toString(36).slice(2, 9);
 
