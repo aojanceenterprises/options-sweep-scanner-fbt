@@ -774,7 +774,7 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
               ? "border-green-500/40 text-green-400 bg-green-950/30"
               : "border-muted text-muted-foreground"
           )}>
-            {isPolygon ? "LIVE DATA" : isYahoo ? "LIVE · YF" : "PRICE N/A"}
+            {isReal ? "LIVE DATA" : "PRICE N/A"}
           </span>
         </CardTitle>
       </CardHeader>
@@ -922,11 +922,9 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
         )}
 
         <div className="text-[9px] font-mono text-muted-foreground/40">
-          {isPolygon
-            ? "ATM CALL · Options Starter · 15-min delayed · 25–65 DTE"
-            : isYahoo
-              ? "ATM CALL · Yahoo Finance live chain · 25–65 DTE"
-              : "ATM CALL · real options price not available"}
+          {isReal
+            ? "ATM CALL · 15-min delayed · 25–65 DTE"
+            : "ATM CALL · real options price not available"}
         </div>
 
         <SprintPlaySection symbol={symbol} stockEntry={stockEntry} stockNow={stockNow} />
