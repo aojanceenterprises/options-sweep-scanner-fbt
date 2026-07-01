@@ -417,11 +417,17 @@ router.get("/snapback/signals", async (req, res): Promise<void> => {
   const conditions: ReturnType<typeof eq>[] = [ne(signalsTable.source, "backtest")];
   if (status) conditions.push(eq(signalsTable.status, status));
 
+  // Closed feeds (won/lost) sort by MOST-RECENTLY-CLOSED first so a fresh win/loss
+  // surfaces at the top even if its entry was days ago (a recently-closed trade with an
+  // old entry was otherwise buried below the 50-row cap). Active/all feeds stay by entry.
+  const orderCol =
+    status === "won" || status === "lost" ? signalsTable.exitTime : signalsTable.entryTime;
+
   const rows = await db
     .select()
     .from(signalsTable)
     .where(and(...conditions))
-    .orderBy(desc(signalsTable.entryTime))
+    .orderBy(desc(orderCol))
     .limit(limit);
 
   const activeSymbols = [...new Set(rows.filter((r) => r.status === "active").map((r) => r.symbol))];
