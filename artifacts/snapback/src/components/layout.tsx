@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, List, Target, FlaskConical, Zap, Lock, LogOut, BarChart2, Shield, MessageSquare, Star, X, HelpCircle, BookOpen, type LucideIcon } from "lucide-react";
+import { LayoutDashboard, List, Target, FlaskConical, Zap, Lock, LogOut, BarChart2, Shield, MessageSquare, Star, X, HelpCircle, BookOpen, Bell, BellOff, type LucideIcon } from "lucide-react";
 import bdtLogoSquare from "@assets/bigdipper_trades_square_1781626267274.png";
 import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 import { useGetDashboardSummary } from "@workspace/api-client-react";
 import { cn, formatDate } from "@/lib/utils";
-import { useAuth, useIsVip, useTrialDaysLeft } from "@/lib/auth";
+import { useAuth, useIsVip, useTrialDaysLeft, useHasAccess } from "@/lib/auth";
 import type { UserTier } from "@/lib/auth";
+import { useLiveAlerts } from "@/hooks/use-live-alerts";
+import { useAlertSettings } from "@/hooks/use-alert-settings";
 
 function tierLabel(tier: UserTier): string {
   switch (tier) {
@@ -42,8 +44,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { data: summary } = useGetDashboardSummary();
   const { user, logout } = useAuth();
   const isVip = useIsVip();
+  const hasAccess = useHasAccess();
   const trialDaysLeft = useTrialDaysLeft();
   const nextScan = useNextScanCountdown();
+  const { muted, toggleMuted } = useAlertSettings();
+
+  // Global live-alert engine (toast + chime on new trades / closes / big movers).
+  // Mounted once here so it fires on every authenticated page, not just one.
+  useLiveAlerts();
 
   const [supportOpen, setSupportOpen]       = useState(false);
   const [supportRating, setSupportRating]   = useState(0);
@@ -168,6 +176,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <span>LAST_SCAN: {summary ? formatDate(summary.lastScanned) : "WAIT"}</span>
             <span>NEXT_SCAN: <span className="text-primary/80">{nextScan}</span></span>
           </div>
+
+          {/* Live alert sound toggle */}
+          {hasAccess && (
+            <button
+              onClick={toggleMuted}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-md font-mono text-xs border border-border text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors"
+              title={muted ? "Alert sound is off" : "Alert sound is on"}
+            >
+              {muted ? <BellOff className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
+              <span>ALERTS: {muted ? "SOUND OFF" : "SOUND ON"}</span>
+            </button>
+          )}
 
           {/* Support / Feedback */}
           {user && (
