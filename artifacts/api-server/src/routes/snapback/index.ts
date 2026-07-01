@@ -29,6 +29,7 @@ import {
 } from "../../lib/options";
 import { runScan, updateActiveSignals, reconcileLiveSignals, freshSignalSince } from "../../lib/scanner";
 import { sendSignalAlert, sendTradeCloseAlert } from "../../lib/telegram";
+import { alertsTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -1394,6 +1395,21 @@ router.get("/snapback/sector-overview", async (req, res): Promise<void> => {
     .sort((a: any, b: any) => b.dipScore - a.dipScore);
 
   res.json({ sectors, updatedAt: new Date().toISOString() });
+});
+
+// ── Alerts (persistent feed of big-move alerts, incl. sector ETFs) ─────────────
+
+router.get("/snapback/alerts", async (req, res): Promise<void> => {
+  const limitParam = parseInt(String(req.query["limit"] ?? "50"), 10);
+  const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 200) : 50;
+
+  const rows = await db
+    .select()
+    .from(alertsTable)
+    .orderBy(desc(alertsTable.createdAt))
+    .limit(limit);
+
+  res.json(rows);
 });
 
 // ── Telegram test ──────────────────────────────────────────────────────────────

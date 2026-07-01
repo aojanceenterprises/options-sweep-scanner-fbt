@@ -389,6 +389,27 @@ export interface MarketRegime {
   description: string;
 }
 
+export type AlertKind = typeof AlertKind[keyof typeof AlertKind];
+
+
+export const AlertKind = {
+  mover: 'mover',
+  sector: 'sector',
+} as const;
+
+export interface Alert {
+  id: string;
+  kind: AlertKind;
+  symbol: string;
+  /** @nullable */
+  name?: string | null;
+  changePercent: number;
+  price: number;
+  /** @nullable */
+  reason?: string | null;
+  createdAt: string;
+}
+
 export interface ScanResult {
   scannedAt: string;
   newSignals: number;
@@ -563,6 +584,10 @@ export const ListSignalsStatus = {
   lost: 'lost',
   pending: 'pending',
 } as const;
+
+export type ListAlertsParams = {
+limit?: number;
+};
 
 export type GetBacktestTradesParams = {
 symbol?: string;

@@ -149,6 +149,28 @@ paths:
               schema:
                 $ref: "#/components/schemas/PerformanceStats"
 
+  /snapback/alerts:
+    get:
+      operationId: listAlerts
+      tags: [snapback]
+      summary: List persisted big-move alerts (watchlist tickers + sector ETFs)
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: List of alerts, most recent first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+
   /snapback/market-regime:
     get:
       operationId: getMarketRegime
@@ -707,6 +729,35 @@ components:
           type: number
         description:
           type: string
+
+    Alert:
+      type: object
+      required:
+        - id
+        - kind
+        - symbol
+        - changePercent
+        - price
+        - createdAt
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [mover, sector]
+        symbol:
+          type: string
+        name:
+          type: ["string", "null"]
+        changePercent:
+          type: number
+        price:
+          type: number
+        reason:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
 
     ScanResult:
       type: object

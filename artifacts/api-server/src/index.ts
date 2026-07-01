@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { runScan } from "./lib/scanner";
+import { detectAndRecordAlerts } from "./lib/alerts";
 import cron from "node-cron";
 
 const rawPort = process.env["PORT"];
@@ -52,6 +53,15 @@ app.listen(port, (err) => {
       await runScan(logger);
     } catch (err) {
       logger.error({ err }, "Auto-scan failed");
+    }
+
+    // Big-move alerts (watchlist + sector ETFs) — piggybacks on the same 30-min
+    // cadence as the scan rather than its own cron, so it never adds extra
+    // Polygon/Gemini load beyond what already runs here.
+    try {
+      await detectAndRecordAlerts(logger);
+    } catch (err) {
+      logger.error({ err }, "Alert detection failed");
     }
   }, { timezone: "UTC" });
 

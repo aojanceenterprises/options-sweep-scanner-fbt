@@ -12,6 +12,7 @@ import Dashboard from "@/pages/dashboard";
 import Watchlist from "@/pages/watchlist";
 import TickerDetail from "@/pages/ticker-detail";
 import Signals from "@/pages/signals";
+import Alerts from "@/pages/alerts";
 import Backtester from "@/pages/backtester";
 import StatsPage from "@/pages/stats";
 import HelpResources from "@/pages/help-resources";
@@ -100,6 +101,7 @@ function ProtectedLayout() {
         <Route path="/tickers" component={Watchlist} />
         <Route path="/tickers/:symbol" component={TickerDetail} />
         <Route path="/signals" component={Signals} />
+        <Route path="/alerts" component={Alerts} />
         <Route path="/stats" component={StatsPage} />
         <Route path="/help" component={HelpResources} />
         <Route path="/playbook" component={Playbook} />

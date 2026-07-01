@@ -7,6 +7,8 @@
  */
 
 export * from './aiInsight';
+export * from './alert';
+export * from './alertKind';
 export * from './backtestRunResult';
 export * from './backtestSimulateRequest';
 export * from './backtestSimulateResult';
@@ -19,6 +21,7 @@ export * from './candle';
 export * from './dashboardSummary';
 export * from './getBacktestTradesParams';
 export * from './healthStatus';
+export * from './listAlertsParams';
 export * from './listSignalsParams';
 export * from './listSignalsStatus';
 export * from './marketRegime';

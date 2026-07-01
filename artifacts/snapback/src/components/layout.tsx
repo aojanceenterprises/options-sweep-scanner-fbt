@@ -90,6 +90,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/", label: "Dashboard", icon: LayoutDashboard, vip: false },
     { href: "/tickers", label: "Watchlist", icon: List, vip: false },
     { href: "/signals", label: "BDT Setups", shortLabel: "Setups", icon: Target, vip: false },
+    { href: "/alerts", label: "Alerts", icon: Bell, vip: false },
     { href: "/stats", label: "Performance", icon: BarChart2, vip: false },
     { href: "/lab", label: "Lab", icon: FlaskConical, vip: true },
     { href: "/playbook", label: "Playbook", shortLabel: "Playbook", icon: BookOpen, vip: false },

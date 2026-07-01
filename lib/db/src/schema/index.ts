@@ -5,3 +5,4 @@ export * from "./feedback";
 export * from "./tickerRequests";
 export * from "./dynamicTickers";
 export * from "./webinarSessions";
+export * from "./alerts";

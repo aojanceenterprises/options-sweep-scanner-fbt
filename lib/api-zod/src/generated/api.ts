@@ -336,6 +336,28 @@ export const GetPerformanceStatsResponse = zod.object({
 
 
 /**
+ * @summary List persisted big-move alerts (watchlist tickers + sector ETFs)
+ */
+export const listAlertsQueryLimitDefault = 50;
+
+export const ListAlertsQueryParams = zod.object({
+  "limit": zod.coerce.number().default(listAlertsQueryLimitDefault)
+})
+
+export const ListAlertsResponseItem = zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['mover', 'sector']),
+  "symbol": zod.string(),
+  "name": zod.string().nullish(),
+  "changePercent": zod.number(),
+  "price": zod.number(),
+  "reason": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListAlertsResponse = zod.array(ListAlertsResponseItem)
+
+
+/**
  * @summary Get overall market regime and snapback opportunity score
  */
 export const GetMarketRegimeResponse = zod.object({

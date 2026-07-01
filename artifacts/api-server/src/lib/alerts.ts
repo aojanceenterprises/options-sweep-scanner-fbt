@@ -1,0 +1,90 @@
+import { randomUUID } from "crypto";
+import { and, eq, gte, desc } from "drizzle-orm";
+import { db, alertsTable } from "@workspace/db";
+import type { Logger } from "pino";
+import { fetchLastQuote } from "./polygon";
+import { generateMoveReason } from "./gemini";
+import { WATCHLIST } from "./tickers";
+
+// Sector ETFs we watch for context — kept in sync with the sector-overview route's
+// SECTOR_ETFS list (duplicated here rather than shared to avoid a route->lib import).
+export const SECTOR_ETFS = [
+  { symbol: "SPY", name: "S&P 500" },
+  { symbol: "QQQ", name: "Nasdaq 100" },
+  { symbol: "IWM", name: "Small Caps" },
+  { symbol: "XLK", name: "Technology" },
+  { symbol: "XLF", name: "Financials" },
+  { symbol: "XLE", name: "Energy" },
+  { symbol: "XLY", name: "Cons. Discret." },
+  { symbol: "XLV", name: "Healthcare" },
+  { symbol: "XLC", name: "Comm. Services" },
+  { symbol: "XLI", name: "Industrials" },
+  { symbol: "XLB", name: "Materials" },
+  { symbol: "XLU", name: "Utilities" },
+  { symbol: "GLD", name: "Gold/Metals" },
+  { symbol: "NASA", name: "Space Innovators" },
+  { symbol: "UFO", name: "Space (Satellites)" },
+];
+
+// Matches the existing client-side "🚀 Big move" toast threshold in use-live-alerts.ts —
+// keep in lockstep so the persisted feed and the live toast agree on what counts as "big".
+const MOVER_THRESHOLD_PCT = 5;
+// Sector ETFs are inherently lower-volatility baskets — a 3% day is already a big deal.
+const SECTOR_THRESHOLD_PCT = 3;
+
+/**
+ * Detects tickers/sector ETFs with a big same-day move and records them to the
+ * `alerts` table (with a short Gemini "why" reason) so they persist for an Alerts
+ * tab — unlike the ephemeral client-side toast, which only fires live for whoever
+ * happens to have a tab open. Dedupes per symbol per UTC calendar day so a ticker
+ * that's been up 6% all day doesn't spam a new row every scan cycle.
+ * Best-effort: any failure here must never affect signal scanning/close logic.
+ */
+export async function detectAndRecordAlerts(log: Logger): Promise<void> {
+  const todayStart = new Date();
+  todayStart.setUTCHours(0, 0, 0, 0);
+
+  const existingToday = await db
+    .select({ symbol: alertsTable.symbol })
+    .from(alertsTable)
+    .where(gte(alertsTable.createdAt, todayStart));
+  const alertedToday = new Set(existingToday.map((r) => r.symbol));
+
+  const candidates: { symbol: string; name: string | null; kind: "mover" | "sector"; changePercent: number; price: number }[] = [];
+
+  await Promise.allSettled(
+    WATCHLIST.map(async (symbol) => {
+      if (alertedToday.has(symbol)) return;
+      const quote = await fetchLastQuote(symbol);
+      if (!quote || Math.abs(quote.changePercent) < MOVER_THRESHOLD_PCT) return;
+      candidates.push({ symbol, name: null, kind: "mover", changePercent: quote.changePercent, price: quote.price });
+    })
+  );
+
+  await Promise.allSettled(
+    SECTOR_ETFS.map(async ({ symbol, name }) => {
+      if (alertedToday.has(symbol)) return;
+      const quote = await fetchLastQuote(symbol);
+      if (!quote || Math.abs(quote.changePercent) < SECTOR_THRESHOLD_PCT) return;
+      candidates.push({ symbol, name, kind: "sector", changePercent: quote.changePercent, price: quote.price });
+    })
+  );
+
+  for (const c of candidates) {
+    try {
+      const reason = await generateMoveReason(c.symbol, c.changePercent, c.kind === "sector");
+      await db.insert(alertsTable).values({
+        id: `${c.symbol}_${Date.now()}_${randomUUID().slice(0, 8)}`,
+        kind: c.kind,
+        symbol: c.symbol,
+        name: c.name,
+        changePercent: c.changePercent,
+        price: c.price,
+        reason,
+      });
+      log.info({ symbol: c.symbol, changePercent: c.changePercent, kind: c.kind }, "Recorded move alert");
+    } catch (err) {
+      log.warn({ err, symbol: c.symbol }, "Failed to record move alert (non-fatal)");
+    }
+  }
+}

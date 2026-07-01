@@ -63,6 +63,40 @@ Signal context (for tone): Dip Score ${currentRsi.toFixed(1)} vs threshold ${con
   }
 }
 
+export async function generateMoveReason(symbol: string, changePercent: number, isSector: boolean): Promise<string | null> {
+  const sign = changePercent > 0 ? "up" : "down";
+  const subject = isSector ? `the ${symbol} sector ETF` : `${symbol} stock`;
+  const prompt = `Search for why ${subject} is ${sign} ${Math.abs(changePercent).toFixed(1)}% today. Write ONE short sentence (under 20 words) naming the specific real cause (earnings, news, upgrade/downgrade, macro data, sector rotation, etc). No fluff, no "monitor closely", no indicators/RSI mentions, no emojis. If you truly can't find a specific cause, say "No clear single catalyst found" instead of guessing.`;
+
+  try {
+    const res = await fetch(GEMINI_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        tools: [{ google_search: {} }],
+        generationConfig: { maxOutputTokens: 100, temperature: 0.4, thinkingConfig: { thinkingBudget: 0 } },
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      logger.warn({ status: res.status, body: errText.slice(0, 300), symbol }, "Gemini move-reason API error");
+      return null;
+    }
+
+    const json = (await res.json()) as {
+      candidates?: { content?: { parts?: { text?: string }[] } }[];
+    };
+    const parts = json.candidates?.[0]?.content?.parts ?? [];
+    const text = parts.map((p) => p.text ?? "").join("").trim();
+    return text || null;
+  } catch (err) {
+    logger.error({ err, symbol }, "Gemini move-reason request failed");
+    return null;
+  }
+}
+
 function fallbackInsight(
   symbol: string,
   currentRsi: number,
