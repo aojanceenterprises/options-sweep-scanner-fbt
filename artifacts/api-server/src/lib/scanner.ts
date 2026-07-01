@@ -116,6 +116,50 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
 
   await Promise.allSettled(
     activeSignals.map(async (signal) => {
+      // ── 0. Best-effort retry: lock a still-missing REAL option entry price ──
+      // The entry-anchored option bar (the 30m bar STARTING at entryTime) often
+      // doesn't exist yet at fire time — it hasn't closed, and Polygon's feed is
+      // itself ~15min delayed on top of that — so the fire-time lock can come back
+      // "unavailable" even though a real price will exist minutes later. Previously
+      // the only way to pick that up was someone happening to open the ticker page
+      // (lazy lock in the route). Piggybacking on this existing 30-min scan cadence
+      // means every active signal missing a real price gets retried automatically,
+      // with zero extra scheduling. Never touches TP/SL logic below; failures here
+      // are swallowed so a Polygon hiccup can't affect signal close detection.
+      // Bounded to signals that entered in the last 4h: a real "just hasn't printed
+      // yet" gap resolves quickly, but some contracts (e.g. non-standard/unlisted
+      // strikes) will 404 forever — without this cap we'd re-hit Polygon for that
+      // dead contract every 30 min for the entire life of the trade, for nothing.
+      const OPTION_RETRY_WINDOW_MS = 4 * 60 * 60 * 1000;
+      if (
+        signal.optionStrike != null &&
+        signal.optionExpiry &&
+        (signal.optionEntryPrice == null || signal.optionDataSource === "unavailable") &&
+        Date.now() - new Date(signal.entryTime).getTime() <= OPTION_RETRY_WINDOW_MS
+      ) {
+        try {
+          const retried = await lockRealOptionMeta(
+            signal.symbol,
+            signal.entryPrice,
+            new Date(signal.entryTime),
+            signal.optionIv
+          );
+          if (retried?.optionEntryPrice != null) {
+            await db
+              .update(signalsTable)
+              .set({
+                optionEntryPrice: retried.optionEntryPrice,
+                optionContract: retried.optionContract,
+                optionDataSource: retried.optionDataSource,
+              })
+              .where(eq(signalsTable.id, signal.id));
+            log.info({ symbol: signal.symbol, price: retried.optionEntryPrice }, "Option entry price retry-locked");
+          }
+        } catch (err) {
+          log.warn({ err, symbol: signal.symbol }, "Option entry retry-lock failed (non-fatal)");
+        }
+      }
+
       // ── 1. Walk every 30m bar from entry date → today ───────────────────────
       // The old approach (dayHigh/dayLow from fetchLastQuote) only covered the
       // CURRENT trading day. Any TP/SL hit on a prior day since entry was silently

@@ -124,6 +124,21 @@ own contract — do not unify it with the Standard monthly call.
 need the contract backfilled (run the backfill script against prod, or rely on the
 detail-route lazy path for active signals). See `prod-data-reconciliation.md`.
 
+**Auto-retry for missing entry price (no longer depends on a page view):** the entry-anchored
+option bar (30m bar STARTING at entryTime) structurally can't exist until that bar closes,
+plus Polygon's own feed delay on top — so a fire-time lock can legitimately come back
+`unavailable` even though a real price prints minutes later. Previously the ONLY way to
+re-check was someone opening that ticker's detail page (lazy lock in the route) — a signal
+could sit stuck on "unavailable" indefinitely if nobody looked (this is what delayed CAT's
+$1000 call). `updateActiveSignals` (`scanner.ts`) now retries `lockRealOptionMeta` for any
+active signal with a contract but no real entry price, every 30-min scan cycle, capped to
+signals that entered within the last 4h.
+**Why the 4h cap:** a genuine "hasn't printed yet" gap resolves quickly; some contracts
+(non-standard/unlisted strikes) 404 forever, and without a cap that's a wasted Polygon call
+every 30 min for the entire life of the trade, for nothing.
+**Never mention "Polygon"/"Yahoo" by name in user-facing copy** — those are internal source
+labels; the UI should just say the price isn't available.
+
 **Spread-quality warnings (classifySpread in options.ts):** ONLY label a contract
 `wide`/`extreme` when REAL bid/ask proves it. The no-quote fallback must NEVER return
 wide/extreme — it defaulted to `wide` on thin OI/volume, and since Polygon Starter rarely
