@@ -249,6 +249,53 @@ export function buildOptionContractTicker(
   return `O:${symbol.toUpperCase()}${yymmdd}${cp}${strikeStr}`;
 }
 
+// Polygon's real listed strike ladder is NOT always a uniform $-increment, especially
+// for high-priced names (e.g. CAT ~$1000: real strikes can skip $10 levels). Naively
+// rounding to the nearest $10/$5 can land on a strike that simply doesn't exist, which
+// then 404s "Options contract not found" FOREVER (not transient — every retry re-derives
+// the same fabricated strike). This looks up the REAL listed ladder for a given
+// symbol+expiry+type and snaps to the closest one that actually trades. The ladder for
+// an already-listed expiry is fixed, so a successful lookup is cached indefinitely; a
+// failed lookup (network/API hiccup) is not cached, so the next call retries.
+const strikeLadderCache = new Map<string, number[]>();
+
+export async function findNearestListedStrike(
+  symbol: string,
+  expiryISO: string,
+  type: "call" | "put",
+  targetPrice: number
+): Promise<number | null> {
+  const cacheKey = `${symbol.toUpperCase()}:${expiryISO}:${type}`;
+  let strikes = strikeLadderCache.get(cacheKey);
+  if (!strikes) {
+    try {
+      const json = (await polygonGet(
+        `/v3/reference/options/contracts?underlying_ticker=${encodeURIComponent(symbol.toUpperCase())}&expiration_date=${expiryISO}&contract_type=${type}&limit=1000`
+      )) as { results?: Array<{ strike_price?: number }> };
+      const fetched = (json.results ?? [])
+        .map((r) => r.strike_price)
+        .filter((s): s is number => typeof s === "number" && s > 0);
+      if (fetched.length === 0) return null;
+      strikes = fetched;
+      strikeLadderCache.set(cacheKey, strikes);
+    } catch (err) {
+      logger.warn({ err, symbol, expiryISO, type }, "findNearestListedStrike: reference lookup failed");
+      return null;
+    }
+  }
+  if (strikes.length === 0) return null;
+  let best = strikes[0]!;
+  let bestDiff = Math.abs(best - targetPrice);
+  for (const s of strikes) {
+    const diff = Math.abs(s - targetPrice);
+    if (diff < bestDiff) {
+      best = s;
+      bestDiff = diff;
+    }
+  }
+  return best;
+}
+
 export interface OptionContractNow {
   price: number;                 // real current option price (last trade, ~15-min delayed)
   iv: number | null;

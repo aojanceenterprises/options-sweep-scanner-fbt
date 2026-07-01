@@ -139,6 +139,23 @@ every 30 min for the entire life of the trade, for nothing.
 **Never mention "Polygon"/"Yahoo" by name in user-facing copy** — those are internal source
 labels; the UI should just say the price isn't available.
 
+**Strike selection must snap to a REAL listed strike, not a naive $-rounding.**
+**Why:** `calcATMStrike` rounds to a $-increment (e.g. nearest $10 above $500), but Polygon's
+actual listed strike ladder for a given expiry is NOT always that uniform, especially for
+high-priced names (CAT's ladder skips some $10 levels near $1000). A fabricated strike that
+isn't actually listed 404s "Options contract not found" on EVERY attempt — this is a permanent
+failure, not the transient kind the null-cache/4h-retry logic was built for, so a contract like
+this stayed stuck on "unavailable" indefinitely even after retries/relocks (recurred on CAT
+again after the earlier 4h-retry fix, because that fix only helps transient gaps).
+**How to apply:** `lockRealOptionMeta` now calls `findNearestListedStrike` (polygon.ts,
+`/v3/reference/options/contracts?underlying_ticker=...&expiration_date=...&contract_type=call`)
+to snap the rounded strike to the closest one Polygon actually lists for that symbol+expiry
+before ever building a ticker/fetching a price. The real ladder for an already-listed expiry
+is fixed, so a successful lookup is cached indefinitely per (symbol, expiry, type); a failed
+lookup is not cached (transient API hiccups get retried). Applies automatically to every
+caller of `lockRealOptionMeta` (fire-time scanner, lazy detail-view lock, `relock-live` admin
+repair) since they all route through it.
+
 **Spread-quality warnings (classifySpread in options.ts):** ONLY label a contract
 `wide`/`extreme` when REAL bid/ask proves it. The no-quote fallback must NEVER return
 wide/extreme — it defaulted to `wide` on thin OI/volume, and since Polygon Starter rarely

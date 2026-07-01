@@ -4,6 +4,7 @@ import {
   buildOptionContractTicker,
   fetchOptionContractNow,
   fetchOptionContractPriceOn,
+  findNearestListedStrike,
 } from "./polygon";
 import { fetchYahooOptionNow } from "./yahoo";
 
@@ -442,6 +443,15 @@ export async function lockRealOptionMeta(
 ): Promise<StoredOptionMeta | null> {
   const base = deriveStandardOptionMeta(symbol, entryPrice, entryTime, null, storedIv);
   if (!base || base.optionStrike == null || !base.optionExpiry) return base;
+
+  // The naive $-increment rounding in calcATMStrike can land on a strike that isn't
+  // actually listed (real ladders for high-priced names like CAT aren't uniform $10
+  // steps), which would 404 "contract not found" on every single attempt forever —
+  // not a transient failure. Snap to the nearest REAL listed strike before pricing.
+  const realStrike = await findNearestListedStrike(symbol, base.optionExpiry, "call", base.optionStrike);
+  if (realStrike != null && realStrike !== base.optionStrike) {
+    base.optionStrike = realStrike;
+  }
 
   const ticker = buildOptionContractTicker(symbol, base.optionExpiry, "call", base.optionStrike);
   const realEntry = await fetchOptionContractPriceOn(ticker, entryTime);
