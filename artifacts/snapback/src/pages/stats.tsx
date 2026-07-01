@@ -109,8 +109,13 @@ export default function StatsPage() {
   const filteredTrades = useMemo(() => {
     if (!trades) return [];
     const f = tickerFilter.trim().toUpperCase();
-    if (!f) return trades;
-    return trades.filter((t) => t.symbol.includes(f));
+    const rows = f ? trades.filter((t) => t.symbol.includes(f)) : trades;
+    // Most-recently-EXITED first (open trades with no exit fall back to entry time).
+    return [...rows].sort(
+      (a, b) =>
+        new Date(b.exitTime ?? b.entryTime).getTime() -
+        new Date(a.exitTime ?? a.entryTime).getTime()
+    );
   }, [trades, tickerFilter]);
 
   const uniqueTickers = useMemo(() => {

@@ -131,6 +131,9 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
       let hitTP    = false;
       let hitSL    = false;
       let exitTime: Date | null = null;
+      // The price the exit actually fills at. On a GAP (bar opens past the level)
+      // this is the bar's OPEN — the real achievable fill — not the level itself.
+      let exitFillRef: number | null = null;
 
       for (const bar of postEntryBars) {
         // Defensive: skip malformed bars. Polygon can return 0-value OHLC for an
@@ -140,16 +143,19 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
         if (bar.open <= signal.stopLoss) {
           hitSL    = true;
           exitTime = bar.time;
+          exitFillRef = bar.open;
           break;
         }
         if (bar.high >= signal.takeProfit) {
           hitTP    = true;
           exitTime = bar.time;
+          exitFillRef = bar.open;
           break;
         }
         if (bar.low <= signal.stopLoss) {
           hitSL    = true;
           exitTime = bar.time;
+          exitFillRef = bar.open;
           break;
         }
       }
@@ -187,9 +193,11 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
         if (checkHigh >= signal.takeProfit) {
           hitTP    = true;
           exitTime = new Date();
+          exitFillRef = quote.price;
         } else if (checkLow <= signal.stopLoss) {
           hitSL    = true;
           exitTime = new Date();
+          exitFillRef = quote.price;
         } else {
           await db
             .update(signalsTable)
@@ -199,7 +207,7 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
         }
       }
 
-      const exitPrice  = hitTP ? signal.takeProfit : signal.stopLoss;
+      const exitPrice  = gapAwareExitPrice(hitTP ? "won" : "lost", signal.takeProfit, signal.stopLoss, exitFillRef);
       const pnlPercent = ((exitPrice - signal.entryPrice) / signal.entryPrice) * 100;
 
       // Atomic close: the WHERE includes status='active' so a concurrent call
@@ -269,6 +277,26 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
 }
 
 /**
+ * Real fill price on exit. When the triggering bar GAPPED past the level — opened
+ * ABOVE the take-profit on a gap-up, or BELOW the stop-loss on a gap-down — the
+ * achievable fill is that open, not the level: a gap-up win pays MORE than target,
+ * a gap-down loss books WORSE than stop. Both directions are the honest real fill.
+ * When the level was merely crossed intrabar (no gap), the fill is the level itself.
+ * `fillRef` is the bar open (completed-bar path) or the live price (intraday net).
+ */
+function gapAwareExitPrice(
+  status: "won" | "lost",
+  takeProfit: number,
+  stopLoss: number,
+  fillRef: number | null,
+): number {
+  if (status === "won") {
+    return fillRef != null && fillRef > takeProfit ? fillRef : takeProfit;
+  }
+  return fillRef != null && fillRef > 0 && fillRef < stopLoss ? fillRef : stopLoss;
+}
+
+/**
  * Reconcile EVERY live signal (won / lost / active) against real Polygon 30m bars
  * using the honest stop-first rule, and correct any row whose stored outcome the
  * real price action does not support. This repairs "phantom stops" — losses booked
@@ -327,16 +355,39 @@ export async function reconcileLiveSignals(log: Logger): Promise<{
     const entryDate = new Date(signal.entryTime);
     let trueStatus: "won" | "lost" | "active" = "active";
     let exitTime: Date | null = null;
+    let exitBar: (typeof bars)[number] | null = null;
     // Honest stop-first walk: a bar that breaches the stop is a loss even if it also
     // tagged the target (we can't know intrabar order). Mirrors runBacktest.
     for (const bar of bars) {
       if (bar.time <= entryDate) continue;
       if (bar.low <= 0 || bar.high <= 0) continue;
-      if (bar.low <= signal.stopLoss) { trueStatus = "lost"; exitTime = bar.time; break; }
-      if (bar.high >= signal.takeProfit) { trueStatus = "won"; exitTime = bar.time; break; }
+      if (bar.low <= signal.stopLoss) { trueStatus = "lost"; exitTime = bar.time; exitBar = bar; break; }
+      if (bar.high >= signal.takeProfit) { trueStatus = "won"; exitTime = bar.time; exitBar = bar; break; }
     }
 
-    if (trueStatus === signal.status) continue;
+    if (trueStatus === signal.status) {
+      // Same OUTCOME, but the stored exit PRICE can still be wrong: a gap-up must
+      // fill at the bar OPEN (above target), a gap-down at the open (below stop) —
+      // not the capped TP/SL level. Re-price closed rows when the honest fill drifts
+      // (this is what corrected META's win from the capped +3.2% to its real gap %).
+      if ((trueStatus === "won" || trueStatus === "lost") && exitBar) {
+        const realExit = gapAwareExitPrice(trueStatus, signal.takeProfit, signal.stopLoss, exitBar.open);
+        if (signal.exitPrice == null || Math.abs(realExit - signal.exitPrice) > 0.005) {
+          const pnlPercent = ((realExit - signal.entryPrice) / signal.entryPrice) * 100;
+          await db.update(signalsTable).set({
+            exitPrice: realExit, exitTime: exitBar.time, pnlPercent,
+          }).where(eq(signalsTable.id, signal.id));
+          details.push({
+            symbol: signal.symbol, id: signal.id,
+            from: `${signal.status}@${signal.exitPrice ?? "?"}`,
+            to: `${trueStatus}@${realExit.toFixed(2)}`,
+            pnl: Math.round(pnlPercent * 100) / 100,
+          });
+          changed++;
+        }
+      }
+      continue;
+    }
 
     if (trueStatus === "active") {
       // Duplicate-active guard: if a scan already opened a replacement active trade
@@ -360,7 +411,7 @@ export async function reconcileLiveSignals(log: Logger): Promise<{
       }).where(eq(signalsTable.id, signal.id));
       toActive++;
     } else {
-      const exitPrice = trueStatus === "won" ? signal.takeProfit : signal.stopLoss;
+      const exitPrice = gapAwareExitPrice(trueStatus, signal.takeProfit, signal.stopLoss, exitBar?.open ?? null);
       const pnlPercent = ((exitPrice - signal.entryPrice) / signal.entryPrice) * 100;
       await db.update(signalsTable).set({
         status: trueStatus, exitPrice, exitTime: exitTime ?? new Date(), pnlPercent,

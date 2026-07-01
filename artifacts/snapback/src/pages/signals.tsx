@@ -459,6 +459,15 @@ export default function Signals() {
   // Sort all views by tier DESC by default; "best" further cascades to top-N
   const signals = useMemo(() => {
     if (!rawSignals) return [];
+    // Closed views (won/lost) read like a trade log: most-recently-EXITED first,
+    // matching the ALL TRADES list. Active/best still lead with tier.
+    if (filter === "won" || filter === "lost") {
+      return [...rawSignals].sort(
+        (a, b) =>
+          new Date(b.exitTime ?? b.entryTime).getTime() -
+          new Date(a.exitTime ?? a.entryTime).getTime()
+      );
+    }
     const sorted = [...rawSignals].sort(
       (a, b) => b.tier - a.tier || new Date(b.entryTime).getTime() - new Date(a.entryTime).getTime()
     );
