@@ -39,22 +39,21 @@ export interface OptionSignal {
 }
 
 function classifySpread(bid: number, ask: number, mid: number, oi?: number, vol?: number): SpreadQuality {
-  // If we have bid/ask use them directly
-  if (bid > 0 && ask > 0) {
+  // ONLY warn "wide"/"extreme" when we have REAL bid/ask that actually proves it. The old
+  // logic over-flagged fine contracts (Ben: "sometimes they weren't even that bad"), mostly
+  // because the no-quote fallback defaulted to "wide" whenever OI/volume data was thin — and
+  // Polygon Starter rarely sends live bid/ask, so that fired constantly on tradable contracts.
+  if (bid > 0 && ask > 0 && mid > 0) {
     const pct = ((ask - bid) / mid) * 100;
-    if (pct < 8) return "tight";
-    if (pct < 20) return "normal";
-    if (pct < 35) return "wide";
+    if (pct < 12) return "tight";
+    if (pct < 30) return "normal";
+    if (pct < 50) return "wide";
     return "extreme";
   }
-  // Fallback: estimate liquidity from OI + day volume.
-  // Without actual bid/ask we can never confirm "extreme" — cap at "wide".
-  const oiScore  = (oi  ?? 0) >= 500  ? 2 : (oi  ?? 0) >= 100 ? 1 : 0;
-  const volScore = (vol ?? 0) >= 50   ? 2 : (vol ?? 0) >= 10  ? 1 : 0;
-  const score = oiScore + volScore;
-  if (score >= 4) return "tight";
-  if (score >= 3) return "normal";
-  return "wide"; // don't escalate to "extreme" without confirmed bid/ask data
+  // No real bid/ask: we CANNOT confirm a wide spread, so never warn one here. Use OI/volume
+  // only to REWARD clear liquidity; otherwise stay neutral ("normal"), never "wide"/"extreme".
+  if ((oi ?? 0) >= 500 && (vol ?? 0) >= 50) return "tight";
+  return "normal";
 }
 
 // ---------------------------------------------------------------------------

@@ -123,3 +123,11 @@ own contract — do not unify it with the Standard monthly call.
 **Prod note:** publishing syncs schema but NOT row data, so after deploy the prod rows
 need the contract backfilled (run the backfill script against prod, or rely on the
 detail-route lazy path for active signals). See `prod-data-reconciliation.md`.
+
+**Spread-quality warnings (classifySpread in options.ts):** ONLY label a contract
+`wide`/`extreme` when REAL bid/ask proves it. The no-quote fallback must NEVER return
+wide/extreme — it defaulted to `wide` on thin OI/volume, and since Polygon Starter rarely
+sends live bid/ask, that over-flagged perfectly tradable contracts (Ben: "sometimes they
+weren't even that bad"). Fallback rewards clear liquidity (`tight`) else stays neutral
+(`normal`). Bands loosened to <12 tight / <30 normal / <50 wide / else extreme.
+**Why:** false WIDE-SPREAD banners + "prefer stock" nudges scared members off good trades.
