@@ -335,7 +335,12 @@ export async function fetchOptionContractPriceOn(
     )) as { results?: Array<{ t: number; o: number; c: number; vw?: number }> };
     const bars = json.results ?? [];
     if (bars.length) {
-      // bar covering `at`: the latest bar whose open time is <= at; else the first bar
+      // Bar covering `at`: the latest bar whose open time is <= at. If `at` PRECEDES the
+      // first bar of the day (a gap-up / pre-market exit — options don't trade pre-market),
+      // fall FORWARD to the first real session bar (bars[0]). This is the deliberate
+      // "~15-min delay" for gap exits: take the first REAL option print of the session
+      // rather than reporting no price (this is how META's gap-up locked a real $69.15).
+      // Still 100% real Polygon data — never an estimate.
       const target = at.getTime();
       let best = bars[0];
       for (const b of bars) {

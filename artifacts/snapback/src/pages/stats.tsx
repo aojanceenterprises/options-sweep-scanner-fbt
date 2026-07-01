@@ -6,6 +6,16 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceL
 import { Trophy, TrendingUp, Zap, Target, BarChart2, Search, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+function fmtTradeTime(s?: string | null) {
+  if (!s) return "—";
+  return new Date(s).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 function TickerLogo({ symbol }: { symbol: string }) {
   return (
     <img
@@ -505,6 +515,8 @@ export default function StatsPage() {
                       <tr className="border-b border-border/30 text-muted-foreground text-[10px] tracking-widest">
                         <th className="text-left pb-2 pr-4">TICKER</th>
                         <th className="text-left pb-2 pr-4">TYPE</th>
+                        <th className="text-left pb-2 pr-4">ENTRY</th>
+                        <th className="text-left pb-2 pr-4">EXIT</th>
                         <th className="text-center pb-2 pr-4">OUTCOME</th>
                         <th className="text-right pb-2">RESULT</th>
                       </tr>
@@ -535,6 +547,12 @@ export default function StatsPage() {
                                   </span>
                                 )}
                               </div>
+                            </td>
+                            <td className="py-2 pr-4 text-muted-foreground whitespace-nowrap text-[11px]">
+                              {fmtTradeTime(trade.entryTime)}
+                            </td>
+                            <td className="py-2 pr-4 text-muted-foreground whitespace-nowrap text-[11px]">
+                              {fmtTradeTime(trade.exitTime)}
                             </td>
                             <td className="py-2 pr-4 text-center">
                               <OutcomeBadge status={trade.status} />

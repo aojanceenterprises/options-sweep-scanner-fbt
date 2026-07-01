@@ -153,9 +153,6 @@ function SignalCard({ signal }: { signal: Signal }) {
                 {signal.symbol}
               </div>
             )}
-            <div className="font-mono text-xs sm:text-sm text-muted-foreground mt-1.5 tracking-wide">
-              {fmtTime(signal.entryTime)}
-            </div>
           </div>
         </div>
 
@@ -220,6 +217,9 @@ function SignalCard({ signal }: { signal: Signal }) {
           <div className="bg-background/60 rounded-lg p-4">
             <div className="text-muted-foreground text-xs mb-2 tracking-wide">ENTRY PRICE</div>
             <div className="font-bold text-3xl">${signal.entryPrice.toFixed(2)}</div>
+            <div className="font-mono text-[10px] text-muted-foreground/70 mt-1.5 tracking-wide">
+              {fmtTime(signal.entryTime)}
+            </div>
           </div>
           <div className="bg-background/60 rounded-lg p-4">
             <div className="text-muted-foreground text-xs mb-2 tracking-wide">
@@ -232,6 +232,11 @@ function SignalCard({ signal }: { signal: Signal }) {
             )}>
               {currentOrExit != null ? `$${currentOrExit.toFixed(2)}` : "—"}
             </div>
+            {!isActive && signal.exitTime && (
+              <div className="font-mono text-[10px] text-muted-foreground/70 mt-1.5 tracking-wide">
+                {fmtTime(signal.exitTime)}
+              </div>
+            )}
           </div>
           <div className="bg-background/60 rounded-lg p-4">
             <div className="text-red-400/70 text-xs mb-2 tracking-wide">STOP LOSS</div>
