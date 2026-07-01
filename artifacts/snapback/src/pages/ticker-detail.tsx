@@ -831,13 +831,13 @@ function OptionSignalCard({ opt, symbol, stockEntry, stockNow }: {
           </div>
         )}
 
-        {/* REAL PRICE NOT AVAILABLE — we never show a Black-Scholes estimate for a live trade */}
+        {/* REAL PRICE NOT AVAILABLE — we never show an estimate for a live trade */}
         {!opt.dataPending && !hasAnyPrice && (
           <div className="rounded border border-muted bg-muted/10 p-4 space-y-1.5 text-center">
             <div className="text-[11px] font-mono font-bold text-muted-foreground tracking-widest">OPTION PRICE NOT AVAILABLE</div>
             <div className="text-[10px] font-mono text-muted-foreground/70 leading-relaxed">
               No live market price for this contract right now. We only ever show the
-              real Polygon price, never an estimate. Check back shortly.
+              real market price, never an estimate. Check back shortly.
             </div>
           </div>
         )}
