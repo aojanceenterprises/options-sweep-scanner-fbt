@@ -156,6 +156,17 @@ lookup is not cached (transient API hiccups get retried). Applies automatically 
 caller of `lockRealOptionMeta` (fire-time scanner, lazy detail-view lock, `relock-live` admin
 repair) since they all route through it.
 
+**Every DB write after a re-lock must persist the FULL contract, not just the price.**
+**Why:** the scanner's 4h retry-lock (for signals whose entry price wasn't available yet)
+only wrote `optionEntryPrice`/`optionContract`/`optionDataSource`, not `optionStrike`/
+`optionExpiry`. After the listed-strike fix above started correcting a wrong strike
+in-memory, that retry path fetched the RIGHT price (for the corrected strike) but left
+the OLD wrong strike sitting in the DB — a real, self-inconsistent row (right price, wrong
+strike number) that's worse than either being fully wrong or fully right.
+**How to apply:** any write of `lockRealOptionMeta`'s result must include `optionStrike` +
+`optionExpiry` alongside price/contract/dataSource — never a partial field subset. The
+`relock-live` admin route already did this correctly; the scanner's inline retry did not.
+
 **Spread-quality warnings (classifySpread in options.ts):** ONLY label a contract
 `wide`/`extreme` when REAL bid/ask proves it. The no-quote fallback must NEVER return
 wide/extreme — it defaulted to `wide` on thin OI/volume, and since Polygon Starter rarely

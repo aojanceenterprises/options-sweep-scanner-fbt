@@ -149,6 +149,8 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
               .update(signalsTable)
               .set({
                 optionEntryPrice: retried.optionEntryPrice,
+                optionStrike: retried.optionStrike,
+                optionExpiry: retried.optionExpiry,
                 optionContract: retried.optionContract,
                 optionDataSource: retried.optionDataSource,
               })
