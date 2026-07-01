@@ -25,6 +25,23 @@ entries. Already-booked phantom rows are repaired by `reconcileLiveSignals`
 (completed-bars-only, honest stop-first) — never from the quote path. Run it after a
 deploy to clean prod rows (prod data is separate from dev).
 
+## Pre-market phantom TP/SL (mirror bug)
+The intraday safety net must ONLY book a TP/SL from a live snapshot during the regular
+cash session (09:30–16:00 ET) — gate with `isRegularSessionET()` in `scanner.ts`. Outside
+RTH, `quote.dayHigh`/`dayLow` (and even `quote.price`) carry pre-market / after-hours
+prints the strategy could never trade, so booking an exit off them is a phantom fill.
+
+**Why:** META (entry $563.92, TP $581.97) was booked a TP "win" on a cron scan at 9:23am
+ET — pre-market. No regular-session 30-min bar ever reached the target (max high $575.81);
+a pre-market spike (quote showed +7.67%) pushed the snapshot day-high past TP and the
+safety net closed it. The chart showed "TARGET HIT" with no candle touching the TP line.
+
+**How to apply:** the completed-bar walk (regular-session 30-min bars) stays the authority
+and may close prior-session hits any time. A genuine gap-up only books once an actual RTH
+30-min bar confirms it. Already-booked pre-market rows are repaired by
+`reconcileLiveSignals` (completed-bars-only) — it reopens a row no 30-min bar justifies.
+Run it against prod after deploy to clean phantom-booked wins/losses.
+
 ## "-18%" stale stops are not a live bug
 Old SL hits at stops wider than the current cap (e.g. RKLB/SLV showing -18% when their
 configs are now 12%/8%) are LEFTOVER positions opened under the pre-cap book; their

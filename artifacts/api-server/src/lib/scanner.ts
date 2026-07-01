@@ -51,6 +51,37 @@ function startOfEtDay(now: Date = new Date()): Date {
 }
 
 /**
+ * Minutes since ET midnight (wall-clock America/New_York) for `now`. Used to confine the
+ * intraday exit safety net to the regular cash session.
+ */
+function etMinutesIntoDay(now: Date = new Date()): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    hour12: false,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(now);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? "0");
+  let h = get("hour");
+  if (h === 24) h = 0;
+  return h * 60 + get("minute");
+}
+
+/**
+ * True only during the US regular cash session (09:30–16:00 ET). The strategy trades
+ * regular-session 30-min bars, so a TP/SL decision made from a LIVE snapshot must be
+ * confined to RTH. Outside it, quote.dayHigh/dayLow (and quote.price) reflect
+ * pre-market / after-hours prints the strategy could never trade — booking an exit off
+ * them is a phantom fill (this booked META as a TP "win" at 9:23am off a pre-market spike
+ * that no 30-min bar ever touched, max regular-session high $575.81 vs a $581.97 target).
+ * The completed-bar walk is unaffected — it may still close prior-session hits any time.
+ */
+function isRegularSessionET(now: Date = new Date()): boolean {
+  const m = etMinutesIntoDay(now);
+  return m >= 9 * 60 + 30 && m < 16 * 60;
+}
+
+/**
  * Lower bound for a setup to count as fresh/actionable. Single source of truth shared
  * by the Telegram alert gate and the dashboard hot-setups feed so they stay in
  * lockstep. Same-ET-day by default; legacy rolling window when BDT_ALERT_PRIOR_DAY=1.
@@ -133,6 +164,12 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
         // session trade (at the open) there is no live price and the day range is
         // unset — acting on it is what produced the false open-time stop cascade.
         if (!quote.hasLiveTrade) return;
+        // PRE-MARKET / AFTER-HOURS GUARD: only the regular cash session (09:30–16:00 ET)
+        // may book a TP/SL from a live snapshot. Outside it, quote.dayHigh/dayLow carry
+        // extended-hours spikes the strategy could never trade — booking off them is a
+        // phantom fill (booked META as a TP "win" at 9:23am pre-market off a spike no
+        // 30-min bar touched). Completed-bar hits (above) still close prior sessions.
+        if (!isRegularSessionET()) return;
 
         // PHANTOM-STOP FIX: quote.dayHigh / dayLow span the WHOLE session, including
         // price action from BEFORE this trade was entered. For a trade entered earlier
