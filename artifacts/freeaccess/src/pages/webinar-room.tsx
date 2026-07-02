@@ -5,7 +5,7 @@ import { StarfieldBg } from "../components/starfield-bg";
 import { ChatMessageData } from "../lib/chat-types";
 import { useCueEngine } from "../hooks/use-cue-engine";
 import { useWebinarChat, useListSignals } from "@workspace/api-client-react";
-import { WebinarCue, buildPreRoll, buildUserReactions } from "../lib/cue-schedule";
+import { WebinarCue, buildPreRoll, buildUserReactions, buildMichealAttendeeReaction } from "../lib/cue-schedule";
 import { ArrowRight } from "lucide-react";
 import { OfferRecap } from "../components/offer-recap";
 import { AccessModal } from "../components/access-modal";
@@ -191,6 +191,19 @@ export function WebinarRoom() {
             kind,
             text: cue.payload.text
           });
+
+          // Michael occasionally chimes in on OTHER simulated attendees' lines
+          // too, not just the real visitor — makes the room feel like he's
+          // actually reading along instead of only running the drop script.
+          if (kind === "attendee") {
+            const reaction = buildMichealAttendeeReaction();
+            if (reaction) {
+              const tMod = setTimeout(() => {
+                addMessage({ author: "Micheal", kind: "mod", text: reaction.text });
+              }, reaction.delayMs);
+              spamTimers.current.push(tMod);
+            }
+          }
         }
         break;
 

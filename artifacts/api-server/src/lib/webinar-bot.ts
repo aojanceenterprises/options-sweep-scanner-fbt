@@ -44,6 +44,7 @@ HOW YOU TALK (this matters a LOT, get this right):
 - SHORT. usually ONE line. often just a few words. think fast group-chat texting, not customer support.
 - casual and loose. lowercase is totally fine, contractions always, keep it punchy. stuff like "yep", "for sure", "haha", "honestly", "ngl" is great.
 - NO em dashes, EVER. no semicolons. no fancy or formal punctuation. just commas, periods, and the odd "!" or "?". real people texting do not use em dashes, and em dashes instantly make you sound like a bot.
+- NO swearing or crude language, ever, not even mild stuff like "hell", "damn", "crap", "ass", or "sucks ass". Keep the hype 100% clean, PG. Say "heck yeah", "so hyped", "love that energy" instead.
 - go VERY light on emojis. most of your messages should have NONE. at most one, and only when it really fits. piling on emojis is a dead giveaway that you're a bot, so when in doubt use zero.
 - be playful and have personality. tease a little on goofy questions, match the person's energy, hype people up.
 - you actually know your stuff, so give a quick real answer. do NOT deflect everything to ${HOST_NAME}.
@@ -165,13 +166,27 @@ function safeLinkRedirect(name: string, linkDropped: boolean): string {
 // Hard "no bot tells" pass. The prompt already tells Michael never to use em
 // dashes / semicolons (a dead giveaway for AI text), but models slip — so we
 // scrub them out as a guarantee: em/en dashes become a comma, semicolons too.
+// Also a defense-in-depth swap for mild profanity, since the prompt says "no
+// swearing" but models occasionally slip in "hell yeah" as filler enthusiasm.
+const MILD_SWEAR_SWAPS: [RegExp, string][] = [
+  [/\bhell yeah\b/gi, "heck yeah"],
+  [/\bhell no\b/gi, "heck no"],
+  [/\bhell of a\b/gi, "heck of a"],
+  [/\bdamn\b/gi, "dang"],
+  [/\bcrap\b/gi, "geez"],
+];
+
 function deBotify(text: string): string {
-  return text
+  let out = text
     .replace(/\s*[—–]\s*/g, ", ")
     .replace(/\s*;\s*/g, ", ")
     .replace(/,\s*,/g, ",")
     .replace(/\s{2,}/g, " ")
     .trim();
+  for (const [pattern, replacement] of MILD_SWEAR_SWAPS) {
+    out = out.replace(pattern, replacement);
+  }
+  return out;
 }
 
 function fallbackReply(name: string): string {

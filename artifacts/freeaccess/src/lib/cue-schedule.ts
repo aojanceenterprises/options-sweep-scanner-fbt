@@ -300,6 +300,37 @@ export function buildUserReactions(
   return out;
 }
 
+/**
+ * Michael occasionally chimes in on a scripted attendee's chat line — not
+ * every single one, so it doesn't feel robotic, but often enough that the
+ * room feels like he's actually reading along and not just running a script
+ * at the real visitor. Curated, LINK-FREE pool only (never model-generated)
+ * for the exact same guardrail reason as buildUserReactions: this content can
+ * never accidentally leak the access URL.
+ */
+const MICHEAL_ATTENDEE_REACTIONS: string[] = [
+  "haha facts",
+  "lol real",
+  "yep exactly",
+  "love that",
+  "same energy",
+  "this",
+  "for real though",
+  "🙌",
+  "yep",
+  "glad it's clicking",
+];
+
+export function buildMichealAttendeeReaction(): { text: string; delayMs: number } | null {
+  // Keep it rare so Michael isn't reacting to every scripted line — most of the
+  // time he just lets the room talk. ~12% chance per eligible attendee line.
+  if (Math.random() > 0.12) return null;
+  const text = MICHEAL_ATTENDEE_REACTIONS[
+    Math.floor(Math.random() * MICHEAL_ATTENDEE_REACTIONS.length)
+  ];
+  return { text, delayMs: Math.round(900 + Math.random() * 1800) };
+}
+
 export const CUE_SCHEDULE: WebinarCue[] = [
   // ── Intro: a few people trickle in, not a flood ─────────────────────────
   {
