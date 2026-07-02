@@ -9,6 +9,7 @@
 export * from './aiInsight';
 export * from './alert';
 export * from './alertKind';
+export * from './alertPage';
 export * from './backtestRunResult';
 export * from './backtestSimulateRequest';
 export * from './backtestSimulateResult';

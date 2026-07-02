@@ -17,3 +17,5 @@ The dashboard has TWO separate alert mechanisms; do not conflate or merge them:
 **Reason generation:** a short Gemini + Google Search grounded one-liner per alert (same grounding pattern as the existing AI insight generator). This is best-effort — wrapped so a Gemini failure never blocks recording the alert row itself (reason column is nullable).
 
 **How to apply:** if extending "why did X move" reasoning elsewhere, reuse the same grounded-search prompt pattern rather than inventing a new one. If adding new alert categories, extend the dedup-by-day + cron-piggyback pattern rather than adding another independent polling loop.
+
+**Pagination:** `/alerts` uses real server-side pagination (`GET /snapback/alerts?limit&offset` → `{items, total}`, `AlertPage` schema), not a fetch-everything list — needed once the feed grows past a page or two. Only page 1 auto-refetches (60s); paging forward freezes the list so it doesn't shift under you mid-read. `SECTOR_ETFS` is duplicated in both `lib/alerts.ts` and the sector-overview route in `routes/snapback/index.ts` — keep both lists in sync when adding sectors.

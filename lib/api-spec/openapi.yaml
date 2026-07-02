@@ -153,23 +153,27 @@ paths:
     get:
       operationId: listAlerts
       tags: [snapback]
-      summary: List persisted big-move alerts (watchlist tickers + sector ETFs)
+      summary: List persisted big-move alerts (watchlist tickers + sector ETFs), paginated
       parameters:
         - name: limit
           in: query
           required: false
           schema:
             type: integer
-            default: 50
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
       responses:
         "200":
-          description: List of alerts, most recent first
+          description: Page of alerts (most recent first) plus the total count for pagination
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Alert"
+                $ref: "#/components/schemas/AlertPage"
 
   /snapback/market-regime:
     get:
@@ -758,6 +762,19 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    AlertPage:
+      type: object
+      required:
+        - items
+        - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alert"
+        total:
+          type: integer
 
     ScanResult:
       type: object

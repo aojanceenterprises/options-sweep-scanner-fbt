@@ -8,4 +8,5 @@
 
 export type ListAlertsParams = {
 limit?: number;
+offset?: number;
 };

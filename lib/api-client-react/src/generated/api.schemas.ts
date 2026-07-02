@@ -410,6 +410,11 @@ export interface Alert {
   createdAt: string;
 }
 
+export interface AlertPage {
+  items: Alert[];
+  total: number;
+}
+
 export interface ScanResult {
   scannedAt: string;
   newSignals: number;
@@ -587,6 +592,7 @@ export const ListSignalsStatus = {
 
 export type ListAlertsParams = {
 limit?: number;
+offset?: number;
 };
 
 export type GetBacktestTradesParams = {

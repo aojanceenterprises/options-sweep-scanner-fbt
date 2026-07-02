@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { useListAlerts, getListAlertsQueryKey } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Bell, TrendingUp, TrendingDown, Layers } from "lucide-react";
+import { Bell, TrendingUp, TrendingDown, Layers, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+
+const PAGE_SIZE = 20;
 
 function TickerLogo({ symbol, size = 44 }: { symbol: string; size?: number }) {
   return (
@@ -67,11 +70,84 @@ function AlertCard({ alert }: { alert: { id: string; kind: string; symbol: strin
   );
 }
 
-export default function Alerts() {
-  const { data: alerts, isLoading } = useListAlerts(
-    { limit: 100 },
-    { query: { queryKey: getListAlertsQueryKey({ limit: 100 }), refetchInterval: 60_000 } }
+function Pagination({
+  page,
+  totalPages,
+  onChange,
+}: {
+  page: number;
+  totalPages: number;
+  onChange: (page: number) => void;
+}) {
+  if (totalPages <= 1) return null;
+
+  // Keep the page-number row compact: current page, one neighbor on each side,
+  // and the first/last page, with "…" gaps in between.
+  const pages = new Set<number>([1, totalPages, page, page - 1, page + 1]);
+  const nums = [...pages].filter((p) => p >= 1 && p <= totalPages).sort((a, b) => a - b);
+
+  return (
+    <div className="flex items-center justify-center gap-1 pt-2">
+      <button
+        onClick={() => onChange(page - 1)}
+        disabled={page <= 1}
+        className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground disabled:opacity-30 hover:bg-muted"
+        aria-label="Previous page"
+      >
+        <ChevronLeft className="h-4 w-4" />
+      </button>
+
+      {nums.map((n, i) => (
+        <span key={n} className="flex items-center">
+          {i > 0 && n - nums[i - 1] > 1 && (
+            <span className="px-1 text-xs text-muted-foreground">…</span>
+          )}
+          <button
+            onClick={() => onChange(n)}
+            className={cn(
+              "flex h-8 min-w-8 items-center justify-center rounded-md px-2 font-mono text-xs",
+              n === page
+                ? "bg-primary text-primary-foreground font-bold"
+                : "border border-border text-muted-foreground hover:bg-muted"
+            )}
+          >
+            {n}
+          </button>
+        </span>
+      ))}
+
+      <button
+        onClick={() => onChange(page + 1)}
+        disabled={page >= totalPages}
+        className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground disabled:opacity-30 hover:bg-muted"
+        aria-label="Next page"
+      >
+        <ChevronRight className="h-4 w-4" />
+      </button>
+    </div>
   );
+}
+
+export default function Alerts() {
+  const [page, setPage] = useState(1);
+  const offset = (page - 1) * PAGE_SIZE;
+
+  const { data, isLoading, isPlaceholderData } = useListAlerts(
+    { limit: PAGE_SIZE, offset },
+    {
+      query: {
+        queryKey: getListAlertsQueryKey({ limit: PAGE_SIZE, offset }),
+        // Only the first page auto-refreshes with new alerts — once you page
+        // forward to look at history, the list holds still under you.
+        refetchInterval: page === 1 ? 60_000 : false,
+        placeholderData: (prev) => prev,
+      },
+    }
+  );
+
+  const alerts = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <div className="p-4 md:p-6 space-y-4 max-w-3xl mx-auto">
@@ -81,6 +157,7 @@ export default function Alerts() {
       </div>
       <p className="text-sm text-muted-foreground">
         Big moves on your watchlist and sector ETFs, with the real reason behind each one — persists here so you never miss one.
+        {" "}New alerts land at the top of page 1, so paging forward gives you a stable view of older ones.
       </p>
 
       {isLoading && (
@@ -91,18 +168,22 @@ export default function Alerts() {
         </div>
       )}
 
-      {!isLoading && alerts && alerts.length === 0 && (
+      {!isLoading && alerts.length === 0 && (
         <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
           No big moves yet today. Check back after the next scan.
         </div>
       )}
 
-      {!isLoading && alerts && alerts.length > 0 && (
-        <div className="space-y-3">
+      {!isLoading && alerts.length > 0 && (
+        <div className={cn("space-y-3", isPlaceholderData && "opacity-60")}>
           {alerts.map((alert) => (
             <AlertCard key={alert.id} alert={alert} />
           ))}
         </div>
+      )}
+
+      {!isLoading && total > 0 && (
+        <Pagination page={page} totalPages={totalPages} onChange={setPage} />
       )}
     </div>
   );

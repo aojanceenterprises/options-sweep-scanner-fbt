@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { randomUUID } from "crypto";
-import { eq, desc, and, gte, ne, or, notInArray } from "drizzle-orm";
+import { eq, desc, and, gte, ne, or, notInArray, count } from "drizzle-orm";
 import { db, signalsTable } from "@workspace/db";
 import {
   GetTickerDetailParams,
@@ -1221,16 +1221,29 @@ const SECTOR_ETFS = [
   { symbol: "SPY", name: "S&P 500" },
   { symbol: "QQQ", name: "Nasdaq 100" },
   { symbol: "IWM", name: "Small Caps" },
+  { symbol: "DIA", name: "Dow 30" },
   { symbol: "XLK", name: "Technology" },
   { symbol: "XLF", name: "Financials" },
   { symbol: "XLE", name: "Energy" },
   { symbol: "XLY", name: "Cons. Discret." },
+  { symbol: "XLP", name: "Cons. Staples" },
   { symbol: "XLV", name: "Healthcare" },
   { symbol: "XLC", name: "Comm. Services" },
   { symbol: "XLI", name: "Industrials" },
   { symbol: "XLB", name: "Materials" },
   { symbol: "XLU", name: "Utilities" },
+  { symbol: "XLRE", name: "Real Estate" },
   { symbol: "GLD", name: "Gold/Metals" },
+  { symbol: "SLV", name: "Silver" },
+  { symbol: "USO", name: "Crude Oil" },
+  { symbol: "SMH", name: "Semiconductors" },
+  { symbol: "KRE", name: "Regional Banks" },
+  { symbol: "ARKK", name: "Innovation/ARK" },
+  { symbol: "ITB", name: "Homebuilders" },
+  { symbol: "JETS", name: "Airlines" },
+  { symbol: "XOP", name: "Oil & Gas Explor." },
+  { symbol: "IYT", name: "Transports" },
+  { symbol: "TAN", name: "Solar" },
   { symbol: "NASA", name: "Space Innovators" },
   { symbol: "UFO", name: "Space (Satellites)" },
 ];
@@ -1400,16 +1413,22 @@ router.get("/snapback/sector-overview", async (req, res): Promise<void> => {
 // ── Alerts (persistent feed of big-move alerts, incl. sector ETFs) ─────────────
 
 router.get("/snapback/alerts", async (req, res): Promise<void> => {
-  const limitParam = parseInt(String(req.query["limit"] ?? "50"), 10);
-  const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 200) : 50;
+  const limitParam = parseInt(String(req.query["limit"] ?? "20"), 10);
+  const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 200) : 20;
+  const offsetParam = parseInt(String(req.query["offset"] ?? "0"), 10);
+  const offset = Number.isFinite(offsetParam) ? Math.max(offsetParam, 0) : 0;
 
-  const rows = await db
-    .select()
-    .from(alertsTable)
-    .orderBy(desc(alertsTable.createdAt))
-    .limit(limit);
+  const [rows, [totalRow]] = await Promise.all([
+    db
+      .select()
+      .from(alertsTable)
+      .orderBy(desc(alertsTable.createdAt))
+      .limit(limit)
+      .offset(offset),
+    db.select({ n: count() }).from(alertsTable),
+  ]);
 
-  res.json(rows);
+  res.json({ items: rows, total: Number(totalRow?.n ?? 0) });
 });
 
 // ── Telegram test ──────────────────────────────────────────────────────────────

@@ -336,15 +336,18 @@ export const GetPerformanceStatsResponse = zod.object({
 
 
 /**
- * @summary List persisted big-move alerts (watchlist tickers + sector ETFs)
+ * @summary List persisted big-move alerts (watchlist tickers + sector ETFs), paginated
  */
-export const listAlertsQueryLimitDefault = 50;
+export const listAlertsQueryLimitDefault = 20;
+export const listAlertsQueryOffsetDefault = 0;
 
 export const ListAlertsQueryParams = zod.object({
-  "limit": zod.coerce.number().default(listAlertsQueryLimitDefault)
+  "limit": zod.coerce.number().default(listAlertsQueryLimitDefault),
+  "offset": zod.coerce.number().default(listAlertsQueryOffsetDefault)
 })
 
-export const ListAlertsResponseItem = zod.object({
+export const ListAlertsResponse = zod.object({
+  "items": zod.array(zod.object({
   "id": zod.string(),
   "kind": zod.enum(['mover', 'sector']),
   "symbol": zod.string(),
@@ -353,8 +356,9 @@ export const ListAlertsResponseItem = zod.object({
   "price": zod.number(),
   "reason": zod.string().nullish(),
   "createdAt": zod.coerce.date()
+})),
+  "total": zod.number()
 })
-export const ListAlertsResponse = zod.array(ListAlertsResponseItem)
 
 
 /**

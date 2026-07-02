@@ -21,7 +21,7 @@ import type {
 
 import type {
   AiInsight,
-  Alert,
+  AlertPage,
   BacktestRunResult,
   BacktestSimulateRequest,
   BacktestSimulateResult,
@@ -686,11 +686,11 @@ export const getListAlertsUrl = (params?: ListAlertsParams,) => {
 }
 
 /**
- * @summary List persisted big-move alerts (watchlist tickers + sector ETFs)
+ * @summary List persisted big-move alerts (watchlist tickers + sector ETFs), paginated
  */
-export const listAlerts = async (params?: ListAlertsParams, options?: RequestInit): Promise<Alert[]> => {
+export const listAlerts = async (params?: ListAlertsParams, options?: RequestInit): Promise<AlertPage> => {
 
-  return customFetch<Alert[]>(getListAlertsUrl(params),
+  return customFetch<AlertPage>(getListAlertsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -733,7 +733,7 @@ export type ListAlertsQueryError = ErrorType<unknown>
 
 
 /**
- * @summary List persisted big-move alerts (watchlist tickers + sector ETFs)
+ * @summary List persisted big-move alerts (watchlist tickers + sector ETFs), paginated
  */
 
 export function useListAlerts<TData = Awaited<ReturnType<typeof listAlerts>>, TError = ErrorType<unknown>>(
