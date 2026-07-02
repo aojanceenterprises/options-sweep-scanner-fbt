@@ -1,0 +1,46 @@
+🚀 How to Set Up tracking on Replit
+You can now copy the tracking script directly from your live dashboard, or use the instructions below to embed it into your Replit pages:
+Option 1: Copy-Paste JavaScript (Recommended)
+Paste this script into your Replit pages (ideally right before the closing </body> tag or in the <head> of your HTML):
+code
+Html
+<!-- FBT Custom Tracking Engine -->
+<script>
+(function() {
+  // 1. Capture and persist UTM content in session storage so it persists across page navigation
+  const urlParams = new URLSearchParams(window.location.search);
+  let utm = urlParams.get('utm_content');
+  if (utm) {
+    sessionStorage.setItem('fbt_utm_content', utm);
+  } else {
+    utm = sessionStorage.getItem('fbt_utm_content');
+  }
+
+  if (!utm) return; // No campaign tracking active
+
+  const appUrl = window.location.origin; // Dynamically uses your dashboard URL
+
+  // 2. Track page visit/click back to your Email Machine
+  fetch(appUrl + '/api/track/click?utm_content=' + encodeURIComponent(utm), { mode: 'cors' })
+    .catch(err => console.warn('Tracking click failed:', err));
+
+  // 3. Intercept form submissions (opt-ins) to automatically track leads/subscribers!
+  window.addEventListener('DOMContentLoaded', () => {
+    const forms = document.querySelectorAll('form');
+    forms.forEach(form => {
+      form.addEventListener('submit', function() {
+        const emailInput = form.querySelector('input[type="email"], input[name="email"]');
+        const nameInput = form.querySelector('input[name="name"], input[name="first_name"]');
+        const emailVal = emailInput ? emailInput.value : '';
+        const nameVal = nameInput ? nameInput.value : '';
+
+        // Fire lead tracking event
+        fetch(appUrl + '/api/track/lead?utm_content=' + encodeURIComponent(utm) + 
+              '&email=' + encodeURIComponent(emailVal) + 
+              '&name=' + encodeURIComponent(nameVal), { mode: 'cors' })
+          .catch(err => console.warn('Tracking lead failed:', err));
+      });
+    });
+  });
+})();
+</script>
