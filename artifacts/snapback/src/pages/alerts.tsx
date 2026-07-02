@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useListAlerts, getListAlertsQueryKey } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Bell, TrendingUp, TrendingDown, Layers, ChevronLeft, ChevronRight } from "lucide-react";
+import { Bell, TrendingUp, TrendingDown, Layers, ChevronLeft, ChevronRight, Zap, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 
@@ -29,12 +29,20 @@ function fmtTime(s: string) {
 function AlertCard({ alert }: { alert: { id: string; kind: string; symbol: string; name?: string | null; changePercent: number; price: number; reason?: string | null; createdAt: string } }) {
   const isUp = alert.changePercent >= 0;
   const isSector = alert.kind === "sector";
+  const isEntry = alert.kind === "entry";
+  const isWin = alert.kind === "win";
+
+  const borderClass = isEntry
+    ? "border-l-primary"
+    : isWin || isUp
+    ? "border-l-green-500"
+    : "border-l-red-500";
 
   return (
     <div
       className={cn(
         "flex items-start gap-3 rounded-lg border border-border bg-card p-4 border-l-4",
-        isUp ? "border-l-green-500" : "border-l-red-500"
+        borderClass
       )}
     >
       <TickerLogo symbol={alert.symbol} />
@@ -46,18 +54,30 @@ function AlertCard({ alert }: { alert: { id: string; kind: string; symbol: strin
               <Layers className="h-3 w-3" /> Sector
             </span>
           )}
+          {isEntry && (
+            <span className="flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-mono uppercase text-primary">
+              <Zap className="h-3 w-3" /> New Setup
+            </span>
+          )}
+          {isWin && (
+            <span className="flex items-center gap-1 rounded-full bg-green-500/15 px-2 py-0.5 text-[10px] font-mono uppercase text-green-400">
+              <CheckCircle2 className="h-3 w-3" /> Hit Target
+            </span>
+          )}
           {alert.name && (
             <span className="text-xs text-muted-foreground truncate">{alert.name}</span>
           )}
-          <span
-            className={cn(
-              "flex items-center gap-1 font-mono text-sm font-bold ml-auto",
-              isUp ? "text-green-400" : "text-red-400"
-            )}
-          >
-            {isUp ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
-            {isUp ? "+" : ""}{alert.changePercent.toFixed(2)}%
-          </span>
+          {!isEntry && (
+            <span
+              className={cn(
+                "flex items-center gap-1 font-mono text-sm font-bold ml-auto",
+                isUp ? "text-green-400" : "text-red-400"
+              )}
+            >
+              {isUp ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+              {isUp ? "+" : ""}{alert.changePercent.toFixed(2)}%
+            </span>
+          )}
         </div>
         <div className="mt-1 text-xs text-muted-foreground font-mono">
           ${alert.price.toFixed(2)} · {fmtTime(alert.createdAt)}
@@ -156,7 +176,7 @@ export default function Alerts() {
         <h1 className="font-mono text-xl font-bold">Alerts</h1>
       </div>
       <p className="text-sm text-muted-foreground">
-        Big moves on your watchlist and sector ETFs, with the real reason behind each one — persists here so you never miss one.
+        Big moves on your watchlist and sector ETFs, new setups firing, and take-profit hits — persists here so you never miss one.
         {" "}New alerts land at the top of page 1, so paging forward gives you a stable view of older ones.
       </p>
 

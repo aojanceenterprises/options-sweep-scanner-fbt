@@ -101,3 +101,54 @@ export async function detectAndRecordAlerts(log: Logger): Promise<void> {
     }
   }
 }
+
+/**
+ * Records a fresh trade entry (setup just fired) to the persisted alerts feed, so it
+ * shows up alongside big-move alerts instead of only the ephemeral toast/Telegram ping.
+ * Best-effort: never throws — a failure here must not affect signal scanning.
+ */
+export async function recordEntryAlert(
+  log: Logger,
+  params: { symbol: string; price: number; signalType: "big" | "little" | null; tierName: string | null }
+): Promise<void> {
+  try {
+    const label = params.signalType === "little" ? "Little Dipper" : "Big Dipper";
+    await db.insert(alertsTable).values({
+      id: `${params.symbol}_entry_${Date.now()}_${randomUUID().slice(0, 8)}`,
+      kind: "entry",
+      symbol: params.symbol,
+      name: null,
+      changePercent: 0,
+      price: params.price,
+      reason: `${label} setup fired${params.tierName ? ` · ${params.tierName} tier` : ""} — entered at $${params.price.toFixed(2)}.`,
+    });
+    log.info({ symbol: params.symbol, price: params.price }, "Recorded entry alert");
+  } catch (err) {
+    log.warn({ err, symbol: params.symbol }, "Failed to record entry alert (non-fatal)");
+  }
+}
+
+/**
+ * Records a real take-profit hit (trade win) to the persisted alerts feed — the durable
+ * version of the ephemeral "✅ hit target" toast. Losses are intentionally NOT recorded
+ * here (entries + wins only). Best-effort: never throws.
+ */
+export async function recordWinAlert(
+  log: Logger,
+  params: { symbol: string; price: number; pnlPercent: number; tierName: string | null }
+): Promise<void> {
+  try {
+    await db.insert(alertsTable).values({
+      id: `${params.symbol}_win_${Date.now()}_${randomUUID().slice(0, 8)}`,
+      kind: "win",
+      symbol: params.symbol,
+      name: null,
+      changePercent: params.pnlPercent,
+      price: params.price,
+      reason: `Hit target — closed ${params.pnlPercent >= 0 ? "+" : ""}${params.pnlPercent.toFixed(1)}%. Nice one.`,
+    });
+    log.info({ symbol: params.symbol, pnlPercent: params.pnlPercent }, "Recorded win alert");
+  } catch (err) {
+    log.warn({ err, symbol: params.symbol }, "Failed to record win alert (non-fatal)");
+  }
+}

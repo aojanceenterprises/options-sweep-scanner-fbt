@@ -5,6 +5,7 @@ import { detectCurrentSignal } from "./strategy";
 import { WATCHLIST, getTickerConfig, getFullWatchlist, getFullTickerConfig, calculateTier } from "./tickers";
 import { buildOptionRecommendation, lockRealOptionMeta, fetchRealOptionExitPrice } from "./options";
 import { sendSignalAlert, sendTradeCloseAlert } from "./telegram";
+import { recordEntryAlert, recordWinAlert } from "./alerts";
 import type { Logger } from "pino";
 
 /**
@@ -305,6 +306,18 @@ export async function updateActiveSignals(log: Logger, filterSymbol?: string) {
         { symbol: signal.symbol, status: hitTP ? "won" : "lost", pnlPercent, exitTime },
         "Signal auto-closed"
       );
+
+      // Persist TP wins to the Alerts feed (the durable version of the ephemeral
+      // "✅ hit target" toast) — losses are intentionally NOT recorded here. This is
+      // independent of SEND_TRADE_CLOSE_ALERTS below, which only gates Telegram pings.
+      if (hitTP) {
+        recordWinAlert(log, {
+          symbol: signal.symbol,
+          price: exitPrice,
+          pnlPercent,
+          tierName: signal.tierName,
+        }).catch(() => {});
+      }
 
       // SL/TP "trade closed" alerts are silenced by default (see SEND_TRADE_CLOSE_ALERTS).
       // The trade is already closed above so the dashboard track record stays honest —
@@ -703,6 +716,12 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
           signalType: signal.signalType,
           tierName,
         }).catch((err) => { log.error({ err, symbol }, "Telegram sendSignalAlert error"); });
+        recordEntryAlert(log, {
+          symbol,
+          price: signal.entryPrice,
+          signalType: signal.signalType ?? null,
+          tierName,
+        }).catch(() => {});
       } else {
         log.info(
           { symbol, entryTime: signalEntryTime, ageHours: Math.round(alertAgeMs / 3_600_000) },

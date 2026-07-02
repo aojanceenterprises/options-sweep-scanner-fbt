@@ -349,7 +349,7 @@ export const ListAlertsQueryParams = zod.object({
 export const ListAlertsResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.string(),
-  "kind": zod.enum(['mover', 'sector']),
+  "kind": zod.enum(['mover', 'sector', 'entry', 'win']),
   "symbol": zod.string(),
   "name": zod.string().nullish(),
   "changePercent": zod.number(),

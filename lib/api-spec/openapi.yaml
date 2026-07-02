@@ -748,7 +748,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [mover, sector]
+          enum: [mover, sector, entry, win]
         symbol:
           type: string
         name:

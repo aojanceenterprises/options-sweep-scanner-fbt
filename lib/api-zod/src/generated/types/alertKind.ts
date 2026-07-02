@@ -12,4 +12,6 @@ export type AlertKind = typeof AlertKind[keyof typeof AlertKind];
 export const AlertKind = {
   mover: 'mover',
   sector: 'sector',
+  entry: 'entry',
+  win: 'win',
 } as const;

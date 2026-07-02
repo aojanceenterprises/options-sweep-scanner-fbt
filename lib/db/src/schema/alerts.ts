@@ -8,6 +8,9 @@ import { z } from "zod/v4";
 export const alertsTable = pgTable("alerts", {
   id: text("id").primaryKey(),
   // 'mover' = a watchlist ticker we trade | 'sector' = a sector ETF (context, not a trade signal)
+  // | 'entry' = a fresh setup just fired | 'win' = a trade hit its take-profit target
+  // (losses are intentionally NOT recorded here — entries + wins only, mirrors the
+  // existing Telegram preference to only ping actionable/positive events).
   kind: text("kind").notNull(),
   symbol: text("symbol").notNull(),
   name: text("name"), // sector/ETF display name, null for regular tickers
