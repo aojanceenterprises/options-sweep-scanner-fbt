@@ -211,6 +211,7 @@ export async function buildOptionRecommendation(
 
       let estCurrentPrice: number;
       let estDelta: number = snap.delta;
+      const estGamma: number = snap.gamma;
 
       if (snap.bid > 0 && snap.ask > 0) {
         // Best case: live bid/ask from Polygon
@@ -222,8 +223,15 @@ export async function buildOptionRecommendation(
         estDelta = snap.delta;
       }
 
-      // Project to TP from actual current price (not stale underlyingPrice)
-      const estAtTP = Math.max(0, estCurrentPrice + estDelta * (takeProfit - currentPrice));
+      // Project to TP from actual current price (not stale underlyingPrice). Uses a
+      // 2nd-order (delta + gamma) Taylor expansion instead of a pure linear delta-only
+      // move — delta alone assumes it stays constant over the whole remaining distance,
+      // which understates the real payoff since delta itself rises as the stock
+      // approaches/passes the strike (that rise IS gamma). Both delta and gamma are REAL
+      // greeks from Polygon's live snapshot for this exact contract — not a modeled/
+      // guessed number — so this stays consistent with "never fabricate a price."
+      const move = takeProfit - currentPrice;
+      const estAtTP = Math.max(0, estCurrentPrice + estDelta * move + 0.5 * estGamma * move * move);
 
       const estimatedGainPct =
         estCurrentPrice > 0

@@ -120,6 +120,7 @@ export interface OptionSnapshot {
   bid: number;             // 0 if unavailable (after hours / insufficient plan)
   ask: number;             // 0 if unavailable
   delta: number;
+  gamma: number;
   theta: number;
   impliedVolatility: number;
   underlyingPrice: number; // real-time from underlying_asset.price
@@ -151,7 +152,7 @@ export async function fetchATMOptionSnapshot(
     const json = (await polygonGet(path)) as {
       results?: Array<{
         details: { ticker: string; strike_price: number; expiration_date: string };
-        greeks?: { delta?: number; theta?: number };
+        greeks?: { delta?: number; gamma?: number; theta?: number };
         implied_volatility?: number;
         day?: { close?: number; volume?: number; vwap?: number };
         open_interest?: number;
@@ -214,6 +215,7 @@ export async function fetchATMOptionSnapshot(
       bid,
       ask,
       delta: atm.greeks?.delta ?? 0.5,
+      gamma: atm.greeks?.gamma ?? 0,
       theta: atm.greeks?.theta ?? 0,
       impliedVolatility: atm.implied_volatility ?? 0,
       underlyingPrice: atm.underlying_asset?.price ?? currentPrice,
