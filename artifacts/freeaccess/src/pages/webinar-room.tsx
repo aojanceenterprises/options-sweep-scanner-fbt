@@ -19,7 +19,29 @@ import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png
 // Hard Guardrail Constant
 const ACCESS_URL = "https://www.findbettertrades.com/big";
 
+// Appends this visit's UTM/affiliate params (if any) onto the access link so
+// the destination page (ClickFunnels) can attribute the eventual opt-in back
+// to the same email/campaign that drove the visit — closes the visit→signup
+// loop without touching anything else about the guardrailed link itself.
+function withAttribution(baseUrl: string, params: URLSearchParams): string {
+  const qs = params.toString();
+  return qs ? `${baseUrl}?${qs}` : baseUrl;
+}
+
 export function WebinarRoom() {
+  // Same UTM/aff params this visit arrived with, forwarded onto the access
+  // link so ClickFunnels can attribute the opt-in. Computed once from the
+  // URL at mount — read-only, so it can never affect the link-drop guardrail.
+  const accessUrl = React.useMemo(() => {
+    const p = new URLSearchParams(window.location.search);
+    const attribution = new URLSearchParams();
+    for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "aff"]) {
+      const v = p.get(key);
+      if (v) attribution.set(key, v);
+    }
+    return withAttribution(ACCESS_URL, attribution);
+  }, []);
+
   const [videoTime, setVideoTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [linkDropped, setLinkDropped] = useState(false);
@@ -407,7 +429,7 @@ export function WebinarRoom() {
             author: "Micheal",
             kind: "mod",
             variant: "link",
-            href: ACCESS_URL,
+            href: accessUrl,
             text: "Here it is www.findbettertrades.com/big. That's your free 30-day access to the Big Dipper Dashboard."
           });
         }, 1500);
@@ -445,7 +467,7 @@ export function WebinarRoom() {
               author: "Micheal",
               kind: "mod",
               variant: m.link ? "link" : undefined,
-              href: m.link ? ACCESS_URL : undefined,
+              href: m.link ? accessUrl : undefined,
               text: m.text,
             });
           }, m.at);
@@ -463,7 +485,7 @@ export function WebinarRoom() {
           author: "Micheal",
           kind: "mod",
           variant: "link",
-          href: ACCESS_URL,
+          href: accessUrl,
           text: cue.payload?.text ?? "Link's still open www.findbettertrades.com/big"
         });
         break;
@@ -646,7 +668,7 @@ export function WebinarRoom() {
         {/* Pinned Access Button (Only after linkDropped) */}
         {linkDropped && (
           <a 
-            href={ACCESS_URL} 
+            href={accessUrl} 
             target="_blank" 
             rel="noopener noreferrer"
             className="animate-in fade-in slide-in-from-top-4 duration-500 whitespace-nowrap bg-amber-500 hover:bg-amber-400 text-black px-3 md:px-4 py-2 rounded-md font-bold text-sm md:text-base flex items-center gap-1.5 md:gap-2 shadow-[0_0_20px_rgba(245,158,11,0.4)] transition-all hover:scale-105"
@@ -682,7 +704,7 @@ export function WebinarRoom() {
           />
           
           {/* Branded offer recap card (Only after linkDropped) */}
-          {linkDropped && <OfferRecap accessUrl={ACCESS_URL} name={attendeeName} deadline={offerDeadline} />}
+          {linkDropped && <OfferRecap accessUrl={accessUrl} name={attendeeName} deadline={offerDeadline} />}
         </div>
 
         {/* Sidebar Chat */}
@@ -692,7 +714,7 @@ export function WebinarRoom() {
           isMichaelTyping={isMichaelTyping}
           onJoin={(n) => { const clean = sanitizeName(n); setAttendeeName(clean); attendeeNameRef.current = clean; }}
           linkDropped={linkDropped}
-          accessUrl={ACCESS_URL}
+          accessUrl={accessUrl}
         />
         
       </main>
@@ -713,7 +735,7 @@ export function WebinarRoom() {
         <AccessModal
           open
           onClose={() => setAccessModal(null)}
-          accessUrl={ACCESS_URL}
+          accessUrl={accessUrl}
           headline={accessModal.headline}
           sub={accessModal.sub}
           cta={accessModal.cta}
