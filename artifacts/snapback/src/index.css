@@ -166,6 +166,40 @@
   }
 }
 
+@media print {
+  .no-print,
+  aside,
+  header,
+  nav {
+    display: none !important;
+  }
+
+  main {
+    overflow: visible !important;
+  }
+
+  body, html {
+    background: white !important;
+  }
+
+  #manual-print-content {
+    color: black !important;
+  }
+
+  #manual-print-content * {
+    color: black !important;
+    background: white !important;
+    border-color: #ccc !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  #manual-print-content a {
+    color: #000 !important;
+    text-decoration: underline !important;
+  }
+}
+
 @layer utilities {
   input[type="search"]::-webkit-search-cancel-button {
     @apply hidden;
