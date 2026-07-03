@@ -17,6 +17,7 @@ import Backtester from "@/pages/backtester";
 import StatsPage from "@/pages/stats";
 import HelpResources from "@/pages/help-resources";
 import Playbook from "@/pages/playbook";
+import Manual from "@/pages/manual";
 import AdminPanel from "@/pages/admin";
 import VipFeatures from "@/pages/vip-features";
 import Login from "@/pages/login";
@@ -105,6 +106,7 @@ function ProtectedLayout() {
         <Route path="/stats" component={StatsPage} />
         <Route path="/help" component={HelpResources} />
         <Route path="/playbook" component={Playbook} />
+        <Route path="/manual" component={Manual} />
         <Route path="/lab" component={Backtester} />
         <Route path="/admin" component={AdminPanel} />
         <Route path="/vip" component={VipFeatures} />
