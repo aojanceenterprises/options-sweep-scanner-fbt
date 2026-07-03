@@ -11,6 +11,7 @@ import {
   Star,
   HelpCircle,
   CheckCircle2,
+  Download,
   type LucideIcon,
 } from "lucide-react";
 import { TierBadge } from "@/components/tier-badge";
@@ -99,20 +100,29 @@ function SectionHeading({ icon: Icon, children, id }: { icon: LucideIcon; childr
 
 export default function Manual() {
   return (
-    <div className="space-y-10 max-w-5xl">
+    <div id="manual-print-content" className="space-y-10 max-w-5xl">
       {/* Header */}
-      <div>
-        <div className="text-[10px] font-mono text-muted-foreground tracking-widest mb-1">
-          B.D.T // MEMBER MANUAL
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div>
+          <div className="text-[10px] font-mono text-muted-foreground tracking-widest mb-1">
+            B.D.T // MEMBER MANUAL
+          </div>
+          <h1 className="text-2xl md:text-3xl font-black tracking-tight flex items-center gap-2.5">
+            <BookOpen className="w-6 h-6 text-primary" />
+            Big Dipper Manual
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1.5 max-w-2xl">
+            Everything a member needs to know, in one place — how the strategy works, how to read a signal, and how to trade it.
+            Bookmark this page and send it to anyone new to the dashboard.
+          </p>
         </div>
-        <h1 className="text-2xl md:text-3xl font-black tracking-tight flex items-center gap-2.5">
-          <BookOpen className="w-6 h-6 text-primary" />
-          Big Dipper Manual
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1.5 max-w-2xl">
-          Everything a member needs to know, in one place — how the strategy works, how to read a signal, and how to trade it.
-          Bookmark this page and send it to anyone new to the dashboard.
-        </p>
+        <button
+          onClick={() => window.print()}
+          className="no-print shrink-0 flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg font-mono font-bold text-xs tracking-widest hover:opacity-90 transition-opacity"
+        >
+          <Download className="w-3.5 h-3.5" />
+          DOWNLOAD PDF
+        </button>
       </div>
 
       {/* Table of contents */}
