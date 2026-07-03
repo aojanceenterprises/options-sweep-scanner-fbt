@@ -64,7 +64,7 @@ const RULES: { title: string; desc: string }[] = [
 
 const FAQ: { q: string; a: string }[] = [
   {
-    q: "What does \"RSI\" or \"the Dip\" actually measure?",
+    q: "What does \"the Dip\" actually measure?",
     a: "It's a read on how oversold a ticker is — how deep it's dipped before a bounce. We show it as a simple fuel-gauge (NO DIP → DEEP DIP) instead of a raw number, because the zone is what matters, not the exact figure.",
   },
   {
