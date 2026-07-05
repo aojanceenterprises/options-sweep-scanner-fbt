@@ -22,3 +22,4 @@
 - [ClickFunnels HTML fragments](clickfunnels-fragments.md) — CF Custom-HTML element needs a fragment (scoped <style> + <div>), NOT a full <html>/<head>/<body> doc, or it throws "Expected closing tag for <head>".
 - [Live alerts system](live-alerts-system.md) — toast+chime engine for entry/close/mover; single-highest-priority-per-tick anti-flood; persisted toggles read by a background hook must read storage fresh, not a second stale useState copy.
 - [Persisted move alerts](persisted-move-alerts.md) — separate DB-backed feed (distinct from the ephemeral toast); piggybacks detection on the existing scan cron, not its own poll loop; AI "why it moved" reasons are best-effort and never block recording.
+- [Dynamic ticker watchlist sync](dynamic-ticker-watchlist-sync.md) — every "all tickers" read path must use getFullWatchlist()/getFullTickerConfig(), not the raw hardcoded WATCHLIST constant, or admin-added tickers silently vanish/get orphan-deleted.

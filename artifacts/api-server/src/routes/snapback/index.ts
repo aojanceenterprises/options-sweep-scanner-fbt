@@ -16,6 +16,8 @@ import {
   WATCHLIST,
   NO_SEED_TICKERS,
   getTickerConfig,
+  getFullWatchlist,
+  getFullTickerConfig,
   calculateTier,
 } from "../../lib/tickers";
 import { generateInsight } from "../../lib/gemini";
@@ -59,7 +61,7 @@ function getSignalStatus(isSignal: boolean, isSetupWarning: boolean): "active" |
 }
 
 async function buildTickerStatus(symbol: string) {
-  const config = getTickerConfig(symbol);
+  const config = await getFullTickerConfig(symbol);
   const candles = await fetch30mBars(symbol, 150);
   const lastQuote = await fetchLastQuote(symbol);
 
@@ -152,9 +154,10 @@ const TICKER_BATCH_SIZE = 12;
 async function _refreshTickerCache(): Promise<void> {
   if (_tickerCachePromise) return _tickerCachePromise;
   _tickerCachePromise = (async () => {
+    const watchlist = await getFullWatchlist();
     const results: TickerStatus[] = [];
-    for (let i = 0; i < WATCHLIST.length; i += TICKER_BATCH_SIZE) {
-      const batch = WATCHLIST.slice(i, i + TICKER_BATCH_SIZE);
+    for (let i = 0; i < watchlist.length; i += TICKER_BATCH_SIZE) {
+      const batch = watchlist.slice(i, i + TICKER_BATCH_SIZE);
       const settled = await Promise.allSettled(batch.map(buildTickerStatus));
       for (const r of settled) {
         if (r.status === "fulfilled") results.push(r.value);
@@ -190,7 +193,7 @@ router.get("/snapback/tickers/:symbol", async (req, res): Promise<void> => {
     return;
   }
   const { symbol } = params.data;
-  const config = getTickerConfig(symbol);
+  const config = await getFullTickerConfig(symbol);
 
   // Auto-close this ticker's active signal if TP/SL was hit — runs on every page view.
   await updateActiveSignals(req.log, symbol);
@@ -328,7 +331,7 @@ router.get("/snapback/tickers/:symbol/candles", async (req, res): Promise<void> 
     return;
   }
   const { symbol } = params.data;
-  const config = getTickerConfig(symbol);
+  const config = await getFullTickerConfig(symbol);
 
   // Find the signal that drives the chart, mirroring the frontend's selection:
   // the active live trade, else the most recent completed live trade.
@@ -766,7 +769,7 @@ router.get("/snapback/ai-insight/:symbol", async (req, res): Promise<void> => {
     return;
   }
   const { symbol } = params.data;
-  const config = getTickerConfig(symbol);
+  const config = await getFullTickerConfig(symbol);
   const candles = await fetch30mBars(symbol, 80);
   const signal = detectCurrentSignal(candles, config);
 
@@ -885,9 +888,11 @@ router.post("/snapback/backtest/run", async (req, res): Promise<void> => {
   const fromStr = from.toISOString().slice(0, 10);
   const toStr = to.toISOString().slice(0, 10);
 
-  // Seedable = watchlist minus forward-only tickers (no trustworthy history → never
-  // fabricate backtest data for them, e.g. SPCX). Matches rebuild-track-record.ts.
-  const seedable = WATCHLIST.filter((s) => !NO_SEED_TICKERS.has(s));
+  // Seedable = full watchlist (hardcoded + admin-added dynamic tickers) minus
+  // forward-only tickers (no trustworthy history → never fabricate backtest data
+  // for them, e.g. SPCX). Matches rebuild-track-record.ts.
+  const fullWatchlist = await getFullWatchlist();
+  const seedable = fullWatchlist.filter((s) => !NO_SEED_TICKERS.has(s));
 
   req.log.info({ months, force, fromStr, toStr, tickers: seedable.length }, "Starting historical backtest seed (background)");
 
@@ -906,10 +911,10 @@ router.post("/snapback/backtest/run", async (req, res): Promise<void> => {
         .where(and(eq(signalsTable.source, "backtest"), notInArray(signalsTable.symbol, seedable)));
       // Live orphans: drop real-but-stale live rows for symbols no longer on the
       // watchlist at all (e.g. tickers we removed). Live history for current symbols —
-      // including forward-only names like SPCX, which ARE on the watchlist — is kept.
+      // including forward-only names like SPCX, and admin-added dynamic tickers — is kept.
       await db
         .delete(signalsTable)
-        .where(and(ne(signalsTable.source, "backtest"), notInArray(signalsTable.symbol, WATCHLIST)));
+        .where(and(ne(signalsTable.source, "backtest"), notInArray(signalsTable.symbol, fullWatchlist)));
     }
 
     // force=true: re-seed every ticker, deleting its old data right before inserting new
@@ -961,7 +966,7 @@ router.post("/snapback/backtest/run", async (req, res): Promise<void> => {
           );
         }
 
-        const config = getTickerConfig(symbol);
+        const config = await getFullTickerConfig(symbol);
         const candles = await fetch30mBarsRange(symbol, fromStr, toStr);
 
         if (candles.length < MIN_BARS) {
@@ -1176,7 +1181,7 @@ router.get("/snapback/backtest/results", async (req, res): Promise<void> => {
       completed.length > 0
         ? completed.reduce((sum, s) => sum + (s.pnlPercent ?? 0), 0) / completed.length
         : 0;
-    const config = getTickerConfig(symbol);
+    const config = await getFullTickerConfig(symbol);
     summaries.push({
       symbol,
       name: config.name,
