@@ -34,6 +34,7 @@ type UserRow = {
   referralSource: string | null;
   lastLoginAt: string | null;
   bannedAt: string | null;
+  freeTrialUsedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -189,6 +190,17 @@ function UserRowCard({ user, qc }: { user: UserRow; qc: ReturnType<typeof useQue
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-users"] }); },
   });
 
+  const resetTrial = useMutation({
+    mutationFn: async () => {
+      const r = await fetch(`/api/admin/users/${encodeURIComponent(user.email)}/reset-trial`, {
+        method: "PATCH",
+        headers: authHeader(),
+      });
+      if (!r.ok) throw new Error("Failed");
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-users"] }); qc.invalidateQueries({ queryKey: ["admin-events", user.email] }); },
+  });
+
   return (
     <div className={cn("border-b border-border last:border-0", isBanned && "opacity-60")}>
 
@@ -260,6 +272,7 @@ function UserRowCard({ user, qc }: { user: UserRow; qc: ReturnType<typeof useQue
             {user.phone          && <span className="flex items-center gap-1.5 col-span-2"><Phone className="w-3 h-3" />Phone: <span className="text-foreground">{user.phone}</span></span>}
             {user.referralSource && <span className="flex items-center gap-1.5 col-span-2"><TrendingUp className="w-3 h-3" />Source: <span className="text-foreground">{user.referralSource}</span></span>}
             {user.bannedAt       && <span className="flex items-center gap-1.5 col-span-2 text-destructive"><Ban className="w-3 h-3" />Banned: {fmtDateTime(user.bannedAt)}</span>}
+            {user.freeTrialUsedAt && <span className="flex items-center gap-1.5 col-span-2"><Clock className="w-3 h-3" />Free trial used: <span className="text-foreground">{fmtDateTime(user.freeTrialUsedAt)}</span></span>}
           </div>
 
           {/* Actions row */}
@@ -281,6 +294,21 @@ function UserRowCard({ user, qc }: { user: UserRow; qc: ReturnType<typeof useQue
               >
                 <Ban className="w-3 h-3" /> BAN
               </button>
+            )}
+
+            {/* Reset free trial eligibility */}
+            {user.freeTrialUsedAt ? (
+              <button
+                onClick={() => { if (confirm(`Allow ${user.email} to receive one more free trial?`)) resetTrial.mutate(); }}
+                disabled={resetTrial.isPending}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-cyan-500/30 bg-cyan-500/10 text-cyan-400 font-mono text-xs hover:bg-cyan-500/20 transition-colors disabled:opacity-50"
+              >
+                <RotateCcw className="w-3 h-3" /> RESET TRIAL
+              </button>
+            ) : (
+              <span className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-border/40 text-muted-foreground/40 font-mono text-xs">
+                <RotateCcw className="w-3 h-3" /> TRIAL NOT USED
+              </span>
             )}
 
             {/* Change tier toggle */}

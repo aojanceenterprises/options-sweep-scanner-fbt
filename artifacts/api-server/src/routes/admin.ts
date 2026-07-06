@@ -39,6 +39,7 @@ router.get("/admin/users", requireAdmin, async (req, res) => {
       referralSource: usersTable.referralSource,
       lastLoginAt:    usersTable.lastLoginAt,
       bannedAt:       usersTable.bannedAt,
+      freeTrialUsedAt: usersTable.freeTrialUsedAt,
       createdAt:      usersTable.createdAt,
       updatedAt:      usersTable.updatedAt,
     })
@@ -121,6 +122,24 @@ router.patch("/admin/users/:email/ban", requireAdmin, async (req, res) => {
   });
 
   res.json({ ok: true, email, banned });
+});
+
+// ─── PATCH /api/admin/users/:email/reset-trial ───────────────────────────────
+// Clears freeTrialUsedAt so this email can receive one more free 30-day trial
+// via a bare opt-in. Manual override only — never happens automatically.
+
+router.patch("/admin/users/:email/reset-trial", requireAdmin, async (req, res) => {
+  const email = decodeURIComponent(String(req.params.email)).toLowerCase().trim();
+
+  await db.update(usersTable)
+    .set({ freeTrialUsedAt: null, updatedAt: new Date() })
+    .where(eq(usersTable.email, email));
+
+  await db.insert(webhookEventsTable).values({
+    id: randomUUID(), email, event: "admin-reset-trial", source: "admin",
+  });
+
+  res.json({ ok: true, email });
 });
 
 // ─── POST /api/admin/simulate ─────────────────────────────────────────────────
