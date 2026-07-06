@@ -1418,6 +1418,8 @@ type SignupStats = {
 };
 
 const RANGE_OPTIONS = [
+  { key: "7d",  label: "7D"  },
+  { key: "14d", label: "14D" },
   { key: "30d", label: "30D" },
   { key: "60d", label: "60D" },
   { key: "1y",  label: "1Y"  },
@@ -1455,7 +1457,7 @@ function SignupChartSection() {
   }
 
   // Only show every N-th tick to avoid crowding
-  const tickInterval = range === "1y" ? 29 : range === "60d" ? 9 : 4;
+  const tickInterval = range === "1y" ? 29 : range === "60d" ? 9 : range === "30d" ? 4 : range === "14d" ? 1 : 0;
 
   return (
     <Card>

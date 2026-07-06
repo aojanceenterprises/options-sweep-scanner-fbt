@@ -263,11 +263,11 @@ router.patch("/admin/ticker-requests/:id/approve", requireAdmin, async (req, res
 });
 
 // ─── GET /api/admin/stats/signups ─────────────────────────────────────────────
-// ?range=30d|60d|1y  (default 30d)
+// ?range=7d|14d|30d|60d|1y  (default 30d)
 
 router.get("/admin/stats/signups", requireAdmin, async (req, res) => {
   const range = typeof req.query.range === "string" ? req.query.range : "30d";
-  const days  = range === "1y" ? 365 : range === "60d" ? 60 : 30;
+  const days  = range === "1y" ? 365 : range === "60d" ? 60 : range === "14d" ? 14 : range === "7d" ? 7 : 30;
 
   const since = new Date();
   since.setDate(since.getDate() - days);
