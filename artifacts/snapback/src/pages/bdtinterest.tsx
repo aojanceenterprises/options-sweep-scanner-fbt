@@ -1,0 +1,354 @@
+import { useMemo } from "react";
+import {
+  ArrowRight, Sparkles, TrendingUp, Bell, Brain, LineChart,
+  ShieldCheck, Clock, Check, Zap, Target, Lock, BookOpen, Gauge,
+} from "lucide-react";
+import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
+import { StarfieldBg } from "@/components/starfield-bg";
+
+// ── Offer figures — kept in step with the webinar offer model ─────────────────
+const OFFER = {
+  trialDays: "30",
+  annualRate: "$997",
+  twoYearPrice: "$497",
+  twoYearAnchor: "$1,994",
+  stack: {
+    dashboard: "$999",
+    alerts: "$497",
+    outlook: "$497",
+    trackRecord: "$497",
+    playbook: "$1,491",
+  },
+  valueTotal: "$3,981",
+} as const;
+
+// ── Claim link — forwards any incoming utm/aff params for CF attribution ──────
+function useClaimUrl(): string {
+  return useMemo(() => {
+    const base = "https://www.findbettertrades.com/big";
+    if (typeof window === "undefined") return base;
+    const incoming = new URLSearchParams(window.location.search);
+    const out = new URLSearchParams();
+    // Only forward known attribution params (utm_*, aff) — never arbitrary input.
+    for (const [k, v] of incoming) {
+      if (k.toLowerCase().startsWith("utm_") || k.toLowerCase() === "aff") out.set(k, v);
+    }
+    if ([...out.keys()].length === 0) {
+      out.set("utm_campaign", "bigdipper");
+      out.set("utm_source", "bdtinterest");
+      out.set("utm_medium", "salespage");
+    }
+    const qs = out.toString();
+    return qs ? `${base}?${qs}` : base;
+  }, []);
+}
+
+function CTA({ href, label = "GET MY FREE 30-DAY ACCESS", className = "" }: { href: string; label?: string; className?: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={
+        "group inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-7 py-4 text-base font-black tracking-tight text-primary-foreground shadow-lg shadow-primary/30 transition hover:bg-primary/90 hover:shadow-primary/40 " +
+        className
+      }
+    >
+      {label}
+      <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+    </a>
+  );
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mb-4 font-mono text-[11px] uppercase tracking-[0.25em] text-primary/70">
+      {children}
+    </div>
+  );
+}
+
+export default function BdtInterest() {
+  const claimUrl = useClaimUrl();
+
+  const features = [
+    { icon: Target, title: "Big Dipper Signals", body: "Every trade setup the strategy fires — entry, stop, and target — laid out for you across 45+ hand-tuned tickers. No guessing, no chart-staring." },
+    { icon: Bell, title: "Live Dip Alerts", body: "The moment a name hits the buy zone and confirms its bounce, you get pinged. You catch the dip as it happens instead of finding out after the rip." },
+    { icon: Brain, title: "AI Outlook", body: "A plain-English read on every ticker — what's setting up, why it moved, and what the strategy is watching for next." },
+    { icon: LineChart, title: "Charts, Done For You", body: "Clean candlestick views with the entry, stop, and take-profit levels already drawn on. Glance, act, move on." },
+    { icon: Gauge, title: "The Dip Meter", body: "Our signature fuel gauge shows exactly how oversold a name is — from NO DIP to DEEP DIP — so you always know where the fuel is." },
+    { icon: BookOpen, title: "Playbook & Manual", body: "The full method written out, step by step. New to this? You'll know exactly how to place a trade by the end of day one." },
+  ];
+
+  return (
+    <div className="relative min-h-screen overflow-hidden bg-[#0a0f1e] text-foreground">
+      <StarfieldBg />
+
+      {/* Nav */}
+      <header className="relative z-10 mx-auto flex max-w-5xl items-center justify-between px-5 py-5">
+        <img src={bdtLogoWide} alt="Big Dipper Trades" className="h-10 w-auto" />
+        <a
+          href={claimUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="rounded-lg border border-primary/40 bg-primary/10 px-4 py-2 font-mono text-xs font-bold tracking-tight text-primary transition hover:bg-primary/20"
+        >
+          FREE ACCESS
+        </a>
+      </header>
+
+      <main className="relative z-10 mx-auto max-w-3xl px-5 pb-24">
+
+        {/* ── Hero ─────────────────────────────────────────────────────── */}
+        <section className="pt-10 pb-16 text-center sm:pt-16">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.2em] text-primary/80">
+            <Sparkles className="h-3.5 w-3.5" /> Big Dipper Trades
+          </div>
+          <h1 className="font-mono text-4xl font-black leading-[0.95] tracking-tighter sm:text-6xl">
+            TRADE THE DIP.
+            <br />
+            <span className="text-primary">RIDE THE RIP.</span>
+          </h1>
+          <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
+            The stocks you already know go on sale more often than you'd think.
+            Big Dipper Trades tells you <span className="text-white font-semibold">exactly which ones, exactly when</span> — the
+            dip to buy and the bounce to ride — so you stop guessing and start trading a plan.
+          </p>
+          <div className="mt-9 flex flex-col items-center gap-3">
+            <CTA href={claimUrl} />
+            <p className="font-mono text-xs text-slate-500">
+              Full dashboard free for {OFFER.trialDays} days · no card to start
+            </p>
+          </div>
+        </section>
+
+        {/* ── The problem ──────────────────────────────────────────────── */}
+        <section className="border-t border-white/5 py-14">
+          <SectionLabel>Let's be honest</SectionLabel>
+          <h2 className="font-mono text-2xl font-bold tracking-tight sm:text-3xl">
+            Most people buy high and panic-sell low.
+          </h2>
+          <div className="mt-5 space-y-4 text-[15px] leading-relaxed text-slate-300">
+            <p>
+              You see a stock ripping, you jump in near the top, and then it pulls back and shakes you out.
+              Meanwhile the smart money was <span className="text-white">buying the dip you were too scared to touch.</span>
+            </p>
+            <p>
+              The problem was never you. It's that you never had a repeatable signal telling you
+              <span className="text-white"> when a pullback is actually a gift</span> instead of the start of a
+              bigger drop — and no way to watch 45 tickers at once for it.
+            </p>
+            <p className="text-white font-semibold">
+              That's the entire job Big Dipper Trades does for you.
+            </p>
+          </div>
+        </section>
+
+        {/* ── The method ───────────────────────────────────────────────── */}
+        <section className="border-t border-white/5 py-14">
+          <SectionLabel>The method</SectionLabel>
+          <h2 className="font-mono text-2xl font-bold tracking-tight sm:text-3xl">
+            Buy the dip — but only once it proves itself.
+          </h2>
+          <p className="mt-5 text-[15px] leading-relaxed text-slate-300">
+            The strategy waits for a stock to get genuinely beaten down — deep into the dip — and then
+            it waits for one more thing: proof the bounce has actually started. Only when both line up
+            does it fire a setup. Here's the shape of it:
+          </p>
+
+          <div className="mt-8 grid gap-4 sm:grid-cols-3">
+            {[
+              { n: "01", t: "The Dip", d: "A name you know sells off into the buy zone — the Dip Meter reads DEEP DIP." },
+              { n: "02", t: "The Confirmation", d: "It stops falling and reclaims the prior day's high — the bounce is real, not a falling knife." },
+              { n: "03", t: "The Ride", d: "You're in with a defined entry, stop, and target. The plan does the thinking." },
+            ].map((s) => (
+              <div key={s.n} className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
+                <div className="font-mono text-xs font-bold text-primary">{s.n}</div>
+                <div className="mt-2 font-mono text-lg font-bold tracking-tight">{s.t}</div>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{s.d}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── What you get ─────────────────────────────────────────────── */}
+        <section className="border-t border-white/5 py-14">
+          <SectionLabel>What's inside</SectionLabel>
+          <h2 className="font-mono text-2xl font-bold tracking-tight sm:text-3xl">
+            The whole dashboard runs for you.
+          </h2>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+            {features.map((f) => (
+              <div key={f.title} className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <f.icon className="h-5 w-5" />
+                </div>
+                <h3 className="mt-4 font-mono text-base font-bold tracking-tight">{f.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{f.body}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── Track record (honest) ────────────────────────────────────── */}
+        <section className="border-t border-white/5 py-14">
+          <SectionLabel>The track record</SectionLabel>
+          <h2 className="font-mono text-2xl font-bold tracking-tight sm:text-3xl">
+            Every name on the watchlist earns its spot.
+          </h2>
+          <p className="mt-5 text-[15px] leading-relaxed text-slate-300">
+            We don't run this on names that don't work. Each ticker is tuned and stress-tested against
+            two years of real market history, and only the ones that clear a strict bar make the cut.
+          </p>
+          <div className="mt-8 grid grid-cols-3 gap-4 text-center">
+            {[
+              { big: "70%+", small: "backtested win rate on every watchlist ticker" },
+              { big: "45+", small: "hand-tuned names scanned for you, all day" },
+              { big: "24mo", small: "of real history behind every setting" },
+            ].map((s) => (
+              <div key={s.small} className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
+                <div className="font-mono text-2xl font-black text-primary sm:text-4xl">{s.big}</div>
+                <div className="mt-2 text-[11px] leading-snug text-slate-400">{s.small}</div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-5 text-xs leading-relaxed text-slate-500">
+            Backtested results are based on historical data and are not a promise of future returns.
+            Trading involves risk, and stops are built into every setup for exactly that reason.
+          </p>
+        </section>
+
+        {/* ── The offer ────────────────────────────────────────────────── */}
+        <section className="border-t border-white/5 py-14">
+          <div className="rounded-2xl border border-primary/30 bg-gradient-to-b from-primary/[0.08] to-transparent p-6 sm:p-9">
+            <SectionLabel>The offer</SectionLabel>
+            <h2 className="font-mono text-2xl font-bold tracking-tight sm:text-3xl">
+              Start with {OFFER.trialDays} days of the full dashboard — free.
+            </h2>
+            <p className="mt-4 text-[15px] leading-relaxed text-slate-300">
+              Not a stripped-down demo. The <span className="text-white font-semibold">entire</span> dashboard —
+              every signal, every alert, the Outlook, the charts, the playbook — unlocked for a full{" "}
+              {OFFER.trialDays} days so you can see it work on real trades before you decide anything.
+            </p>
+
+            <ul className="mt-6 space-y-3">
+              {[
+                "Full access to every Big Dipper signal and live dip alert",
+                "AI Outlook and done-for-you charts on all 45+ tickers",
+                "The complete playbook and manual — start trading day one",
+              ].map((x) => (
+                <li key={x} className="flex items-start gap-3 text-[15px] text-slate-200">
+                  <Check className="mt-0.5 h-5 w-5 shrink-0 text-primary" /> {x}
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-7 rounded-xl border border-white/10 bg-black/20 p-5">
+              <div className="flex items-center gap-2 font-mono text-sm font-bold text-amber-300">
+                <Clock className="h-4 w-4" /> One thing to know
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                On day 31 the dashboard locks. If you love it — and most people do — you keep it for a
+                one-time <span className="text-white font-semibold">{OFFER.twoYearPrice}</span> that covers a{" "}
+                <span className="text-white font-semibold">full 2 years</span> (the going rate is{" "}
+                {OFFER.annualRate}/year, so {OFFER.twoYearAnchor} — you're saving over half). It's a single
+                payment. <span className="text-white">Not a subscription, no auto-renew, no surprise rebills.</span>
+              </p>
+              <p className="mt-3 flex items-center gap-2 text-xs text-slate-400">
+                <Lock className="h-3.5 w-3.5 text-primary" /> There's even a path to lifetime access and VIP
+                Little Dipper signals down the road — but that's a conversation for later.
+              </p>
+            </div>
+
+            <div className="mt-8 flex flex-col items-center gap-3 text-center">
+              <CTA href={claimUrl} />
+              <p className="font-mono text-xs text-slate-500">
+                Free for {OFFER.trialDays} days · decide later · cancel anytime before it locks
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* ── Value stack ──────────────────────────────────────────────── */}
+        <section className="border-t border-white/5 py-14">
+          <SectionLabel>What you're actually getting</SectionLabel>
+          <div className="overflow-hidden rounded-xl border border-white/10">
+            {[
+              { l: "The Big Dipper Dashboard & Signals", v: OFFER.stack.dashboard },
+              { l: "Live Dip Alerts", v: OFFER.stack.alerts },
+              { l: "AI Outlook on every ticker", v: OFFER.stack.outlook },
+              { l: "Full backtested track record", v: OFFER.stack.trackRecord },
+              { l: "Playbook, manual & bonuses", v: OFFER.stack.playbook },
+            ].map((row, i) => (
+              <div
+                key={row.l}
+                className={"flex items-center justify-between px-5 py-3.5 text-sm " + (i % 2 ? "bg-white/[0.02]" : "")}
+              >
+                <span className="text-slate-300">{row.l}</span>
+                <span className="font-mono font-bold text-slate-400 line-through">{row.v}</span>
+              </div>
+            ))}
+            <div className="flex items-center justify-between bg-primary/10 px-5 py-4">
+              <span className="font-mono text-sm font-bold tracking-tight text-white">TOTAL VALUE</span>
+              <span className="font-mono text-lg font-black text-white line-through decoration-primary/60">{OFFER.valueTotal}</span>
+            </div>
+            <div className="flex items-center justify-between bg-primary px-5 py-4 text-primary-foreground">
+              <span className="font-mono text-sm font-black tracking-tight">YOUR PRICE TODAY</span>
+              <span className="font-mono text-xl font-black">FREE</span>
+            </div>
+          </div>
+        </section>
+
+        {/* ── FAQ ──────────────────────────────────────────────────────── */}
+        <section className="border-t border-white/5 py-14">
+          <SectionLabel>Straight answers</SectionLabel>
+          <div className="mt-2 space-y-6">
+            {[
+              { q: "Do I need experience to use this?", a: "No. The setups are laid out for you with the exact entry, stop, and target — and the manual walks you through placing your first trade. If you can follow a recipe, you can follow a Big Dipper setup." },
+              { q: "Is this really free?", a: `Yes — the full dashboard is free for ${OFFER.trialDays} days, nothing held back. After that it locks unless you keep it for a one-time ${OFFER.twoYearPrice} covering two full years. No auto-renew.` },
+              { q: "How much time does it take?", a: "The scanning, charting, and alerting is done for you. You show up, check the setups that fired, and decide which to take. Minutes, not hours." },
+              { q: "What if I don't like it?", a: "Then you never pay a cent. You have the full trial to decide, and it simply locks on its own if you do nothing. No pressure, no rebills." },
+            ].map((f) => (
+              <div key={f.q}>
+                <h3 className="font-mono text-base font-bold tracking-tight text-white">{f.q}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{f.a}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── Final CTA ────────────────────────────────────────────────── */}
+        <section className="border-t border-white/5 pt-14 text-center">
+          <div className="mx-auto mb-5 inline-flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Zap className="h-6 w-6" />
+          </div>
+          <h2 className="font-mono text-3xl font-black tracking-tighter sm:text-4xl">
+            The next dip is coming.
+          </h2>
+          <p className="mx-auto mt-4 max-w-md text-[15px] leading-relaxed text-slate-300">
+            Be ready for it with a plan instead of a guess. Get the full dashboard free and watch the
+            strategy work on real trades — starting today.
+          </p>
+          <div className="mt-8 flex flex-col items-center gap-3">
+            <CTA href={claimUrl} />
+            <p className="flex items-center gap-1.5 font-mono text-xs text-slate-500">
+              <ShieldCheck className="h-3.5 w-3.5 text-primary" /> {OFFER.trialDays}-day full access · no card to start
+            </p>
+          </div>
+        </section>
+
+        {/* Footer */}
+        <footer className="mt-20 border-t border-white/5 pt-8 text-center">
+          <div className="flex items-center justify-center gap-2 font-mono text-sm font-bold tracking-tight text-slate-400">
+            <TrendingUp className="h-4 w-4 text-primary" /> BIG DIPPER TRADES
+          </div>
+          <p className="mx-auto mt-4 max-w-lg text-[11px] leading-relaxed text-slate-600">
+            Trading stocks and options involves substantial risk and is not suitable for every investor.
+            Past and backtested performance is not indicative of future results. Nothing here is financial
+            advice. Questions? support@findbettertrades.com
+          </p>
+        </footer>
+      </main>
+    </div>
+  );
+}

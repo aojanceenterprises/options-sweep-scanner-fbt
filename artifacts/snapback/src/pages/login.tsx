@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { StarfieldBg } from "@/components/starfield-bg";
 
 const UPGRADE_URL =
-  "http://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-login-trial-expired&utm_medium=sup";
+  "https://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-login-trial-expired&utm_medium=sup";
 
 export default function Login() {
   const [email, setEmail] = useState("");
