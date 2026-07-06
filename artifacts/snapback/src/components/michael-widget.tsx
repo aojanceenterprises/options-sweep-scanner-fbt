@@ -65,6 +65,7 @@ export function MichaelWidget() {
       setInput("");
       setTyping(true);
 
+      const startedAt = Date.now();
       try {
         const res = await chat.mutateAsync({
           data: {
@@ -76,6 +77,12 @@ export function MichaelWidget() {
             winners: winnerLines,
           },
         });
+        // Make it feel like a real person typing: hold the "typing" bubble for a
+        // beat that scales with how long the reply is, minus time already spent
+        // waiting on the network. Keeps replies from snapping back instantly.
+        const target = Math.min(600 + res.reply.length * 28, 3200);
+        const remaining = target - (Date.now() - startedAt);
+        if (remaining > 0) await new Promise((r) => setTimeout(r, remaining));
         setMessages((prev) => [...prev, { id: nextId(), role: "michael", text: res.reply }]);
       } catch {
         setMessages((prev) => [
