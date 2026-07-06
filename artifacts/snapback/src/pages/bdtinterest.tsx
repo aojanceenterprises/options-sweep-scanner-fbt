@@ -4,6 +4,10 @@ import {
   ShieldCheck, Clock, Check, Zap, Target, Lock, BookOpen, Gauge,
 } from "lucide-react";
 import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
+import imgDashboard from "@assets/bdt_renders/dashboard.png";
+import imgDipMeter from "@assets/bdt_renders/dipmeter.png";
+import imgAlerts from "@assets/bdt_renders/alerts.png";
+import imgAiSummary from "@assets/bdt_renders/ai.png";
 import { StarfieldBg } from "@/components/starfield-bg";
 
 // ── Offer figures — kept in step with the webinar offer model ─────────────────
@@ -120,6 +124,17 @@ export default function BdtInterest() {
               Full dashboard free for {OFFER.trialDays} days · no card to start
             </p>
           </div>
+
+          {/* Product shot */}
+          <div className="relative mt-12">
+            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[70%] w-[80%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/15 blur-[90px]" />
+            <img
+              src={imgDashboard}
+              alt="The Big Dipper Trades dashboard"
+              className="relative mx-auto w-full max-w-2xl drop-shadow-2xl"
+              loading="eager"
+            />
+          </div>
         </section>
 
         {/* ── The problem ──────────────────────────────────────────────── */}
@@ -169,6 +184,22 @@ export default function BdtInterest() {
               </div>
             ))}
           </div>
+
+          {/* Dip Meter showcase */}
+          <div className="mt-10 grid items-center gap-8 sm:grid-cols-2">
+            <div className="relative order-2 sm:order-1">
+              <div className="pointer-events-none absolute left-1/2 top-1/2 h-[60%] w-[70%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/15 blur-[80px]" />
+              <img src={imgDipMeter} alt="The Dip Meter" className="relative mx-auto w-full max-w-xs drop-shadow-2xl" loading="lazy" />
+            </div>
+            <div className="order-1 sm:order-2">
+              <h3 className="font-mono text-xl font-bold tracking-tight">Meet the Dip Meter.</h3>
+              <p className="mt-3 text-[15px] leading-relaxed text-slate-300">
+                One glance tells you how much fuel is in the tank — from NO DIP all the way to{" "}
+                <span className="text-primary font-semibold">DEEP DIP</span>. When a name sinks into
+                the deep end and the trend turns back up, that's the fuel the strategy is built to catch.
+              </p>
+            </div>
+          </div>
         </section>
 
         {/* ── What you get ─────────────────────────────────────────────── */}
@@ -187,6 +218,43 @@ export default function BdtInterest() {
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{f.body}</p>
               </div>
             ))}
+          </div>
+
+          {/* Showcase: alerts + AI outlook */}
+          <div className="mt-10 grid items-center gap-8 sm:grid-cols-2">
+            <div className="relative">
+              <div className="pointer-events-none absolute left-1/2 top-1/2 h-[55%] w-[65%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/15 blur-[80px]" />
+              <img src={imgAlerts} alt="Live dip alerts on your phone" className="relative mx-auto w-full max-w-[240px] drop-shadow-2xl" loading="lazy" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 font-mono text-sm font-bold text-primary">
+                <Bell className="h-4 w-4" /> Pinged the second it fires
+              </div>
+              <h3 className="mt-2 font-mono text-xl font-bold tracking-tight">The alert comes to you.</h3>
+              <p className="mt-3 text-[15px] leading-relaxed text-slate-300">
+                You don't have to sit and watch charts. When a name hits the buy zone and confirms
+                its bounce, the alert lands right on your phone — so you catch the dip as it happens
+                instead of finding out after the rip.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-10 grid items-center gap-8 sm:grid-cols-2">
+            <div className="order-2 sm:order-1">
+              <div className="flex items-center gap-2 font-mono text-sm font-bold text-primary">
+                <Brain className="h-4 w-4" /> Plain-English read
+              </div>
+              <h3 className="mt-2 font-mono text-xl font-bold tracking-tight">Know why, not just what.</h3>
+              <p className="mt-3 text-[15px] leading-relaxed text-slate-300">
+                The Big Dipper Summary gives you the market outlook, the trend, and the setup at a
+                glance — in words anyone can follow. No jargon, no guesswork, just what the strategy
+                is seeing and what it's watching for next.
+              </p>
+            </div>
+            <div className="relative order-1 sm:order-2">
+              <div className="pointer-events-none absolute left-1/2 top-1/2 h-[60%] w-[70%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/15 blur-[80px]" />
+              <img src={imgAiSummary} alt="The Big Dipper AI summary" className="relative mx-auto w-full max-w-sm drop-shadow-2xl" loading="lazy" />
+            </div>
           </div>
         </section>
 
