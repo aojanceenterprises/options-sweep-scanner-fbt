@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { MessageCircle, X, Send, Sparkles } from "lucide-react";
 import { useWebinarChat, useListSignals } from "@workspace/api-client-react";
+import { useClaimUrl } from "@/hooks/use-claim-url";
 
 type Role = "user" | "michael";
 interface Msg {
@@ -11,6 +12,15 @@ interface Msg {
 
 const GREETING =
   "hey! i'm Micheal, the chat helper here. ask me anything about Big Dipper Trades, or want to hear a recent winner?";
+
+// Starter questions shown as tap-to-send chips so people aren't staring at a
+// blank box. They steer toward the questions that actually move someone to sign up.
+const QUICK_REPLIES = [
+  "Any recent winners?",
+  "Does this actually work?",
+  "How much is it?",
+  "Do I need experience?",
+] as const;
 
 let idSeq = 0;
 const nextId = () => `m${Date.now()}_${idSeq++}`;
@@ -30,9 +40,11 @@ export function MichaelWidget() {
   ]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
+  const [asked, setAsked] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const chat = useWebinarChat();
+  const claimUrl = useClaimUrl();
 
   // Real recent winners straight from the dashboard — honest, never invented.
   const { data: winners } = useListSignals({ status: "won", limit: 5 });
@@ -63,6 +75,7 @@ export function MichaelWidget() {
 
       setMessages((prev) => [...prev, { id: nextId(), role: "user", text: trimmed }]);
       setInput("");
+      setAsked(true);
       setTyping(true);
 
       const startedAt = Date.now();
@@ -124,10 +137,18 @@ export function MichaelWidget() {
               <Sparkles className="h-4 w-4" />
               <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-card bg-emerald-400" />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="font-mono text-sm font-bold tracking-tight text-white">Micheal</div>
               <div className="text-[11px] text-emerald-400">Online · ask me anything</div>
             </div>
+            <a
+              href={claimUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground transition hover:bg-primary/90"
+            >
+              Free Access
+            </a>
           </div>
 
           {/* Messages */}
@@ -156,6 +177,23 @@ export function MichaelWidget() {
               </div>
             )}
           </div>
+
+          {/* Quick-reply starter chips — only before the first question */}
+          {!asked && (
+            <div className="flex flex-wrap gap-1.5 border-t border-white/10 bg-black/20 px-3 pt-2.5">
+              {QUICK_REPLIES.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => send(q)}
+                  disabled={typing}
+                  className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs text-primary transition hover:bg-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Input */}
           <form

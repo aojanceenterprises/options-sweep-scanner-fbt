@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import {
   ArrowRight, Sparkles, TrendingUp, Bell, Brain, Radar as RadarIcon,
   ShieldCheck, Clock, Check, Zap, Target, Lock, BookOpen, Gauge,
@@ -15,6 +14,7 @@ import imgBlitz from "@assets/bdt_renders/blitz.png";
 import imgVip from "@assets/bdt_renders/vip.png";
 import { StarfieldBg } from "@/components/starfield-bg";
 import { MichaelWidget } from "@/components/michael-widget";
+import { useClaimUrl } from "@/hooks/use-claim-url";
 
 // ── Offer figures — kept in step with the webinar offer model ─────────────────
 const OFFER = {
@@ -31,27 +31,6 @@ const OFFER = {
   },
   valueTotal: "$3,981",
 } as const;
-
-// ── Claim link — forwards any incoming utm/aff params for CF attribution ──────
-function useClaimUrl(): string {
-  return useMemo(() => {
-    const base = "https://www.findbettertrades.com/big";
-    if (typeof window === "undefined") return base;
-    const incoming = new URLSearchParams(window.location.search);
-    const out = new URLSearchParams();
-    // Only forward known attribution params (utm_*, aff) — never arbitrary input.
-    for (const [k, v] of incoming) {
-      if (k.toLowerCase().startsWith("utm_") || k.toLowerCase() === "aff") out.set(k, v);
-    }
-    if ([...out.keys()].length === 0) {
-      out.set("utm_campaign", "bigdipper");
-      out.set("utm_source", "bdtinterest");
-      out.set("utm_medium", "salespage");
-    }
-    const qs = out.toString();
-    return qs ? `${base}?${qs}` : base;
-  }, []);
-}
 
 function CTA({ href, label = "GET MY FREE 30-DAY ACCESS", className = "" }: { href: string; label?: string; className?: string }) {
   return (
