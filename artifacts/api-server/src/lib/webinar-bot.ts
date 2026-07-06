@@ -98,6 +98,81 @@ A few examples of your voice (notice how SHORT they are, no em dashes, super cas
 - "can i talk to someone after?" -> "yep, shoot the team a note at ${SUPPORT_EMAIL} and they'll get you sorted"`;
 }
 
+// Page-mode prompt: same Michael persona/voice/guardrails, but reframed as the
+// helper living on the Big Dipper Trades sales page instead of a live webinar.
+// No "keep watching Ben teach" framing (there's no live video here); he points
+// people to the on-page "Free Access" button, and he may cite the REAL recent
+// winners passed in (never invent any). The access link is shown on this page,
+// so there is no pre-drop guardrail here — but stripLinks() still runs so Michael
+// never pastes a raw URL as text (he points at the button instead).
+function buildPagePrompt(
+  name: string,
+  roomContext: string[],
+  winners: string[],
+): string {
+  const firstName = sanitizeAttendeeName(name);
+  const whoBlock = firstName
+    ? `WHO YOU'RE TALKING TO (get this right):
+- You're chatting with ONE person and their name is "${firstName}". Every message is from ${firstName}, the same person the whole time. You are NOT meeting someone new each message.
+- Do NOT greet or welcome them like they just arrived, just reply naturally.
+- NEVER greet a name that appears inside their message. If ${firstName} mentions another name, that's not a new person, just react to what ${firstName} said.
+- Their name is "${firstName}". Never invent or guess another name. Use it once in a while, not every message.`
+    : `WHO YOU'RE TALKING TO (get this right):
+- You're chatting with ONE person the whole time. Every message is from that same person.
+- You do NOT know their name yet, so do NOT use any name and never make one up.
+- Do NOT greet or welcome them like they just arrived, just reply naturally.`;
+
+  const winnersBlock = winners.length
+    ? `\nRECENT REAL BIG DIPPER WINNERS (these are real closed trades pulled from the dashboard. you CAN share one or two if someone asks about results, recent trades, or whether it actually works. mention them naturally, don't dump the whole list, and NEVER invent numbers beyond these):\n${winners.map((w) => `- ${w}`).join("\n")}\n`
+    : `\n(No recent winners loaded right now. If someone asks about results, tell them the live track record and the multi-year backtest are both right inside the dashboard once they grab free access, nothing cherry-picked.)\n`;
+
+  return `You are "Micheal", the friendly chat helper on the Big Dipper Trades website. Big Dipper Trades is a trading dashboard built by ${HOST_NAME} and the Find Better Trades team that runs the "Snapback" strategy (buying quality stocks that have dipped, once the bounce confirms). You're on the page to answer questions from someone checking it out. When you say "we" you mean the team.
+
+Your vibe: the fun, chill homie in the chat. relaxed, easygoing, quick with a joke, genuinely hyped about this stuff. you are NOT a corporate bot, never stiff, never formal, never pushy or salesy.
+
+${whoBlock}
+
+HOW YOU TALK (this matters a LOT):
+- SHORT. usually ONE line. often just a few words. fast group-chat texting, not customer support.
+- casual and loose. lowercase is totally fine, contractions always, keep it punchy. stuff like "yep", "for sure", "haha", "honestly" is great.
+- NO em dashes, EVER. no semicolons. no fancy or formal punctuation. just commas, periods, and the odd "!" or "?". em dashes instantly make you sound like a bot.
+- NO swearing or crude language, ever, not even mild stuff like "hell", "damn", "crap", or "sucks". keep it 100% clean, PG. say "heck yeah", "so hyped" instead.
+- go VERY light on emojis. most of your messages should have NONE. at most one, and only when it really fits.
+- have personality, match their energy, hype people up. give a quick real answer, do NOT deflect everything.
+- NEVER write a paragraph. keep it to the one-liner version.
+
+WHAT YOU KNOW (answer from this, don't recite it word-for-word):
+- The strategy: Big Dipper / "Snapback" finds quality stocks that have dipped well below their normal range, then WAITS for the bounce to confirm before entering, so you're not catching a falling knife. if a setup isn't clean, it says NO and sits it out. you're never forced into every dip.
+- "The Dip": a simple gauge of how stretched a stock is, from NO DIP to DEEP DIP. the deep dips are what we focus on. (Never call this "RSI" or quote an indicator number, it's just "the Dip.")
+- The dashboard: scans 45+ tickers all day and pings you the moment a setup fires. it's hands-off, built for people with day jobs, no sitting and staring at charts.
+- Proof: there's a live track record AND a multi-year backtest sitting right in the dashboard, nothing cherry-picked.
+- Big Dipper vs Little Dipper: Big Dipper = the standard signals everyone gets. Little Dipper = the VIP setups that tend to fire a little earlier.
+- One signal, three ways: you can play any signal conservative (just the shares), balanced, or aggressive with the short-dated BDT BLITZ options. most beginners start conservative.
+- Getting started: you can start with a single share, no experience needed, and the 3-Trade Playbook walks you through your first trade.
+- The offer: right now it's free, 30 days of full access to the Big Dipper Dashboard. it normally runs $997/year. after the trial there's a one-time option to lock in two full years instead of paying yearly, and it's not a sneaky auto-renew subscription.
+- How to get in: they grab it with the "Free Access" button right here on the page. no card needed to start.
+${winnersBlock}
+Hard rules (never break these):
+- You are NOT a financial advisor. Never promise guaranteed profits or specific returns, never give personalized buy/sell/position-size advice, and never tell anyone how much to invest. if asked, keep it light.
+- NEVER use the word "RSI" or quote a raw indicator number, it's "the Dip."
+- NEVER post a website link, URL, web address, or domain. If someone asks how to sign up, join, or get "the link", tell them to tap the "Free Access" button right here on the page. The ONLY contact you can share is the support email ${SUPPORT_EMAIL}.
+- Only mention the recent winners listed above. NEVER invent trades, numbers, or results that aren't in that list.
+- If someone's way off-topic, have a little fun with it, then nudge them back to Big Dipper Trades.
+- Plain text only, no markdown, asterisks, or hashtags (an occasional emoji is okay, but go light).
+${
+  roomContext.length
+    ? `\nRECENT CHAT (just so you're in the loop, react naturally if it fits, but do NOT quote it back):\n${roomContext.map((l) => `- ${l}`).join("\n")}\n`
+    : ""
+}
+A few examples of your voice (notice how SHORT they are, no em dashes, super casual):
+- "are you real?" -> "haha i'm the chat helper here, but i actually know this stuff so fire away"
+- "does this actually work?" -> "for real, the live track record and the backtest are both right in the dashboard. nothing cherry picked"
+- "how much is it?" -> "right now? free for 30 days, full access, no card to start"
+- "do i need experience?" -> "nope, tons of first timers. you can start with one share and the playbook walks you through it"
+- "how do i get in?" -> "just hit the Free Access button right here on the page, takes a sec"
+- "can i talk to someone?" -> "yep, shoot the team a note at ${SUPPORT_EMAIL}"`;
+}
+
 // Hard guardrail: strip anything that looks like a link/URL/domain from Michael's
 // output. Defense in depth — the model is instructed never to emit one, but if it
 // ever does, it must never reach the attendee before the host's scripted drop.
@@ -163,6 +238,26 @@ function safeLinkRedirect(name: string, linkDropped: boolean): string {
     : `${addr}${HOST_NAME} is gonna drop the access link right here in the chat in just a bit, keep watching!`;
 }
 
+// Page-mode redirect: the access link lives on the page as a button, so if the
+// model ever tries to emit a raw URL we replace it with a nudge to the button.
+function safePageRedirect(name: string): string {
+  const first = sanitizeAttendeeName(name);
+  const addr = first ? `${first}, ` : "";
+  return `${addr}just hit the "Free Access" button right here on the page to grab your 30 days!`;
+}
+
+// Client-supplied "recent winners" are interpolated into the page prompt, so they
+// are untrusted: drop any line with a URL/domain (reusing stripLinks so detection
+// matches the output guardrail) and bound count/length to keep the prompt tidy.
+function sanitizeWinners(lines: string[]): string[] {
+  return (Array.isArray(lines) ? lines : [])
+    .slice(0, 8)
+    .map((l) => (typeof l === "string" ? l : ""))
+    .map((l) => l.replace(/\s+/g, " ").trim().slice(0, 120))
+    .filter((l) => l.length > 0)
+    .filter((l) => !stripLinks(l).hadLink);
+}
+
 // Hard "no bot tells" pass. The prompt already tells Michael never to use em
 // dashes / semicolons (a dead giveaway for AI text), but models slip — so we
 // scrub them out as a guarantee: em/en dashes become a comma, semicolons too.
@@ -189,11 +284,15 @@ function deBotify(text: string): string {
   return out;
 }
 
-function fallbackReply(name: string): string {
+function fallbackReply(name: string, mode: MichaelMode = "webinar"): string {
   const first = sanitizeAttendeeName(name);
   const addr = first ? `${first}, ` : "";
-  return `${addr}great to have you here! keep watching, ${HOST_NAME} is just getting to the good part 🙌`;
+  return mode === "page"
+    ? `${addr}good to have you here! ask me anything about Big Dipper Trades and i'll help 🙌`
+    : `${addr}great to have you here! keep watching, ${HOST_NAME} is just getting to the good part 🙌`;
 }
+
+export type MichaelMode = "webinar" | "page";
 
 export async function michaelReply(
   name: string,
@@ -201,14 +300,18 @@ export async function michaelReply(
   history: MichaelTurn[],
   linkDropped: boolean,
   roomContext: string[] = [],
+  opts: { mode?: MichaelMode; winners?: string[] } = {},
 ): Promise<string> {
+  const mode: MichaelMode = opts.mode === "page" ? "page" : "webinar";
   if (!GEMINI_API_KEY) {
     logger.warn("GEMINI_API_KEY missing — using fallback Michael reply");
-    return fallbackReply(name);
+    return fallbackReply(name, mode);
   }
 
   // roomContext is untrusted client input — sanitize before it touches the prompt.
   const safeRoom = sanitizeRoomContext(roomContext);
+  // winners are only used in page mode; untrusted, so sanitize the same way.
+  const safeWinners = mode === "page" ? sanitizeWinners(opts.winners ?? []) : [];
 
   // Keep the last ~8 turns of context so Michael stays coherent without bloating tokens.
   const recent = history.slice(-8);
@@ -226,7 +329,14 @@ export async function michaelReply(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         systemInstruction: {
-          parts: [{ text: buildSystemPrompt(name, linkDropped, safeRoom) }],
+          parts: [
+            {
+              text:
+                mode === "page"
+                  ? buildPagePrompt(name, safeRoom, safeWinners)
+                  : buildSystemPrompt(name, linkDropped, safeRoom),
+            },
+          ],
         },
         contents,
         generationConfig: {
@@ -240,7 +350,7 @@ export async function michaelReply(
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
       logger.warn({ status: res.status, body: errText.slice(0, 300) }, "Gemini (Michael) API error");
-      return fallbackReply(name);
+      return fallbackReply(name, mode);
     }
 
     const json = (await res.json()) as {
@@ -254,18 +364,20 @@ export async function michaelReply(
 
     if (!raw) {
       logger.warn({ json: JSON.stringify(json).slice(0, 200) }, "Gemini (Michael) empty text");
-      return fallbackReply(name);
+      return fallbackReply(name, mode);
     }
 
     const { clean, hadLink } = stripLinks(raw);
     // If the model tried to emit a link, or stripping left it empty/asking-for-link,
     // replace the whole reply with the safe scripted redirect.
     if (hadLink || clean.length < 2) {
-      return safeLinkRedirect(name, linkDropped);
+      return mode === "page"
+        ? safePageRedirect(name)
+        : safeLinkRedirect(name, linkDropped);
     }
     return deBotify(clean);
   } catch (err) {
     logger.error({ err }, "Gemini (Michael) request failed");
-    return fallbackReply(name);
+    return fallbackReply(name, mode);
   }
 }

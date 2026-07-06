@@ -31,6 +31,24 @@ there is no video/cue engine, so the access link IS the CTA and is shown directl
 - Honesty rules still apply: no fabricated testimonials/winners, never show RSI
   (use "the Dip" meter language), and keep the trading-risk disclaimer in the footer.
 
+## The "Micheal" page-mode chat widget
+A floating bottom-right "ask me anything" chat popup lives on this page, reusing the
+webinar's Micheal persona/backend but via a second `mode` on the shared
+`/webinar/chat` endpoint: `MichaelMode = "webinar" | "page"` (defaults to `"webinar"`
+so the webinar path is untouched). Page mode reframes him as the on-page site
+assistant (points people at the on-page "Free Access" button, no "keep watching Ben"
+framing) and may cite recent winners.
+- **Winners are REAL, never fabricated:** the widget pulls `useListSignals({status:"won"})`
+  and passes pre-formatted strings; the bot sanitizes them but does not invent any.
+- **`linkDropped:true` here** because the `/big` link is shown on this page (webinar
+  pre-drop guardrail is `/freeaccess`-only, per above).
+- The widget sends an **empty `name`** (no name gate, low friction). `name` in
+  `WebinarChatInput` was therefore relaxed to allow empty (still required key, no
+  `minLength`); the bot has a no-name branch. **Why:** a sales-page helper shouldn't
+  gate on a name; webinar always sends a real name so no regression.
+- Same persona guardrails as everywhere: no em dashes/semicolons in output, sparse
+  emojis, never "RSI"/raw numbers, not financial advice.
+
 ## Imagery — which `@assets/bdt_renders/*` are safe on honest surfaces
 The page is structured on the BEATS arc (Lead: hero + problem + fascinations; Body:
 method + Dip Meter + feature grid + alerts/Summary/Sector-Radar showcases + the

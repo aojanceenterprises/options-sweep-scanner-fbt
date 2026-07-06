@@ -343,7 +343,7 @@ components:
       properties:
         name:
           type: string
-          minLength: 1
+          description: Attendee first name for personalization. May be empty (e.g. the on-page "ask me anything" widget doesn't gate on a name); the server handles the no-name case.
         message:
           type: string
           minLength: 1
@@ -361,6 +361,17 @@ components:
           items:
             type: string
             maxLength: 280
+        mode:
+          type: string
+          enum: [webinar, page]
+          description: Which surface Michael is answering on. "page" reframes him as the on-page site assistant (no live-webinar framing); defaults to "webinar".
+        winners:
+          type: array
+          description: Recent real winning trades as short pre-formatted strings Michael may cite in page mode. Untrusted client input — sanitized server-side before use.
+          maxItems: 8
+          items:
+            type: string
+            maxLength: 120
 
     WebinarChatReply:
       type: object

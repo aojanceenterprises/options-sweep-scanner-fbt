@@ -5,10 +5,11 @@
  * Snapback System API
  * OpenAPI spec version: 0.1.0
  */
+import type { WebinarChatInputMode } from './webinarChatInputMode';
 import type { WebinarChatTurn } from './webinarChatTurn';
 
 export interface WebinarChatInput {
-  /** @minLength 1 */
+  /** Attendee first name for personalization. May be empty (e.g. the on-page "ask me anything" widget doesn't gate on a name); the server handles the no-name case. */
   name: string;
   /** @minLength 1 */
   message: string;
@@ -20,4 +21,11 @@ export interface WebinarChatInput {
      * @maxItems 12
      */
   roomContext?: string[];
+  /** Which surface Michael is answering on. "page" reframes him as the on-page site assistant (no live-webinar framing); defaults to "webinar". */
+  mode?: WebinarChatInputMode;
+  /**
+     * Recent real winning trades as short pre-formatted strings Michael may cite in page mode. Untrusted client input — sanitized server-side before use.
+     * @maxItems 8
+     */
+  winners?: string[];
 }

@@ -14,6 +14,7 @@ import imgPlaybook from "@assets/bdt_renders/playbook.png";
 import imgBlitz from "@assets/bdt_renders/blitz.png";
 import imgVip from "@assets/bdt_renders/vip.png";
 import { StarfieldBg } from "@/components/starfield-bg";
+import { MichaelWidget } from "@/components/michael-widget";
 
 // ── Offer figures — kept in step with the webinar offer model ─────────────────
 const OFFER = {
@@ -121,19 +122,19 @@ export default function BdtInterest() {
   const claimUrl = useClaimUrl();
 
   const fascinations = [
-    "Why the pullbacks that scare everyone else out are exactly the ones worth buying — once one simple thing confirms.",
+    "Why the pullbacks that scare everyone else out are exactly the ones worth buying, once one simple thing confirms.",
     "The two-part trigger that separates a real bounce from a falling knife (so you stop catching knives).",
     "How to watch 45+ big-name stocks at once without staring at a single chart all day.",
-    "The one signal, three ways to trade it — from a steady shares play to an aggressive Blitz options play.",
-    "Why the system says \"no\" to more setups than it says \"yes\" to — and why that discipline is the whole edge.",
+    "The one signal, three ways to trade it, from a steady shares play to an aggressive Blitz options play.",
+    "Why the system says \"no\" to more setups than it says \"yes\" to, and why that discipline is the whole edge.",
   ];
 
   const features = [
-    { icon: Target, title: "Big Dipper Signals", body: "Every setup the strategy fires — entry, stop, and target — laid out across 45+ hand-tuned tickers. No guessing, no chart-staring." },
+    { icon: Target, title: "Big Dipper Signals", body: "Every setup the strategy fires, with the entry, stop, and target laid out across 45+ hand-tuned tickers. The plan is on the screen before you risk a dollar." },
     { icon: Bell, title: "Fast-Action Alerts", body: "The moment a name hits the buy zone and confirms its bounce, you get pinged. Catch the dip as it happens, not after the rip." },
-    { icon: Brain, title: "Big Dipper Summary", body: "A plain-English read on every ticker — what's setting up, why it moved, and what the strategy is watching for next." },
-    { icon: RadarIcon, title: "Sector Radar", body: "See which whole sectors are diving and which are turning back up — so you're early to the rotation, not late." },
-    { icon: Gauge, title: "The Dip Meter", body: "Our signature fuel gauge shows how oversold a name is — from NO DIP to DEEP DIP — so you always know where the fuel is." },
+    { icon: Brain, title: "Big Dipper Summary", body: "A plain-English read on every ticker: what's setting up, why it moved, and what the strategy is watching for next." },
+    { icon: RadarIcon, title: "Sector Radar", body: "See which whole sectors are diving and which are turning back up, so you're early to the rotation, not late." },
+    { icon: Gauge, title: "The Dip Meter", body: "Our signature fuel gauge shows how oversold a name is, from NO DIP to DEEP DIP, so you always know where the fuel is." },
     { icon: BookOpen, title: "The 3-Trade Playbook", body: "The full method written out, step by step. New to this? You'll know exactly how to place a trade by the end of day one." },
   ];
 
@@ -168,8 +169,8 @@ export default function BdtInterest() {
           </h1>
           <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
             The stocks you already know go on sale more often than you'd think. Big Dipper Trades tells
-            you <span className="text-white font-semibold">exactly which ones, exactly when</span> — the dip
-            to buy and the bounce to ride — so you stop guessing and start trading a plan.
+            you <span className="text-white font-semibold">exactly which ones, exactly when</span>: the dip
+            to buy, the bounce to ride, and a defined plan for both.
           </p>
           <div className="mt-9 flex flex-col items-center gap-3">
             <CTA href={claimUrl} />
@@ -194,7 +195,7 @@ export default function BdtInterest() {
             {[
               { big: "45+", small: "big-name tickers, scanned for you" },
               { big: "24mo", small: "of real history behind every setting" },
-              { big: "100%", small: "free to start — nothing held back" },
+              { big: "100%", small: "free to start, nothing held back" },
             ].map((s) => (
               <div key={s.small} className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
                 <div className="font-mono text-xl font-black text-primary sm:text-2xl">{s.big}</div>
@@ -218,7 +219,7 @@ export default function BdtInterest() {
             <p>
               The problem was never you. It's that you never had a repeatable signal telling you
               <span className="text-white"> when a pullback is actually a gift</span> instead of the start of a
-              bigger drop — and no way to watch 45 tickers at once for it.
+              bigger drop, and no way to watch 45 tickers at once for it.
             </p>
             <p className="text-white font-semibold">
               That's the entire job Big Dipper Trades does for you.
@@ -245,18 +246,18 @@ export default function BdtInterest() {
         <section className="border-t border-white/5 py-14">
           <SectionLabel>How it works</SectionLabel>
           <h2 className="font-mono text-2xl font-bold tracking-tight sm:text-3xl">
-            Buy the dip — but only once it proves itself.
+            Buy the dip, but only once it proves itself.
           </h2>
           <p className="mt-5 text-[15px] leading-relaxed text-slate-300">
-            The strategy waits for a stock to get genuinely beaten down — deep into the dip — and then it
+            The strategy waits for a stock to get genuinely beaten down, deep into the dip, then it
             waits for one more thing: proof the bounce has actually started. Only when both line up does it
             fire a setup. Here's the shape of it:
           </p>
 
           <div className="mt-8 grid gap-4 sm:grid-cols-3">
             {[
-              { n: "01", t: "The Dip", d: "A name you know sells off into the buy zone — the Dip Meter reads DEEP DIP." },
-              { n: "02", t: "The Confirmation", d: "It stops falling and reclaims the prior day's high — the bounce is real, not a falling knife." },
+              { n: "01", t: "The Dip", d: "A name you know sells off into the buy zone. The Dip Meter reads DEEP DIP." },
+              { n: "02", t: "The Confirmation", d: "It stops falling and reclaims the prior day's high. The bounce is real, not a falling knife." },
               { n: "03", t: "The Ride", d: "You're in with a defined entry, stop, and target. The plan does the thinking." },
             ].map((s) => (
               <div key={s.n} className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
@@ -270,7 +271,7 @@ export default function BdtInterest() {
           <div className="mt-12">
             <Showcase img={imgDipMeter} alt="The Dip Meter" imgMax="max-w-xs" icon={Gauge} eyebrow="One glance says it all" title="Meet the Dip Meter.">
               <p>
-                Forget confusing indicators. The Dip Meter reads like a fuel gauge — from NO DIP all the way
+                Forget confusing indicators. The Dip Meter reads like a fuel gauge, from NO DIP all the way
                 to <span className="text-primary font-semibold">DEEP DIP</span>. When a name sinks into the
                 deep end and the trend turns back up, that's the fuel the strategy is built to catch.
               </p>
@@ -304,15 +305,15 @@ export default function BdtInterest() {
             <Showcase img={imgAlerts} alt="Fast-action dip alerts on your phone" imgMax="max-w-[240px]" icon={Bell} eyebrow="Pinged the second it fires" title="The alert comes to you.">
               <p>
                 You don't have to sit and watch charts. When a name hits the buy zone and confirms its
-                bounce, the alert lands right on your phone — so you catch the dip as it happens instead of
+                bounce, the alert lands right on your phone, so you catch the dip as it happens instead of
                 finding out after the rip.
               </p>
             </Showcase>
 
             <Showcase img={imgAiSummary} alt="The Big Dipper Summary" imgMax="max-w-sm" icon={Brain} eyebrow="Plain-English read" title="Know why, not just what." flip>
               <p>
-                The Big Dipper Summary gives you the market outlook, the trend, and the setup at a glance — in
-                words anyone can follow. No jargon, no guesswork, just what the strategy is seeing and what
+                The Big Dipper Summary gives you the market outlook, the trend, and the setup at a glance, in
+                words anyone can follow. No jargon, no cryptic indicators, just what the strategy is seeing and what
                 it's watching for next.
               </p>
             </Showcase>
@@ -324,7 +325,7 @@ export default function BdtInterest() {
           <SectionLabel>The bigger edge</SectionLabel>
           <Showcase img={imgRadar} alt="The Sector Radar" imgMax="max-w-sm" icon={RadarIcon} eyebrow="Sector Radar" title="Catch the whole sector turning.">
             <p>
-              The biggest moves don't happen one stock at a time — they happen when an entire sector craters
+              The biggest moves don't happen one stock at a time. They happen when an entire sector craters
               on fear and then quietly starts to revive. The Sector Radar watches tech, energy, healthcare,
               financials and more, so you see the rotation building.
             </p>
@@ -341,7 +342,7 @@ export default function BdtInterest() {
             One signal. Three ways to play it.
           </h2>
           <p className="mt-5 text-[15px] leading-relaxed text-slate-300">
-            Every Big Dipper setup comes with a plan for your style — not a one-size-fits-all bet. The
+            Every Big Dipper setup comes with a plan for your style, not a one-size-fits-all bet. The
             3-Trade Playbook shows you how to take the exact same signal three different ways:
           </p>
 
@@ -362,7 +363,7 @@ export default function BdtInterest() {
           <div className="mt-12 space-y-14">
             <Showcase img={imgPlaybook} alt="The 3-Trade Playbook" imgMax="max-w-md" icon={BookOpen} eyebrow="The 3-Trade Playbook" title="The whole method, written down.">
               <p>
-                Never traded a dip in your life? The Playbook walks you through it — how to read the signal,
+                Never traded a dip in your life? The Playbook walks you through it: how to read the signal,
                 pick your trade, set your stop, and take your target. If you can follow a recipe, you can
                 follow a Big Dipper setup.
               </p>
@@ -371,10 +372,10 @@ export default function BdtInterest() {
             <Showcase img={imgBlitz} alt="The Blitz options play" imgMax="max-w-[240px]" icon={Zap} eyebrow="Want more firepower?" title="The Blitz." flip>
               <p>
                 For the traders who want to press an edge, the Blitz turns a confirmed bounce into an
-                aggressive options play — fast entry, momentum, defined target.
+                aggressive options play: fast entry, momentum, and a defined target.
               </p>
               <p className="text-xs text-slate-500">
-                Options carry more risk than shares. Only trade what you're comfortable with — every setup
+                Options carry more risk than shares. Only trade what you're comfortable with, and every setup
                 still comes with a defined plan.
               </p>
             </Showcase>
@@ -390,14 +391,14 @@ export default function BdtInterest() {
           <div className="mt-5 space-y-4 text-[15px] leading-relaxed text-slate-300">
             <p>
               Most alert services fire on everything and let you sort out the mess. Big Dipper Trades is the
-              opposite. Every name on the watchlist has to <span className="text-white">earn its spot</span> —
-              tuned and stress-tested against two years of real market history, and only the ones that clear
+              opposite. Every name on the watchlist has to <span className="text-white">earn its spot</span>.
+              Each one is tuned and stress-tested against two years of real market history, and only the ones that clear
               a strict bar make the cut.
             </p>
             <p className="flex items-start gap-3">
               <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" />
               <span>
-                If a stock grinds instead of snapping back, it gets cut — even the popular ones. That
+                If a stock grinds instead of snapping back, it gets cut, even the popular ones. That
                 discipline is the difference between a signal you can trust and noise you have to babysit.
               </span>
             </p>
@@ -426,11 +427,11 @@ export default function BdtInterest() {
           <div className="rounded-2xl border border-primary/30 bg-gradient-to-b from-primary/[0.08] to-transparent p-6 sm:p-9">
             <SectionLabel>The offer</SectionLabel>
             <h2 className="font-mono text-2xl font-bold tracking-tight sm:text-3xl">
-              Start with {OFFER.trialDays} days of the full dashboard — free.
+              Start with {OFFER.trialDays} days of the full dashboard, free.
             </h2>
             <p className="mt-4 text-[15px] leading-relaxed text-slate-300">
-              Not a stripped-down demo. The <span className="text-white font-semibold">entire</span> dashboard —
-              every signal, every alert, the Summary, the Sector Radar, the Playbook — unlocked for a full{" "}
+              Not a stripped-down demo. The <span className="text-white font-semibold">entire</span> dashboard,
+              every signal, every alert, the Summary, the Sector Radar, and the Playbook, unlocked for a full{" "}
               {OFFER.trialDays} days so you can see it work on real trades before you decide anything.
             </p>
 
@@ -438,7 +439,7 @@ export default function BdtInterest() {
               {[
                 "Full access to every Big Dipper signal and fast-action alert",
                 "The Big Dipper Summary and Sector Radar on all 45+ tickers",
-                "The complete 3-Trade Playbook — start trading day one",
+                "The complete 3-Trade Playbook, so you can start trading day one",
               ].map((x) => (
                 <li key={x} className="flex items-start gap-3 text-[15px] text-slate-200">
                   <Check className="mt-0.5 h-5 w-5 shrink-0 text-primary" /> {x}
@@ -451,10 +452,10 @@ export default function BdtInterest() {
                 <Clock className="h-4 w-4" /> One thing to know
               </div>
               <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                On day 31 the dashboard locks. If you love it — and most people do — you keep it for a
+                On day 31 the dashboard locks. If you love it, and most people do, you keep it for a
                 one-time <span className="text-white font-semibold">{OFFER.twoYearPrice}</span> that covers a{" "}
                 <span className="text-white font-semibold">full 2 years</span> (the going rate is{" "}
-                {OFFER.annualRate}/year, so {OFFER.twoYearAnchor} — you're saving over half). It's a single
+                {OFFER.annualRate}/year, so {OFFER.twoYearAnchor} in total, and you save over half). It's a single
                 payment. <span className="text-white">Not a subscription, no auto-renew, no surprise rebills.</span>
               </p>
             </div>
@@ -505,8 +506,8 @@ export default function BdtInterest() {
         <section className="border-t border-white/5 py-14">
           <Showcase img={imgVip} alt="Little Dipper VIP signals" imgMax="max-w-[240px]" icon={Crown} eyebrow="Down the road" title="And there's a level above this.">
             <p>
-              Once you're in, there's a path to <span className="text-white font-semibold">Little Dipper VIP</span> —
-              a smaller, faster set of signals — plus lifetime access for the traders who want to go all in.
+              Once you're in, there's a path to <span className="text-white font-semibold">Little Dipper VIP</span>,
+              a smaller, faster set of signals, plus lifetime access for the traders who want to go all in.
             </p>
             <p className="flex items-center gap-2 text-xs text-slate-400">
               <Lock className="h-3.5 w-3.5 text-primary" /> That's a conversation for later. Right now, just
@@ -520,8 +521,8 @@ export default function BdtInterest() {
           <SectionLabel>Straight answers</SectionLabel>
           <div className="mt-2 space-y-6">
             {[
-              { q: "Do I need experience to use this?", a: "No. The setups are laid out for you with the exact entry, stop, and target — and the Playbook walks you through placing your first trade. If you can follow a recipe, you can follow a Big Dipper setup." },
-              { q: "Is this really free?", a: `Yes — the full dashboard is free for ${OFFER.trialDays} days, nothing held back. After that it locks unless you keep it for a one-time ${OFFER.twoYearPrice} covering two full years. No auto-renew.` },
+              { q: "Do I need experience to use this?", a: "No. The setups are laid out for you with the exact entry, stop, and target, and the Playbook walks you through placing your first trade. If you can follow a recipe, you can follow a Big Dipper setup." },
+              { q: "Is this really free?", a: `Yes. The full dashboard is free for ${OFFER.trialDays} days, nothing held back. After that it locks unless you keep it for a one-time ${OFFER.twoYearPrice} covering two full years. No auto-renew.` },
               { q: "How much time does it take?", a: "The scanning, charting, and alerting is done for you. You show up, check the setups that fired, and decide which to take. Minutes, not hours." },
               { q: "Do I have to trade options?", a: "Not at all. Every signal works as a simple shares trade. The Blitz options play is there if you want more firepower, but it's completely optional." },
               { q: "What if I don't like it?", a: "Then you never pay a cent. You have the full trial to decide, and it simply locks on its own if you do nothing. No pressure, no rebills." },
@@ -543,8 +544,8 @@ export default function BdtInterest() {
             The next dip is coming.
           </h2>
           <p className="mx-auto mt-4 max-w-md text-[15px] leading-relaxed text-slate-300">
-            Be ready for it with a plan instead of a guess. Get the full dashboard free and watch the
-            strategy work on real trades — starting today.
+            Be ready for it with a plan you can actually follow. Get the full dashboard free and watch the
+            strategy work on real trades, starting today.
           </p>
           <div className="mt-8 flex flex-col items-center gap-3">
             <CTA href={claimUrl} />
@@ -566,6 +567,8 @@ export default function BdtInterest() {
           </p>
         </footer>
       </main>
+
+      <MichaelWidget />
     </div>
   );
 }

@@ -613,22 +613,27 @@ export const GetBacktestTradesResponse = zod.array(GetBacktestTradesResponseItem
  * @summary Get a reply from "Michael", the AI webinar moderator bot
  */
 
-
 export const webinarChatBodyRoomContextItemMax = 280;
 
 export const webinarChatBodyRoomContextMax = 12;
 
+export const webinarChatBodyWinnersItemMax = 120;
+
+export const webinarChatBodyWinnersMax = 8;
+
 
 
 export const WebinarChatBody = zod.object({
-  "name": zod.string().min(1),
+  "name": zod.string().describe('Attendee first name for personalization. May be empty (e.g. the on-page \"ask me anything\" widget doesn\'t gate on a name); the server handles the no-name case.'),
   "message": zod.string().min(1),
   "linkDropped": zod.boolean().optional().describe('Whether the access link has already been dropped in the room'),
   "history": zod.array(zod.object({
   "role": zod.enum(['user', 'michael']),
   "text": zod.string()
 })).optional(),
-  "roomContext": zod.array(zod.string().max(webinarChatBodyRoomContextItemMax)).max(webinarChatBodyRoomContextMax).optional().describe('Recent lines from the live room (other attendees + host moments) so Michael can react to what\'s actually being said. Untrusted client input — sanitized server-side before use.')
+  "roomContext": zod.array(zod.string().max(webinarChatBodyRoomContextItemMax)).max(webinarChatBodyRoomContextMax).optional().describe('Recent lines from the live room (other attendees + host moments) so Michael can react to what\'s actually being said. Untrusted client input — sanitized server-side before use.'),
+  "mode": zod.enum(['webinar', 'page']).optional().describe('Which surface Michael is answering on. \"page\" reframes him as the on-page site assistant (no live-webinar framing); defaults to \"webinar\".'),
+  "winners": zod.array(zod.string().max(webinarChatBodyWinnersItemMax)).max(webinarChatBodyWinnersMax).optional().describe('Recent real winning trades as short pre-formatted strings Michael may cite in page mode. Untrusted client input — sanitized server-side before use.')
 })
 
 export const WebinarChatResponse = zod.object({
