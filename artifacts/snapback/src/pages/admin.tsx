@@ -1161,6 +1161,182 @@ function WebinarFunnelSection() {
   );
 }
 
+// ─── Marketing Insights ───────────────────────────────────────────────────────
+
+type MarketingStats = {
+  refunds: {
+    totalPurchases: number;
+    totalRefunds: number;
+    refundRatePct: number;
+    bySource: { source: string; purchases: number; refunds: number; refundRatePct: number }[];
+  };
+  trialPipeline: {
+    expiringSoon: { email: string; tier: string; tierExpiresAt: string | null }[];
+    expiredUnconverted: { email: string; tierExpiresAt: string | null }[];
+  };
+  activeUsers: { dau: number; wau: number; mau: number };
+  feedback: {
+    count: number;
+    avgRating: number;
+    distribution: Record<"5" | "4" | "3" | "2" | "1", number>;
+  };
+  topRequestedTickers: { symbol: string; count: number; approved: number }[];
+  signalPerformance: {
+    completed30d: number;
+    wins30d: number;
+    winRatePct30d: number | null;
+    bestTicker: { symbol: string; completed: number; wins: number; winRatePct: number } | null;
+  };
+};
+
+function MarketingInsightsSection() {
+  const { data, isLoading } = useQuery<MarketingStats>({
+    queryKey: ["admin-marketing-stats"],
+    queryFn: async () => {
+      const r = await fetch(`/api/admin/stats/marketing`, { headers: authHeader() });
+      if (!r.ok) throw new Error("Failed");
+      return r.json() as Promise<MarketingStats>;
+    },
+    staleTime: 60_000,
+  });
+
+  return (
+    <Card>
+      <CardHeader className="py-3 px-4 border-b border-border">
+        <CardTitle className="text-sm font-mono text-muted-foreground flex items-center gap-2">
+          <BarChart2 className="w-4 h-4 text-emerald-400" /> MARKETING INSIGHTS
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="pt-4 pb-3 px-3 space-y-4">
+        {isLoading || !data ? (
+          <div className="h-24 flex items-center justify-center font-mono text-xs text-muted-foreground">
+            LOADING…
+          </div>
+        ) : (
+          <>
+            {/* Top stat cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              {[
+                {
+                  icon: <TrendingUp className="w-3 h-3" />, label: "30D WIN RATE",
+                  value: data.signalPerformance.winRatePct30d != null ? `${data.signalPerformance.winRatePct30d}%` : "—",
+                  sub: `${data.signalPerformance.wins30d}/${data.signalPerformance.completed30d} signals`,
+                  color: "text-cyan-400",
+                },
+                {
+                  icon: <Star className="w-3 h-3" />, label: "AVG RATING",
+                  value: data.feedback.count > 0 ? data.feedback.avgRating.toFixed(1) : "—",
+                  sub: `${data.feedback.count} reviews`,
+                  color: "text-amber-400",
+                },
+                {
+                  icon: <Users className="w-3 h-3" />, label: "ACTIVE USERS",
+                  value: data.activeUsers.dau,
+                  sub: `${data.activeUsers.wau} this wk · ${data.activeUsers.mau} this mo`,
+                  color: "text-green-400",
+                },
+                {
+                  icon: <AlertTriangle className="w-3 h-3" />, label: "REFUND RATE",
+                  value: `${data.refunds.refundRatePct}%`,
+                  sub: `${data.refunds.totalRefunds}/${data.refunds.totalPurchases} purchases`,
+                  color: data.refunds.refundRatePct >= 5 ? "text-rose-400" : "text-violet-400",
+                },
+              ].map(card => (
+                <div key={card.label} className="bg-card border border-border rounded-lg px-3 py-3">
+                  <div className={cn("flex items-center gap-1 font-mono text-[9px] mb-1", card.color)}>
+                    {card.icon}{card.label}
+                  </div>
+                  <div className={cn("font-mono text-xl font-bold", card.color)}>{card.value}</div>
+                  <div className="font-mono text-[9px] text-muted-foreground mt-0.5">{card.sub}</div>
+                </div>
+              ))}
+            </div>
+
+            {data.signalPerformance.bestTicker && (
+              <div className="font-mono text-[10px] text-muted-foreground/70 px-1">
+                Best performer last 30d: <span className="text-cyan-400 font-bold">{data.signalPerformance.bestTicker.symbol}</span>{" "}
+                ({data.signalPerformance.bestTicker.winRatePct}% WR, {data.signalPerformance.bestTicker.wins}/{data.signalPerformance.bestTicker.completed}) — good social-proof material.
+              </div>
+            )}
+
+            {/* Retention pipeline */}
+            <div className="grid md:grid-cols-2 gap-3">
+              <div className="border border-border/40 rounded-lg overflow-hidden">
+                <div className="px-3 py-2 bg-muted/10 border-b border-border/40 font-mono text-[10px] text-muted-foreground tracking-widest flex items-center justify-between">
+                  <span>EXPIRING SOON (7D)</span>
+                  <span className="text-amber-400">{data.trialPipeline.expiringSoon.length}</span>
+                </div>
+                <div className="max-h-40 overflow-y-auto divide-y divide-border/20">
+                  {data.trialPipeline.expiringSoon.length === 0 ? (
+                    <div className="px-3 py-2 font-mono text-[10px] text-muted-foreground/40">None right now</div>
+                  ) : data.trialPipeline.expiringSoon.map(u => (
+                    <div key={u.email} className="px-3 py-1.5 flex items-center justify-between font-mono text-[10px]">
+                      <span className="truncate text-foreground/80">{u.email}</span>
+                      <span className="text-muted-foreground/50 shrink-0 ml-2">{fmtDate(u.tierExpiresAt)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="border border-border/40 rounded-lg overflow-hidden">
+                <div className="px-3 py-2 bg-muted/10 border-b border-border/40 font-mono text-[10px] text-muted-foreground tracking-widest flex items-center justify-between">
+                  <span>TRIAL ENDED, NEVER UPGRADED</span>
+                  <span className="text-rose-400">{data.trialPipeline.expiredUnconverted.length}</span>
+                </div>
+                <div className="max-h-40 overflow-y-auto divide-y divide-border/20">
+                  {data.trialPipeline.expiredUnconverted.length === 0 ? (
+                    <div className="px-3 py-2 font-mono text-[10px] text-muted-foreground/40">None right now</div>
+                  ) : data.trialPipeline.expiredUnconverted.map(u => (
+                    <div key={u.email} className="px-3 py-1.5 flex items-center justify-between font-mono text-[10px]">
+                      <span className="truncate text-foreground/80">{u.email}</span>
+                      <span className="text-muted-foreground/50 shrink-0 ml-2">{fmtDate(u.tierExpiresAt)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Requested tickers + refunds by source */}
+            <div className="grid md:grid-cols-2 gap-3">
+              <div className="border border-border/40 rounded-lg overflow-hidden">
+                <div className="px-3 py-2 bg-muted/10 border-b border-border/40 font-mono text-[10px] text-muted-foreground tracking-widest">
+                  MOST-REQUESTED TICKERS
+                </div>
+                <div className="divide-y divide-border/20">
+                  {data.topRequestedTickers.length === 0 ? (
+                    <div className="px-3 py-2 font-mono text-[10px] text-muted-foreground/40">No requests yet</div>
+                  ) : data.topRequestedTickers.map(t => (
+                    <div key={t.symbol} className="px-3 py-1.5 flex items-center justify-between font-mono text-[10px]">
+                      <span className="text-foreground/80 font-bold">{t.symbol}</span>
+                      <span className="text-muted-foreground/50">{t.count} request{t.count === 1 ? "" : "s"}{t.approved > 0 ? ` · ${t.approved} approved` : ""}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="border border-border/40 rounded-lg overflow-hidden">
+                <div className="px-3 py-2 bg-muted/10 border-b border-border/40 font-mono text-[10px] text-muted-foreground tracking-widest">
+                  REFUND RATE BY SOURCE
+                </div>
+                <div className="divide-y divide-border/20">
+                  {data.refunds.bySource.length === 0 ? (
+                    <div className="px-3 py-2 font-mono text-[10px] text-muted-foreground/40">No purchases yet</div>
+                  ) : data.refunds.bySource.map(r => (
+                    <div key={r.source} className="px-3 py-1.5 flex items-center justify-between font-mono text-[10px]">
+                      <span className="truncate text-foreground/80">{sourceLabel(r.source)}</span>
+                      <span className={cn("shrink-0 ml-2", r.refundRatePct >= 10 ? "text-rose-400 font-bold" : r.refundRatePct > 0 ? "text-amber-400/70" : "text-muted-foreground/40")}>
+                        {r.refunds}/{r.purchases} ({r.refundRatePct}%)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 // ─── Signup Analytics Chart ───────────────────────────────────────────────────
 
 type SignupStats = {
@@ -1455,6 +1631,9 @@ export default function AdminPanel() {
 
       {/* ── Webinar funnel ── */}
       <WebinarFunnelSection />
+
+      {/* ── Marketing insights ── */}
+      <MarketingInsightsSection />
 
       {/* ── Stats strip ── */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">

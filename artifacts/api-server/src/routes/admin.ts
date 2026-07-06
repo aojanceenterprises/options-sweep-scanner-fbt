@@ -510,6 +510,160 @@ router.get("/admin/stats/webinar", requireAdmin, async (req, res) => {
   });
 });
 
+// ─── GET /api/admin/stats/marketing ──────────────────────────────────────────
+// Extra marketing-relevant stats not covered by the funnel/attribution view:
+// refund health, trial pipeline, active users, feedback, ticker demand, and
+// signal performance you can use as social proof in marketing copy.
+
+router.get("/admin/stats/marketing", requireAdmin, async (_req, res) => {
+  const now = new Date();
+  const in7d = addDays(now, 7);
+  const dayAgo = addDays(now, -1);
+  const weekAgo = addDays(now, -7);
+  const monthAgo = addDays(now, -30);
+
+  const [
+    refundRows,
+    expiringSoonRows,
+    expiredUnconvertedRows,
+    activeUserRows,
+    feedbackRows,
+    topTickerRows,
+    signalRows,
+    bestTickerRows,
+  ] = await Promise.all([
+    // Refunds vs purchases by source (quality-of-traffic signal for ad spend)
+    db.execute(sql`
+      SELECT
+        coalesce(source, '(direct)') AS source,
+        count(*) FILTER (WHERE event = 'purchase')::int AS purchases,
+        count(*) FILTER (WHERE event = 'refund')::int   AS refunds
+      FROM webhook_events
+      WHERE event IN ('purchase', 'refund')
+      GROUP BY 1
+      HAVING count(*) FILTER (WHERE event = 'purchase') > 0
+      ORDER BY 3 DESC, 2 DESC
+      LIMIT 15
+    `),
+    // Paid users whose access expires within 7 days — retention/renewal targets
+    db.select({ email: usersTable.email, tier: usersTable.tier, tierExpiresAt: usersTable.tierExpiresAt })
+      .from(usersTable)
+      .where(sql`${usersTable.tierExpiresAt} IS NOT NULL AND ${usersTable.tierExpiresAt} BETWEEN now() AND ${in7d} AND ${usersTable.tier} != 'none' AND ${usersTable.bannedAt} IS NULL`),
+    // Free trials that already ended without upgrading — win-back targets
+    db.select({ email: usersTable.email, tierExpiresAt: usersTable.tierExpiresAt })
+      .from(usersTable)
+      .where(sql`${usersTable.tier} = 'free' AND ${usersTable.tierExpiresAt} IS NOT NULL AND ${usersTable.tierExpiresAt} < now() AND ${usersTable.bannedAt} IS NULL`),
+    // Active users (DAU/WAU/MAU) from last login
+    db.execute(sql`
+      SELECT
+        count(*) FILTER (WHERE last_login_at >= ${dayAgo})::int   AS dau,
+        count(*) FILTER (WHERE last_login_at >= ${weekAgo})::int  AS wau,
+        count(*) FILTER (WHERE last_login_at >= ${monthAgo})::int AS mau
+      FROM users
+      WHERE banned_at IS NULL AND tier != 'none'
+    `),
+    // Feedback rating summary — social proof material
+    db.execute(sql`
+      SELECT
+        count(*)::int AS cnt,
+        coalesce(avg(rating), 0)::float AS avg_rating,
+        count(*) FILTER (WHERE rating = 5)::int AS r5,
+        count(*) FILTER (WHERE rating = 4)::int AS r4,
+        count(*) FILTER (WHERE rating = 3)::int AS r3,
+        count(*) FILTER (WHERE rating = 2)::int AS r2,
+        count(*) FILTER (WHERE rating = 1)::int AS r1
+      FROM feedback
+    `),
+    // Most-requested tickers — tells you what to feature in content/marketing
+    db.execute(sql`
+      SELECT symbol, count(*)::int AS cnt, count(*) FILTER (WHERE approved_at IS NOT NULL)::int AS approved_cnt
+      FROM ticker_requests
+      GROUP BY 1
+      ORDER BY 2 DESC
+      LIMIT 10
+    `),
+    // Live signal win rate (last 30d) — usable as a marketing headline stat
+    db.execute(sql`
+      SELECT
+        count(*)::int AS completed,
+        count(*) FILTER (WHERE status = 'won')::int AS wins
+      FROM signals
+      WHERE source = 'live' AND status IN ('won', 'lost') AND entry_time >= ${monthAgo}
+    `),
+    // Best-performing ticker in the last 30d (min 3 completed trades) — for social proof
+    db.execute(sql`
+      SELECT
+        symbol,
+        count(*)::int AS completed,
+        count(*) FILTER (WHERE status = 'won')::int AS wins
+      FROM signals
+      WHERE source = 'live' AND status IN ('won', 'lost') AND entry_time >= ${monthAgo}
+      GROUP BY 1
+      HAVING count(*) >= 3
+      ORDER BY (count(*) FILTER (WHERE status = 'won'))::float / count(*) DESC
+      LIMIT 1
+    `),
+  ]);
+
+  const refundsBySource = (refundRows.rows as Record<string, unknown>[]).map(r => ({
+    source:    String(r.source),
+    purchases: Number(r.purchases),
+    refunds:   Number(r.refunds),
+    refundRatePct: Number(r.purchases) > 0 ? +((Number(r.refunds) / Number(r.purchases)) * 100).toFixed(1) : 0,
+  }));
+  const totalPurchases = refundsBySource.reduce((a, b) => a + b.purchases, 0);
+  const totalRefunds   = refundsBySource.reduce((a, b) => a + b.refunds, 0);
+
+  const activeUsers = (activeUserRows.rows[0] ?? { dau: 0, wau: 0, mau: 0 }) as Record<string, unknown>;
+  const fb = (feedbackRows.rows[0] ?? {}) as Record<string, unknown>;
+  const sig = (signalRows.rows[0] ?? { completed: 0, wins: 0 }) as Record<string, unknown>;
+  const bestTicker = (bestTickerRows.rows[0] ?? null) as Record<string, unknown> | null;
+
+  res.json({
+    refunds: {
+      totalPurchases,
+      totalRefunds,
+      refundRatePct: totalPurchases > 0 ? +((totalRefunds / totalPurchases) * 100).toFixed(1) : 0,
+      bySource: refundsBySource,
+    },
+    trialPipeline: {
+      expiringSoon: (expiringSoonRows as { email: string; tier: string; tierExpiresAt: Date | null }[]).map(r => ({
+        email: r.email, tier: r.tier, tierExpiresAt: r.tierExpiresAt,
+      })),
+      expiredUnconverted: (expiredUnconvertedRows as { email: string; tierExpiresAt: Date | null }[]).map(r => ({
+        email: r.email, tierExpiresAt: r.tierExpiresAt,
+      })),
+    },
+    activeUsers: {
+      dau: Number(activeUsers.dau ?? 0),
+      wau: Number(activeUsers.wau ?? 0),
+      mau: Number(activeUsers.mau ?? 0),
+    },
+    feedback: {
+      count: Number(fb.cnt ?? 0),
+      avgRating: +(Number(fb.avg_rating ?? 0)).toFixed(2),
+      distribution: {
+        5: Number(fb.r5 ?? 0), 4: Number(fb.r4 ?? 0), 3: Number(fb.r3 ?? 0),
+        2: Number(fb.r2 ?? 0), 1: Number(fb.r1 ?? 0),
+      },
+    },
+    topRequestedTickers: (topTickerRows.rows as Record<string, unknown>[]).map(r => ({
+      symbol: String(r.symbol), count: Number(r.cnt), approved: Number(r.approved_cnt),
+    })),
+    signalPerformance: {
+      completed30d: Number(sig.completed ?? 0),
+      wins30d: Number(sig.wins ?? 0),
+      winRatePct30d: Number(sig.completed ?? 0) > 0 ? +((Number(sig.wins ?? 0) / Number(sig.completed ?? 0)) * 100).toFixed(1) : null,
+      bestTicker: bestTicker ? {
+        symbol: String(bestTicker.symbol),
+        completed: Number(bestTicker.completed),
+        wins: Number(bestTicker.wins),
+        winRatePct: +((Number(bestTicker.wins) / Number(bestTicker.completed)) * 100).toFixed(1),
+      } : null,
+    },
+  });
+});
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function addDays(d: Date, n: number) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
