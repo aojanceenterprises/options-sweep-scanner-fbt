@@ -16,6 +16,11 @@ export const usersTable = pgTable("users", {
   referralSource:   text("referral_source"),
   lastLoginAt:      timestamp("last_login_at", { withTimezone: true }),
   bannedAt:         timestamp("banned_at", { withTimezone: true }),
+  // Set once, the first time this email is ever granted the free tier — persists
+  // through refunds/tier resets so a bare opt-in can never re-grant a second free
+  // trial for the same email (one 30-day free trial per email, ever, unless an
+  // admin explicitly resets it).
+  freeTrialUsedAt:  timestamp("free_trial_used_at", { withTimezone: true }),
   createdAt:        timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt:        timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

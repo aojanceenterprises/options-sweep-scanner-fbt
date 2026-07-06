@@ -278,6 +278,25 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
 
     if (existing) {
       const existingTier = existing.tier as UserTier;
+
+      // One free trial per email, ever. A bare opt-in (grantedTier "free") must
+      // never re-grant trial access to an email that already burned it — even
+      // after a refund reset their tier back to "none". Paid purchases are
+      // unaffected; this only blocks the free-tier re-grant path.
+      if (grantedTier === "free" && existing.freeTrialUsedAt) {
+        req.log.info({ email }, "Bare opt-in ignored — free trial already used by this email");
+        await db.insert(webhookEventsTable).values({
+          id: randomUUID(),
+          email,
+          event: "unknown",
+          productName: normalized.productName ?? undefined,
+          source,
+          rawPayload: JSON.stringify(req.body),
+        });
+        res.json({ ok: true, note: "Free trial already used by this email — no access granted" });
+        return;
+      }
+
       const newTier = (TIER_RANK[grantedTier] ?? 0) > (TIER_RANK[existingTier] ?? 0)
         ? grantedTier
         : existingTier;
@@ -293,7 +312,12 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
       }
 
       await db.update(usersTable)
-        .set({ ...profilePatch, tier: newTier, tierExpiresAt: newExpiry })
+        .set({
+          ...profilePatch,
+          tier: newTier,
+          tierExpiresAt: newExpiry,
+          freeTrialUsedAt: existing.freeTrialUsedAt ?? (newTier === "free" ? new Date() : null),
+        })
         .where(eq(usersTable.email, email));
 
       req.log.info({ email, tier: newTier, expiresAt: newExpiry }, "User tier updated");
@@ -307,6 +331,7 @@ router.post("/webhooks/clickfunnels", async (req, res) => {
         referralSource: normalized.referralSource ?? undefined,
         tier: grantedTier,
         tierExpiresAt: expiry,
+        freeTrialUsedAt: grantedTier === "free" ? new Date() : null,
       });
       req.log.info({ email, tier: grantedTier, expiresAt: expiry }, "New user created");
     }
