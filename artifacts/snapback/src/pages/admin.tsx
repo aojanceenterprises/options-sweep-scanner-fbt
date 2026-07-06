@@ -809,6 +809,8 @@ const SOURCE_LABELS: Record<string, string> = {
   "newsletter":              "Newsletter",
   "fbt-funnel":              "FBT Funnel",
   "tsg-dedicated-email":     "Trading Strategy Guides",
+  "tsg-blgad":               "TradingStrategyGuides Blog Ad",
+  "fbt-blg":                 "FBT Blog",
   "(direct)":                "Direct",
 
   // In-app "upgrade" CTAs — these are internal links, grouped by exactly which
