@@ -15,7 +15,7 @@ export interface AuthUser {
 interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
-  login: (email: string) => Promise<{ ok: boolean; error?: string; expired?: boolean }>;
+  login: (email: string) => Promise<{ ok: boolean; error?: string; expired?: boolean; expiredTier?: UserTier }>;
   logout: () => Promise<void>;
 }
 
@@ -107,7 +107,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshUser]);
 
-  const login = useCallback(async (email: string): Promise<{ ok: boolean; error?: string; expired?: boolean }> => {
+  const login = useCallback(async (email: string): Promise<{ ok: boolean; error?: string; expired?: boolean; expiredTier?: UserTier }> => {
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
@@ -121,10 +121,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         tierExpiresAt?: string | null;
         error?: string;
         expired?: boolean;
+        expiredTier?: UserTier;
       };
 
       if (!res.ok || !data.token) {
-        return { ok: false, error: data.error ?? "Login failed", expired: data.expired };
+        return { ok: false, error: data.error ?? "Login failed", expired: data.expired, expiredTier: data.expiredTier };
       }
 
       storeToken(data.token);

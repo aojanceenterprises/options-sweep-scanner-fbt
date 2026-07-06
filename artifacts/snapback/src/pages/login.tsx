@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Mail, ArrowRight } from "lucide-react";
+import { Mail, ArrowRight, Sparkles } from "lucide-react";
 import bdtLogoWide from "@assets/big_dipper_trades_transparent_1781626261837.png";
 import { useAuth } from "@/lib/auth";
 import { useLocation } from "wouter";
@@ -7,9 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StarfieldBg } from "@/components/starfield-bg";
 
+const UPGRADE_URL =
+  "http://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-login-trial-expired&utm_medium=sup";
+
 export default function Login() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
+  const [trialExpired, setTrialExpired] = useState(false);
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const [, navigate] = useLocation();
@@ -19,12 +23,14 @@ export default function Login() {
     if (!email.trim()) return;
     setLoading(true);
     setError("");
+    setTrialExpired(false);
     const result = await login(email.trim());
     setLoading(false);
     if (result.ok) {
       navigate("/");
     } else {
       setError(result.error ?? "Login failed");
+      setTrialExpired(!!result.expired && result.expiredTier === "free");
     }
   };
 
@@ -74,11 +80,27 @@ export default function Login() {
               />
             </div>
 
-            {error && (
+            {error && trialExpired ? (
+              <div className="font-mono text-xs bg-primary/10 border border-primary/30 rounded px-3 py-3 space-y-2">
+                <p className="text-foreground">
+                  Your 30-day free trial has ended — but you can still lock in{" "}
+                  <span className="text-primary font-bold">2 years of Big Dipper Trades</span> at the special price.
+                </p>
+                <a
+                  href={UPGRADE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-1.5 w-full h-9 rounded bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  GET 2 YEARS OF ACCESS
+                </a>
+              </div>
+            ) : error ? (
               <div className="font-mono text-xs text-destructive bg-destructive/10 border border-destructive/30 rounded px-3 py-2">
                 {error}
               </div>
-            )}
+            ) : null}
 
             <Button
               type="submit"

@@ -49,9 +49,13 @@ router.post("/auth/login", async (req, res) => {
 
   // Check if tier has expired — if so, block login
   if (user.tierExpiresAt && user.tierExpiresAt < new Date()) {
+    const isFreeTrial = user.tier === "free";
     res.status(401).json({
-      error: "Your free trial has expired. Visit bdt.findbettertrades.com to upgrade.",
+      error: isFreeTrial
+        ? "Your 30-day free trial has ended — but you can still lock in 2 years of Big Dipper Trades at the special price."
+        : "Your access has expired. Visit bdt.findbettertrades.com to renew.",
       expired: true,
+      expiredTier: user.tier,
     });
     return;
   }
