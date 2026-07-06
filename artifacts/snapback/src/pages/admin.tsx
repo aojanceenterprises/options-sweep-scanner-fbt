@@ -803,12 +803,28 @@ const SOURCE_LABELS: Record<string, string> = {
   "fbt-de":                  "FBT Email",
   "fbt-dedicated-email":     "FBT Email",
   "ryan-dedicated-email":    "Ryan Brooks",
+  "ben-dedicated-email":     "Ben (Dedicated Email)",
   "automated-email-tool-tsg":"TSG Automated",
   "google":                  "Google / YouTube Ads",
   "newsletter":              "Newsletter",
   "fbt-funnel":              "FBT Funnel",
   "tsg-dedicated-email":     "Trading Strategy Guides",
   "(direct)":                "Direct",
+
+  // In-app "upgrade" CTAs — these are internal links, grouped by exactly which
+  // screen/prompt inside the app the user clicked to start checkout.
+  "big-dipper-upgrade-page-sidebar":              "In-App: Sidebar Upgrade Link",
+  "big-dipper-upgrade-page-current-in-30-day-trial": "In-App: Dashboard Banner (Active Trial)",
+  "big-dipper-upgrade-page-trial-expired":        "In-App: Trial Expired Gate",
+  "big-dipper-upgrade-page-login-signup":         "In-App: Login Page \"Sign Up\"",
+  "big-dipper-upgrade-page-pro-gate-free":        "In-App: Pro Feature Gate (Free User)",
+  "big-dipper-upgrade-page-pro-gate-vip":         "In-App: Pro Feature Gate (Standard→VIP)",
+  "big-dipper-options-lock":                      "In-App: Option Lock Teaser",
+  "big-dipper-options-lock-used-free":            "In-App: Option Lock Used Up (Free)",
+  "big-dipper-options-lock-used-standard":        "In-App: Option Lock Used Up (Standard→VIP)",
+  "big-dipper-vip-features-page":                 "In-App: VIP Features Page",
+  "help-page":                                    "In-App: Help Page",
+  "help-page-vip":                                "In-App: Help Page (VIP Upsell)",
 };
 
 function sourceLabel(src: string): string {

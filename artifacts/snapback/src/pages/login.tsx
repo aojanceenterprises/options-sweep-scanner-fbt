@@ -102,7 +102,7 @@ export default function Login() {
           <p className="font-mono text-[10px] text-muted-foreground/40 text-center">
             Don't have an account?{" "}
             <a
-              href="https://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-upgrade-page--trialexpired&utm_medium=sup"
+              href="https://www.findbettertrades.com/bdtupgrade?utm_campaign=bigdipper&utm_source=big-dipper-upgrade-page-login-signup&utm_medium=sup"
               target="_blank"
               rel="noopener noreferrer"
               className="text-primary/60 underline underline-offset-2 hover:text-primary"
