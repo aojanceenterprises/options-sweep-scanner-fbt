@@ -30,3 +30,17 @@ there is no video/cue engine, so the access link IS the CTA and is shown directl
   the incoming URL, defaulting to `utm_source=bdtinterest` when none are present.
 - Honesty rules still apply: no fabricated testimonials/winners, never show RSI
   (use "the Dip" meter language), and keep the trading-risk disclaimer in the footer.
+
+## Imagery — which `@assets/bdt_renders/*` are safe on honest surfaces
+The page is structured on the BEATS arc (Lead: hero + problem + fascinations; Body:
+method + Dip Meter + feature grid + alerts/Summary/Sector-Radar showcases + the
+one-signal-three-trades Playbook/Blitz section + discipline/proof stats; Offer:
+offer box + value stack + VIP hint + FAQ + final CTA).
+- **Safe to use** (product/feature mockups, no fabricated results): `dashboard`,
+  `dipmeter`, `alerts`, `ai` (the "Big Dipper Summary" tablet), `radar`, `playbook`,
+  `blitz`, `vip`.
+- **NEVER use on any honest surface:** `track.png` (bakes in a fabricated "82% live /
+  1,892 wins" scoreboard) and `community.png` (fake chat names + "1,250+ members"
+  social proof). **Why:** both fabricate proof, violating the no-fake-testimonials/
+  winners rule. Proof beats must use the honest backtest stats (70%+ WR / 2yr /
+  PF 1.4+) with a "past performance ≠ future results" disclaimer, image-free.
