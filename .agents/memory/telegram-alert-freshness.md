@@ -45,6 +45,20 @@ The dedup is structural, not time-window-based:
 4. **`_scanActive` concurrency guard:** serializes cron auto-scan and Force Scan.
 5. **2h SL cooldown** (`recentSL` on `status='lost'`) throttles same-ticker re-entry.
 
+## Burst delivery: serialized queue + 429 retry (never drop an alert)
+Telegram allows ~1 msg/sec per chat. When many signals fire on one scan tick (real
+incident: 12 at once, CAT's entry alert got a 429 `retry_after` and was silently lost),
+concurrent fire-and-forget sends WILL be rate-limited. Defense in telegram.ts:
+1. **All sends serialize through an in-module promise queue** with a ~1.1s gap — bursts
+   never collide. Queue tail is `.catch(() => {})`-protected so one failure can't wedge
+   later sends.
+2. **429s honor `parameters.retry_after`** (bounded 1–30s) with up to 3 attempts;
+   network errors back off and retry too.
+3. **Each fetch has a 15s AbortSignal timeout** — because sends are serialized, one hung
+   request would otherwise stall every later alert.
+**Rule:** never bypass the queue with a direct fetch to Telegram, and keep callers
+fire-and-forget (`.catch` logged) so scanning is never blocked by alert delivery.
+
 ## Dashboard lockstep (must stay matched)
 `/snapback/signals/hot` and the dashboard `hotSetups` count both use the exported
 `freshSignalSince()` from scanner.ts — the SAME source of truth the alert gate uses.
