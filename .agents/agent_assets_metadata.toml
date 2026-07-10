@@ -83,3 +83,9 @@ id = "Qy74NREbdzP_STQvz5d9_"
 uri = "file://.local/outputs/BDT-dashboard.pdf"
 type = "pdf"
 title = "BDT dashboard.pdf"
+
+[[outputs]]
+id = "CF51iarNeQxmiWWh3prIu"
+uri = "file://options-pricing-guide.md"
+type = "text"
+title = "Option Pricing Guide (for your content machine)"
