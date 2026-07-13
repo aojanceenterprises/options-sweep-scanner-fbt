@@ -89,3 +89,9 @@ id = "CF51iarNeQxmiWWh3prIu"
 uri = "file://options-pricing-guide.md"
 type = "text"
 title = "Option Pricing Guide (for your content machine)"
+
+[[outputs]]
+id = "00ZBLQQtzM1zmVL4VqEHv"
+uri = "file://gold-dashboard-brief.md"
+type = "text"
+title = "Gold Dashboard Build Brief (paste into the new project's Agent)"
