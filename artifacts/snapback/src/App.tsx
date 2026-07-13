@@ -22,6 +22,7 @@ import AdminPanel from "@/pages/admin";
 import VipFeatures from "@/pages/vip-features";
 import Login from "@/pages/login";
 import BdtInterest from "@/pages/bdtinterest";
+import QuestionsAndAnswers from "@/pages/questions-and-answers";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -121,8 +122,9 @@ function Router() {
   return (
     <Switch>
       <Route path="/login" component={LoginRoute} />
-      {/* public sales page — no auth gate */}
+      {/* public pages — no auth gate */}
       <Route path="/bdtinterest" component={BdtInterest} />
+      <Route path="/questionsandanswers" component={QuestionsAndAnswers} />
       {/* catch-all → protected layout handles all other routes */}
       <Route component={ProtectedLayout} />
     </Switch>
