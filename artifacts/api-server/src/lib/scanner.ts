@@ -736,6 +736,51 @@ async function _runScanImpl(log: Logger): Promise<{ newSignals: number; totalSca
 
   await updateActiveSignals(log);
 
+  // Self-healing pass: retry option exit prices for recently closed trades that
+  // missed at close time (e.g. closed at 9:30 AM before Polygon had intraday data).
+  // Limit to trades closed within the last 24h so this stays cheap every tick.
+  try {
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const missingExits = await db
+      .select()
+      .from(signalsTable)
+      .where(
+        and(
+          eq(signalsTable.status, "won"),
+          ne(signalsTable.source, "backtest"),
+          isNull(signalsTable.optionExitPrice),
+          gte(signalsTable.exitTime, oneDayAgo)
+        )
+      );
+
+    for (const row of missingExits) {
+      if (row.optionStrike == null || !row.optionExpiry) continue;
+      try {
+        const realExit = await fetchRealOptionExitPrice(
+          {
+            symbol: row.symbol,
+            optionStrike: row.optionStrike,
+            optionExpiry: row.optionExpiry,
+            optionIv: row.optionIv,
+            optionEntryPrice: row.optionEntryPrice,
+          },
+          row.exitTime ?? new Date()
+        );
+        if (realExit != null && realExit > 0) {
+          await db
+            .update(signalsTable)
+            .set({ optionExitPrice: realExit })
+            .where(eq(signalsTable.id, row.id));
+          log.info({ symbol: row.symbol, realExit }, "Self-healed missing option exit price");
+        }
+      } catch {
+        // Non-fatal
+      }
+    }
+  } catch {
+    // Non-fatal — never block the scan
+  }
+
   const failed = results.filter((r) => r.status === "rejected").length;
   if (failed > 0) log.warn({ failed }, "Some tickers failed during scan");
 
