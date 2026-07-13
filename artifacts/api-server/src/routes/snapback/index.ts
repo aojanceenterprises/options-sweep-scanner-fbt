@@ -408,6 +408,44 @@ router.get("/snapback/tickers/:symbol/candles", async (req, res): Promise<void> 
   res.json(payload);
 });
 
+router.get("/snapback/signals/content-feed", async (req, res): Promise<void> => {
+  const now = new Date();
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+  const [winRows, signalRows] = await Promise.all([
+    db
+      .select()
+      .from(signalsTable)
+      .where(
+        and(
+          eq(signalsTable.status, "won"),
+          ne(signalsTable.source, "backtest"),
+          gte(signalsTable.exitTime, sevenDaysAgo)
+        )
+      )
+      .orderBy(desc(signalsTable.exitTime))
+      .limit(3),
+    db
+      .select()
+      .from(signalsTable)
+      .where(
+        and(
+          or(eq(signalsTable.status, "active"), eq(signalsTable.status, "pending")),
+          ne(signalsTable.source, "backtest"),
+          gte(signalsTable.entryTime, sevenDaysAgo)
+        )
+      )
+      .orderBy(desc(signalsTable.entryTime))
+      .limit(3),
+  ]);
+
+  res.json({
+    recentWins: winRows,
+    recentSignals: signalRows,
+    generatedAt: now.toISOString(),
+  });
+});
+
 router.get("/snapback/signals", async (req, res): Promise<void> => {
   const query = ListSignalsQueryParams.safeParse(req.query);
   if (!query.success) {

@@ -27,6 +27,7 @@ import type {
   BacktestSimulateResult,
   BacktestTickerSummary,
   Candle,
+  ContentFeed,
   DashboardSummary,
   GetBacktestTradesParams,
   HealthStatus,
@@ -511,6 +512,83 @@ export function useGetHotSignals<TData = Awaited<ReturnType<typeof getHotSignals
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetHotSignalsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetContentFeedUrl = () => {
+
+
+
+
+  return `/api/snapback/signals/content-feed`
+}
+
+/**
+ * @summary Get recent wins (up to 3 this week) and recent new signals (up to 3 this week) for content syndication
+ */
+export const getContentFeed = async ( options?: RequestInit): Promise<ContentFeed> => {
+
+  return customFetch<ContentFeed>(getGetContentFeedUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetContentFeedQueryKey = () => {
+    return [
+    `/api/snapback/signals/content-feed`
+    ] as const;
+    }
+
+
+export const getGetContentFeedQueryOptions = <TData = Awaited<ReturnType<typeof getContentFeed>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getContentFeed>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContentFeedQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContentFeed>>> = ({ signal }) => getContentFeed({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContentFeed>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetContentFeedQueryResult = NonNullable<Awaited<ReturnType<typeof getContentFeed>>>
+export type GetContentFeedQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get recent wins (up to 3 this week) and recent new signals (up to 3 this week) for content syndication
+ */
+
+export function useGetContentFeed<TData = Awaited<ReturnType<typeof getContentFeed>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getContentFeed>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetContentFeedQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

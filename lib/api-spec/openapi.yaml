@@ -123,6 +123,19 @@ paths:
                 items:
                   $ref: "#/components/schemas/Signal"
 
+  /snapback/signals/content-feed:
+    get:
+      operationId: getContentFeed
+      tags: [snapback]
+      summary: Get recent wins (up to 3 this week) and recent new signals (up to 3 this week) for content syndication
+      responses:
+        "200":
+          description: Content feed payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentFeed"
+
   /snapback/scan:
     post:
       operationId: triggerScan
@@ -709,6 +722,28 @@ components:
             - $ref: "#/components/schemas/OptionSignal"
             - type: "null"
           description: "Standard call contract for this signal, locked at fire time (same object shown on the ticker detail)"
+
+    ContentFeed:
+      type: object
+      required:
+        - recentWins
+        - recentSignals
+        - generatedAt
+      properties:
+        recentWins:
+          type: array
+          description: "Up to 3 winning (closed) live signals from the past 7 days, newest first"
+          items:
+            $ref: "#/components/schemas/Signal"
+        recentSignals:
+          type: array
+          description: "Up to 3 newly fired live signals from the past 7 days, newest first"
+          items:
+            $ref: "#/components/schemas/Signal"
+        generatedAt:
+          type: string
+          format: date-time
+          description: "ISO timestamp when this payload was generated"
 
     MarketRegime:
       type: object

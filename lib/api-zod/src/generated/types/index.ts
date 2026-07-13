@@ -19,6 +19,7 @@ export * from './backtestTrade';
 export * from './backtestTradeSignalType';
 export * from './backtestTradeStatus';
 export * from './candle';
+export * from './contentFeed';
 export * from './dashboardSummary';
 export * from './getBacktestTradesParams';
 export * from './healthStatus';

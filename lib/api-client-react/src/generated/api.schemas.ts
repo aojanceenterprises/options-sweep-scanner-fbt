@@ -382,6 +382,15 @@ export interface Candle {
   takeProfit?: number | null;
 }
 
+export interface ContentFeed {
+  /** Up to 3 winning (closed) live signals from the past 7 days, newest first */
+  recentWins: Signal[];
+  /** Up to 3 newly fired live signals from the past 7 days, newest first */
+  recentSignals: Signal[];
+  /** ISO timestamp when this payload was generated */
+  generatedAt: string;
+}
+
 export type MarketRegimeRegime = typeof MarketRegimeRegime[keyof typeof MarketRegimeRegime];
 
 
