@@ -13,7 +13,6 @@ function AutoHeight() {
       );
     const send = () =>
       window.parent.postMessage({ bdt_height: getH() }, "*");
-    // Send immediately, then again after a short delay to catch async renders
     send();
     const t1 = setTimeout(send, 500);
     const t2 = setTimeout(send, 1500);
@@ -64,57 +63,79 @@ function InsightPanel() {
 
   if (isLoading) {
     return (
-      <div className="rounded-xl border border-white/5 bg-white/[0.03] px-4 py-3 space-y-3 animate-pulse">
-        <div className="h-3 w-32 bg-white/10 rounded" />
-        <div className="flex gap-2">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-6 w-14 bg-white/10 rounded-md" />
-          ))}
+      <div className="rounded-xl border border-white/5 bg-white/[0.03] px-4 py-3 space-y-2.5 animate-pulse">
+        <div className="flex items-center gap-2">
+          <div className="h-6 w-16 bg-white/10 rounded-md" />
+          <div className="h-6 w-10 bg-white/5 rounded-md" />
+          <div className="h-6 w-10 bg-white/5 rounded-md" />
+          <div className="ml-auto h-7 w-36 bg-cyan-950/40 rounded-lg" />
         </div>
-        <div className="space-y-1.5">
-          <div className="h-2.5 bg-white/10 rounded w-full" />
-          <div className="h-2.5 bg-white/10 rounded w-5/6" />
-          <div className="h-2.5 bg-white/10 rounded w-4/6" />
-        </div>
+        <div className="h-2.5 bg-white/10 rounded w-5/6" />
+        <div className="h-2.5 bg-white/10 rounded w-4/6" />
       </div>
     );
   }
 
-  if (!data) return null;
+  if (!data || data.stocks.length === 0) return null;
+
+  const teaser = data.stocks[0];
+  const locked = data.stocks.slice(1);
+  const total = data.stocks.length;
 
   return (
-    <div className="rounded-xl border border-white/8 bg-white/[0.03] px-4 py-3 space-y-3">
-      {/* Stocks row */}
-      {data.stocks.length > 0 && (
-        <div className="space-y-1.5">
-          <div className="font-mono text-[9px] font-bold tracking-widest text-cyan-400/60 uppercase">
-            {data.hasActive ? "Active Setups" : "Recent Setups"}
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {data.stocks.map((sym) => (
+    <div className="rounded-xl border border-cyan-500/15 bg-cyan-950/20 px-4 py-3 space-y-2.5">
+      {/* Teaser row */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="font-mono text-[9px] font-bold tracking-widest text-cyan-400/60 uppercase shrink-0">
+          {data.hasActive ? "Live Setup" : "Recent Setup"}
+        </div>
+
+        {/* 1 visible ticker */}
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/40 bg-cyan-950/50 px-2.5 py-1 font-mono text-xs font-bold text-cyan-200 shrink-0">
+          {data.hasActive && (
+            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shrink-0" />
+          )}
+          {teaser}
+        </span>
+
+        {/* Locked previews */}
+        {locked.length > 0 && (
+          <div className="flex items-center gap-1.5">
+            {locked.slice(0, 3).map((_, i) => (
               <span
-                key={sym}
-                className="inline-flex items-center gap-1 rounded-md border border-cyan-500/25 bg-cyan-950/30 px-2 py-0.5 font-mono text-xs font-bold text-cyan-300"
+                key={i}
+                className="inline-flex items-center rounded-md border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-xs font-bold text-transparent select-none blur-[3px]"
+                aria-hidden
               >
-                {data.hasActive && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shrink-0" />
-                )}
-                {sym}
+                XXXX
               </span>
             ))}
+            {locked.length > 3 && (
+              <span className="font-mono text-[10px] text-muted-foreground/50">
+                +{locked.length - 3} more
+              </span>
+            )}
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Overview */}
-      <div className="space-y-1">
-        <div className="font-mono text-[9px] font-bold tracking-widest text-muted-foreground/40 uppercase">
-          Market Read
-        </div>
-        <p className="text-[11px] leading-relaxed text-muted-foreground/70">
-          {data.overview}
-        </p>
+        {/* CTA button */}
+        <a
+          href={CTA_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="ml-auto shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3 py-1.5 font-bold text-[11px] text-[#0a0f1e] shadow-lg shadow-cyan-500/30 hover:bg-cyan-400 transition-colors whitespace-nowrap"
+        >
+          Get all {total} setups free
+          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+          </svg>
+        </a>
       </div>
+
+      {/* Market read — compact single paragraph */}
+      <p className="text-[11px] leading-relaxed text-muted-foreground/60 border-t border-white/5 pt-2">
+        {data.overview}
+      </p>
     </div>
   );
 }
@@ -123,7 +144,6 @@ export default function SectorEmbed() {
   return (
     <QueryClientProvider client={qc}>
       <AutoHeight />
-      {/* overflow-hidden prevents the iframe scrollbar */}
       <div className="bg-[#0a0f1e] text-foreground font-sans overflow-hidden">
         <div className="px-3 py-3 space-y-3">
 
@@ -145,37 +165,8 @@ export default function SectorEmbed() {
           {/* Compact sector grid */}
           <SectorHeatmap compact />
 
-          {/* Insight panel: active stocks + market overview */}
+          {/* Insight panel: teaser setup + locked + market overview */}
           <InsightPanel />
-
-          {/* Spacer */}
-          <div className="h-1" />
-
-          {/* CTA strip */}
-          <a
-            href={CTA_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between gap-4 rounded-xl border border-cyan-500/30 bg-cyan-950/30 px-4 py-3 hover:border-cyan-400/50 hover:bg-cyan-950/50 transition-all group"
-          >
-            <div className="min-w-0">
-              <div className="font-mono text-[9px] font-bold tracking-widest text-cyan-400/70 mb-0.5">
-                FREE ACCESS · LIMITED SPOTS
-              </div>
-              <div className="font-bold text-sm text-white leading-snug">
-                Want alerts when a sector hits the Dip Zone?
-              </div>
-              <div className="text-[11px] text-muted-foreground/60 mt-0.5">
-                Get free access to Big Dipper signals — real-time Snapback setups across 45+ tickers.
-              </div>
-            </div>
-            <div className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-4 py-2 font-bold text-xs text-[#0a0f1e] shadow-lg shadow-cyan-500/30 group-hover:bg-cyan-400 transition-colors whitespace-nowrap">
-              Get Free Access
-              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-              </svg>
-            </div>
-          </a>
 
           {/* Footer */}
           <div className="text-center font-mono text-[9px] text-muted-foreground/25 tracking-widest pb-1">

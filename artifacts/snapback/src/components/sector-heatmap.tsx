@@ -373,7 +373,7 @@ export function SectorHeatmap({ compact = false }: { compact?: boolean } = {}) {
           { dot: "bg-cyan-400",             label: compact ? "DIP ZONE" : "DIP ZONE — buy signal territory" },
           { dot: "bg-green-400",            label: compact ? "PRIMED"   : "PRIMED — approaching dip zone" },
           { dot: "bg-yellow-400",           label: compact ? "WATCH"    : "WATCH — pulling back" },
-          { dot: "bg-muted-foreground/30",  label: compact ? "EXTENDED" : "EXTENDED — no setup yet" },
+          ...(!compact ? [{ dot: "bg-muted-foreground/30", label: "EXTENDED — no setup yet" }] : []),
         ].map(({ dot, label }) => (
           <div key={label} className="flex items-center gap-1">
             <div className={cn("rounded-full shrink-0", dot, compact ? "w-1.5 h-1.5" : "w-2 h-2")} />
@@ -385,7 +385,7 @@ export function SectorHeatmap({ compact = false }: { compact?: boolean } = {}) {
       {/* Grid */}
       {isLoading ? (
         <div className={cn("grid gap-2", compact ? "grid-cols-2 sm:grid-cols-4 lg:grid-cols-6" : "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3")}>
-          {Array.from({ length: compact ? 20 : 13 }).map((_, i) => (
+          {Array.from({ length: compact ? 12 : 13 }).map((_, i) => (
             <Skeleton key={i} className={cn("rounded-xl", compact ? "h-24" : "h-52")} />
           ))}
         </div>
@@ -393,13 +393,27 @@ export function SectorHeatmap({ compact = false }: { compact?: boolean } = {}) {
         <div className="font-mono text-sm text-muted-foreground text-center py-6">
           Failed to load sector data
         </div>
-      ) : (
-        <div className={cn("grid gap-2", compact ? "grid-cols-2 sm:grid-cols-4 lg:grid-cols-6" : "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3")}>
-          {data?.sectors.map(s => (
-            <SectorTile key={s.symbol} s={s} compact={compact} />
-          ))}
-        </div>
-      )}
+      ) : (() => {
+        // In compact mode, hide Extended sectors — they have no actionable setup
+        const visible = compact
+          ? (data?.sectors ?? []).filter(s => s.inDipZone || s.nearOversold || (!s.inDipZone && !s.nearOversold && s.dipScore > 10))
+          : (data?.sectors ?? []);
+        const hiddenCount = compact ? (data?.sectors.length ?? 0) - visible.length : 0;
+        return (
+          <>
+            <div className={cn("grid gap-2", compact ? "grid-cols-2 sm:grid-cols-4 lg:grid-cols-6" : "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3")}>
+              {visible.map(s => (
+                <SectorTile key={s.symbol} s={s} compact={compact} />
+              ))}
+            </div>
+            {compact && hiddenCount > 0 && (
+              <div className="font-mono text-[9px] text-muted-foreground/35 tracking-widest text-center">
+                +{hiddenCount} EXTENDED SECTORS HIDDEN · NO SETUPS
+              </div>
+            )}
+          </>
+        );
+      })()}
 
       {/* Insight bar */}
       {!isLoading && data && (
