@@ -169,11 +169,73 @@ function dipColors(score: number, inDipZone: boolean, nearOversold: boolean) {
 
 // ─── Single sector tile ───────────────────────────────────────────────────────
 
-function SectorTile({ s }: { s: SectorData }) {
+function SectorTile({ s, compact = false }: { s: SectorData; compact?: boolean }) {
   const colors = dipColors(s.dipScore, s.inDipZone, s.nearOversold);
   const meta = SECTOR_META[s.symbol] ?? { emoji: "📉", category: s.name, description: "" };
   const changePositive = s.changePct >= 0;
   const dipInfo = dipLabelForRsi(s.rsi);
+
+  if (compact) {
+    return (
+      <div className={cn(
+        "rounded-lg border flex flex-col transition-all",
+        colors.border, colors.bg, colors.glow,
+      )}>
+        {/* Header */}
+        <div className="px-2.5 pt-2.5 pb-1.5 flex items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <img
+              src={`https://assets.parqet.com/logos/symbol/${s.symbol}?format=png`}
+              alt={s.symbol}
+              width={22}
+              height={22}
+              className="rounded-full object-contain bg-white/5 shrink-0"
+              onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+            />
+            <div className="min-w-0">
+              <div className="font-mono font-black text-[11px] tracking-tight leading-none">{s.symbol}</div>
+              <div className="font-semibold text-[10px] text-foreground/70 leading-tight truncate">{meta.category}</div>
+            </div>
+          </div>
+          <span className={cn(
+            "font-mono text-[8px] font-bold px-1.5 py-0.5 rounded border tracking-wider shrink-0 whitespace-nowrap",
+            colors.badge,
+          )}>
+            {colors.badgeText}
+          </span>
+        </div>
+        {/* Body */}
+        <div className={cn("px-2.5 pt-1.5 pb-2.5 flex flex-col gap-1.5 flex-1", colors.accentLine)}>
+          <div className="flex items-end justify-between">
+            <div>
+              <span className="font-mono text-[8px] text-muted-foreground/50 tracking-widest">THE DIP</span>
+              <div className={cn("font-mono font-black text-sm leading-none mt-0.5", dipInfo.color)}>
+                {dipInfo.label}
+              </div>
+            </div>
+            <div className={cn(
+              "font-mono text-[11px] font-bold tabular-nums",
+              changePositive ? "text-green-400" : "text-red-400"
+            )}>
+              {changePositive ? "+" : ""}{s.changePct.toFixed(1)}%
+            </div>
+          </div>
+          <div className="space-y-1 mt-auto">
+            <div className="flex justify-between font-mono text-[8px] text-muted-foreground/40">
+              <span>READINESS</span>
+              <span>{Math.min(100, s.dipScore)}%</span>
+            </div>
+            <div className="h-1 w-full rounded-full bg-muted/30 overflow-hidden">
+              <div
+                className={cn("h-full rounded-full transition-all", colors.barColor)}
+                style={{ width: `${Math.min(100, s.dipScore)}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={cn(
@@ -276,7 +338,7 @@ function SectorTile({ s }: { s: SectorData }) {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export function SectorHeatmap() {
+export function SectorHeatmap({ compact = false }: { compact?: boolean } = {}) {
   const { data, isLoading, error } = useSectorOverview();
 
   const dipZone = data?.sectors.filter(s => s.inDipZone) ?? [];
@@ -306,15 +368,15 @@ export function SectorHeatmap() {
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap gap-4 text-[11px] font-mono text-muted-foreground">
+      <div className={cn("flex flex-wrap font-mono text-muted-foreground", compact ? "gap-2 text-[9px]" : "gap-4 text-[11px]")}>
         {[
-          { dot: "bg-cyan-400",             label: "DIP ZONE — buy signal territory" },
-          { dot: "bg-green-400",            label: "PRIMED — approaching dip zone" },
-          { dot: "bg-yellow-400",           label: "WATCH — pulling back" },
-          { dot: "bg-muted-foreground/30",  label: "EXTENDED — no setup yet" },
+          { dot: "bg-cyan-400",             label: compact ? "DIP ZONE" : "DIP ZONE — buy signal territory" },
+          { dot: "bg-green-400",            label: compact ? "PRIMED"   : "PRIMED — approaching dip zone" },
+          { dot: "bg-yellow-400",           label: compact ? "WATCH"    : "WATCH — pulling back" },
+          { dot: "bg-muted-foreground/30",  label: compact ? "EXTENDED" : "EXTENDED — no setup yet" },
         ].map(({ dot, label }) => (
-          <div key={label} className="flex items-center gap-1.5">
-            <div className={cn("w-2 h-2 rounded-full shrink-0", dot)} />
+          <div key={label} className="flex items-center gap-1">
+            <div className={cn("rounded-full shrink-0", dot, compact ? "w-1.5 h-1.5" : "w-2 h-2")} />
             {label}
           </div>
         ))}
@@ -322,9 +384,9 @@ export function SectorHeatmap() {
 
       {/* Grid */}
       {isLoading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-          {Array.from({ length: 13 }).map((_, i) => (
-            <Skeleton key={i} className="h-52 rounded-xl" />
+        <div className={cn("grid gap-2", compact ? "grid-cols-4 sm:grid-cols-5 lg:grid-cols-6" : "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3")}>
+          {Array.from({ length: compact ? 20 : 13 }).map((_, i) => (
+            <Skeleton key={i} className={cn("rounded-xl", compact ? "h-24" : "h-52")} />
           ))}
         </div>
       ) : error ? (
@@ -332,9 +394,9 @@ export function SectorHeatmap() {
           Failed to load sector data
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+        <div className={cn("grid gap-2", compact ? "grid-cols-4 sm:grid-cols-5 lg:grid-cols-6" : "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3")}>
           {data?.sectors.map(s => (
-            <SectorTile key={s.symbol} s={s} />
+            <SectorTile key={s.symbol} s={s} compact={compact} />
           ))}
         </div>
       )}
