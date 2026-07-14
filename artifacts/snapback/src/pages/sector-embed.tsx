@@ -35,6 +35,9 @@ export default function SectorEmbed() {
           {/* Compact sector grid */}
           <SectorHeatmap compact />
 
+          {/* Spacer */}
+          <div className="h-4" />
+
           {/* CTA strip */}
           <a
             href={CTA_URL}
