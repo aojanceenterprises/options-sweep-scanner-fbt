@@ -4,12 +4,28 @@ import { SectorHeatmap } from "@/components/sector-heatmap";
 
 function AutoHeight() {
   useEffect(() => {
+    const getH = () =>
+      Math.max(
+        document.body.scrollHeight,
+        document.body.offsetHeight,
+        document.documentElement.scrollHeight,
+        document.documentElement.offsetHeight,
+      );
     const send = () =>
-      window.parent.postMessage({ bdt_height: document.body.scrollHeight }, "*");
+      window.parent.postMessage({ bdt_height: getH() }, "*");
+    // Send immediately, then again after a short delay to catch async renders
     send();
+    const t1 = setTimeout(send, 500);
+    const t2 = setTimeout(send, 1500);
+    const t3 = setTimeout(send, 3000);
     const ro = new ResizeObserver(send);
-    ro.observe(document.body);
-    return () => ro.disconnect();
+    ro.observe(document.documentElement);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+      ro.disconnect();
+    };
   }, []);
   return null;
 }
