@@ -23,6 +23,7 @@ import VipFeatures from "@/pages/vip-features";
 import Login from "@/pages/login";
 import BdtInterest from "@/pages/bdtinterest";
 import QuestionsAndAnswers from "@/pages/questions-and-answers";
+import SectorEmbed from "@/pages/sector-embed";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -125,6 +126,7 @@ function Router() {
       {/* public pages — no auth gate */}
       <Route path="/bdtinterest" component={BdtInterest} />
       <Route path="/questionsandanswers" component={QuestionsAndAnswers} />
+      <Route path="/embed/sectors" component={SectorEmbed} />
       {/* catch-all → protected layout handles all other routes */}
       <Route component={ProtectedLayout} />
     </Switch>
