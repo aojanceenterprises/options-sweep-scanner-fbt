@@ -53,7 +53,7 @@ function useEmbedInsight() {
 const CTA_URL =
   "https://www.findbettertrades.com/vote-now-bdt" +
   "?aff=7101e814b48f2f39d846f83a1847d6c2ddf76e9d3306df9fcb61be9fab4b912c" +
-  "&utm_source=fbt_blog&utm_medium=embed&utm_campaign=sector_radar";
+  "&utm_campaign=bigdipper&utm_source=fbt-blg&utm_medium=sup";
 
 const qc = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
