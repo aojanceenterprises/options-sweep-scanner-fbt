@@ -2,27 +2,30 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { useEffect } from "react";
 import { SectorHeatmap } from "@/components/sector-heatmap";
 
+function sendHeight() {
+  const h = Math.max(
+    document.body.scrollHeight,
+    document.body.offsetHeight,
+    document.documentElement.scrollHeight,
+    document.documentElement.offsetHeight,
+  );
+  window.parent.postMessage({ bdt_height: h }, "*");
+}
+
 function AutoHeight() {
   useEffect(() => {
-    const getH = () =>
-      Math.max(
-        document.body.scrollHeight,
-        document.body.offsetHeight,
-        document.documentElement.scrollHeight,
-        document.documentElement.offsetHeight,
-      );
-    const send = () =>
-      window.parent.postMessage({ bdt_height: getH() }, "*");
-    send();
-    const t1 = setTimeout(send, 500);
-    const t2 = setTimeout(send, 1500);
-    const t3 = setTimeout(send, 3000);
-    const ro = new ResizeObserver(send);
+    sendHeight();
+    const t1 = setTimeout(sendHeight, 500);
+    const t2 = setTimeout(sendHeight, 1500);
+    const t3 = setTimeout(sendHeight, 3000);
+    const t4 = setTimeout(sendHeight, 6000);
+    const ro = new ResizeObserver(sendHeight);
     ro.observe(document.documentElement);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);
+      clearTimeout(t4);
       ro.disconnect();
     };
   }, []);
@@ -60,6 +63,14 @@ const qc = new QueryClient({
 
 function InsightPanel() {
   const { data, isLoading } = useEmbedInsight();
+
+  // Fire height update once data lands so the iframe expands to fit the panel
+  useEffect(() => {
+    if (!data) return;
+    sendHeight();
+    const t = setTimeout(sendHeight, 200);
+    return () => clearTimeout(t);
+  }, [data]);
 
   if (isLoading) {
     return (
