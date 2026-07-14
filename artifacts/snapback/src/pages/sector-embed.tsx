@@ -86,14 +86,14 @@ function InsightPanel() {
     <div className="rounded-xl border border-cyan-500/15 bg-cyan-950/20 px-4 py-3 space-y-2.5">
       {/* Teaser row */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="font-mono text-[9px] font-bold tracking-widest text-cyan-400/60 uppercase shrink-0">
+        <div className="font-mono text-[10px] font-bold tracking-widest text-cyan-400/60 uppercase shrink-0">
           {data.hasActive ? "Live Setup" : "Recent Setup"}
         </div>
 
         {/* 1 visible ticker */}
-        <span className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/40 bg-cyan-950/50 px-2.5 py-1 font-mono text-xs font-bold text-cyan-200 shrink-0">
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/40 bg-cyan-950/50 px-3 py-1.5 font-mono text-sm font-bold text-cyan-200 shrink-0">
           {data.hasActive && (
-            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shrink-0" />
+            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse shrink-0" />
           )}
           {teaser}
         </span>
@@ -104,14 +104,14 @@ function InsightPanel() {
             {locked.slice(0, 3).map((_, i) => (
               <span
                 key={i}
-                className="inline-flex items-center rounded-md border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-xs font-bold text-transparent select-none blur-[3px]"
+                className="inline-flex items-center rounded-md border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-sm font-bold text-transparent select-none blur-[3px]"
                 aria-hidden
               >
                 XXXX
               </span>
             ))}
             {locked.length > 3 && (
-              <span className="font-mono text-[10px] text-muted-foreground/50">
+              <span className="font-mono text-xs text-muted-foreground/50">
                 +{locked.length - 3} more
               </span>
             )}
@@ -123,7 +123,7 @@ function InsightPanel() {
           href={CTA_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="ml-auto shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3 py-1.5 font-bold text-[11px] text-[#0a0f1e] shadow-lg shadow-cyan-500/30 hover:bg-cyan-400 transition-colors whitespace-nowrap"
+          className="ml-auto shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-4 py-2 font-bold text-xs text-[#0a0f1e] shadow-lg shadow-cyan-500/30 hover:bg-cyan-400 transition-colors whitespace-nowrap"
         >
           Get all {total} setups free
           <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -132,8 +132,8 @@ function InsightPanel() {
         </a>
       </div>
 
-      {/* Market read — compact single paragraph */}
-      <p className="text-[11px] leading-relaxed text-muted-foreground/60 border-t border-white/5 pt-2">
+      {/* Market read */}
+      <p className="text-xs leading-relaxed text-muted-foreground/65 border-t border-white/5 pt-2.5">
         {data.overview}
       </p>
     </div>
