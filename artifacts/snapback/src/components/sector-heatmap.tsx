@@ -384,7 +384,7 @@ export function SectorHeatmap({ compact = false }: { compact?: boolean } = {}) {
 
       {/* Grid */}
       {isLoading ? (
-        <div className={cn("grid gap-2", compact ? "grid-cols-4 sm:grid-cols-5 lg:grid-cols-6" : "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3")}>
+        <div className={cn("grid gap-2", compact ? "grid-cols-2 sm:grid-cols-4 lg:grid-cols-6" : "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3")}>
           {Array.from({ length: compact ? 20 : 13 }).map((_, i) => (
             <Skeleton key={i} className={cn("rounded-xl", compact ? "h-24" : "h-52")} />
           ))}
@@ -394,7 +394,7 @@ export function SectorHeatmap({ compact = false }: { compact?: boolean } = {}) {
           Failed to load sector data
         </div>
       ) : (
-        <div className={cn("grid gap-2", compact ? "grid-cols-4 sm:grid-cols-5 lg:grid-cols-6" : "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3")}>
+        <div className={cn("grid gap-2", compact ? "grid-cols-2 sm:grid-cols-4 lg:grid-cols-6" : "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3")}>
           {data?.sectors.map(s => (
             <SectorTile key={s.symbol} s={s} compact={compact} />
           ))}
