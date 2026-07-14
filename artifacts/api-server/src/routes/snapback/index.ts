@@ -20,7 +20,7 @@ import {
   getFullTickerConfig,
   calculateTier,
 } from "../../lib/tickers";
-import { generateInsight } from "../../lib/gemini";
+import { generateInsight, generateEmbedOverview } from "../../lib/gemini";
 import {
   buildLockedOptionView,
   buildStandardOptionViewLive,
@@ -1501,6 +1501,88 @@ router.post("/snapback/telegram/test", async (req, res): Promise<void> => {
   }
 
   res.json({ ok: true, results });
+});
+
+// ── Embed Insight (stocks + overview for the public sector-radar widget) ─────
+// Cached in memory for 30 minutes — Gemini call + active signal lookup.
+let _embedInsightCache: { ts: number; data: unknown } | null = null;
+
+router.get("/snapback/embed-insight", async (req, res): Promise<void> => {
+  if (_embedInsightCache && Date.now() - _embedInsightCache.ts < 30 * 60 * 1000) {
+    res.json(_embedInsightCache.data);
+    return;
+  }
+
+  // Pull active signals (these are the live setups = "potential stocks")
+  const activeRows = await db
+    .select({ symbol: signalsTable.symbol, entryTime: signalsTable.entryTime })
+    .from(signalsTable)
+    .where(eq(signalsTable.status, "active"))
+    .orderBy(desc(signalsTable.entryTime))
+    .limit(6);
+
+  const activeSymbols = activeRows.map((r) => r.symbol);
+
+  // If we have fewer than 3 active, pad with recently-won live signals
+  let extraSymbols: string[] = [];
+  if (activeSymbols.length < 3) {
+    const recent = await db
+      .select({ symbol: signalsTable.symbol })
+      .from(signalsTable)
+      .where(
+        and(
+          eq(signalsTable.status, "won"),
+          eq(signalsTable.source, "live"),
+        ),
+      )
+      .orderBy(desc(signalsTable.entryTime))
+      .limit(6 - activeSymbols.length);
+    extraSymbols = recent
+      .map((r) => r.symbol)
+      .filter((s) => !activeSymbols.includes(s));
+  }
+
+  const allStocks = [...activeSymbols, ...extraSymbols].slice(0, 5);
+
+  // Compute sector overview (reuse same logic as /sector-overview, lightweight)
+  const sectorResults = await Promise.allSettled(
+    SECTOR_ETFS.map(async ({ symbol, name }) => {
+      try {
+        const candles = await fetch30mBars(symbol, 60);
+        const config  = getTickerConfig(symbol);
+        const computed = computeIndicators(candles, config);
+        if (computed.length < 10) return null;
+        const rsi = computed[computed.length - 1].rsi;
+        return {
+          name,
+          inDipZone:   rsi <= config.oversoldLevel,
+          nearOversold: rsi <= config.oversoldLevel + 8,
+        };
+      } catch {
+        return null;
+      }
+    }),
+  );
+
+  const sectors = sectorResults
+    .filter((r): r is PromiseFulfilledResult<{ name: string; inDipZone: boolean; nearOversold: boolean } | null> =>
+      r.status === "fulfilled" && r.value !== null,
+    )
+    .map((r) => r.value!);
+
+  const dipZoneNames  = sectors.filter((s) => s.inDipZone).map((s) => s.name);
+  const primedNames   = sectors.filter((s) => !s.inDipZone && s.nearOversold).map((s) => s.name);
+
+  const overview = await generateEmbedOverview(dipZoneNames, primedNames, allStocks);
+
+  const data = {
+    stocks:  allStocks,
+    hasActive: activeSymbols.length > 0,
+    overview,
+    updatedAt: new Date().toISOString(),
+  };
+  _embedInsightCache = { ts: Date.now(), data };
+  res.json(data);
 });
 
 export default router;
