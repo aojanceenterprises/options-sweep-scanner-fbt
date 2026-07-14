@@ -396,7 +396,7 @@ export function SectorHeatmap({ compact = false }: { compact?: boolean } = {}) {
       ) : (() => {
         // In compact mode, hide Extended sectors — they have no actionable setup
         const visible = compact
-          ? (data?.sectors ?? []).filter(s => s.inDipZone || s.nearOversold || (!s.inDipZone && !s.nearOversold && s.dipScore > 10))
+          ? (data?.sectors ?? []).filter(s => s.inDipZone || s.nearOversold || s.dipScore > 25)
           : (data?.sectors ?? []);
         const hiddenCount = compact ? (data?.sectors.length ?? 0) - visible.length : 0;
         return (
