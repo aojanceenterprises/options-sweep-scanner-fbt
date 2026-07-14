@@ -1,5 +1,18 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { SectorHeatmap } from "@/components/sector-heatmap";
+
+function AutoHeight() {
+  useEffect(() => {
+    const send = () =>
+      window.parent.postMessage({ bdt_height: document.body.scrollHeight }, "*");
+    send();
+    const ro = new ResizeObserver(send);
+    ro.observe(document.body);
+    return () => ro.disconnect();
+  }, []);
+  return null;
+}
 
 const CTA_URL =
   "https://www.findbettertrades.com/vote-now-bdt" +
@@ -13,6 +26,7 @@ const qc = new QueryClient({
 export default function SectorEmbed() {
   return (
     <QueryClientProvider client={qc}>
+      <AutoHeight />
       {/* overflow-hidden prevents the iframe scrollbar */}
       <div className="bg-[#0a0f1e] text-foreground font-sans overflow-hidden">
         <div className="px-3 py-3 space-y-3">
