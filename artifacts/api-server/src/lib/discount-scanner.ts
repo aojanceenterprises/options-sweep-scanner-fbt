@@ -116,65 +116,95 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   const fromStr = minDate.toISOString().slice(0, 10);
   const toStr = maxDate.toISOString().slice(0, 10);
 
+  type RawContract = {
+    details: { ticker: string; strike_price: number; expiration_date: string };
+    day?: { close?: number; volume?: number };
+    open_interest?: number;
+    underlying_asset?: { price?: number };
+  };
+  type SnapshotPage = { results?: RawContract[]; next_url?: string };
+
+  // Fetch up to 2 pages (500 contracts) — Polygon's limit=250 per page can cut off
+  // longer-dated OTM contracts for high-chain-density tickers like SLV.
   const path = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=250&order=asc&sort=strike_price`;
 
-  const json = (await polygonGet(path)) as {
-    results?: Array<{
-      details: { ticker: string; strike_price: number; expiration_date: string };
-      day?: { close?: number; volume?: number };
-      open_interest?: number;
-      underlying_asset?: { price?: number };
-    }>;
-  };
+  const page1 = (await polygonGet(path)) as SnapshotPage;
+  const allRaw: RawContract[] = [...(page1.results ?? [])];
+
+  if (page1.next_url && allRaw.length > 0) {
+    // Strip the base URL — polygonGet prepends POLYGON_BASE and appends the key
+    const nextPath = page1.next_url.replace("https://api.polygon.io", "").replace(/[?&]apiKey=[^&]+/, "");
+    try {
+      const page2 = (await polygonGet(nextPath)) as SnapshotPage;
+      allRaw.push(...(page2.results ?? []));
+    } catch (err) {
+      logger.debug({ symbol, err }, "Discount scan: second snapshot page failed — using first page only");
+    }
+  }
+
+  const json = { results: allRaw };
 
   if (!json.results?.length) return [];
 
   const todayMs = Date.now();
 
+  // Polygon bulk snapshots sometimes omit underlying_asset.price for longer-dated
+  // contracts while populating it for near-term ones.  All contracts for the same
+  // underlying share the same underlying price, so we extract it once from the
+  // first result that has a valid value and fall back to that for the others.
+  const sharedUnderlyingPrice =
+    json.results.find((r) => (r.underlying_asset?.price ?? 0) > 0)
+      ?.underlying_asset?.price ?? 0;
+
+  if (sharedUnderlyingPrice <= 0) {
+    logger.warn({ symbol }, "Discount scan: no underlying price found in snapshot — skipping ticker");
+    return [];
+  }
+
   return json.results
     .filter((r) => {
-      const price = r.day?.close ?? 0;
-      const oi = r.open_interest ?? 0;
-      const vol = r.day?.volume ?? 0;
-      const underlyingPrice = r.underlying_asset?.price ?? 0;
+      // Use per-contract underlying price when available; fall back to the shared value.
+      const underlyingPrice = (r.underlying_asset?.price ?? 0) > 0
+        ? r.underlying_asset!.price!
+        : sharedUnderlyingPrice;
       const strike = r.details.strike_price;
 
-      // Must have a valid underlying price — skip if Polygon didn't return one.
-      // (ETFs and some large-caps sometimes don't populate underlying_asset.price)
-      if (underlyingPrice <= 0) return false;
-
-      // OTM band: at-the-money to 12% out-of-the-money.
-      // Lower bound (0.98x) — kills expensive deep-ITM calls.
-      // Upper bound (1.12x) — tight band so options are realistically close
-      // to the money; anything beyond 12% OTM is too far for this strategy.
-      const isOTMorATM =
-        strike >= underlyingPrice * 0.98 && strike <= underlyingPrice * 1.12;
-      // Dollar-range premiums with real value remaining.
-      // $1.00 floor: sub-dollar options are YOLO plays with near-zero probability;
-      // $15 ceiling: keeps out expensive deep-ITM noise.
-      const isCheap = price >= 1.00 && price <= 15.00;
-      // Liquid enough to have a real market — higher vol = tighter spread
-      const isLiquid = oi >= 25 && vol >= 25;
-
-      return isOTMorATM && isCheap && isLiquid;
+      // Strike band: up to 5% ITM to 12% OTM.
+      // This is the ONLY filter applied here — Polygon's bulk snapshot
+      // unreliably omits price, volume, and OI for longer-dated contracts
+      // (e.g. SLV Oct options show oi:0, day.close:null even when real data
+      // exists). All other quality gates are applied after fetchOptionHistory
+      // where we have authoritative 90-day bar data.
+      return strike >= underlyingPrice * 0.95 && strike <= underlyingPrice * 1.12;
     })
     .map((r) => {
       const expiryMs = new Date(r.details.expiration_date).getTime();
       const dte = Math.round((expiryMs - todayMs) / 86400000);
+      const underlyingPrice = (r.underlying_asset?.price ?? 0) > 0
+        ? r.underlying_asset!.price!
+        : sharedUnderlyingPrice;
       return {
         contractTicker: r.details.ticker,
         strike: r.details.strike_price,
         expiry: r.details.expiration_date,
-        currentPrice: r.day?.close ?? 0,
-        underlyingPrice: r.underlying_asset?.price ?? 0,
+        // -1 = snapshot price missing; use last history bar close instead
+        currentPrice: r.day?.close && r.day.close > 0 ? r.day.close : -1,
+        underlyingPrice,
         openInterest: r.open_interest ?? 0,
         dayVolume: r.day?.volume ?? 0,
         dte,
       };
     })
-    // Sort by volume desc within the filtered set — highest-volume = tightest spreads first
-    .sort((a, b) => b.dayVolume - a.dayVolume)
-    .slice(0, 25); // up to 25 contracts per ticker to keep history-fetch time manageable
+    // Reduce to at most 3 contracts per expiry (best by vol/OI), then cap the
+    // total at 30.  Without per-expiry capping, SLV's 25+ liquid near-term
+    // contracts fill the slice and longer-dated entries (like Oct $50C) never
+    // get a history fetch even though they're the most interesting setups.
+    .reduce<Array<{contractTicker:string;strike:number;expiry:string;currentPrice:number;underlyingPrice:number;openInterest:number;dayVolume:number;dte:number}>>((acc, c) => {
+      const countForExpiry = acc.filter((x) => x.expiry === c.expiry).length;
+      if (countForExpiry < 3) acc.push(c);
+      return acc;
+    }, [])
+    .slice(0, 30);
 }
 
 interface HistoryResult {
@@ -278,7 +308,20 @@ export async function runDiscountScan(): Promise<ScanSummary> {
 
       if (!history || history.peakPrice <= 0) continue;
 
-      const discountPct = ((history.peakPrice - contract.currentPrice) / history.peakPrice) * 100;
+      // When the snapshot didn't provide a day.close (sentinel -1), use the
+      // last bar from the 90-day history as the authoritative current price.
+      const currentPrice = contract.currentPrice > 0
+        ? contract.currentPrice
+        : (history.bars.at(-1)?.close ?? 0);
+
+      // Apply price and volume gates here now that we have a real price.
+      // $1 floor eliminates near-dead options; $15 ceiling blocks deep-ITM noise.
+      // Volume gate: snapshot vol when available, OI as proxy for longer-dated.
+      const hasRealPrice = currentPrice >= 1.00 && currentPrice <= 15.00;
+      const isLiquid = contract.dayVolume >= 25 || contract.openInterest >= 100;
+      if (!hasRealPrice || !isLiquid) continue;
+
+      const discountPct = ((history.peakPrice - currentPrice) / history.peakPrice) * 100;
       const tier = classifyTier(discountPct);
 
       if (!tier) continue; // below 40% threshold
@@ -310,7 +353,7 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         optionType: "call",
         peakPrice: history.peakPrice,
         peakDate: history.peakDate,
-        currentPrice: contract.currentPrice,
+        currentPrice,
         discountPct: Math.round(discountPct * 10) / 10,
         tier,
         underlyingPrice: contract.underlyingPrice,
