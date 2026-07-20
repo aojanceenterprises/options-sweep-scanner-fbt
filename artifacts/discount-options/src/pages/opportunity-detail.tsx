@@ -5,7 +5,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsToolti
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, Loader2, Info, TrendingDown, Clock, BarChart4, Zap, Target } from "lucide-react";
+import { ArrowLeft, Loader2, Info, TrendingDown, Clock, BarChart4, Zap, Target, CheckCircle2, Circle } from "lucide-react";
 import { format, parseISO } from "date-fns";
 
 export default function OpportunityDetail() {
@@ -70,6 +70,32 @@ export default function OpportunityDetail() {
 
   // Peak: red dot — the high water mark
   const peakDataPoint = chartData.find((b) => b.date === history.peakDate || b.date.startsWith(history.peakDate.split('T')[0]));
+
+  // Milestone hit detection: scan bars starting from triggerDate (or peakDate)
+  // for the first bar where close >= targetPrice.
+  const scanStart = (history as any).triggerDate ?? history.peakDate;
+  function findHitDate(targetPrice: number): string | null {
+    let scanning = false;
+    for (const b of chartData) {
+      if (b.date >= scanStart) scanning = true;
+      if (scanning && b.close >= targetPrice) return b.date;
+    }
+    return null;
+  }
+
+  const gap = history.peakPrice - history.currentPrice;
+  const milestones = [
+    { label: "Conservative", recoveryPct: 0.25, color: "text-foreground",  colorHex: "#a3a3a3" },
+    { label: "Moderate",     recoveryPct: 0.50, color: "text-amber-400",   colorHex: "#fbbf24" },
+    { label: "Aggressive",   recoveryPct: 0.75, color: "text-primary",     colorHex: "hsl(var(--primary))" },
+    { label: "Full Recovery",recoveryPct: 1.00, color: "text-destructive", colorHex: "hsl(var(--destructive))" },
+  ].map(m => {
+    const targetPrice = history.currentPrice + m.recoveryPct * gap;
+    const gainPct     = ((targetPrice - history.currentPrice) / history.currentPrice) * 100;
+    const multiple    = targetPrice / history.currentPrice;
+    const hitDate     = findHitDate(targetPrice);
+    return { ...m, targetPrice, gainPct, multiple, hitDate };
+  });
 
   // Trigger: green dot — first time the option crossed the tier discount threshold.
   // Use stored triggerDate from DB if available; otherwise compute from bars.
@@ -318,41 +344,38 @@ export default function OpportunityDetail() {
                   <th className="text-left text-xs text-muted-foreground pb-3 pr-6 tracking-widest">RECOVERY</th>
                   <th className="text-left text-xs text-muted-foreground pb-3 pr-6 tracking-widest">EXIT PRICE</th>
                   <th className="text-left text-xs text-muted-foreground pb-3 pr-6 tracking-widest">YOUR GAIN</th>
-                  <th className="text-left text-xs text-muted-foreground pb-3 tracking-widest">MULTIPLE</th>
+                  <th className="text-left text-xs text-muted-foreground pb-3 pr-6 tracking-widest">MULTIPLE</th>
+                  <th className="text-left text-xs text-muted-foreground pb-3 tracking-widest">HIT?</th>
                 </tr>
               </thead>
               <tbody>
-                {[
-                  { label: "Conservative", recoveryPct: 0.25, color: "text-foreground" },
-                  { label: "Moderate",     recoveryPct: 0.50, color: "text-amber-400" },
-                  { label: "Aggressive",   recoveryPct: 0.75, color: "text-primary" },
-                ].map(({ label, recoveryPct, color }) => {
-                  const gap = history.peakPrice - history.currentPrice;
-                  const targetPrice = history.currentPrice + recoveryPct * gap;
-                  const gainPct = ((targetPrice - history.currentPrice) / history.currentPrice) * 100;
-                  const multiple = targetPrice / history.currentPrice;
-                  return (
-                    <tr key={label} className="border-b border-border/40 hover:bg-secondary/40 transition-colors">
-                      <td className={`py-4 pr-6 font-bold ${color}`}>{label}</td>
-                      <td className="py-4 pr-6 text-muted-foreground">{(recoveryPct * 100).toFixed(0)}% of gap</td>
-                      <td className="py-4 pr-6 text-foreground">${targetPrice.toFixed(2)}</td>
-                      <td className={`py-4 pr-6 font-bold ${color}`}>+{gainPct.toFixed(0)}%</td>
-                      <td className={`py-4 font-bold ${color}`}>{multiple.toFixed(1)}x</td>
-                    </tr>
-                  );
-                })}
-                {/* Full recovery / moonshot row */}
-                <tr className="hover:bg-secondary/40 transition-colors">
-                  <td className="py-4 pr-6 font-bold text-destructive">Full Recovery</td>
-                  <td className="py-4 pr-6 text-muted-foreground">100% of gap</td>
-                  <td className="py-4 pr-6 text-foreground">${history.peakPrice.toFixed(2)}</td>
-                  <td className="py-4 pr-6 font-bold text-destructive">
-                    +{(((history.peakPrice - history.currentPrice) / history.currentPrice) * 100).toFixed(0)}%
-                  </td>
-                  <td className="py-4 font-bold text-destructive">
-                    {(history.peakPrice / history.currentPrice).toFixed(1)}x
-                  </td>
-                </tr>
+                {milestones.map((m) => (
+                  <tr
+                    key={m.label}
+                    className={`border-b border-border/40 hover:bg-secondary/40 transition-colors ${m.hitDate ? "bg-secondary/20" : ""}`}
+                  >
+                    <td className={`py-4 pr-6 font-bold ${m.color}`}>{m.label}</td>
+                    <td className="py-4 pr-6 text-muted-foreground">{(m.recoveryPct * 100).toFixed(0)}% of gap</td>
+                    <td className="py-4 pr-6 text-foreground">${m.targetPrice.toFixed(2)}</td>
+                    <td className={`py-4 pr-6 font-bold ${m.color}`}>+{m.gainPct.toFixed(0)}%</td>
+                    <td className={`py-4 pr-6 font-bold ${m.color}`}>{m.multiple.toFixed(1)}x</td>
+                    <td className="py-4">
+                      {m.hitDate ? (
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 text-[#22c55e] shrink-0" />
+                          <span className="text-[#22c55e] text-xs">
+                            {format(parseISO(m.hitDate), 'MMM d')}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <Circle className="w-4 h-4 text-muted-foreground/40 shrink-0" />
+                          <span className="text-muted-foreground/40 text-xs">Not yet</span>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
