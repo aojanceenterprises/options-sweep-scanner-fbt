@@ -16,7 +16,9 @@ export default function Dashboard() {
   const { toast } = useToast();
   const { data: dashboard, isLoading } = useGetDiscountDashboard({
     query: {
-      queryKey: getGetDiscountDashboardQueryKey()
+      queryKey: getGetDiscountDashboardQueryKey(),
+      refetchInterval: 30_000,      // poll every 30s so results appear after scan
+      refetchOnWindowFocus: true,
     }
   });
 

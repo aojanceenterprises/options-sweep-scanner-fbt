@@ -14,7 +14,7 @@
 import { logger } from "./logger";
 import { randomUUID } from "crypto";
 import { db, optionDiscountsTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, not, inArray } from "drizzle-orm";
 
 const POLYGON_BASE = "https://api.polygon.io";
 const API_KEY = process.env.POLYGON_API_KEY ?? "";
@@ -139,10 +139,20 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
       const underlyingPrice = r.underlying_asset?.price ?? 0;
       const strike = r.details.strike_price;
 
-      // OTM or very near ATM (within 2% below) — kills expensive deep-ITM calls
-      const isOTMorATM = underlyingPrice <= 0 || strike >= underlyingPrice * 0.98;
-      // Cheap option only — the whole point is dollar-range premiums
-      const isCheap = price >= 0.05 && price <= 15.00;
+      // Must have a valid underlying price — skip if Polygon didn't return one.
+      // (ETFs and some large-caps sometimes don't populate underlying_asset.price)
+      if (underlyingPrice <= 0) return false;
+
+      // OTM band: at-the-money to 25% out-of-the-money.
+      // Lower bound (0.98x) — kills expensive deep-ITM calls.
+      // Upper bound (1.25x) — kills hopeless far-OTM lottery tickets that have
+      // decayed 99% simply because the stock moved away, not because of a "deal."
+      const isOTMorATM =
+        strike >= underlyingPrice * 0.98 && strike <= underlyingPrice * 1.25;
+      // Cheap option only — dollar-range premiums with enough real value left.
+      // $0.50 floor cuts out near-dead options (99% off = basically worthless);
+      // $15 ceiling keeps out the expensive deep-ITM noise.
+      const isCheap = price >= 0.50 && price <= 15.00;
       // Liquid enough to have a real bid-ask spread
       const isLiquid = oi >= 25 && vol >= 10;
 
@@ -243,16 +253,14 @@ export async function runDiscountScan(): Promise<ScanSummary> {
     }
 
     if (contracts.length === 0) {
-      logger.info({ symbol }, "Discount scan: no viable contracts found");
+      logger.info({ symbol }, "Discount scan: no viable contracts found — deactivating stale rows");
+      await db
+        .update(optionDiscountsTable)
+        .set({ isActive: false })
+        .where(eq(optionDiscountsTable.symbol, symbol))
+        .catch(() => {});
       continue;
     }
-
-    // Deactivate previous rows for this ticker
-    await db
-      .update(optionDiscountsTable)
-      .set({ isActive: false })
-      .where(eq(optionDiscountsTable.symbol, symbol))
-      .catch(() => {});
 
     const opportunities: Array<typeof optionDiscountsTable.$inferInsert> = [];
 
@@ -308,13 +316,34 @@ export async function runDiscountScan(): Promise<ScanSummary> {
     }
     const dedupedOpportunities = Array.from(bestPerTier.values());
 
+    // Insert new records FIRST — dashboard is never empty mid-scan.
+    // Then deactivate only the old rows (not the ones we just inserted).
     if (dedupedOpportunities.length > 0) {
       await db.insert(optionDiscountsTable).values(dedupedOpportunities).catch((err) => {
         logger.error({ err, symbol }, "Discount scan: DB insert failed");
       });
+      const newIds = dedupedOpportunities.map((o) => o.id as string);
+      await db
+        .update(optionDiscountsTable)
+        .set({ isActive: false })
+        .where(
+          and(
+            eq(optionDiscountsTable.symbol, symbol),
+            eq(optionDiscountsTable.isActive, true),
+            not(inArray(optionDiscountsTable.id, newIds))
+          )
+        )
+        .catch(() => {});
       totalFound += dedupedOpportunities.length;
       newOpportunities += dedupedOpportunities.length;
       logger.info({ symbol, count: dedupedOpportunities.length, tiers: dedupedOpportunities.map(o => o.tier) }, "Discount scan: inserted opportunities");
+    } else {
+      // No opportunities found this scan — deactivate old rows for this ticker
+      await db
+        .update(optionDiscountsTable)
+        .set({ isActive: false })
+        .where(eq(optionDiscountsTable.symbol, symbol))
+        .catch(() => {});
     }
 
     // Brief pause between tickers
