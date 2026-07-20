@@ -88,6 +88,7 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   SMCI: "Super Micro Computer",
   RKLB: "Rocket Lab",
   HOOD: "Robinhood Markets",
+  IBIT: "iShares Bitcoin Trust",
 };
 
 export type DiscountTier = "weekend" | "black-friday" | "black-friday-plus" | "short-dated";
