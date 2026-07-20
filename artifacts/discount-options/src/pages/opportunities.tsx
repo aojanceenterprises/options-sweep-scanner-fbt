@@ -1,112 +1,206 @@
 import * as React from "react";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useListDiscountOpportunities, getListDiscountOpportunitiesQueryKey, useTriggerDiscountScan } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { OpportunityCard } from "@/components/opportunity-card";
-import { Loader2, Search, Filter, Zap } from "lucide-react";
+import { Loader2, Search, Filter, Zap, ArrowDownNarrowWide, Clock, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+type SortMode = "discount" | "recent";
+type PriceRange = "all" | "under3" | "3to7" | "7to15";
+
+const PRICE_LABELS: Record<PriceRange, string> = {
+  all:    "All Prices",
+  under3: "Under $3",
+  "3to7": "$3 – $7",
+  "7to15":"$7 – $15",
+};
+
+const TIER_BUTTONS = [
+  { value: null,               label: "All Tiers" },
+  { value: "weekend",          label: "Weekend  40%+" },
+  { value: "black-friday",     label: "Black Friday  60%+" },
+  { value: "black-friday-plus",label: "BF Plus  75%+" },
+] as const;
+
 export default function Opportunities() {
-  const [symbolSearch, setSymbolSearch] = useState("");
-  const [activeTier, setActiveTier] = useState<string | null>(null);
+  const [symbolSearch, setSymbolSearch]   = useState("");
+  const [activeTier, setActiveTier]       = useState<string | null>(null);
+  const [sortMode, setSortMode]           = useState<SortMode>("recent");
+  const [priceRange, setPriceRange]       = useState<PriceRange>("all");
   const queryClient = useQueryClient();
 
+  // Fetch all active opportunities — we do client-side sort + price filter
   const queryParams = {
     ...(symbolSearch ? { symbol: symbolSearch.toUpperCase() } : {}),
-    ...(activeTier ? { tier: activeTier as any } : {})
+    ...(activeTier   ? { tier: activeTier as any }            : {}),
   };
 
-  const { data: opportunities, isLoading } = useListDiscountOpportunities(queryParams, {
-    query: {
-      queryKey: getListDiscountOpportunitiesQueryKey(queryParams)
-    }
+  const { data: raw, isLoading } = useListDiscountOpportunities(queryParams, {
+    query: { queryKey: getListDiscountOpportunitiesQueryKey(queryParams) },
   });
 
   const scanMutation = useTriggerDiscountScan({
     mutation: {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListDiscountOpportunitiesQueryKey() });
-      }
-    }
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: getListDiscountOpportunitiesQueryKey() }),
+    },
   });
+
+  const opportunities = useMemo(() => {
+    if (!raw) return [];
+    let list = [...raw];
+
+    // Price filter
+    list = list.filter((o) => {
+      const p = o.currentPrice;
+      if (priceRange === "under3") return p < 3;
+      if (priceRange === "3to7")   return p >= 3 && p <= 7;
+      if (priceRange === "7to15")  return p > 7 && p <= 15;
+      return true;
+    });
+
+    // Sort
+    if (sortMode === "recent") {
+      list.sort((a, b) => {
+        const da = (a as any).triggerDate ?? "";
+        const db = (b as any).triggerDate ?? "";
+        return db.localeCompare(da); // most recent first
+      });
+    } else {
+      list.sort((a, b) => b.discountPct - a.discountPct);
+    }
+
+    return list;
+  }, [raw, sortMode, priceRange]);
+
+  const filterChipClass = (active: boolean, accent?: string) =>
+    `px-3 py-1.5 border text-xs font-medium whitespace-nowrap transition-colors rounded-sm cursor-pointer ${
+      active
+        ? accent
+          ? `bg-transparent border-current ${accent}`
+          : "bg-primary text-primary-foreground border-primary"
+        : "bg-transparent text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
+    }`;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border">
-        <div>
-          <h1 className="text-3xl font-bold font-sans tracking-tight mb-2">
-            All Opportunities
-          </h1>
-          <p className="text-muted-foreground font-mono text-sm">
-            Filter and discover deeply discounted options contracts.
-          </p>
+      <div className="pb-4 border-b border-border">
+        <h1 className="text-2xl font-bold tracking-tight mb-1">All Opportunities</h1>
+        <p className="text-muted-foreground text-sm">
+          Filter and discover deeply discounted options contracts.
+        </p>
+      </div>
+
+      {/* ── Filter bar ────────────────────────────────────────────── */}
+      <div className="flex flex-col gap-3">
+
+        {/* Row 1: Symbol search + Tier */}
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1 max-w-xs">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Filter by symbol…"
+              className="pl-9 bg-secondary/50 border-border text-sm"
+              value={symbolSearch}
+              onChange={(e) => setSymbolSearch(e.target.value)}
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <Filter className="w-3.5 h-3.5 text-muted-foreground mr-1 shrink-0" />
+            {TIER_BUTTONS.map(({ value, label }) => (
+              <button
+                key={String(value)}
+                onClick={() => setActiveTier(value)}
+                className={filterChipClass(
+                  activeTier === value,
+                  value === "weekend"           ? "text-amber-400 border-amber-400/40"
+                  : value === "black-friday"    ? "text-orange-400 border-orange-400/40"
+                  : value === "black-friday-plus" ? "text-red-400 border-red-400/40"
+                  : undefined
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Row 2: Sort + Price */}
+        <div className="flex flex-col sm:flex-row gap-3 pt-1 border-t border-border/40">
+
+          {/* Sort */}
+          <div className="flex items-center gap-1.5">
+            <ArrowDownNarrowWide className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            <span className="text-xs text-muted-foreground mr-1">Sort:</span>
+            <button
+              onClick={() => setSortMode("recent")}
+              className={filterChipClass(sortMode === "recent")}
+            >
+              <Clock className="w-3 h-3 inline mr-1 mb-0.5" />
+              Recent Triggers
+            </button>
+            <button
+              onClick={() => setSortMode("discount")}
+              className={filterChipClass(sortMode === "discount")}
+            >
+              Biggest Discount
+            </button>
+          </div>
+
+          {/* Price range */}
+          <div className="flex items-center gap-1.5">
+            <DollarSign className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            <span className="text-xs text-muted-foreground mr-1">Price:</span>
+            {(["all", "under3", "3to7", "7to15"] as PriceRange[]).map((r) => (
+              <button
+                key={r}
+                onClick={() => setPriceRange(r)}
+                className={filterChipClass(priceRange === r)}
+              >
+                {PRICE_LABELS[r]}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="flex flex-col md:flex-row gap-4 mb-8">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input 
-            placeholder="FILTER BY SYMBOL..." 
-            className="pl-9 bg-secondary/50 border-border"
-            value={symbolSearch}
-            onChange={(e) => setSymbolSearch(e.target.value)}
-          />
-        </div>
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0">
-          <Filter className="w-4 h-4 text-muted-foreground mr-2 shrink-0" />
-          <button 
-            onClick={() => setActiveTier(null)}
-            className={`px-3 py-1.5 border text-xs font-mono whitespace-nowrap transition-colors ${!activeTier ? 'bg-primary text-primary-foreground border-primary' : 'bg-transparent text-muted-foreground border-border hover:border-primary/50'}`}
-          >
-            ALL
-          </button>
-          <button 
-            onClick={() => setActiveTier("weekend")}
-            className={`px-3 py-1.5 border text-xs font-mono whitespace-nowrap transition-colors ${activeTier === 'weekend' ? 'bg-weekend text-weekend-foreground border-weekend' : 'bg-transparent text-weekend border-weekend/30 hover:border-weekend'}`}
-          >
-            WEEKEND (40%+)
-          </button>
-          <button 
-            onClick={() => setActiveTier("black-friday")}
-            className={`px-3 py-1.5 border text-xs font-mono whitespace-nowrap transition-colors ${activeTier === 'black-friday' ? 'bg-black-friday text-black-friday-foreground border-black-friday' : 'bg-transparent text-black-friday border-black-friday/30 hover:border-black-friday'}`}
-          >
-            BLACK FRIDAY (60%+)
-          </button>
-          <button 
-            onClick={() => setActiveTier("black-friday-plus")}
-            className={`px-3 py-1.5 border text-xs font-mono whitespace-nowrap transition-colors ${activeTier === 'black-friday-plus' ? 'bg-black-friday-plus text-black-friday-plus-foreground border-black-friday-plus' : 'bg-transparent text-black-friday-plus border-black-friday-plus/30 hover:border-black-friday-plus'}`}
-          >
-            BF PLUS (75%+)
-          </button>
-        </div>
-      </div>
-
+      {/* ── Results ───────────────────────────────────────────────── */}
       {isLoading ? (
         <div className="flex items-center justify-center py-20">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
         </div>
-      ) : opportunities && opportunities.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {opportunities.map((opp, i) => (
-            <OpportunityCard key={opp.id} opportunity={opp} delay={Math.min(i * 50, 500)} />
-          ))}
-        </div>
+      ) : opportunities.length > 0 ? (
+        <>
+          <p className="text-xs text-muted-foreground -mt-2">
+            {opportunities.length} result{opportunities.length !== 1 ? "s" : ""}
+            {sortMode === "recent" ? " — sorted by most recent trigger" : " — sorted by biggest discount"}
+            {priceRange !== "all" ? ` · ${PRICE_LABELS[priceRange]}` : ""}
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {opportunities.map((opp, i) => (
+              <OpportunityCard key={opp.id} opportunity={opp} delay={Math.min(i * 50, 500)} />
+            ))}
+          </div>
+        </>
       ) : (
         <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-border p-12">
           <div className="w-16 h-16 rounded-full bg-secondary flex items-center justify-center mb-4">
             <Search className="w-8 h-8 text-muted-foreground" />
           </div>
-          <h3 className="text-xl font-sans font-bold mb-2">No results found</h3>
-          <p className="text-muted-foreground font-mono text-sm max-w-md mb-6">
-            {symbolSearch || activeTier ? "Try adjusting your filters to see more opportunities." : "No deals found in the latest scan."}
+          <h3 className="text-xl font-bold mb-2">No results found</h3>
+          <p className="text-muted-foreground text-sm max-w-md mb-6">
+            {symbolSearch || activeTier || priceRange !== "all"
+              ? "Try adjusting your filters to see more opportunities."
+              : "No deals found in the latest scan."}
           </p>
-          {!symbolSearch && !activeTier && (
-            <Button onClick={() => scanMutation.mutate()} disabled={scanMutation.isPending}>
-              {scanMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Zap className="w-4 h-4 mr-2" />}
-              RUN MARKET SCAN
+          {!symbolSearch && !activeTier && priceRange === "all" && (
+            <Button onClick={() => scanMutation.mutate({})} disabled={scanMutation.isPending}>
+              {scanMutation.isPending
+                ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                : <Zap className="w-4 h-4 mr-2" />}
+              Run Market Scan
             </Button>
           )}
         </div>
