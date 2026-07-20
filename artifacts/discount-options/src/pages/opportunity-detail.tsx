@@ -5,7 +5,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsToolti
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, Loader2, Info, TrendingDown, Clock, Activity, BarChart4, Zap } from "lucide-react";
+import { ArrowLeft, Loader2, Info, TrendingDown, Clock, BarChart4, Zap, Target } from "lucide-react";
 import { format, parseISO } from "date-fns";
 
 export default function OpportunityDetail() {
@@ -295,6 +295,79 @@ export default function OpportunityDetail() {
           </Card>
         </div>
       </div>
+
+      {/* ── Exit Scenarios ──────────────────────────────────────────── */}
+      <Card className="border-border bg-card">
+        <CardContent className="p-6">
+          <div className="flex items-center gap-3 mb-1">
+            <Target className="w-5 h-5 text-primary" />
+            <h3 className="font-sans font-bold text-xl">Exit Scenarios</h3>
+          </div>
+          <p className="text-xs font-mono text-muted-foreground mb-6">
+            Based on partial recovery from your entry price of{" "}
+            <span className="text-foreground font-bold">${history.currentPrice.toFixed(2)}</span> toward the{" "}
+            <span className="text-destructive font-bold">${history.peakPrice.toFixed(2)}</span> peak.
+            You don't need full recovery to make exceptional returns.
+          </p>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm font-mono">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="text-left text-xs text-muted-foreground pb-3 pr-6 tracking-widest">SCENARIO</th>
+                  <th className="text-left text-xs text-muted-foreground pb-3 pr-6 tracking-widest">RECOVERY</th>
+                  <th className="text-left text-xs text-muted-foreground pb-3 pr-6 tracking-widest">EXIT PRICE</th>
+                  <th className="text-left text-xs text-muted-foreground pb-3 pr-6 tracking-widest">YOUR GAIN</th>
+                  <th className="text-left text-xs text-muted-foreground pb-3 tracking-widest">MULTIPLE</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { label: "Conservative", recoveryPct: 0.25, color: "text-foreground" },
+                  { label: "Moderate",     recoveryPct: 0.50, color: "text-amber-400" },
+                  { label: "Aggressive",   recoveryPct: 0.75, color: "text-primary" },
+                ].map(({ label, recoveryPct, color }) => {
+                  const gap = history.peakPrice - history.currentPrice;
+                  const targetPrice = history.currentPrice + recoveryPct * gap;
+                  const gainPct = ((targetPrice - history.currentPrice) / history.currentPrice) * 100;
+                  const multiple = targetPrice / history.currentPrice;
+                  return (
+                    <tr key={label} className="border-b border-border/40 hover:bg-secondary/40 transition-colors">
+                      <td className={`py-4 pr-6 font-bold ${color}`}>{label}</td>
+                      <td className="py-4 pr-6 text-muted-foreground">{(recoveryPct * 100).toFixed(0)}% of gap</td>
+                      <td className="py-4 pr-6 text-foreground">${targetPrice.toFixed(2)}</td>
+                      <td className={`py-4 pr-6 font-bold ${color}`}>+{gainPct.toFixed(0)}%</td>
+                      <td className={`py-4 font-bold ${color}`}>{multiple.toFixed(1)}x</td>
+                    </tr>
+                  );
+                })}
+                {/* Full recovery / moonshot row */}
+                <tr className="hover:bg-secondary/40 transition-colors">
+                  <td className="py-4 pr-6 font-bold text-destructive">Full Recovery</td>
+                  <td className="py-4 pr-6 text-muted-foreground">100% of gap</td>
+                  <td className="py-4 pr-6 text-foreground">${history.peakPrice.toFixed(2)}</td>
+                  <td className="py-4 pr-6 font-bold text-destructive">
+                    +{(((history.peakPrice - history.currentPrice) / history.currentPrice) * 100).toFixed(0)}%
+                  </td>
+                  <td className="py-4 font-bold text-destructive">
+                    {(history.peakPrice / history.currentPrice).toFixed(1)}x
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mt-5 bg-secondary p-4 border-l-2 border-border text-xs font-mono text-muted-foreground flex items-start gap-3">
+            <Info className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
+            <p>
+              A deeply discounted option doesn't need to recover to its peak to deliver strong returns.
+              The asymmetry works in your favor: buying at a {history.discountPct.toFixed(0)}% discount means
+              even a partial rebound generates multiples on your entry. Consider taking partial profits at
+              the Moderate target and letting a portion run to Aggressive. Options near expiry may not have time to recover — confirm DTE before entering.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
