@@ -14,9 +14,14 @@ const badgeVariants = cva(
         destructive:
           "border-transparent bg-destructive text-destructive-foreground shadow hover:bg-destructive/80",
         outline: "text-foreground",
-        weekend: "border-weekend/30 bg-weekend/10 text-weekend",
-        blackFriday: "border-black-friday/30 bg-black-friday/10 text-black-friday",
-        blackFridayPlus: "border-black-friday-plus/30 bg-black-friday-plus/10 text-black-friday-plus",
+        // New tier system
+        bounce:   "border-orange-500/50 bg-orange-500/15 text-orange-400 font-bold",
+        swing:    "border-amber-500/40  bg-amber-500/10  text-amber-400",
+        position: "border-blue-500/40   bg-blue-500/10   text-blue-400",
+        // Legacy (kept for backward compat during transition)
+        weekend: "border-amber-500/30 bg-amber-500/10 text-amber-400",
+        blackFriday: "border-orange-500/30 bg-orange-500/10 text-orange-400",
+        blackFridayPlus: "border-red-500/30 bg-red-500/10 text-red-400",
         shortDated: "border-purple-500/30 bg-purple-500/10 text-purple-400",
         yolo: "border-red-500/50 bg-red-500/15 text-red-400 font-bold",
       },

@@ -1,16 +1,21 @@
 /**
- * Discount Options Scanner
+ * Discount Options Scanner — High Conviction Discounted Bounce Strategy
  *
- * Scans option chains for deeply discounted call options.
- * Strategy: for each watched ticker, find calls expiring 1-120 days out,
- * compare current price to the 90-day peak, and classify by discount depth.
+ * Core thesis: A quality stock/ETF dropped from an uptrend. Call options got crushed.
+ * We identify setups where the DROP is a DIP (not a downtrend continuation) by
+ * scoring each setup on four dimensions:
  *
- * Tiers:
- *   yolo             = 35%+  off 90-day peak, 1-6 DTE  (gap-down lottery plays)
- *   short-dated      = 40%+  off 90-day peak, 7-13 DTE (high-risk/reward)
- *   weekend          = 40-59% off 90-day peak, 14+ DTE (moderate discount)
- *   black-friday     = 60-74% off 90-day peak, 14+ DTE (deep discount)
- *   black-friday-plus= 75%+  off 90-day peak, 14+ DTE  (extreme discount)
+ *   1. Drop magnitude   (0-35 pts) — how hard did the underlying fall?
+ *   2. Pre-drop trend   (0-25 pts) — was the stock in an UPTREND before the drop?
+ *   3. Vol/OI ratio     (0-25 pts) — is there unusual call buying on this strike?
+ *   4. Strike proximity (0-15 pts) — is the strike within striking distance?
+ *
+ * Total = Conviction Score (0-100). Only setups scoring ≥ 30 reach the UI.
+ *
+ * Tiers (DTE-based, not discount%):
+ *   bounce   = 3-13  DTE — quick snap-back plays after a flush
+ *   swing    = 14-45 DTE — standard bounce trade with room to develop
+ *   position = 46-180 DTE — bigger thesis, post-crush LEAPS-lite
  */
 
 import { logger } from "./logger";
@@ -23,7 +28,6 @@ const API_KEY = process.env.POLYGON_API_KEY ?? "";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// Backoff with jitter
 function backoffMs(attempt: number): number {
   return Math.min(8000, 500 * 2 ** attempt) + Math.floor(Math.random() * 250);
 }
@@ -54,61 +58,122 @@ async function polygonGet(path: string, retries = 5): Promise<unknown> {
   }
 }
 
-// The Discount Options watchlist — quality stocks & ETFs likely to have
-// option chains with meaningful discount opportunities
+// ─── Watchlist ─────────────────────────────────────────────────────────────────
+// Quality stocks and ETFs with strong bounce tendencies and liquid option chains.
+// Selection criteria: meaningful option liquidity, historically bounces from drops,
+// not in perpetual secular downtrend.
+
 export const DISCOUNT_WATCHLIST: Record<string, string> = {
-  // Commodities / Safe-haven ETFs
-  SLV: "iShares Silver Trust",
-  GLD: "SPDR Gold Shares",
-  // Tech mega-caps
+  // Broad market ETFs — highest priority, most liquid, fire on any market pullback
+  SPY:  "S&P 500 ETF",
+  QQQ:  "Nasdaq-100 ETF",
+  IWM:  "Russell 2000 ETF",
+  // Leveraged ETFs — deep discounts when the underlying reverses hard
+  TQQQ: "ProShares UltraPro QQQ (3x Bull)",
+  SOXL: "Direxion Daily Semis Bull 3X",
+  // Mega-cap tech — deep liquid chains, strong historical bounce patterns
+  AAPL: "Apple",
   MSFT: "Microsoft",
-  ORCL: "Oracle",
   NVDA: "NVIDIA",
-  AMD: "AMD",
+  AMZN: "Amazon",
   META: "Meta Platforms",
   GOOGL: "Alphabet",
-  AMZN: "Amazon",
-  AAPL: "Apple",
-  // Broad market ETFs
-  SPY: "S&P 500 ETF",
-  QQQ: "Nasdaq-100 ETF",
-  IWM: "Russell 2000 ETF",
-  // Leveraged / Inverse ETFs — deep discounts when the underlying reverses hard
-  TQQQ: "ProShares UltraPro QQQ (3x Bull)",
-  SQQQ: "ProShares UltraPro Short QQQ (3x Bear)",
-  SOXL: "Direxion Daily Semis Bull 3X",
+  TSLA: "Tesla",
+  // Large-cap quality — mentioned for bounce characteristics
+  WMT:  "Walmart",
+  JPM:  "JPMorgan Chase",
+  NFLX: "Netflix",
   // Crypto-adjacent
   COIN: "Coinbase",
-  MSTR: "MicroStrategy",
-  // High-volatility momentum
-  TSLA: "Tesla",
-  PLTR: "Palantir",
-  // High-beta growth & emerging names
-  SOFI: "SoFi Technologies",
-  ARM:  "Arm Holdings",
-  SMCI: "Super Micro Computer",
-  RKLB: "Rocket Lab",
-  HOOD: "Robinhood Markets",
   IBIT: "iShares Bitcoin Trust",
+  MSTR: "MicroStrategy",
+  // High-beta growth — more volatile, higher discount opportunities
+  AMD:  "AMD",
+  PLTR: "Palantir",
+  ARM:  "Arm Holdings",
+  HOOD: "Robinhood Markets",
+  SHOP: "Shopify",
+  // Commodities
+  GLD:  "SPDR Gold Shares",
+  SLV:  "iShares Silver Trust",
+  // High-volatility names (scan but expect more noise)
+  SMCI: "Super Micro Computer",
+  SOFI: "SoFi Technologies",
+  RKLB: "Rocket Lab",
+  ORCL: "Oracle",
 };
 
-export type DiscountTier = "yolo" | "short-dated" | "weekend" | "black-friday" | "black-friday-plus";
+// ─── Tier Classification ──────────────────────────────────────────────────────
+
+export type DiscountTier = "bounce" | "swing" | "position";
 
 /**
- * Classify a contract into a discount tier.
- *   yolo        2-6 DTE,  35%+ discount — gap-down/bounce plays, pennies to dollars
- *   short-dated 7-13 DTE, 40%+ discount — high-risk/reward weekly plays
- *   weekend+    14+ DTE,  40%+ discount — standard discount tiers
+ * Classify by DTE (the "how long do I have" dimension).
+ * Discount % is still required but the tier name reflects the TRADE TYPE.
+ *
+ *   bounce   = 3-13  DTE, 35%+ off peak — quick snap-back window
+ *   swing    = 14-45 DTE, 40%+ off peak — standard bounce trade
+ *   position = 46-180 DTE, 45%+ off peak — longer-runway thesis play
  */
 export function classifyTier(discountPct: number, dte: number): DiscountTier | null {
-  if (dte < 2) return null;  // 0-1 DTE — skip entirely (too close to expiry)
-  if (dte <= 6)  return discountPct >= 35 ? "yolo" : null;
-  if (dte <= 13) return discountPct >= 40 ? "short-dated" : null;
-  if (discountPct >= 75) return "black-friday-plus";
-  if (discountPct >= 60) return "black-friday";
-  if (discountPct >= 40) return "weekend";
-  return null;
+  if (dte < 3)   return null;  // 0-2 DTE — too close, skip
+  if (dte <= 13) return discountPct >= 35 ? "bounce"   : null;
+  if (dte <= 45) return discountPct >= 40 ? "swing"    : null;
+  if (dte <= 180) return discountPct >= 45 ? "position" : null;
+  return null; // > 180 DTE — skip (too speculative on time)
 }
+
+// ─── Conviction Scoring ───────────────────────────────────────────────────────
+
+/**
+ * Compute a 0-100 conviction score for a discounted bounce setup.
+ *
+ * High conviction = large drop from an uptrend + unusual call buying + near-ATM strike.
+ * Low conviction  = small drift lower + no vol spike + far OTM.
+ */
+export function computeConviction(params: {
+  dropPct: number;         // % the underlying fell from recent local high (negative number)
+  wasTrendingUp: boolean;  // was the stock in an uptrend BEFORE the drop?
+  volOiRatio: number;      // dayVolume / openInterest on the specific contract
+  otmPct: number;          // % the strike is above the current underlying price
+}): number {
+  const { dropPct, wasTrendingUp, volOiRatio, otmPct } = params;
+  const absDrop = Math.abs(dropPct);
+
+  // Component 1: Drop magnitude (0-35 pts)
+  // Bigger flush = more option premium crushed = more potential snap-back
+  const dropScore =
+    absDrop >= 15 ? 35 :
+    absDrop >= 10 ? 28 :
+    absDrop >= 7  ? 22 :
+    absDrop >= 4  ? 14 :
+    absDrop >= 2  ? 7  : 3;
+
+  // Component 2: Pre-drop trend (0-25 pts)
+  // Was this a DIP in an uptrend, or a continuation of a downtrend?
+  const trendScore = wasTrendingUp ? 25 : 8;
+
+  // Component 3: Volume/OI ratio — unusual call buying = smart money signal (0-25 pts)
+  const volScore =
+    volOiRatio > 3.0 ? 25 :
+    volOiRatio > 1.5 ? 22 :
+    volOiRatio > 0.7 ? 17 :
+    volOiRatio > 0.3 ? 11 :
+    volOiRatio > 0.1 ? 6  : 2;
+
+  // Component 4: Strike proximity — within 10% OTM (0-15 pts)
+  // Tighter to ATM = more delta, faster response to a bounce
+  const strikeScore =
+    otmPct <= 1  ? 15 :
+    otmPct <= 3  ? 13 :
+    otmPct <= 5  ? 10 :
+    otmPct <= 7  ? 7  :
+    otmPct <= 10 ? 4  : 0;
+
+  return Math.min(100, Math.round(dropScore + trendScore + volScore + strikeScore));
+}
+
+// ─── Polygon Fetching ─────────────────────────────────────────────────────────
 
 interface SnapshotResult {
   contractTicker: string;
@@ -124,19 +189,17 @@ interface SnapshotResult {
 /**
  * Fetch option chain snapshot for a ticker and return viable OTM call contracts.
  *
- * Strategy filters:
- *   - DTE 7-120 days  (7-13 = short-dated tier; 14+ = standard tiers)
- *   - Strike >= underlying price * 0.95  (up to 5% ITM allowed)
- *   - All price/liquidity gates applied post-history-fetch for accuracy
- *
- * Results sorted by strike ascending so OTM contracts are evaluated from ATM outward.
+ * Filters applied:
+ *   - DTE 3-180 days (min 3 — need room; max 180 — no LEAPS-style guessing)
+ *   - Strike within 10% OTM (no delta-death far OTM plays)
+ *   - Up to 5% ITM allowed (near-ATM calls sometimes caught in crush)
  */
 async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   const now = new Date();
-  const minDate = new Date(now.getTime() + 2 * 86400000);   // 2-day minimum DTE — captures yolo (2-6 DTE) plays
-  const maxDate = new Date(now.getTime() + 120 * 86400000);
+  const minDate = new Date(now.getTime() + 3 * 86400000);   // 3-day minimum DTE
+  const maxDate = new Date(now.getTime() + 180 * 86400000);
   const fromStr = minDate.toISOString().slice(0, 10);
-  const toStr = maxDate.toISOString().slice(0, 10);
+  const toStr   = maxDate.toISOString().slice(0, 10);
 
   type RawContract = {
     details: { ticker: string; strike_price: number; expiration_date: string };
@@ -146,15 +209,12 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   };
   type SnapshotPage = { results?: RawContract[]; next_url?: string };
 
-  // Fetch up to 2 pages (500 contracts) — Polygon's limit=250 per page can cut off
-  // longer-dated OTM contracts for high-chain-density tickers like SLV.
   const path = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=250&order=asc&sort=strike_price`;
 
   const page1 = (await polygonGet(path)) as SnapshotPage;
   const allRaw: RawContract[] = [...(page1.results ?? [])];
 
   if (page1.next_url && allRaw.length > 0) {
-    // Strip the base URL — polygonGet prepends POLYGON_BASE and appends the key
     const nextPath = page1.next_url.replace("https://api.polygon.io", "").replace(/[?&]apiKey=[^&]+/, "");
     try {
       const page2 = (await polygonGet(nextPath)) as SnapshotPage;
@@ -164,42 +224,26 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
     }
   }
 
-  const json = { results: allRaw };
-
-  if (!json.results?.length) return [];
+  if (!allRaw.length) return [];
 
   const todayMs = Date.now();
-
-  // Polygon bulk snapshots sometimes omit underlying_asset.price for longer-dated
-  // contracts while populating it for near-term ones.  All contracts for the same
-  // underlying share the same underlying price, so we extract it once from the
-  // first result that has a valid value and fall back to that for the others.
   const sharedUnderlyingPrice =
-    json.results.find((r) => (r.underlying_asset?.price ?? 0) > 0)
+    allRaw.find((r) => (r.underlying_asset?.price ?? 0) > 0)
       ?.underlying_asset?.price ?? 0;
 
   if (sharedUnderlyingPrice <= 0) {
-    logger.warn({ symbol }, "Discount scan: no underlying price found in snapshot — skipping ticker");
+    logger.warn({ symbol }, "Discount scan: no underlying price — skipping ticker");
     return [];
   }
 
-  return json.results
+  return allRaw
     .filter((r) => {
-      // Use per-contract underlying price when available; fall back to the shared value.
       const underlyingPrice = (r.underlying_asset?.price ?? 0) > 0
         ? r.underlying_asset!.price!
         : sharedUnderlyingPrice;
       const strike = r.details.strike_price;
-
-      const expiryMsEarly = new Date(r.details.expiration_date).getTime();
-      const dteEarly = Math.round((expiryMsEarly - Date.now()) / 86400000);
-
-      // Strike band: up to 5% ITM to 25% OTM for yolo (1-6 DTE), 22% for others.
-      // Yolo plays live slightly further OTM — gap-down crushing moves options
-      // that were near-ATM to 8-15% OTM in a single session.
-      // This is the ONLY filter applied here — all quality gates come post-history.
-      const otmCap = dteEarly <= 6 ? 1.25 : 1.22;
-      return strike >= underlyingPrice * 0.95 && strike <= underlyingPrice * otmCap;
+      // Tightened to 10% OTM max — no delta-death far OTM noise
+      return strike >= underlyingPrice * 0.95 && strike <= underlyingPrice * 1.10;
     })
     .map((r) => {
       const expiryMs = new Date(r.details.expiration_date).getTime();
@@ -211,7 +255,6 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
         contractTicker: r.details.ticker,
         strike: r.details.strike_price,
         expiry: r.details.expiration_date,
-        // -1 = snapshot price missing; use last history bar close instead
         currentPrice: r.day?.close && r.day.close > 0 ? r.day.close : -1,
         underlyingPrice,
         openInterest: r.open_interest ?? 0,
@@ -219,17 +262,13 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
         dte,
       };
     })
-    // Reduce to at most N contracts per expiry, capped at 50 total.
-    // Yolo (≤6 DTE) gets 8 slots per expiry — gap-down moves can crush multiple
-    // strikes in the same weekly, so we want to sample further OTM.
-    // Standard tiers keep 5 slots — enough to catch both ATM and OTM discounts.
-    .reduce<Array<{contractTicker:string;strike:number;expiry:string;currentPrice:number;underlyingPrice:number;openInterest:number;dayVolume:number;dte:number}>>((acc, c) => {
+    // Up to 5 contracts per expiry (best ATM-to-OTM coverage), 40 total
+    .reduce<SnapshotResult[]>((acc, c) => {
       const countForExpiry = acc.filter((x) => x.expiry === c.expiry).length;
-      const slotsForExpiry = c.dte <= 6 ? 8 : 5;
-      if (countForExpiry < slotsForExpiry) acc.push(c);
+      if (countForExpiry < 5) acc.push(c);
       return acc;
     }, [])
-    .slice(0, 50);
+    .slice(0, 40);
 }
 
 interface HistoryResult {
@@ -242,12 +281,9 @@ interface HistoryResult {
  * Fetch 90-day daily bars for an option contract and find the peak.
  */
 export async function fetchOptionHistory(contractTicker: string): Promise<HistoryResult | null> {
-  const to = new Date();
+  const to   = new Date();
   const from = new Date(to.getTime() - 90 * 86400000);
-  const fromStr = from.toISOString().slice(0, 10);
-  const toStr = to.toISOString().slice(0, 10);
-
-  const path = `/v2/aggs/ticker/${encodeURIComponent(contractTicker)}/range/1/day/${fromStr}/${toStr}?adjusted=true&sort=asc&limit=200`;
+  const path = `/v2/aggs/ticker/${encodeURIComponent(contractTicker)}/range/1/day/${from.toISOString().slice(0, 10)}/${to.toISOString().slice(0, 10)}?adjusted=true&sort=asc&limit=200`;
 
   try {
     const json = (await polygonGet(path)) as {
@@ -261,11 +297,11 @@ export async function fetchOptionHistory(contractTicker: string): Promise<Histor
     }));
 
     let peakPrice = 0;
-    let peakDate = bars[0]?.date ?? toStr;
+    let peakDate  = bars[0]?.date ?? to.toISOString().slice(0, 10);
     for (const b of json.results) {
       if (b.h > peakPrice) {
         peakPrice = b.h;
-        peakDate = new Date(b.t).toISOString().slice(0, 10);
+        peakDate  = new Date(b.t).toISOString().slice(0, 10);
       }
     }
 
@@ -276,51 +312,47 @@ export async function fetchOptionHistory(contractTicker: string): Promise<Histor
 }
 
 interface UnderlyingContext {
-  pctOffLow: number;        // how far above the 20-day low the stock is (%)
-  trend: "up" | "flat" | "down";  // price direction over last 5 sessions
-  recentBigDrop: boolean;   // true if either of the last 2 sessions had a 1.5%+ drop from prior close
+  pctOffLow: number;       // how far above the 20-day low the stock trades now (%)
+  trend: "up" | "flat" | "down";
+  recentBigDrop: boolean;  // true if last 2 sessions had a 1.5%+ single-day drop
+  dropPct: number;         // % decline from recent local high to now (negative = fell)
+  wasTrendingUp: boolean;  // was the stock in an uptrend before the drop started?
 }
 
 /**
- * Fetch 30-day daily bars for the underlying stock and compute:
- *   - pctOffLow: how far above the recent 20-day low the stock trades now
- *   - trend: "up" / "flat" / "down" based on price change over last 5 sessions
- *   - recentBigDrop: true when the stock gap-downed or fell hard recently (last 2 bars)
- *
- * No indicator names are surfaced in the UI — this feeds proprietary signals.
+ * Fetch 45-day daily bars for the underlying and compute bounce-strategy signals:
+ *   - pctOffLow: distance from 20-day low (support proximity)
+ *   - trend: 5-day price direction
+ *   - recentBigDrop: single-session flush in last 2 bars
+ *   - dropPct: decline from local 10-day high → today
+ *   - wasTrendingUp: was price rising in the 7 days BEFORE that local high?
  */
 async function fetchUnderlyingContext(symbol: string): Promise<UnderlyingContext | null> {
-  const to = new Date();
-  const from = new Date(to.getTime() - 30 * 86400000);
-  const fromStr = from.toISOString().slice(0, 10);
-  const toStr = to.toISOString().slice(0, 10);
-
-  const path = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/1/day/${fromStr}/${toStr}?adjusted=true&sort=asc&limit=35`;
+  const to   = new Date();
+  const from = new Date(to.getTime() - 45 * 86400000);
+  const path = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/1/day/${from.toISOString().slice(0, 10)}/${to.toISOString().slice(0, 10)}?adjusted=true&sort=asc&limit=50`;
 
   try {
     const json = (await polygonGet(path)) as {
       results?: Array<{ t: number; c: number }>;
     };
-    if (!json.results || json.results.length < 5) return null;
+    if (!json.results || json.results.length < 8) return null;
 
-    const closes = json.results.map((b) => b.c);
+    const closes  = json.results.map((b) => b.c);
     const current = closes.at(-1)!;
 
-    // 20-day low (or all available bars if < 20)
+    // 20-day low
     const windowBars = closes.slice(-20);
-    const low20d = Math.min(...windowBars);
+    const low20d     = Math.min(...windowBars);
+    const pctOffLow  = low20d > 0 ? ((current - low20d) / low20d) * 100 : 0;
 
-    // pctOffLow: how much the current price is above the recent low
-    const pctOffLow = low20d > 0 ? ((current - low20d) / low20d) * 100 : 0;
-
-    // Trend: compare current close to 5 sessions ago
-    const ref5d = closes.at(-6) ?? closes[0]!;
-    const change5d = ref5d > 0 ? ((current - ref5d) / ref5d) * 100 : 0;
+    // 5-day trend
+    const ref5d     = closes.at(-6) ?? closes[0]!;
+    const change5d  = ref5d > 0 ? ((current - ref5d) / ref5d) * 100 : 0;
     const trend: "up" | "flat" | "down" =
       change5d > 1.5 ? "up" : change5d < -1.5 ? "down" : "flat";
 
-    // recentBigDrop: did either of the last 2 sessions drop 1.5%+ from the prior close?
-    // This flags the gap-down conditions that crush short-dated options to pennies.
+    // Recent big single-session drop (last 2 bars)
     let recentBigDrop = false;
     for (let i = Math.max(1, closes.length - 2); i < closes.length; i++) {
       const prev = closes[i - 1]!;
@@ -331,11 +363,39 @@ async function fetchUnderlyingContext(symbol: string): Promise<UnderlyingContext
       }
     }
 
-    return { pctOffLow: Math.round(pctOffLow * 10) / 10, trend, recentBigDrop };
+    // Drop from recent local high (last 10 trading days = ~2 weeks)
+    const last10 = closes.slice(-10);
+    const localHighIdx = last10.reduce(
+      (maxI, c, i) => (c > last10[maxI]! ? i : maxI),
+      0
+    );
+    const absoluteHighIdx = closes.length - 10 + localHighIdx;
+    const localHigh  = closes[absoluteHighIdx]!;
+    const dropPct    = localHigh > 0 ? ((current - localHigh) / localHigh) * 100 : 0;
+
+    // Pre-drop trend: was the stock rising in the 7 bars BEFORE the local high?
+    // wasTrendingUp = true when the pre-drop 7-bar change was > +1%.
+    const preStart = Math.max(0, absoluteHighIdx - 7);
+    const preEnd   = Math.max(0, absoluteHighIdx - 1);
+    const preChange =
+      closes[preStart] && closes[preEnd] && closes[preStart]! > 0
+        ? ((closes[preEnd]! - closes[preStart]!) / closes[preStart]!) * 100
+        : 0;
+    const wasTrendingUp = preChange > 1;
+
+    return {
+      pctOffLow:     Math.round(pctOffLow * 10) / 10,
+      trend,
+      recentBigDrop,
+      dropPct:       Math.round(dropPct * 10) / 10,
+      wasTrendingUp,
+    };
   } catch {
     return null;
   }
 }
+
+// ─── Main Scanner ─────────────────────────────────────────────────────────────
 
 interface ScanSummary {
   scannedAt: string;
@@ -344,17 +404,12 @@ interface ScanSummary {
   tickers: string[];
 }
 
-/**
- * Full scan: for each watchlist ticker, scan option chain and persist any
- * qualifying discount opportunities to the DB.
- *
- * Existing rows for a ticker are deactivated before inserting fresh results
- * so the UI always shows the latest snapshot.
- */
+const MIN_CONVICTION = 30; // setups below this score don't reach the UI
+
 export async function runDiscountScan(): Promise<ScanSummary> {
   const scannedAt = new Date();
-  const tickers = Object.keys(DISCOUNT_WATCHLIST);
-  let totalFound = 0;
+  const tickers   = Object.keys(DISCOUNT_WATCHLIST);
+  let totalFound  = 0;
   let newOpportunities = 0;
 
   for (const symbol of tickers) {
@@ -370,7 +425,6 @@ export async function runDiscountScan(): Promise<ScanSummary> {
     }
 
     if (contracts.length === 0) {
-      logger.info({ symbol }, "Discount scan: no viable contracts found — deactivating stale rows");
       await db
         .update(optionDiscountsTable)
         .set({ isActive: false })
@@ -379,14 +433,12 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       continue;
     }
 
-    // Fetch underlying stock context once per ticker (shared across all its contracts)
     await sleep(150);
     const underlyingCtx = await fetchUnderlyingContext(symbol).catch(() => null);
 
     const opportunities: Array<typeof optionDiscountsTable.$inferInsert> = [];
 
     for (const contract of contracts) {
-      // Small delay between history fetches to avoid rate-limiting
       await sleep(200);
 
       let history: HistoryResult | null = null;
@@ -399,54 +451,67 @@ export async function runDiscountScan(): Promise<ScanSummary> {
 
       if (!history || history.peakPrice <= 0) continue;
 
-      // When the snapshot didn't provide a day.close (sentinel -1), use the
-      // last bar from the 90-day history as the authoritative current price.
       const currentPrice = contract.currentPrice > 0
         ? contract.currentPrice
         : (history.bars.at(-1)?.close ?? 0);
 
       if (currentPrice <= 0) continue;
 
-      // Price and liquidity gates — thresholds differ by DTE band:
-      //   Yolo     (1-6 DTE):  $0.05 floor — gap-down plays can be penny options
-      //   Short-dated (7-13):  $0.25 floor — cheap OTM weekly plays
-      //   Standard (14+ DTE):  $1.00 floor — filters near-dead longer-dated options
-      const isYolo      = contract.dte >= 1 && contract.dte <= 6;
-      const isShortDated = contract.dte >= 7 && contract.dte <= 13;
-      const priceFloor  = isYolo ? 0.05 : isShortDated ? 0.25 : 1.00;
-      const priceCeiling = 15.00;
+      // ── Price & Liquidity Gates ──────────────────────────────────────────
+      // Floors by DTE band — need some substance, not total lottery tickets
+      //   bounce  (3-13 DTE):  $0.15 floor
+      //   swing   (14-45 DTE): $0.75 floor
+      //   position (46+ DTE):  $1.50 floor
+      const isBounce   = contract.dte <= 13;
+      const isSwing    = contract.dte >= 14 && contract.dte <= 45;
+      const priceFloor = isBounce ? 0.15 : isSwing ? 0.75 : 1.50;
+      const priceCeiling = 30.00;
       const hasRealPrice = currentPrice >= priceFloor && currentPrice <= priceCeiling;
-      // Yolo liquidity: vol≥1 or OI≥5 — SPY/QQQ pennies always qualify; don't over-gate
-      // Short-dated liquidity: vol≥5 or OI≥15
-      // Standard: vol≥25 or OI≥100
-      const isLiquid = isYolo
-        ? (contract.dayVolume >= 1 || contract.openInterest >= 5)
-        : isShortDated
-        ? (contract.dayVolume >= 5 || contract.openInterest >= 15)
-        : (contract.dayVolume >= 25 || contract.openInterest >= 100);
+
+      // Liquidity gates (tighter than before — no ghost contracts)
+      const isLiquid = isBounce
+        ? (contract.dayVolume >= 5  || contract.openInterest >= 25)
+        : isSwing
+        ? (contract.dayVolume >= 15 || contract.openInterest >= 75)
+        : (contract.dayVolume >= 30 || contract.openInterest >= 150);
 
       if (!hasRealPrice || !isLiquid) continue;
 
       const discountPct = ((history.peakPrice - currentPrice) / history.peakPrice) * 100;
-      const tier = classifyTier(discountPct, contract.dte);
-
+      const tier        = classifyTier(discountPct, contract.dte);
       if (!tier) continue;
 
-      // Trigger date: first bar after peak where the price dropped to the tier threshold.
-      // This is the moment the opportunity would have "fired" on the scanner.
-      // Thresholds: yolo/short-dated/weekend=65% of peak, black-friday=40%, black-friday-plus=25%
+      // ── Conviction Score ──────────────────────────────────────────────────
+      const otmPct = contract.underlyingPrice > 0
+        ? Math.max(0, ((contract.strike - contract.underlyingPrice) / contract.underlyingPrice) * 100)
+        : 10;
+      const volOiRatio = contract.openInterest > 0
+        ? Math.round((contract.dayVolume / contract.openInterest) * 100) / 100
+        : 0;
+
+      const convictionScore = computeConviction({
+        dropPct:       underlyingCtx?.dropPct     ?? 0,
+        wasTrendingUp: underlyingCtx?.wasTrendingUp ?? false,
+        volOiRatio,
+        otmPct,
+      });
+
+      // Filter out low-conviction noise before saving
+      if (convictionScore < MIN_CONVICTION) continue;
+
+      // ── Trigger Date ──────────────────────────────────────────────────────
       const tierMultiplier =
-        tier === "black-friday-plus" ? 0.25
-        : tier === "black-friday" ? 0.40
-        : 0.65; // yolo + short-dated + weekend
+        tier === "position" ? 0.55   // 45% discount threshold
+        : tier === "swing"  ? 0.60   // 40% discount threshold
+        : 0.65;                       // bounce: 35% discount threshold
       const triggerLevel = history.peakPrice * tierMultiplier;
-      let triggerDate: string | null = null;
+      let triggerDate:  string | null = null;
       let triggerPrice: number | null = null;
       let pastPeak = false;
       for (const bar of history.bars) {
         if (bar.date >= history.peakDate) pastPeak = true;
         if (pastPeak && bar.close <= triggerLevel) {
-          triggerDate = bar.date;
+          triggerDate  = bar.date;
           triggerPrice = bar.close;
           break;
         }
@@ -461,52 +526,56 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         expiry: contract.expiry,
         optionType: "call",
         peakPrice: history.peakPrice,
-        peakDate: history.peakDate,
+        peakDate:  history.peakDate,
         currentPrice,
         discountPct: Math.round(discountPct * 10) / 10,
         tier,
         underlyingPrice: contract.underlyingPrice,
         openInterest: contract.openInterest,
-        dayVolume: contract.dayVolume,
+        dayVolume:    contract.dayVolume,
         dte: contract.dte,
-        triggerDate: triggerDate ?? undefined,
+        triggerDate:  triggerDate  ?? undefined,
         triggerPrice: triggerPrice ?? undefined,
-        underlyingPctOffLow: underlyingCtx?.pctOffLow ?? undefined,
-        underlyingTrend: underlyingCtx?.trend ?? undefined,
+        underlyingPctOffLow:  underlyingCtx?.pctOffLow    ?? undefined,
+        underlyingTrend:      underlyingCtx?.trend         ?? undefined,
         underlyingRecentDrop: underlyingCtx?.recentBigDrop ?? false,
+        convictionScore,
+        volOiRatio,
+        underlyingDropPct: underlyingCtx?.dropPct ?? undefined,
         isActive: true,
         scannedAt,
       });
     }
 
-    // Dedup: keep best N contracts per tier.
-    // Yolo gets 2 slots — users want to see multiple DTE options (e.g. 1DTE vs 5DTE).
-    // All other tiers keep 1 (one best per tier per ticker — clean, not noisy).
-    const YOLO_MAX_SLOTS = 2;
+    // ── Dedup: best-by-conviction per tier ────────────────────────────────
+    // Keep up to 2 setups per tier — the highest-conviction contract per DTE band.
+    // bounce gets 3 slots so users can compare different expirations (e.g. 3d vs 10d).
     const tierBuckets = new Map<string, Array<typeof opportunities[number]>>();
+    const MAX_SLOTS: Record<string, number> = { bounce: 3, swing: 2, position: 2 };
     for (const opp of opportunities) {
-      const key = opp.tier as string;
+      const key    = opp.tier as string;
       const bucket = tierBuckets.get(key) ?? [];
-      const maxSlots = key === "yolo" ? YOLO_MAX_SLOTS : 1;
-      if (bucket.length < maxSlots) {
+      const max    = MAX_SLOTS[key] ?? 2;
+      if (bucket.length < max) {
         bucket.push(opp);
         tierBuckets.set(key, bucket);
       } else {
-        // Replace the lowest-discount entry if this one is better
+        // Replace lowest-conviction entry if this one is better
         const minIdx = bucket.reduce(
-          (mi, o, i) => ((o.discountPct as number) < (bucket[mi]!.discountPct as number) ? i : mi),
+          (mi, o, i) => ((o.convictionScore as number) < (bucket[mi]!.convictionScore as number) ? i : mi),
           0
         );
-        if ((opp.discountPct as number) > (bucket[minIdx]!.discountPct as number)) {
+        if ((opp.convictionScore as number) > (bucket[minIdx]!.convictionScore as number)) {
           bucket[minIdx] = opp;
         }
         tierBuckets.set(key, bucket);
       }
     }
-    const dedupedOpportunities = Array.from(tierBuckets.values()).flat();
+    // Sort each bucket by conviction descending before persisting
+    const dedupedOpportunities = Array.from(tierBuckets.values())
+      .flat()
+      .sort((a, b) => (b.convictionScore as number) - (a.convictionScore as number));
 
-    // Insert new records FIRST — dashboard is never empty mid-scan.
-    // Then deactivate only the old rows (not the ones we just inserted).
     if (dedupedOpportunities.length > 0) {
       await db.insert(optionDiscountsTable).values(dedupedOpportunities).catch((err) => {
         logger.error({ err, symbol }, "Discount scan: DB insert failed");
@@ -523,11 +592,13 @@ export async function runDiscountScan(): Promise<ScanSummary> {
           )
         )
         .catch(() => {});
-      totalFound += dedupedOpportunities.length;
+      totalFound       += dedupedOpportunities.length;
       newOpportunities += dedupedOpportunities.length;
-      logger.info({ symbol, count: dedupedOpportunities.length, tiers: dedupedOpportunities.map(o => o.tier) }, "Discount scan: inserted opportunities");
+      logger.info(
+        { symbol, count: dedupedOpportunities.length, tiers: dedupedOpportunities.map(o => o.tier), scores: dedupedOpportunities.map(o => o.convictionScore) },
+        "Discount scan: inserted opportunities"
+      );
     } else {
-      // No opportunities found this scan — deactivate old rows for this ticker
       await db
         .update(optionDiscountsTable)
         .set({ isActive: false })
@@ -535,16 +606,9 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         .catch(() => {});
     }
 
-    // Brief pause between tickers
     await sleep(500);
   }
 
   logger.info({ totalFound, newOpportunities, tickers }, "Discount scan complete");
-
-  return {
-    scannedAt: scannedAt.toISOString(),
-    totalFound,
-    newOpportunities,
-    tickers,
-  };
+  return { scannedAt: scannedAt.toISOString(), totalFound, newOpportunities, tickers };
 }

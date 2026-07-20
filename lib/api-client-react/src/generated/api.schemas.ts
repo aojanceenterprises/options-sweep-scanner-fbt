@@ -613,17 +613,15 @@ export const DiscountOpportunityOptionType = {
 } as const;
 
 /**
- * weekend=40-59% off 14+DTE, black-friday=60-74% off 14+DTE, black-friday-plus=75%+ off 14+DTE, short-dated=40%+ off 7-13 DTE
+ * bounce=3-13 DTE, swing=14-45 DTE, position=46-180 DTE
  */
 export type DiscountOpportunityTier = typeof DiscountOpportunityTier[keyof typeof DiscountOpportunityTier];
 
 
 export const DiscountOpportunityTier = {
-  yolo: 'yolo',
-  weekend: 'weekend',
-  'black-friday': 'black-friday',
-  'black-friday-plus': 'black-friday-plus',
-  'short-dated': 'short-dated',
+  bounce: 'bounce',
+  swing: 'swing',
+  position: 'position',
 } as const;
 
 export interface DiscountOpportunity {
@@ -635,15 +633,15 @@ export interface DiscountOpportunity {
   strike: number;
   expiry: string;
   optionType: DiscountOpportunityOptionType;
-  /** Highest closing price in the 90-day lookback window (the full price) */
+  /** Highest closing price in the 90-day lookback window */
   peakPrice: number;
   /** Date when the option hit its 90-day peak price */
   peakDate: string;
   /** Current option price (day close) */
   currentPrice: number;
-  /** Percentage off from peak price (0-100). 75 means 75% cheaper than peak. */
+  /** Percentage off from peak price (0-100) */
   discountPct: number;
-  /** weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off */
+  /** bounce=3-13 DTE, swing=14-45 DTE, position=46-180 DTE */
   tier: DiscountOpportunityTier;
   /** Current price of the underlying stock */
   underlyingPrice: number;
@@ -653,28 +651,38 @@ export interface DiscountOpportunity {
   dayVolume?: number | null;
   /** Days to expiration */
   dte: number;
-  /**
-     * First date the option crossed the current tier's discount threshold — when it would have fired on the scanner
-     * @nullable
-     */
+  /** @nullable */
   triggerDate?: string | null;
-  /**
-     * Option price at triggerDate
-     * @nullable
-     */
+  /** @nullable */
   triggerPrice?: number | null;
-  /**
-     * How far above its recent low the underlying stock trades now (%)
-     * @nullable
-     */
+  /** @nullable */
   underlyingPctOffLow?: number | null;
-  /**
-     * Direction of the underlying stock over the last 5 sessions
-     * @nullable
-     */
+  /** @nullable */
   underlyingTrend?: string | null;
-  /** True if the underlying had a 1.5%+ drop in either of the last 2 sessions (gap-down signal) */
+  /** @nullable */
   underlyingRecentDrop?: boolean | null;
+  /** Conviction score 0-100 (drop magnitude + pre-drop trend + vol/OI + strike proximity) */
+  convictionScore?: number | null;
+  /** dayVolume / openInterest — unusual when > 0.5, very unusual when > 1.5 */
+  volOiRatio?: number | null;
+  /** % the underlying fell from its recent local high (negative = fell) */
+  underlyingDropPct?: number | null;
+  /** Conservative target price (+50% from entry) */
+  target1?: number | null;
+  /** Moderate target price (+100% from entry) */
+  target2?: number | null;
+  /** Aggressive target price (+200% from entry) */
+  target3?: number | null;
+  /** True when current price has reached this target */
+  target1Hit?: boolean | null;
+  /** True when current price has reached this target */
+  target2Hit?: boolean | null;
+  /** True when current price has reached this target */
+  target3Hit?: boolean | null;
+  /** Which target tier we recommend for this setup based on conviction */
+  recommendedTarget?: string | null;
+  /** Human-readable reason string explaining why this setup appears */
+  reason?: string | null;
   scannedAt: string;
 }
 
@@ -687,11 +695,9 @@ export type OpportunityHistoryTier = typeof OpportunityHistoryTier[keyof typeof 
 
 
 export const OpportunityHistoryTier = {
-  yolo: 'yolo',
-  weekend: 'weekend',
-  'black-friday': 'black-friday',
-  'black-friday-plus': 'black-friday-plus',
-  'short-dated': 'short-dated',
+  bounce: 'bounce',
+  swing: 'swing',
+  position: 'position',
 } as const;
 
 export interface OpportunityHistory {
@@ -736,9 +742,9 @@ export interface DiscountScanResult {
 }
 
 export interface DiscountTierCounts {
-  weekend: number;
-  blackFriday: number;
-  blackFridayPlus: number;
+  bounce: number;
+  swing: number;
+  position: number;
 }
 
 export interface DiscountDashboard {
@@ -784,8 +790,8 @@ export type ListDiscountOpportunitiesTier = typeof ListDiscountOpportunitiesTier
 
 
 export const ListDiscountOpportunitiesTier = {
-  weekend: 'weekend',
-  'black-friday': 'black-friday',
-  'black-friday-plus': 'black-friday-plus',
+  bounce: 'bounce',
+  swing: 'swing',
+  position: 'position',
 } as const;
 

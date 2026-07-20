@@ -5,10 +5,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { OpportunityCard } from "@/components/opportunity-card";
 import { OpportunityRow, OpportunityListHeader } from "@/components/opportunity-row";
-import { Loader2, Search, Filter, Zap, ArrowDownNarrowWide, Clock, DollarSign, LayoutGrid, List } from "lucide-react";
+import { Loader2, Search, Filter, Zap, ArrowDownNarrowWide, Clock, DollarSign, LayoutGrid, List, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-type SortMode   = "discount" | "recent";
+type SortMode   = "conviction" | "discount" | "recent";
 type PriceRange = "all" | "under1" | "1to3" | "3to7" | "7to15";
 type ViewMode   = "grid" | "list";
 
@@ -21,20 +21,18 @@ const PRICE_LABELS: Record<PriceRange, string> = {
 };
 
 const TIER_BUTTONS = [
-  { value: null,               label: "All Tiers" },
-  { value: "yolo",             label: "🔥 YOLO  2-6 DTE" },
-  { value: "short-dated",      label: "Short Dated  7-13 DTE" },
-  { value: "weekend",          label: "Weekend  40%+" },
-  { value: "black-friday",     label: "Black Friday  60%+" },
-  { value: "black-friday-plus",label: "BF Plus  75%+" },
+  { value: null,       label: "All Setups",                accent: undefined },
+  { value: "bounce",   label: "⚡ Bounce  3-13 DTE",       accent: "text-orange-400 border-orange-400/60 font-bold" },
+  { value: "swing",    label: "📈 Swing  14-45 DTE",       accent: "text-amber-400 border-amber-400/50"  },
+  { value: "position", label: "🏦 Position  46+ DTE",      accent: "text-blue-400 border-blue-400/40"    },
 ] as const;
 
 export default function Opportunities() {
-  const [symbolSearch, setSymbolSearch]   = useState("");
-  const [activeTier, setActiveTier]       = useState<string | null>(null);
-  const [sortMode, setSortMode]           = useState<SortMode>("recent");
-  const [priceRange, setPriceRange]       = useState<PriceRange>("all");
-  const [viewMode, setViewMode]           = useState<ViewMode>("grid");
+  const [symbolSearch, setSymbolSearch] = useState("");
+  const [activeTier, setActiveTier]     = useState<string | null>(null);
+  const [sortMode, setSortMode]         = useState<SortMode>("conviction");
+  const [priceRange, setPriceRange]     = useState<PriceRange>("all");
+  const [viewMode, setViewMode]         = useState<ViewMode>("list");
   const queryClient = useQueryClient();
 
   const queryParams = {
@@ -65,7 +63,9 @@ export default function Opportunities() {
       return true;
     });
 
-    if (sortMode === "recent") {
+    if (sortMode === "conviction") {
+      list.sort((a, b) => (b.convictionScore ?? 0) - (a.convictionScore ?? 0));
+    } else if (sortMode === "recent") {
       list.sort((a, b) => {
         const da = a.triggerDate ?? "";
         const db = b.triggerDate ?? "";
@@ -91,9 +91,9 @@ export default function Opportunities() {
     <div className="space-y-6 animate-in fade-in duration-500">
       <div className="pb-4 border-b border-border flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight mb-1">All Opportunities</h1>
+          <h1 className="text-2xl font-bold tracking-tight mb-1">Discounted Bounce Setups</h1>
           <p className="text-muted-foreground text-sm">
-            Filter and discover deeply discounted options contracts.
+            Quality stocks that dropped from an uptrend — calls deeply discounted. One thesis, high conviction only.
           </p>
         </div>
 
@@ -116,10 +116,10 @@ export default function Opportunities() {
         </div>
       </div>
 
-      {/* ── Filter bar ────────────────────────────────────────────── */}
+      {/* ── Filter bar ─────────────────────────────────── */}
       <div className="flex flex-col gap-3">
 
-        {/* Row 1: Symbol search + Tier */}
+        {/* Row 1: Symbol + Tier */}
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1 max-w-xs">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -133,19 +133,11 @@ export default function Opportunities() {
 
           <div className="flex items-center gap-1.5 flex-wrap">
             <Filter className="w-3.5 h-3.5 text-muted-foreground mr-1 shrink-0" />
-            {TIER_BUTTONS.map(({ value, label }) => (
+            {TIER_BUTTONS.map(({ value, label, accent }) => (
               <button
                 key={String(value)}
                 onClick={() => setActiveTier(value)}
-                className={filterChipClass(
-                  activeTier === value,
-                  value === "yolo"             ? "text-red-400 border-red-400/60 font-bold"
-                  : value === "short-dated"    ? "text-purple-400 border-purple-400/40"
-                  : value === "weekend"        ? "text-amber-400 border-amber-400/40"
-                  : value === "black-friday"   ? "text-orange-400 border-orange-400/40"
-                  : value === "black-friday-plus" ? "text-red-400 border-red-400/40"
-                  : undefined
-                )}
+                className={filterChipClass(activeTier === value, accent)}
               >
                 {label}
               </button>
@@ -155,36 +147,27 @@ export default function Opportunities() {
 
         {/* Row 2: Sort + Price */}
         <div className="flex flex-col sm:flex-row gap-3 pt-1 border-t border-border/40">
-
-          {/* Sort */}
           <div className="flex items-center gap-1.5">
             <ArrowDownNarrowWide className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
             <span className="text-xs text-muted-foreground mr-1">Sort:</span>
-            <button
-              onClick={() => setSortMode("recent")}
-              className={filterChipClass(sortMode === "recent")}
-            >
-              <Clock className="w-3 h-3 inline mr-1 mb-0.5" />
-              Recent Triggers
+            <button onClick={() => setSortMode("conviction")} className={filterChipClass(sortMode === "conviction")}>
+              <Target className="w-3 h-3 inline mr-1 mb-0.5" />
+              Conviction
             </button>
-            <button
-              onClick={() => setSortMode("discount")}
-              className={filterChipClass(sortMode === "discount")}
-            >
-              Biggest Discount
+            <button onClick={() => setSortMode("recent")} className={filterChipClass(sortMode === "recent")}>
+              <Clock className="w-3 h-3 inline mr-1 mb-0.5" />
+              Recent
+            </button>
+            <button onClick={() => setSortMode("discount")} className={filterChipClass(sortMode === "discount")}>
+              Discount
             </button>
           </div>
 
-          {/* Price range */}
           <div className="flex items-center gap-1.5 flex-wrap">
             <DollarSign className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
             <span className="text-xs text-muted-foreground mr-1">Price:</span>
             {(["all", "under1", "1to3", "3to7", "7to15"] as PriceRange[]).map((r) => (
-              <button
-                key={r}
-                onClick={() => setPriceRange(r)}
-                className={filterChipClass(priceRange === r)}
-              >
+              <button key={r} onClick={() => setPriceRange(r)} className={filterChipClass(priceRange === r)}>
                 {PRICE_LABELS[r]}
               </button>
             ))}
@@ -192,7 +175,7 @@ export default function Opportunities() {
         </div>
       </div>
 
-      {/* ── Results ───────────────────────────────────────────────── */}
+      {/* ── Results ──────────────────────────────────────── */}
       {isLoading ? (
         <div className="flex items-center justify-center py-20">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -200,8 +183,8 @@ export default function Opportunities() {
       ) : opportunities.length > 0 ? (
         <>
           <p className="text-xs text-muted-foreground -mt-2">
-            {opportunities.length} result{opportunities.length !== 1 ? "s" : ""}
-            {sortMode === "recent" ? " — sorted by most recent trigger" : " — sorted by biggest discount"}
+            {opportunities.length} setup{opportunities.length !== 1 ? "s" : ""}
+            {sortMode === "conviction" ? " — sorted by conviction" : sortMode === "recent" ? " — sorted by most recent trigger" : " — sorted by biggest discount"}
             {priceRange !== "all" ? ` · ${PRICE_LABELS[priceRange]}` : ""}
           </p>
 
@@ -217,7 +200,7 @@ export default function Opportunities() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {opportunities.map((opp, i) => (
-                <OpportunityCard key={opp.id} opportunity={opp} delay={Math.min(i * 50, 500)} />
+                <OpportunityCard key={opp.id} opportunity={opp} delay={Math.min(i * 50, 400)} />
               ))}
             </div>
           )}
@@ -227,11 +210,11 @@ export default function Opportunities() {
           <div className="w-16 h-16 rounded-full bg-secondary flex items-center justify-center mb-4">
             <Search className="w-8 h-8 text-muted-foreground" />
           </div>
-          <h3 className="text-xl font-bold mb-2">No results found</h3>
+          <h3 className="text-xl font-bold mb-2">No setups found</h3>
           <p className="text-muted-foreground text-sm max-w-md mb-6">
             {symbolSearch || activeTier || priceRange !== "all"
-              ? "Try adjusting your filters to see more opportunities."
-              : "No deals found in the latest scan."}
+              ? "Try adjusting your filters."
+              : "No high-conviction setups in the latest scan."}
           </p>
           {!symbolSearch && !activeTier && priceRange === "all" && (
             <Button onClick={() => scanMutation.mutate({})} disabled={scanMutation.isPending}>

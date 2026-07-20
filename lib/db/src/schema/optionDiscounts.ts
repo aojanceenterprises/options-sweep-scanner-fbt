@@ -14,7 +14,7 @@ export const optionDiscountsTable = pgTable("option_discounts", {
   peakDate: text("peak_date").notNull(),      // YYYY-MM-DD
   currentPrice: real("current_price").notNull(),
   discountPct: real("discount_pct").notNull(),
-  tier: text("tier").notNull(),               // 'weekend' | 'black-friday' | 'black-friday-plus'
+  tier: text("tier").notNull(),               // 'bounce' | 'swing' | 'position'
   underlyingPrice: real("underlying_price").notNull(),
   openInterest: real("open_interest"),
   dayVolume: real("day_volume"),
@@ -25,6 +25,10 @@ export const optionDiscountsTable = pgTable("option_discounts", {
   underlyingPctOffLow: real("underlying_pct_off_low"),   // how far above 20-day low the stock is now (%)
   underlyingTrend: text("underlying_trend"),             // 'up' | 'flat' | 'down'
   underlyingRecentDrop: boolean("underlying_recent_drop").default(false), // true = 1.5%+ drop in last 2 sessions
+  // Conviction scoring — added to surface high-quality setups vs noise
+  convictionScore: integer("conviction_score"),          // 0-100 composite score
+  volOiRatio: real("vol_oi_ratio"),                      // dayVolume / openInterest (unusual when > 0.5)
+  underlyingDropPct: real("underlying_drop_pct"),        // % the underlying fell from its recent local high
   isActive: boolean("is_active").notNull().default(true),
   scannedAt: timestamp("scanned_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

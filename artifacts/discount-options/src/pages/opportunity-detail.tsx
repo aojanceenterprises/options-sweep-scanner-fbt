@@ -23,11 +23,15 @@ interface PlaybookProps {
 }
 
 function TradePlaybook({ tier, dte, discountPct, trend, pctOffLow }: PlaybookProps) {
-  const isYolo       = tier === "yolo";
-  const isShortDated = tier === "short-dated";
-  const isBFPlus     = tier === "black-friday-plus";
-  const isBF         = tier === "black-friday";
-  const isWeekend    = tier === "weekend";
+  // Tier-based flags
+  const isBounce   = tier === "bounce";   // 3-13 DTE — quick snap-back plays
+  const isSwing    = tier === "swing";    // 14-45 DTE — standard bounce trade
+  const isPosition = tier === "position"; // 46+ DTE — longer runway thesis
+
+  // DTE sub-buckets (drive more fine-grained logic within each tier)
+  const isVeryShort = dte <= 5;   // inside 5 days — theta is brutal
+  const isShort     = dte <= 13;  // bounce tier range
+  const isMedium    = dte <= 45;  // swing tier range
 
   const trendUp   = trend === "up";
   const trendFlat = trend === "flat";
@@ -39,117 +43,104 @@ function TradePlaybook({ tier, dte, discountPct, trend, pctOffLow }: PlaybookPro
   const dteWarning   = dte > 10 && dte <= 20;
   const dteHealthy   = dte > 20;
 
-  // ── Sizing copy
-  const sizingCopy = isYolo
-    ? { size: "0.5–1% of account", note: "This is a lottery ticket, not an investment. Size for total loss — because that outcome is very real. If it works, it works big. If not, you lose the whole thing. That's the deal." }
-    : isShortDated
-    ? { size: "1–2% of account", note: "Treat this as a speculative position. Short-dated options can expire worthless — size accordingly. Never risk money you can't lose entirely." }
-    : isBFPlus
-    ? { size: "2–4% of account", note: "Extreme discounts carry extreme uncertainty. The asymmetry is real but so is the risk of zero. Keep individual sizing modest even if the setup looks perfect." }
-    : isBF
-    ? { size: "3–5% of account", note: "This is a real setup with meaningful asymmetry. You can take a proper position but stay disciplined — no single trade should threaten the account." }
-    : { size: "2–4% of account", note: "Moderate conviction. Real discount but not extreme — size reflects that. Scale in rather than going full size immediately." };
+  // ── Sizing copy — driven by DTE band (the real risk dimension)
+  const sizingCopy = isVeryShort
+    ? { size: "0.5–1% of account", note: `${dte} DTE is short — size for total loss. These can go to zero in a single bad session. If it works it pays fast; if not, you lose the whole thing. That's the trade.` }
+    : isShort
+    ? { size: "1–2% of account", note: "Short-dated options expire worthless more often than most traders expect. Keep size small and defined — never risk more than you can lose entirely. The asymmetry is real but so is the zero risk." }
+    : isSwing
+    ? { size: "2–4% of account", note: "Swing setups with a few weeks of runway deserve a real position. Still keep it defined — no single trade should threaten the account. Scale in rather than going full size immediately." }
+    : { size: "3–5% of account", note: "Position-tier plays have the most time to work and the most room for the stock to recover. You can size up modestly, but stay disciplined. Even the best discounted option can drift further before it bounces." };
 
   // ── Averaging down logic
   type AvgDown = { verdict: "no" | "conditional" | "yes"; headline: string; detail: string; color: string };
   const avgDown: AvgDown = (() => {
-    if (isYolo) return {
+    // Hard no: very short DTE regardless of anything else
+    if (isVeryShort) return {
       verdict: "no",
       headline: "Absolutely not.",
-      detail: `With ${dte} day${dte === 1 ? "" : "s"} left, there is no time for a trade to "work out." Adding more to a YOLO position that's going against you means you're throwing more money at a position that is almost certainly expiring worthless. Hold what you have or cut it. That's your only move.`,
+      detail: `With ${dte} day${dte === 1 ? "" : "s"} left, there is no time for a trade to recover. Adding capital to a failing position this close to expiry means you're almost certainly throwing it away. Hold what you have or cut it.`,
       color: "border-red-500/50 bg-red-500/8",
     };
-    if (isShortDated) return {
-      verdict: "no",
-      headline: "Do not average down.",
-      detail: `With ${dte} days left, theta (time decay) is accelerating every day — it costs more to hold than the day before. Adding more capital to a declining short-dated position doubles your risk on a shrinking clock. If this goes against you, hold what you have or cut the loss. Never add.`,
-      color: "border-red-500/40 bg-red-500/5",
-    };
+    // Hard no: stock still falling
     if (trendDown) return {
       verdict: "no",
       headline: "Not yet — stock is still falling.",
-      detail: `The underlying is still in a downtrend. An option can't recover until the stock finds its floor. Averaging down while the stock continues lower just means you're buying into a falling knife at multiple points. Wait for the stock trend to shift to consolidating or recovering before considering an add.`,
+      detail: `The underlying hasn't found its floor. An option can't recover while the stock is still declining. Wait for the stock to stabilize (consolidating) or show a clear reversal before considering any add.`,
       color: "border-red-500/40 bg-red-500/5",
     };
-    if (dteEmergency || dteCritical) return {
+    // Hard no: inside 10 DTE even if stock has stabilized
+    if (dteCritical) return {
       verdict: "no",
       headline: "Too close to expiry — do not add.",
-      detail: `Even if the stock is recovering, with only ${dte} days left theta will destroy the value of any add before the recovery can materialize. Adding here is throwing money at a position with almost no time to work.`,
+      detail: `Even with the stock stabilizing, ${dte} days doesn't give the recovery enough time to translate into premium. Adding here means buying theta decay as much as buying upside.`,
       color: "border-red-500/40 bg-red-500/5",
     };
-    if (trendFlat && !isBFPlus) return {
-      verdict: "conditional",
-      headline: "Wait — stock hasn't picked a direction yet.",
-      detail: `The underlying is consolidating. That's better than declining but it's not a green light to add. Hold your current position and watch for the stock to break higher. Once it shows a clear recovery move, you can evaluate adding. Adding too early into a consolidation often means averaging into continued weakness.`,
-      color: "border-amber-500/40 bg-amber-500/5",
-    };
-    if (trendUp && isBFPlus && dte >= 45) return {
+    // Position tier + uptrend + good DTE = best avg-down scenario
+    if (trendUp && isPosition && dte >= 60) return {
       verdict: "yes",
-      headline: "Yes — this setup supports adding.",
-      detail: `Stock recovering + ${dte} DTE + 75%+ discount = one of the best averaging-down setups you'll find. Your average price gets dramatically better on each add. Keep additions smaller than your original position (don't pile in) and set a total max size before you start adding. Scale in, don't go all-in at once.`,
+      headline: "Yes — strong case for averaging down.",
+      detail: `Stock recovering + ${dte} DTE + position-tier discount = one of the best averaging-down setups in the playbook. Your average drops meaningfully on each add. Keep additions smaller than your original position and set a total max before starting — once you hit it, no more adds.`,
       color: "border-emerald-500/40 bg-emerald-500/5",
     };
-    if (trendUp && isBF && dte >= 35) return {
+    // Swing tier + uptrend + good DTE
+    if (trendUp && isSwing && dte >= 25) return {
       verdict: "yes",
       headline: "Yes — with discipline.",
-      detail: `Stock is recovering and you have ${dte} days for it to play out. You can add, but keep the add no larger than your original position size. Set a firm total max before you add a single dollar more — once you hit that max, no more adds regardless of what happens. Averaging down works when you're systematic, not emotional.`,
+      detail: `Stock is recovering and you have ${dte} days of runway. You can add, but keep the add no larger than your original position. Set a firm total max before adding a single dollar more — once you hit it, stop regardless of what happens next.`,
       color: "border-emerald-500/40 bg-emerald-500/5",
     };
-    if (trendUp && isWeekend && dte >= 25) return {
+    // Consolidating — conditional
+    if (trendFlat) return {
       verdict: "conditional",
-      headline: "Possibly — proceed carefully.",
-      detail: `Stock recovering and you have ${dte} days, but Weekend-tier discounts (40-59%) are moderate. The setup is real but you're not at the deepest discount levels where averaging down has the most mathematical edge. If you add, keep it small — no more than 50% of your original size. Treat it as a modest improvement to your average, not a full reload.`,
+      headline: "Wait — stock hasn't broken either way yet.",
+      detail: `Consolidation is better than declining but not a green light. Hold your current position, watch for a clear directional move up, then evaluate. Averaging into continued sideways chop just burns time value.`,
       color: "border-amber-500/40 bg-amber-500/5",
     };
     return {
       verdict: "conditional",
-      headline: "Hold — conditions aren't ideal for adding yet.",
-      detail: `The setup needs more time or a clearer stock recovery signal before averaging down makes sense. Hold what you have, let the position breathe, and reassess in a few days. Patience here is the play.`,
+      headline: "Hold — conditions aren't right yet.",
+      detail: `The setup needs either more time or a clearer stock recovery signal. Let the position breathe and reassess in a few days. Patience here is the play.`,
       color: "border-amber-500/40 bg-amber-500/5",
     };
   })();
 
-  // ── Exit plan copy
-  const exitPlan = isYolo
+  // ── Exit plan — DTE-driven, not tier-driven
+  const exitPlan = isVeryShort
     ? [
-        { step: "1", action: "First green candle / +50% gain", do: "Sell the whole position.", why: "With 1-6 DTE, a 50% gain is outstanding. Theta will eat it back faster than you think. First green = take money." },
-        { step: "2", action: "If it doubles (+100%)", do: "Close immediately — do not hold for more.", why: "A 2x on a YOLO play is the target. It is not the starting point. Getting greedy turns winners into zeros." },
-        { step: "3", action: "1 DTE rule", do: "Exit everything 1 day before expiry — no exceptions.", why: "The last day is when options go binary. They either expire worthless or they don't. Don't gamble on that coin flip with real money." },
+        { step: "1", action: "Any +50% gain", do: "Sell the entire position.", why: `With ${dte} DTE, +50% is outstanding. Theta will eat it back in hours. First green candle of real size = take the money.` },
+        { step: "2", action: "+100% gain", do: "Close immediately. Don't hold for more.", why: "A 2x this close to expiry is the target, not the starting point. Greed at this DTE turns winners into zeros." },
+        { step: "3", action: "Hard rule", do: "Exit the day before expiry — no exceptions.", why: "The final day goes binary: full value or zero. Don't gamble on that coin flip with real money." },
       ]
-    : isShortDated
+    : isShort
     ? [
-        { step: "1", action: "Hit Conservative target", do: "Sell 50% of your position immediately.", why: "Lock in a win. Short-dated options can reverse fast — guaranteed profit in hand beats a potential 2x." },
-        { step: "2", action: "Remaining 50%", do: "Ride to Moderate target, then close everything.", why: "Don't get greedy with short-dated. The Moderate target on a short-dated play is usually more than enough." },
-        { step: "3", action: "3 DTE rule", do: "Exit whatever's left at 3 DTE — no exceptions.", why: "Inside 3 days theta is ruthless. Even an option that's up can collapse in hours. Take the money." },
+        { step: "1", action: "Conservative target hit (+50%)", do: "Sell 50% of your position.", why: "Lock in a guaranteed partial win. Short-dated options reverse fast — money in hand beats a potential 2x." },
+        { step: "2", action: "Remaining 50%", do: "Ride to Moderate target, then close everything.", why: "The Moderate target on a bounce play is usually the right exit. Don't push for the full recovery." },
+        { step: "3", action: "3 DTE rule", do: "Exit all remaining at 3 DTE — no exceptions.", why: "Inside 3 days theta is ruthless. Even winning positions can collapse in hours. Take the money." },
       ]
-    : isBFPlus
+    : isSwing
     ? [
-        { step: "1", action: "Conservative target hit", do: "Take 25% off the table.", why: "Protect a partial win. 75%+ discounts deserve patience but also deserve protection." },
-        { step: "2", action: "Moderate target hit", do: "Take another 25%. Hold remaining 50%.", why: "You're now playing with pure profit on half the position. Let it run." },
-        { step: "3", action: "Aggressive target hit", do: "Take another 25%. Let the final 25% ride to Full Recovery.", why: "This is where the real multiples live. Only possible because you protected earlier profits." },
-        { step: "4", action: "20 DTE remaining", do: "Close everything regardless of where targets are.", why: "Don't hold a long-dated option into its final 3 weeks — theta takes over and recovery potential drops." },
-      ]
-    : isBF
-    ? [
-        { step: "1", action: "Conservative target hit", do: "Sell 33% of position.", why: "A guaranteed partial win changes your psychology — you can let the rest run without panic." },
-        { step: "2", action: "Moderate target hit", do: "Sell another 33%.", why: "Two-thirds banked. The final third is pure upside with no stress attached." },
-        { step: "3", action: "Final 33%", do: "Run it to Aggressive or Full Recovery.", why: "This is the asymmetric payoff you came for. Let it work." },
-        { step: "4", action: "20 DTE rule", do: "Close everything at 20 DTE if targets haven't hit.", why: "Theta cost accelerates fast in the final 3 weeks. Cut the clock risk." },
+        { step: "1", action: "Conservative target hit (+50%)", do: "Take 33% off the table.", why: "A guaranteed partial win lets you hold the rest without stress. Protection first." },
+        { step: "2", action: "Moderate target hit (+100%)", do: "Sell another 33%.", why: "Two-thirds banked. The final third is pure upside with no pressure attached." },
+        { step: "3", action: "Final 33%", do: "Run to Aggressive target, then close all.", why: "This is the asymmetric payoff swing trades are built for. Let it work — but don't get religious about it." },
+        { step: "4", action: "20 DTE rule", do: "Close everything at 20 DTE if Moderate hasn't hit.", why: "Theta accelerates in the final 3 weeks. If it hasn't moved by then, it's not moving for you." },
       ]
     : [
-        { step: "1", action: "Conservative target hit", do: "Sell 50% of position.", why: "Weekend-tier plays are more moderate — take the half-profit quickly and reduce risk." },
-        { step: "2", action: "Remaining 50%", do: "Hold to Moderate target, then close all.", why: "2x+ is a great outcome on a 40%+ discounted option. Don't let it become a loss by holding too long." },
-        { step: "3", action: "20 DTE rule", do: "Exit everything at 20 DTE if Moderate hasn't hit.", why: "Moderate-discount plays need the underlying to move meaningfully. If it hasn't by 20 DTE, it's not happening." },
+        // Position tier (46+ DTE)
+        { step: "1", action: "Conservative target hit (+50%)", do: "Take 25% off the table.", why: "Protect a partial win. Position plays deserve patience — but they also deserve protection." },
+        { step: "2", action: "Moderate target hit (+100%)", do: "Take another 25%. Hold remaining 50%.", why: "You're now playing with pure profit on half. Let the rest run." },
+        { step: "3", action: "Aggressive target hit (+200%)", do: "Take another 25%. Let the final 25% ride.", why: "This is where the real multiples live in a position trade. Only possible because you protected earlier." },
+        { step: "4", action: "30 DTE remaining", do: "Close everything if Moderate target hasn't hit.", why: "Don't hold a discounted option into its final month — theta takes over and kills your edge." },
       ];
 
   // ── Stop rule
-  const stopCopy = isYolo
-    ? { pct: "40–50%", detail: `Set a mental stop at 40-50% loss from entry. Below that, it's almost certainly expiring worthless anyway — the stop just formalizes what the market has already told you. A half-loss now is better than a full loss in ${dte} day${dte === 1 ? "" : "s"}.` }
-    : isShortDated
-    ? { pct: "40–50%", detail: `Set a mental stop at 40-50% loss from your entry. Below that level, theta is winning and the option will likely expire worthless. A small loss is always better than a total loss.` }
-    : isBFPlus
-    ? { pct: "50%", detail: `Deep discounts can go deeper — give the position room. But 50% loss from YOUR entry is the absolute limit. Beyond that, the math has broken down. Cut it.` }
-    : { pct: "40%", detail: `If the position drops 40% from your entry price and the stock trend is still "declining," exit. The setup has failed at that point — preserving capital beats riding a broken trade.` };
+  const stopCopy = isVeryShort
+    ? { pct: "40–50%", detail: `Set a mental stop at 40-50% loss from entry. Below that with ${dte} DTE remaining, the position is almost certainly expiring worthless. The stop formalizes what the market is telling you.` }
+    : isShort
+    ? { pct: "40%", detail: `If the position drops 40% from your entry and the stock hasn't stabilized, exit. Short-dated options can't recover once theta takes over — a defined loss now is better than a total loss later.` }
+    : isSwing
+    ? { pct: "40%", detail: `Exit if the position drops 40% from entry and the stock trend is still "declining." The setup has failed at that point. Preserving capital beats riding a broken trade.` }
+    : { pct: "50%", detail: `Position plays can absorb more volatility — give them room. But 50% loss from YOUR entry is the absolute limit. Beyond that, the original thesis has broken down. Cut it cleanly.` };
 
   const VerdictIcon = avgDown.verdict === "yes" ? CheckCircle2 : avgDown.verdict === "no" ? Ban : AlertTriangle;
   const verdictColor = avgDown.verdict === "yes" ? "text-emerald-400" : avgDown.verdict === "no" ? "text-red-400" : "text-amber-400";
@@ -354,22 +345,18 @@ export default function OpportunityDetail() {
 
   const getTierVariant = (tier: string) => {
     switch (tier) {
-      case 'yolo':              return 'yolo';
-      case 'weekend':           return 'weekend';
-      case 'black-friday':      return 'blackFriday';
-      case 'black-friday-plus': return 'blackFridayPlus';
-      case 'short-dated':       return 'shortDated';
+      case 'bounce':   return 'bounce';
+      case 'swing':    return 'swing';
+      case 'position': return 'position';
       default: return 'outline';
     }
   };
 
   const getTierLabel = (tier: string) => {
     switch (tier) {
-      case 'yolo':              return '🔥 YOLO (1-6 DTE)';
-      case 'weekend':           return 'WEEKEND DEAL (40%+)';
-      case 'black-friday':      return 'BLACK FRIDAY (60%+)';
-      case 'black-friday-plus': return 'BLACK FRIDAY PLUS (75%+)';
-      case 'short-dated':       return 'SHORT DATED';
+      case 'bounce':   return '⚡ BOUNCE (3-13 DTE)';
+      case 'swing':    return '📈 SWING (14-45 DTE)';
+      case 'position': return '🏦 POSITION (46+ DTE)';
       default: return tier.toUpperCase();
     }
   };

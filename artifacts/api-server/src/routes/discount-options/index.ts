@@ -1,61 +1,154 @@
 import { Router, type IRouter } from "express";
-import { desc, eq, and, isNotNull } from "drizzle-orm";
+import { desc, eq, and } from "drizzle-orm";
 import { db, optionDiscountsTable } from "@workspace/db";
 import { z } from "zod";
 import { runDiscountScan, fetchOptionHistory, DISCOUNT_WATCHLIST } from "../../lib/discount-scanner";
 
 const router: IRouter = Router();
 
-const TierEnum = z.enum(["yolo", "weekend", "black-friday", "black-friday-plus", "short-dated"]);
+const TierEnum = z.enum(["bounce", "swing", "position"]);
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/**
+ * Compute the three target prices from trigger price.
+ * Returns null targets when triggerPrice is unavailable.
+ */
+function computeTargets(triggerPrice: number | null, currentPrice: number, peakPrice: number) {
+  if (!triggerPrice || triggerPrice <= 0) return { t1: null, t2: null, t3: null };
+  const t1 = Math.round(triggerPrice * 1.50 * 100) / 100;  // conservative +50%
+  const t2 = Math.round(triggerPrice * 2.00 * 100) / 100;  // moderate    +100%
+  // Aggressive: +200%, capped at 90% of peak (don't target "back to peak" as default)
+  const t3 = Math.round(Math.min(triggerPrice * 3.00, peakPrice * 0.90) * 100) / 100;
+  return { t1, t2, t3 };
+}
+
+/**
+ * Recommended target tier based on conviction score.
+ */
+function recommendedTarget(convictionScore: number | null): "conservative" | "moderate" | "aggressive" {
+  if ((convictionScore ?? 0) >= 65) return "aggressive";
+  if ((convictionScore ?? 0) >= 45) return "moderate";
+  return "conservative";
+}
+
+/**
+ * Human-readable reason string — tells the user WHY this setup is showing up.
+ * Built from stored signals without revealing proprietary indicator names.
+ */
+function buildReason(
+  dropPct: number | null,
+  trend: string | null,
+  recentDrop: boolean,
+  volOiRatio: number | null,
+  convictionScore: number | null,
+): string {
+  const parts: string[] = [];
+
+  // Lead with what caused the option discount
+  if (recentDrop) {
+    parts.push("Single-session flush");
+  } else if (dropPct != null && dropPct < -8) {
+    parts.push(`${Math.abs(dropPct).toFixed(1)}% stock drop`);
+  } else if (dropPct != null && dropPct < -4) {
+    parts.push(`${Math.abs(dropPct).toFixed(1)}% pullback`);
+  } else if (dropPct != null && dropPct < -2) {
+    parts.push("Recent dip");
+  }
+
+  // Current stock posture
+  if (trend === "up")   parts.push("recovering");
+  else if (trend === "flat") parts.push("consolidating");
+  else if (trend === "down") parts.push("⚠ still declining");
+
+  // Unusual volume signal
+  if (volOiRatio != null && volOiRatio > 1.5) {
+    parts.push(`${volOiRatio.toFixed(1)}× vol/OI 🔥`);
+  } else if (volOiRatio != null && volOiRatio > 0.5) {
+    parts.push(`${volOiRatio.toFixed(1)}× vol/OI`);
+  }
+
+  return parts.join(" · ") || "Discounted call setup";
+}
+
+/**
+ * Format a single opportunity row for the API response.
+ * Computes derived fields (targets, recommended target, reason) at query time.
+ */
+function formatOpportunity(r: typeof optionDiscountsTable.$inferSelect) {
+  const targets    = computeTargets(r.triggerPrice ?? null, r.currentPrice, r.peakPrice);
+  const recTarget  = recommendedTarget(r.convictionScore ?? null);
+  const reason     = buildReason(
+    r.underlyingDropPct ?? null,
+    r.underlyingTrend   ?? null,
+    r.underlyingRecentDrop ?? false,
+    r.volOiRatio        ?? null,
+    r.convictionScore   ?? null,
+  );
+
+  return {
+    id:              r.id,
+    symbol:          r.symbol,
+    companyName:     r.companyName,
+    contractTicker:  r.contractTicker,
+    strike:          r.strike,
+    expiry:          r.expiry,
+    optionType:      r.optionType,
+    peakPrice:       r.peakPrice,
+    peakDate:        r.peakDate,
+    currentPrice:    r.currentPrice,
+    discountPct:     r.discountPct,
+    tier:            r.tier,
+    underlyingPrice: r.underlyingPrice,
+    openInterest:    r.openInterest    ?? null,
+    dayVolume:       r.dayVolume       ?? null,
+    dte:             r.dte,
+    triggerDate:     r.triggerDate     ?? null,
+    triggerPrice:    r.triggerPrice    ?? null,
+    underlyingPctOffLow:  r.underlyingPctOffLow  ?? null,
+    underlyingTrend:      r.underlyingTrend      ?? null,
+    underlyingRecentDrop: r.underlyingRecentDrop ?? false,
+    // Conviction & signals
+    convictionScore: r.convictionScore  ?? null,
+    volOiRatio:      r.volOiRatio       ?? null,
+    underlyingDropPct: r.underlyingDropPct ?? null,
+    // Computed targets (fixed from trigger price)
+    target1:  targets.t1,
+    target2:  targets.t2,
+    target3:  targets.t3,
+    target1Hit: targets.t1 != null ? r.currentPrice >= targets.t1 : false,
+    target2Hit: targets.t2 != null ? r.currentPrice >= targets.t2 : false,
+    target3Hit: targets.t3 != null ? r.currentPrice >= targets.t3 : false,
+    recommendedTarget: recTarget,
+    reason,
+    scannedAt: r.scannedAt.toISOString(),
+  };
+}
 
 // ─── GET /discount-options/opportunities ─────────────────────────────────────
 
 router.get("/discount-options/opportunities", async (req, res): Promise<void> => {
-  const tierRaw = req.query.tier as string | undefined;
+  const tierRaw   = req.query.tier as string | undefined;
   const symbolRaw = req.query.symbol as string | undefined;
 
   const tier = tierRaw ? TierEnum.safeParse(tierRaw) : null;
   if (tier && !tier.success) {
-    res.status(400).json({ error: "Invalid tier. Must be weekend, black-friday, black-friday-plus, or short-dated." });
+    res.status(400).json({ error: "Invalid tier. Must be bounce, swing, or position." });
     return;
   }
 
   const conditions = [eq(optionDiscountsTable.isActive, true)];
-  if (tier?.data) conditions.push(eq(optionDiscountsTable.tier, tier.data));
-  if (symbolRaw) conditions.push(eq(optionDiscountsTable.symbol, symbolRaw.toUpperCase()));
+  if (tier?.data)  conditions.push(eq(optionDiscountsTable.tier, tier.data));
+  if (symbolRaw)   conditions.push(eq(optionDiscountsTable.symbol, symbolRaw.toUpperCase()));
 
   const rows = await db
     .select()
     .from(optionDiscountsTable)
     .where(and(...conditions))
-    .orderBy(desc(optionDiscountsTable.discountPct));
+    // Default sort: highest conviction first
+    .orderBy(desc(optionDiscountsTable.convictionScore));
 
-  res.json(
-    rows.map((r) => ({
-      id: r.id,
-      symbol: r.symbol,
-      companyName: r.companyName,
-      contractTicker: r.contractTicker,
-      strike: r.strike,
-      expiry: r.expiry,
-      optionType: r.optionType,
-      peakPrice: r.peakPrice,
-      peakDate: r.peakDate,
-      currentPrice: r.currentPrice,
-      discountPct: r.discountPct,
-      tier: r.tier,
-      underlyingPrice: r.underlyingPrice,
-      openInterest: r.openInterest ?? null,
-      dayVolume: r.dayVolume ?? null,
-      dte: r.dte,
-      triggerDate: r.triggerDate ?? null,
-      triggerPrice: r.triggerPrice ?? null,
-      underlyingPctOffLow: r.underlyingPctOffLow ?? null,
-      underlyingTrend: r.underlyingTrend ?? null,
-      underlyingRecentDrop: r.underlyingRecentDrop ?? false,
-      scannedAt: r.scannedAt.toISOString(),
-    }))
-  );
+  res.json(rows.map(formatOpportunity));
 });
 
 // ─── GET /discount-options/opportunities/:id/history ─────────────────────────
@@ -75,29 +168,45 @@ router.get("/discount-options/opportunities/:id/history", async (req, res): Prom
   }
 
   const history = await fetchOptionHistory(row.contractTicker);
-
-  const todayMs = Date.now();
-  const dte = Math.round((new Date(row.expiry).getTime() - todayMs) / 86400000);
+  const dte     = Math.round((new Date(row.expiry).getTime() - Date.now()) / 86400000);
+  const targets  = computeTargets(row.triggerPrice ?? null, row.currentPrice, row.peakPrice);
 
   res.json({
-    id: row.id,
-    symbol: row.symbol,
-    contractTicker: row.contractTicker,
-    strike: row.strike,
-    expiry: row.expiry,
-    peakPrice: row.peakPrice,
-    peakDate: row.peakDate,
-    currentPrice: row.currentPrice,
-    discountPct: row.discountPct,
-    tier: row.tier,
+    id:              row.id,
+    symbol:          row.symbol,
+    contractTicker:  row.contractTicker,
+    strike:          row.strike,
+    expiry:          row.expiry,
+    peakPrice:       row.peakPrice,
+    peakDate:        row.peakDate,
+    currentPrice:    row.currentPrice,
+    discountPct:     row.discountPct,
+    tier:            row.tier,
     underlyingPrice: row.underlyingPrice,
-    underlyingPctOffLow: row.underlyingPctOffLow ?? null,
-    underlyingTrend: row.underlyingTrend ?? null,
+    underlyingPctOffLow:  row.underlyingPctOffLow  ?? null,
+    underlyingTrend:      row.underlyingTrend      ?? null,
     underlyingRecentDrop: row.underlyingRecentDrop ?? false,
+    convictionScore: row.convictionScore  ?? null,
+    volOiRatio:      row.volOiRatio       ?? null,
+    underlyingDropPct: row.underlyingDropPct ?? null,
+    target1: targets.t1,
+    target2: targets.t2,
+    target3: targets.t3,
+    target1Hit: targets.t1 != null ? row.currentPrice >= targets.t1 : false,
+    target2Hit: targets.t2 != null ? row.currentPrice >= targets.t2 : false,
+    target3Hit: targets.t3 != null ? row.currentPrice >= targets.t3 : false,
+    recommendedTarget: recommendedTarget(row.convictionScore ?? null),
+    reason: buildReason(
+      row.underlyingDropPct ?? null,
+      row.underlyingTrend   ?? null,
+      row.underlyingRecentDrop ?? false,
+      row.volOiRatio        ?? null,
+      row.convictionScore   ?? null,
+    ),
     dte,
-    triggerDate: row.triggerDate ?? null,
+    triggerDate:  row.triggerDate  ?? null,
     triggerPrice: row.triggerPrice ?? null,
-    bars: history?.bars ?? [],
+    bars:         history?.bars    ?? [],
   });
 });
 
@@ -121,15 +230,13 @@ router.get("/discount-options/dashboard", async (req, res): Promise<void> => {
     .select()
     .from(optionDiscountsTable)
     .where(eq(optionDiscountsTable.isActive, true))
-    .orderBy(desc(optionDiscountsTable.discountPct));
+    .orderBy(desc(optionDiscountsTable.convictionScore));
 
-  const counts = { yolo: 0, weekend: 0, "black-friday": 0, "black-friday-plus": 0, "short-dated": 0 };
+  const counts = { bounce: 0, swing: 0, position: 0 };
   for (const r of allActive) {
-    if (r.tier === "yolo") counts.yolo++;
-    else if (r.tier === "weekend") counts.weekend++;
-    else if (r.tier === "black-friday") counts["black-friday"]++;
-    else if (r.tier === "black-friday-plus") counts["black-friday-plus"]++;
-    else if (r.tier === "short-dated") counts["short-dated"]++;
+    if (r.tier === "bounce")   counts.bounce++;
+    else if (r.tier === "swing")    counts.swing++;
+    else if (r.tier === "position") counts.position++;
   }
 
   const lastScanned =
@@ -139,38 +246,14 @@ router.get("/discount-options/dashboard", async (req, res): Promise<void> => {
         ).scannedAt.toISOString()
       : null;
 
-  const topDeals = allActive.slice(0, 6).map((r) => ({
-    id: r.id,
-    symbol: r.symbol,
-    companyName: r.companyName,
-    contractTicker: r.contractTicker,
-    strike: r.strike,
-    expiry: r.expiry,
-    optionType: r.optionType,
-    peakPrice: r.peakPrice,
-    peakDate: r.peakDate,
-    currentPrice: r.currentPrice,
-    discountPct: r.discountPct,
-    tier: r.tier,
-    underlyingPrice: r.underlyingPrice,
-    openInterest: r.openInterest ?? null,
-    dayVolume: r.dayVolume ?? null,
-    dte: r.dte,
-    triggerDate: r.triggerDate ?? null,
-    triggerPrice: r.triggerPrice ?? null,
-    underlyingPctOffLow: r.underlyingPctOffLow ?? null,
-    underlyingTrend: r.underlyingTrend ?? null,
-    scannedAt: r.scannedAt.toISOString(),
-  }));
+  const topDeals = allActive.slice(0, 6).map(formatOpportunity);
 
   res.json({
     totalOpportunities: allActive.length,
     byTier: {
-      yolo: counts.yolo,
-      weekend: counts.weekend,
-      blackFriday: counts["black-friday"],
-      blackFridayPlus: counts["black-friday-plus"],
-      shortDated: counts["short-dated"],
+      bounce:   counts.bounce,
+      swing:    counts.swing,
+      position: counts.position,
     },
     lastScanned,
     watchlistSize: Object.keys(DISCOUNT_WATCHLIST).length,
