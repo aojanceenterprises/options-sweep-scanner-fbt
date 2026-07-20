@@ -1,0 +1,30 @@
+import { pgTable, text, real, timestamp, integer, boolean } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
+
+export const optionDiscountsTable = pgTable("option_discounts", {
+  id: text("id").primaryKey(),
+  symbol: text("symbol").notNull(),
+  companyName: text("company_name").notNull(),
+  contractTicker: text("contract_ticker").notNull(),
+  strike: real("strike").notNull(),
+  expiry: text("expiry").notNull(),           // YYYY-MM-DD
+  optionType: text("option_type").notNull(),  // 'call' | 'put'
+  peakPrice: real("peak_price").notNull(),
+  peakDate: text("peak_date").notNull(),      // YYYY-MM-DD
+  currentPrice: real("current_price").notNull(),
+  discountPct: real("discount_pct").notNull(),
+  tier: text("tier").notNull(),               // 'weekend' | 'black-friday' | 'black-friday-plus'
+  underlyingPrice: real("underlying_price").notNull(),
+  openInterest: real("open_interest"),
+  dayVolume: real("day_volume"),
+  dte: integer("dte").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  scannedAt: timestamp("scanned_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const insertOptionDiscountSchema = createInsertSchema(optionDiscountsTable);
+export type InsertOptionDiscount = z.infer<typeof insertOptionDiscountSchema>;
+export type OptionDiscount = typeof optionDiscountsTable.$inferSelect;

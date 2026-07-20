@@ -604,6 +604,106 @@ export interface BacktestRunResult {
   tickers: BacktestTickerSummary[];
 }
 
+export type DiscountOpportunityOptionType = typeof DiscountOpportunityOptionType[keyof typeof DiscountOpportunityOptionType];
+
+
+export const DiscountOpportunityOptionType = {
+  call: 'call',
+  put: 'put',
+} as const;
+
+/**
+ * weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off
+ */
+export type DiscountOpportunityTier = typeof DiscountOpportunityTier[keyof typeof DiscountOpportunityTier];
+
+
+export const DiscountOpportunityTier = {
+  weekend: 'weekend',
+  'black-friday': 'black-friday',
+  'black-friday-plus': 'black-friday-plus',
+} as const;
+
+export interface DiscountOpportunity {
+  id: string;
+  symbol: string;
+  companyName: string;
+  /** OCC option ticker e.g. O:SLV251016C00050000 */
+  contractTicker: string;
+  strike: number;
+  expiry: string;
+  optionType: DiscountOpportunityOptionType;
+  /** Highest closing price in the 90-day lookback window (the full price) */
+  peakPrice: number;
+  /** Date when the option hit its 90-day peak price */
+  peakDate: string;
+  /** Current option price (day close) */
+  currentPrice: number;
+  /** Percentage off from peak price (0-100). 75 means 75% cheaper than peak. */
+  discountPct: number;
+  /** weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off */
+  tier: DiscountOpportunityTier;
+  /** Current price of the underlying stock */
+  underlyingPrice: number;
+  /** @nullable */
+  openInterest?: number | null;
+  /** @nullable */
+  dayVolume?: number | null;
+  /** Days to expiration */
+  dte: number;
+  scannedAt: string;
+}
+
+export interface DiscountHistoryBar {
+  date: string;
+  close: number;
+}
+
+export type OpportunityHistoryTier = typeof OpportunityHistoryTier[keyof typeof OpportunityHistoryTier];
+
+
+export const OpportunityHistoryTier = {
+  weekend: 'weekend',
+  'black-friday': 'black-friday',
+  'black-friday-plus': 'black-friday-plus',
+} as const;
+
+export interface OpportunityHistory {
+  id: string;
+  symbol: string;
+  contractTicker: string;
+  strike: number;
+  expiry: string;
+  peakPrice: number;
+  peakDate: string;
+  currentPrice: number;
+  discountPct: number;
+  tier: OpportunityHistoryTier;
+  bars: DiscountHistoryBar[];
+}
+
+export interface DiscountScanResult {
+  scannedAt: string;
+  totalFound: number;
+  newOpportunities: number;
+  tickers: string[];
+}
+
+export interface DiscountTierCounts {
+  weekend: number;
+  blackFriday: number;
+  blackFridayPlus: number;
+}
+
+export interface DiscountDashboard {
+  totalOpportunities: number;
+  byTier: DiscountTierCounts;
+  /** @nullable */
+  lastScanned?: string | null;
+  watchlistSize: number;
+  topDeals: DiscountOpportunity[];
+}
+
 export type ListSignalsParams = {
 status?: ListSignalsStatus;
 limit?: number;
@@ -628,4 +728,18 @@ export type GetBacktestTradesParams = {
 symbol?: string;
 limit?: number;
 };
+
+export type ListDiscountOpportunitiesParams = {
+tier?: ListDiscountOpportunitiesTier;
+symbol?: string;
+};
+
+export type ListDiscountOpportunitiesTier = typeof ListDiscountOpportunitiesTier[keyof typeof ListDiscountOpportunitiesTier];
+
+
+export const ListDiscountOpportunitiesTier = {
+  weekend: 'weekend',
+  'black-friday': 'black-friday',
+  'black-friday-plus': 'black-friday-plus',
+} as const;
 

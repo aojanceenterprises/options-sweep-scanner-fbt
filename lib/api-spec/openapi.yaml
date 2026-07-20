@@ -11,6 +11,8 @@ tags:
     description: Health operations
   - name: snapback
     description: Snapback System trading signals and analytics
+  - name: discount-options
+    description: Discount Options strategy — deeply discounted call options on quality stocks
 paths:
   /healthz:
     get:
@@ -306,6 +308,80 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Signal"
+
+  /discount-options/opportunities:
+    get:
+      operationId: listDiscountOpportunities
+      tags: [discount-options]
+      summary: List current discount option opportunities
+      parameters:
+        - name: tier
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [weekend, black-friday, black-friday-plus]
+        - name: symbol
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of discount opportunities, sorted by discountPct descending
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DiscountOpportunity"
+
+  /discount-options/opportunities/{id}/history:
+    get:
+      operationId: getOpportunityHistory
+      tags: [discount-options]
+      summary: Get 90-day daily price history for a specific option contract
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Daily price history for the chart
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityHistory"
+        "404":
+          description: Opportunity not found
+
+  /discount-options/scan:
+    post:
+      operationId: triggerDiscountScan
+      tags: [discount-options]
+      summary: Trigger a fresh scan of all watchlist tickers for discounted option opportunities
+      responses:
+        "200":
+          description: Scan summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscountScanResult"
+
+  /discount-options/dashboard:
+    get:
+      operationId: getDiscountDashboard
+      tags: [discount-options]
+      summary: Get dashboard summary stats for the Discount Options strategy
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscountDashboard"
 
   /webinar/chat:
     post:
@@ -1116,3 +1192,181 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BacktestTickerSummary"
+
+    DiscountOpportunity:
+      type: object
+      required:
+        - id
+        - symbol
+        - companyName
+        - contractTicker
+        - strike
+        - expiry
+        - optionType
+        - peakPrice
+        - peakDate
+        - currentPrice
+        - discountPct
+        - tier
+        - underlyingPrice
+        - dte
+        - scannedAt
+      properties:
+        id:
+          type: string
+        symbol:
+          type: string
+        companyName:
+          type: string
+        contractTicker:
+          type: string
+          description: "OCC option ticker e.g. O:SLV251016C00050000"
+        strike:
+          type: number
+        expiry:
+          type: string
+          format: date
+        optionType:
+          type: string
+          enum: [call, put]
+        peakPrice:
+          type: number
+          description: "Highest closing price in the 90-day lookback window (the full price)"
+        peakDate:
+          type: string
+          format: date
+          description: "Date when the option hit its 90-day peak price"
+        currentPrice:
+          type: number
+          description: "Current option price (day close)"
+        discountPct:
+          type: number
+          description: "Percentage off from peak price (0-100). 75 means 75% cheaper than peak."
+        tier:
+          type: string
+          enum: [weekend, black-friday, black-friday-plus]
+          description: "weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off"
+        underlyingPrice:
+          type: number
+          description: "Current price of the underlying stock"
+        openInterest:
+          type: ["number", "null"]
+        dayVolume:
+          type: ["number", "null"]
+        dte:
+          type: integer
+          description: "Days to expiration"
+        scannedAt:
+          type: string
+          format: date-time
+
+    DiscountHistoryBar:
+      type: object
+      required:
+        - date
+        - close
+      properties:
+        date:
+          type: string
+          format: date
+        close:
+          type: number
+
+    OpportunityHistory:
+      type: object
+      required:
+        - id
+        - symbol
+        - contractTicker
+        - strike
+        - expiry
+        - peakPrice
+        - peakDate
+        - currentPrice
+        - discountPct
+        - tier
+        - bars
+      properties:
+        id:
+          type: string
+        symbol:
+          type: string
+        contractTicker:
+          type: string
+        strike:
+          type: number
+        expiry:
+          type: string
+          format: date
+        peakPrice:
+          type: number
+        peakDate:
+          type: string
+          format: date
+        currentPrice:
+          type: number
+        discountPct:
+          type: number
+        tier:
+          type: string
+          enum: [weekend, black-friday, black-friday-plus]
+        bars:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiscountHistoryBar"
+
+    DiscountScanResult:
+      type: object
+      required:
+        - scannedAt
+        - totalFound
+        - newOpportunities
+        - tickers
+      properties:
+        scannedAt:
+          type: string
+          format: date-time
+        totalFound:
+          type: integer
+        newOpportunities:
+          type: integer
+        tickers:
+          type: array
+          items:
+            type: string
+
+    DiscountTierCounts:
+      type: object
+      required:
+        - weekend
+        - blackFriday
+        - blackFridayPlus
+      properties:
+        weekend:
+          type: integer
+        blackFriday:
+          type: integer
+        blackFridayPlus:
+          type: integer
+
+    DiscountDashboard:
+      type: object
+      required:
+        - totalOpportunities
+        - byTier
+        - watchlistSize
+        - topDeals
+      properties:
+        totalOpportunities:
+          type: integer
+        byTier:
+          $ref: "#/components/schemas/DiscountTierCounts"
+        lastScanned:
+          type: ["string", "null"]
+          format: date-time
+        watchlistSize:
+          type: integer
+        topDeals:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiscountOpportunity"

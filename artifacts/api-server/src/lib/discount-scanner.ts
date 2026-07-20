@@ -1,0 +1,283 @@
+/**
+ * Discount Options Scanner
+ *
+ * Scans option chains for deeply discounted call options.
+ * Strategy: for each watched ticker, find calls expiring 45-90 days out,
+ * compare current price to the 90-day peak, and classify by discount depth.
+ *
+ * Tiers:
+ *   weekend          = 40-59% off 90-day peak (moderate discount)
+ *   black-friday     = 60-74% off 90-day peak (deep discount)
+ *   black-friday-plus= 75%+  off 90-day peak  (extreme discount, highest risk/reward)
+ */
+
+import { logger } from "./logger";
+import { randomUUID } from "crypto";
+import { db, optionDiscountsTable } from "@workspace/db";
+import { eq, and } from "drizzle-orm";
+
+const POLYGON_BASE = "https://api.polygon.io";
+const API_KEY = process.env.POLYGON_API_KEY ?? "";
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Backoff with jitter
+function backoffMs(attempt: number): number {
+  return Math.min(8000, 500 * 2 ** attempt) + Math.floor(Math.random() * 250);
+}
+
+async function polygonGet(path: string, retries = 5): Promise<unknown> {
+  const url = `${POLYGON_BASE}${path}${path.includes("?") ? "&" : "?"}apiKey=${API_KEY}`;
+  let attempt = 0;
+  for (;;) {
+    let res: Response;
+    try {
+      res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    } catch (err) {
+      if (attempt >= retries) throw err;
+      await sleep(backoffMs(attempt++));
+      continue;
+    }
+    if (res.ok) return res.json();
+    if ((res.status === 429 || res.status >= 500) && attempt < retries) {
+      const retryAfter = Number(res.headers.get("retry-after"));
+      const waitMs =
+        Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : backoffMs(attempt);
+      attempt++;
+      await sleep(waitMs);
+      continue;
+    }
+    const text = await res.text();
+    throw new Error(`Polygon API ${res.status}: ${text.slice(0, 200)}`);
+  }
+}
+
+// The starting watchlist for the Discount Options strategy
+export const DISCOUNT_WATCHLIST: Record<string, string> = {
+  SLV: "iShares Silver Trust",
+  MSFT: "Microsoft",
+  ORCL: "Oracle",
+  NVDA: "NVIDIA",
+  AMD: "AMD",
+  GLD: "SPDR Gold Shares",
+};
+
+export function classifyTier(discountPct: number): "weekend" | "black-friday" | "black-friday-plus" | null {
+  if (discountPct >= 75) return "black-friday-plus";
+  if (discountPct >= 60) return "black-friday";
+  if (discountPct >= 40) return "weekend";
+  return null; // not discounted enough
+}
+
+interface SnapshotResult {
+  contractTicker: string;
+  strike: number;
+  expiry: string;
+  currentPrice: number;
+  underlyingPrice: number;
+  openInterest: number;
+  dayVolume: number;
+  dte: number;
+}
+
+/**
+ * Fetch option chain snapshot for a ticker and return viable call contracts
+ * in the 45-90 DTE window with sufficient liquidity.
+ */
+async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
+  const now = new Date();
+  const minDate = new Date(now.getTime() + 45 * 86400000);
+  const maxDate = new Date(now.getTime() + 90 * 86400000);
+  const fromStr = minDate.toISOString().slice(0, 10);
+  const toStr = maxDate.toISOString().slice(0, 10);
+
+  const path = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=250&order=desc&sort=open_interest`;
+
+  const json = (await polygonGet(path)) as {
+    results?: Array<{
+      details: { ticker: string; strike_price: number; expiration_date: string };
+      day?: { close?: number; volume?: number };
+      open_interest?: number;
+      underlying_asset?: { price?: number };
+    }>;
+  };
+
+  if (!json.results?.length) return [];
+
+  const todayMs = Date.now();
+
+  return json.results
+    .filter((r) => {
+      const price = r.day?.close ?? 0;
+      const oi = r.open_interest ?? 0;
+      return price > 0.10 && oi >= 50;
+    })
+    .map((r) => {
+      const expiryMs = new Date(r.details.expiration_date).getTime();
+      const dte = Math.round((expiryMs - todayMs) / 86400000);
+      return {
+        contractTicker: r.details.ticker,
+        strike: r.details.strike_price,
+        expiry: r.details.expiration_date,
+        currentPrice: r.day?.close ?? 0,
+        underlyingPrice: r.underlying_asset?.price ?? 0,
+        openInterest: r.open_interest ?? 0,
+        dayVolume: r.day?.volume ?? 0,
+        dte,
+      };
+    })
+    .slice(0, 20); // top 20 by OI to keep Polygon calls manageable
+}
+
+interface HistoryResult {
+  peakPrice: number;
+  peakDate: string;
+  bars: Array<{ date: string; close: number }>;
+}
+
+/**
+ * Fetch 90-day daily bars for an option contract and find the peak.
+ */
+export async function fetchOptionHistory(contractTicker: string): Promise<HistoryResult | null> {
+  const to = new Date();
+  const from = new Date(to.getTime() - 90 * 86400000);
+  const fromStr = from.toISOString().slice(0, 10);
+  const toStr = to.toISOString().slice(0, 10);
+
+  const path = `/v2/aggs/ticker/${encodeURIComponent(contractTicker)}/range/1/day/${fromStr}/${toStr}?adjusted=true&sort=asc&limit=200`;
+
+  try {
+    const json = (await polygonGet(path)) as {
+      results?: Array<{ t: number; c: number; h: number }>;
+    };
+    if (!json.results?.length) return null;
+
+    const bars = json.results.map((b) => ({
+      date: new Date(b.t).toISOString().slice(0, 10),
+      close: b.c,
+    }));
+
+    let peakPrice = 0;
+    let peakDate = bars[0]?.date ?? toStr;
+    for (const b of json.results) {
+      if (b.h > peakPrice) {
+        peakPrice = b.h;
+        peakDate = new Date(b.t).toISOString().slice(0, 10);
+      }
+    }
+
+    return { peakPrice, peakDate, bars };
+  } catch {
+    return null;
+  }
+}
+
+interface ScanSummary {
+  scannedAt: string;
+  totalFound: number;
+  newOpportunities: number;
+  tickers: string[];
+}
+
+/**
+ * Full scan: for each watchlist ticker, scan option chain and persist any
+ * qualifying discount opportunities to the DB.
+ *
+ * Existing rows for a ticker are deactivated before inserting fresh results
+ * so the UI always shows the latest snapshot.
+ */
+export async function runDiscountScan(): Promise<ScanSummary> {
+  const scannedAt = new Date();
+  const tickers = Object.keys(DISCOUNT_WATCHLIST);
+  let totalFound = 0;
+  let newOpportunities = 0;
+
+  for (const symbol of tickers) {
+    const companyName = DISCOUNT_WATCHLIST[symbol] ?? symbol;
+    logger.info({ symbol }, "Discount scan: fetching option chain");
+
+    let contracts: SnapshotResult[];
+    try {
+      contracts = await fetchViableContracts(symbol);
+    } catch (err) {
+      logger.warn({ err, symbol }, "Discount scan: failed to fetch option chain");
+      continue;
+    }
+
+    if (contracts.length === 0) {
+      logger.info({ symbol }, "Discount scan: no viable contracts found");
+      continue;
+    }
+
+    // Deactivate previous rows for this ticker
+    await db
+      .update(optionDiscountsTable)
+      .set({ isActive: false })
+      .where(eq(optionDiscountsTable.symbol, symbol))
+      .catch(() => {});
+
+    const opportunities: Array<typeof optionDiscountsTable.$inferInsert> = [];
+
+    for (const contract of contracts) {
+      // Small delay between history fetches to avoid rate-limiting
+      await sleep(200);
+
+      let history: HistoryResult | null = null;
+      try {
+        history = await fetchOptionHistory(contract.contractTicker);
+      } catch (err) {
+        logger.debug({ err, contract: contract.contractTicker }, "History fetch failed");
+        continue;
+      }
+
+      if (!history || history.peakPrice <= 0) continue;
+
+      const discountPct = ((history.peakPrice - contract.currentPrice) / history.peakPrice) * 100;
+      const tier = classifyTier(discountPct);
+
+      if (!tier) continue; // below 40% threshold
+
+      opportunities.push({
+        id: randomUUID(),
+        symbol,
+        companyName,
+        contractTicker: contract.contractTicker,
+        strike: contract.strike,
+        expiry: contract.expiry,
+        optionType: "call",
+        peakPrice: history.peakPrice,
+        peakDate: history.peakDate,
+        currentPrice: contract.currentPrice,
+        discountPct: Math.round(discountPct * 10) / 10,
+        tier,
+        underlyingPrice: contract.underlyingPrice,
+        openInterest: contract.openInterest,
+        dayVolume: contract.dayVolume,
+        dte: contract.dte,
+        isActive: true,
+        scannedAt,
+      });
+    }
+
+    if (opportunities.length > 0) {
+      await db.insert(optionDiscountsTable).values(opportunities).catch((err) => {
+        logger.error({ err, symbol }, "Discount scan: DB insert failed");
+      });
+      totalFound += opportunities.length;
+      newOpportunities += opportunities.length;
+      logger.info({ symbol, count: opportunities.length }, "Discount scan: inserted opportunities");
+    }
+
+    // Brief pause between tickers
+    await sleep(500);
+  }
+
+  logger.info({ totalFound, newOpportunities, tickers }, "Discount scan complete");
+
+  return {
+    scannedAt: scannedAt.toISOString(),
+    totalFound,
+    newOpportunities,
+    tickers,
+  };
+}

@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/discount-options/"
+title = "Discount Options"
+version = "1.0.0"
+id = "artifacts/discount-options"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/discount-options/" ]
+localPort = 21101
+
+[services.development]
+run = "pnpm --filter @workspace/discount-options run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/discount-options", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/discount-options/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21101"
+BASE_PATH = "/discount-options/"

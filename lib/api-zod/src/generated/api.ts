@@ -692,6 +692,106 @@ export const GetBacktestTradesResponse = zod.array(GetBacktestTradesResponseItem
 
 
 /**
+ * @summary List current discount option opportunities
+ */
+export const ListDiscountOpportunitiesQueryParams = zod.object({
+  "tier": zod.enum(['weekend', 'black-friday', 'black-friday-plus']).optional(),
+  "symbol": zod.coerce.string().optional()
+})
+
+export const ListDiscountOpportunitiesResponseItem = zod.object({
+  "id": zod.string(),
+  "symbol": zod.string(),
+  "companyName": zod.string(),
+  "contractTicker": zod.string().describe('OCC option ticker e.g. O:SLV251016C00050000'),
+  "strike": zod.number(),
+  "expiry": zod.coerce.date(),
+  "optionType": zod.enum(['call', 'put']),
+  "peakPrice": zod.number().describe('Highest closing price in the 90-day lookback window (the full price)'),
+  "peakDate": zod.coerce.date().describe('Date when the option hit its 90-day peak price'),
+  "currentPrice": zod.number().describe('Current option price (day close)'),
+  "discountPct": zod.number().describe('Percentage off from peak price (0-100). 75 means 75% cheaper than peak.'),
+  "tier": zod.enum(['weekend', 'black-friday', 'black-friday-plus']).describe('weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off'),
+  "underlyingPrice": zod.number().describe('Current price of the underlying stock'),
+  "openInterest": zod.number().nullish(),
+  "dayVolume": zod.number().nullish(),
+  "dte": zod.number().describe('Days to expiration'),
+  "scannedAt": zod.coerce.date()
+})
+export const ListDiscountOpportunitiesResponse = zod.array(ListDiscountOpportunitiesResponseItem)
+
+
+/**
+ * @summary Get 90-day daily price history for a specific option contract
+ */
+export const GetOpportunityHistoryParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetOpportunityHistoryResponse = zod.object({
+  "id": zod.string(),
+  "symbol": zod.string(),
+  "contractTicker": zod.string(),
+  "strike": zod.number(),
+  "expiry": zod.coerce.date(),
+  "peakPrice": zod.number(),
+  "peakDate": zod.coerce.date(),
+  "currentPrice": zod.number(),
+  "discountPct": zod.number(),
+  "tier": zod.enum(['weekend', 'black-friday', 'black-friday-plus']),
+  "bars": zod.array(zod.object({
+  "date": zod.coerce.date(),
+  "close": zod.number()
+}))
+})
+
+
+/**
+ * @summary Trigger a fresh scan of all watchlist tickers for discounted option opportunities
+ */
+export const TriggerDiscountScanResponse = zod.object({
+  "scannedAt": zod.coerce.date(),
+  "totalFound": zod.number(),
+  "newOpportunities": zod.number(),
+  "tickers": zod.array(zod.string())
+})
+
+
+/**
+ * @summary Get dashboard summary stats for the Discount Options strategy
+ */
+export const GetDiscountDashboardResponse = zod.object({
+  "totalOpportunities": zod.number(),
+  "byTier": zod.object({
+  "weekend": zod.number(),
+  "blackFriday": zod.number(),
+  "blackFridayPlus": zod.number()
+}),
+  "lastScanned": zod.coerce.date().nullish(),
+  "watchlistSize": zod.number(),
+  "topDeals": zod.array(zod.object({
+  "id": zod.string(),
+  "symbol": zod.string(),
+  "companyName": zod.string(),
+  "contractTicker": zod.string().describe('OCC option ticker e.g. O:SLV251016C00050000'),
+  "strike": zod.number(),
+  "expiry": zod.coerce.date(),
+  "optionType": zod.enum(['call', 'put']),
+  "peakPrice": zod.number().describe('Highest closing price in the 90-day lookback window (the full price)'),
+  "peakDate": zod.coerce.date().describe('Date when the option hit its 90-day peak price'),
+  "currentPrice": zod.number().describe('Current option price (day close)'),
+  "discountPct": zod.number().describe('Percentage off from peak price (0-100). 75 means 75% cheaper than peak.'),
+  "tier": zod.enum(['weekend', 'black-friday', 'black-friday-plus']).describe('weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off'),
+  "underlyingPrice": zod.number().describe('Current price of the underlying stock'),
+  "openInterest": zod.number().nullish(),
+  "dayVolume": zod.number().nullish(),
+  "dte": zod.number().describe('Days to expiration'),
+  "scannedAt": zod.coerce.date()
+}))
+})
+
+
+/**
  * @summary Get a reply from "Michael", the AI webinar moderator bot
  */
 
