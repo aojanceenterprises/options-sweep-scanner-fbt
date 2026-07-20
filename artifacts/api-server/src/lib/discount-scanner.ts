@@ -72,12 +72,22 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   SPY: "S&P 500 ETF",
   QQQ: "Nasdaq-100 ETF",
   IWM: "Russell 2000 ETF",
+  // Leveraged / Inverse ETFs — deep discounts when the underlying reverses hard
+  TQQQ: "ProShares UltraPro QQQ (3x Bull)",
+  SQQQ: "ProShares UltraPro Short QQQ (3x Bear)",
+  SOXL: "Direxion Daily Semis Bull 3X",
   // Crypto-adjacent
   COIN: "Coinbase",
   MSTR: "MicroStrategy",
   // High-volatility momentum
   TSLA: "Tesla",
   PLTR: "Palantir",
+  // High-beta growth & emerging names
+  SOFI: "SoFi Technologies",
+  ARM:  "Arm Holdings",
+  SMCI: "Super Micro Computer",
+  RKLB: "Rocket Lab",
+  HOOD: "Robinhood Markets",
 };
 
 export type DiscountTier = "weekend" | "black-friday" | "black-friday-plus" | "short-dated";
@@ -177,13 +187,13 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
         : sharedUnderlyingPrice;
       const strike = r.details.strike_price;
 
-      // Strike band: up to 5% ITM to 12% OTM.
-      // This is the ONLY filter applied here — Polygon's bulk snapshot
-      // unreliably omits price, volume, and OI for longer-dated contracts
-      // (e.g. SLV Oct options show oi:0, day.close:null even when real data
-      // exists). All other quality gates are applied after fetchOptionHistory
-      // where we have authoritative 90-day bar data.
-      return strike >= underlyingPrice * 0.95 && strike <= underlyingPrice * 1.12;
+      // Strike band: up to 5% ITM to 22% OTM.
+      // Wider upper bound captures deeply OTM short-dated contracts (e.g. SPY/QQQ
+      // weekly calls 15-20% OTM that trade under $1 — the high-risk/reward plays).
+      // This is the ONLY filter applied here — Polygon's bulk snapshot unreliably
+      // omits price, volume, and OI for longer-dated contracts. All other quality
+      // gates are applied after fetchOptionHistory where we have authoritative data.
+      return strike >= underlyingPrice * 0.95 && strike <= underlyingPrice * 1.22;
     })
     .map((r) => {
       const expiryMs = new Date(r.details.expiration_date).getTime();
@@ -203,16 +213,15 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
         dte,
       };
     })
-    // Reduce to at most 3 contracts per expiry (best by vol/OI), then cap the
-    // total at 35.  Without per-expiry capping, SLV's 25+ liquid near-term
-    // contracts fill the slice and longer-dated entries (like Oct $50C) never
-    // get a history fetch even though they're the most interesting setups.
+    // Reduce to at most 5 contracts per expiry, capped at 40 total.
+    // 5 slots per expiry (up from 3) ensures both near-ATM and deeply-OTM
+    // short-dated contracts get sampled — the cheap sub-$1 plays live further out.
     .reduce<Array<{contractTicker:string;strike:number;expiry:string;currentPrice:number;underlyingPrice:number;openInterest:number;dayVolume:number;dte:number}>>((acc, c) => {
       const countForExpiry = acc.filter((x) => x.expiry === c.expiry).length;
-      if (countForExpiry < 3) acc.push(c);
+      if (countForExpiry < 5) acc.push(c);
       return acc;
     }, [])
-    .slice(0, 35);
+    .slice(0, 40);
 }
 
 interface HistoryResult {
@@ -380,11 +389,15 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       //   Short-dated (7-13 DTE): $0.50 floor, softer liquidity (more volatile/thin)
       //   Standard (14+ DTE):     $1.00 floor, normal liquidity
       const isShortDated = contract.dte >= 7 && contract.dte <= 13;
-      const priceFloor = isShortDated ? 0.50 : 1.00;
+      // Short-dated floor $0.25 — captures cheap OTM weekly/biweekly plays.
+      // Standard floor $1.00 — filters near-dead longer-dated options.
+      const priceFloor = isShortDated ? 0.25 : 1.00;
       const priceCeiling = 15.00;
       const hasRealPrice = currentPrice >= priceFloor && currentPrice <= priceCeiling;
+      // Short-dated liquidity bar is lower — weekly options can have thin OI
+      // but still be tradable if day volume shows real interest.
       const isLiquid = isShortDated
-        ? (contract.dayVolume >= 10 || contract.openInterest >= 25)
+        ? (contract.dayVolume >= 5 || contract.openInterest >= 15)
         : (contract.dayVolume >= 25 || contract.openInterest >= 100);
 
       if (!hasRealPrice || !isLiquid) continue;
