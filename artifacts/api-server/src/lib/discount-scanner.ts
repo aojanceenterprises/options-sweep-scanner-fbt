@@ -52,14 +52,31 @@ async function polygonGet(path: string, retries = 5): Promise<unknown> {
   }
 }
 
-// The starting watchlist for the Discount Options strategy
+// The Discount Options watchlist — quality stocks & ETFs likely to have
+// option chains with meaningful discount opportunities
 export const DISCOUNT_WATCHLIST: Record<string, string> = {
+  // Commodities / Safe-haven ETFs
   SLV: "iShares Silver Trust",
+  GLD: "SPDR Gold Shares",
+  // Tech mega-caps
   MSFT: "Microsoft",
   ORCL: "Oracle",
   NVDA: "NVIDIA",
   AMD: "AMD",
-  GLD: "SPDR Gold Shares",
+  META: "Meta Platforms",
+  GOOGL: "Alphabet",
+  AMZN: "Amazon",
+  AAPL: "Apple",
+  // Broad market ETFs
+  SPY: "S&P 500 ETF",
+  QQQ: "Nasdaq-100 ETF",
+  IWM: "Russell 2000 ETF",
+  // Crypto-adjacent
+  COIN: "Coinbase",
+  MSTR: "MicroStrategy",
+  // High-volatility momentum
+  TSLA: "Tesla",
+  PLTR: "Palantir",
 };
 
 export function classifyTier(discountPct: number): "weekend" | "black-friday" | "black-friday-plus" | null {
@@ -91,7 +108,7 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   const fromStr = minDate.toISOString().slice(0, 10);
   const toStr = maxDate.toISOString().slice(0, 10);
 
-  const path = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=250&order=desc&sort=open_interest`;
+  const path = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=250&order=asc&sort=strike_price`;
 
   const json = (await polygonGet(path)) as {
     results?: Array<{

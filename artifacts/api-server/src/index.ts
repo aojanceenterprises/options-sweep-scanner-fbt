@@ -2,6 +2,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { runScan } from "./lib/scanner";
 import { detectAndRecordAlerts } from "./lib/alerts";
+import { runDiscountScan } from "./lib/discount-scanner";
 import cron from "node-cron";
 
 const rawPort = process.env["PORT"];
@@ -62,6 +63,17 @@ app.listen(port, (err) => {
       await detectAndRecordAlerts(logger);
     } catch (err) {
       logger.error({ err }, "Alert detection failed");
+    }
+
+    // Discount options scan — piggybacks on same market-hours cadence.
+    // Only runs at :00 ticks (not :30) to stagger load and keep Polygon
+    // rate limits comfortable alongside the main signal scan.
+    if (etMinute === 0) {
+      try {
+        await runDiscountScan();
+      } catch (err) {
+        logger.error({ err }, "Discount options auto-scan failed");
+      }
     }
   }, { timezone: "UTC" });
 
