@@ -81,8 +81,8 @@ export function OpportunityCard({ opportunity, delay = 0 }: OpportunityCardProps
              <div className="text-[10px] font-mono text-muted-foreground">
                DTE: {opportunity.dte}
              </div>
-             <div className="text-[10px] font-mono text-muted-foreground truncate ml-4 max-w-[120px]">
-               {opportunity.contractTicker}
+             <div className="text-[10px] font-mono text-muted-foreground text-right">
+               Since {new Date(opportunity.peakDate + "T00:00:00").toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
              </div>
           </div>
         </div>

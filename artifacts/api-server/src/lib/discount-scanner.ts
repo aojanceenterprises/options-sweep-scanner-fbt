@@ -276,13 +276,24 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       });
     }
 
-    if (opportunities.length > 0) {
-      await db.insert(optionDiscountsTable).values(opportunities).catch((err) => {
+    // Keep only the BEST contract per tier (highest discountPct).
+    // This gives at most 3 rows per ticker (one per tier) — clean, not noisy.
+    const bestPerTier = new Map<string, typeof opportunities[number]>();
+    for (const opp of opportunities) {
+      const existing = bestPerTier.get(opp.tier as string);
+      if (!existing || (opp.discountPct as number) > (existing.discountPct as number)) {
+        bestPerTier.set(opp.tier as string, opp);
+      }
+    }
+    const dedupedOpportunities = Array.from(bestPerTier.values());
+
+    if (dedupedOpportunities.length > 0) {
+      await db.insert(optionDiscountsTable).values(dedupedOpportunities).catch((err) => {
         logger.error({ err, symbol }, "Discount scan: DB insert failed");
       });
-      totalFound += opportunities.length;
-      newOpportunities += opportunities.length;
-      logger.info({ symbol, count: opportunities.length }, "Discount scan: inserted opportunities");
+      totalFound += dedupedOpportunities.length;
+      newOpportunities += dedupedOpportunities.length;
+      logger.info({ symbol, count: dedupedOpportunities.length, tiers: dedupedOpportunities.map(o => o.tier) }, "Discount scan: inserted opportunities");
     }
 
     // Brief pause between tickers
