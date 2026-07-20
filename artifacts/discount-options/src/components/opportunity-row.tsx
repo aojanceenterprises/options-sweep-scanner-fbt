@@ -2,7 +2,7 @@ import * as React from "react";
 import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import type { DiscountOpportunity } from "@workspace/api-client-react";
-import { TrendingUp, TrendingDown, Minus, CheckCircle2, Circle, Star } from "lucide-react";
+import { CheckCircle2, Circle, Star } from "lucide-react";
 
 type Opp = DiscountOpportunity & {
   underlyingPctOffLow?:  number | null;
@@ -37,6 +37,39 @@ const TIER_LABEL: Record<string, string> = {
   position: "POSITION",
 };
 
+// ── Ticker Logo ───────────────────────────────────────────────────────────────
+// Uses parqet.com's free symbol logo API. Falls back to a colored initial tile.
+const LOGO_COLORS = [
+  "bg-blue-600", "bg-orange-500", "bg-emerald-600",
+  "bg-purple-600", "bg-red-600",  "bg-cyan-600",
+  "bg-yellow-600", "bg-pink-600",
+];
+
+function TickerLogo({ symbol }: { symbol: string }) {
+  const [failed, setFailed] = React.useState(false);
+  const colorCls = LOGO_COLORS[symbol.charCodeAt(0) % LOGO_COLORS.length]!;
+
+  if (failed) {
+    return (
+      <div className={`w-[22px] h-[22px] rounded-sm ${colorCls} flex items-center justify-center shrink-0`}>
+        <span className="text-[9px] font-black text-white leading-none">{symbol[0]}</span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={`https://assets.parqet.com/logos/symbol/${symbol}?format=png`}
+      alt={symbol}
+      width={22}
+      height={22}
+      className="w-[22px] h-[22px] rounded-sm object-contain shrink-0 bg-white/5"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+// ── Conviction Badge ──────────────────────────────────────────────────────────
 function ConvictionBadge({ score }: { score: number | null | undefined }) {
   if (score == null) return <span className="text-muted-foreground font-mono text-xs">—</span>;
   const cls =
@@ -51,6 +84,7 @@ function ConvictionBadge({ score }: { score: number | null | undefined }) {
   );
 }
 
+// ── Target Cell ───────────────────────────────────────────────────────────────
 function TargetCell({
   price, hit, isRec
 }: { price: number | null | undefined; hit: boolean | null | undefined; isRec?: boolean }) {
@@ -66,15 +100,15 @@ function TargetCell({
   );
 }
 
+// ── Column template ───────────────────────────────────────────────────────────
+// Symbol(5) Conv(2.5) Why(16) Disc%(4) Price(3.5) Entry(3.5) Strike/Exp(7) DTE(2.5) OTM(3.5) Vol/OI(3.5) T1(4.5) T2(4.5) T3(4.5) Triggered(5)
+export const LIST_COLS = "5rem 2.5rem 16rem 4rem 3.5rem 3.5rem 7rem 2.5rem 3.5rem 3.5rem 4.5rem 4.5rem 4.5rem 5rem";
+
+// ── Row ───────────────────────────────────────────────────────────────────────
 export function OpportunityRow({ opportunity: opp }: OpportunityRowProps) {
-  const trend    = opp.underlyingTrend;
-  const isYolo   = opp.dte <= 6;
-  const trendConfig = {
-    up:   { icon: TrendingUp,   color: "text-emerald-400" },
-    flat: { icon: Minus,        color: "text-amber-400"   },
-    down: { icon: TrendingDown, color: "text-red-400"     },
-  } as const;
-  const trendInfo = trend && trend in trendConfig ? trendConfig[trend as keyof typeof trendConfig] : null;
+  const triggerDate  = (opp as any).triggerDate as string | null;
+  const todayStr     = new Date().toISOString().slice(0, 10);
+  const firedToday   = triggerDate === todayStr;
 
   const dteCls =
     (opp.dte ?? 99) <= 5  ? "text-red-400 font-bold" :
@@ -86,10 +120,6 @@ export function OpportunityRow({ opportunity: opp }: OpportunityRowProps) {
     (opp.discountPct ?? 0) >= 70 ? "text-red-400" :
     (opp.discountPct ?? 0) >= 55 ? "text-orange-400" :
     "text-primary";
-
-  const triggerDate  = (opp as any).triggerDate as string | null;
-  const todayStr     = new Date().toISOString().slice(0, 10);
-  const firedToday   = triggerDate === todayStr;
 
   const otmPct = opp.underlyingPrice > 0
     ? (((opp.strike - opp.underlyingPrice) / opp.underlyingPrice) * 100)
@@ -110,9 +140,7 @@ export function OpportunityRow({ opportunity: opp }: OpportunityRowProps) {
     "text-muted-foreground/50";
 
   const recTarget = opp.recommendedTarget;
-
-  // Columns: Symbol | Conv | Why/Reason | Disc% | Price | EntryPx | Strike/Exp | DTE | OTM | Vol/OI | T1 | T2 | T3 | Triggered
-  const cols = "3.5rem 2rem 10rem 4.5rem 4rem 4rem 8rem 3rem 4rem 3.5rem 5rem 5rem 5rem 5.5rem";
+  const fullReason = opp.reason ?? "";
 
   return (
     <Link href={`/opportunities/${opp.id}`} className="block group">
@@ -122,23 +150,28 @@ export function OpportunityRow({ opportunity: opp }: OpportunityRowProps) {
           hover:bg-secondary/50 transition-colors cursor-pointer
           ${firedToday ? "bg-primary/5 hover:bg-primary/8" : ""}
         `}
-        style={{ gridTemplateColumns: cols }}
+        style={{ gridTemplateColumns: LIST_COLS }}
       >
         {firedToday && (
           <span className="absolute left-0 top-0 bottom-0 w-0.5 bg-primary" />
         )}
 
-        {/* Symbol */}
-        <div className="px-2 py-2 flex flex-col min-w-0">
-          <div className="flex items-center gap-1">
-            <span className="text-xs font-bold tracking-tight truncate">{opp.symbol}</span>
-            {firedToday && (
-              <span className="text-[8px] font-bold text-primary bg-primary/10 border border-primary/20 px-0.5 rounded-sm shrink-0 leading-none py-0.5">NEW</span>
-            )}
+        {/* Symbol + Logo */}
+        <div className="px-2 py-2 flex flex-col min-w-0 gap-0.5">
+          <div className="flex items-center gap-1.5">
+            <TickerLogo symbol={opp.symbol} />
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-center gap-1">
+                <span className="text-xs font-bold tracking-tight truncate leading-none">{opp.symbol}</span>
+                {firedToday && (
+                  <span className="text-[8px] font-bold text-primary bg-primary/10 border border-primary/20 px-0.5 rounded-sm shrink-0 leading-none py-0.5">NEW</span>
+                )}
+              </div>
+              <Badge variant={TIER_VARIANT[opp.tier] as any} className="text-[8px] px-1 py-0 mt-0.5 w-fit leading-none">
+                {TIER_LABEL[opp.tier] ?? opp.tier}
+              </Badge>
+            </div>
           </div>
-          <Badge variant={TIER_VARIANT[opp.tier] as any} className="text-[8px] px-1 py-0 mt-0.5 w-fit leading-none">
-            {TIER_LABEL[opp.tier] ?? opp.tier}
-          </Badge>
         </div>
 
         {/* Conviction */}
@@ -146,10 +179,13 @@ export function OpportunityRow({ opportunity: opp }: OpportunityRowProps) {
           <ConvictionBadge score={opp.convictionScore} />
         </div>
 
-        {/* Why/Reason */}
-        <div className="px-1 py-2 min-w-0">
-          <span className="text-[10px] font-mono text-muted-foreground truncate block">
-            {opp.reason || "—"}
+        {/* Why/Reason — 2-line wrap so full text is always visible */}
+        <div className="px-2 py-1.5 min-w-0">
+          <span
+            className="text-[10px] font-mono text-muted-foreground leading-snug line-clamp-2 break-words"
+            title={fullReason}
+          >
+            {fullReason || "—"}
           </span>
         </div>
 
@@ -171,7 +207,7 @@ export function OpportunityRow({ opportunity: opp }: OpportunityRowProps) {
         </div>
 
         {/* Strike / Exp */}
-        <div className="px-1.5 py-2 font-mono text-[10px] text-muted-foreground">
+        <div className="px-1.5 py-2 font-mono text-[10px] text-muted-foreground whitespace-nowrap">
           ${opp.strike}C · {expiryLabel}
         </div>
 
@@ -192,29 +228,17 @@ export function OpportunityRow({ opportunity: opp }: OpportunityRowProps) {
 
         {/* Target 1 — Conservative +50% */}
         <div className="px-1.5 py-2">
-          <TargetCell
-            price={opp.target1}
-            hit={opp.target1Hit}
-            isRec={recTarget === "conservative"}
-          />
+          <TargetCell price={opp.target1} hit={opp.target1Hit} isRec={recTarget === "conservative"} />
         </div>
 
         {/* Target 2 — Moderate +100% */}
         <div className="px-1.5 py-2">
-          <TargetCell
-            price={opp.target2}
-            hit={opp.target2Hit}
-            isRec={recTarget === "moderate"}
-          />
+          <TargetCell price={opp.target2} hit={opp.target2Hit} isRec={recTarget === "moderate"} />
         </div>
 
         {/* Target 3 — Aggressive +200% */}
         <div className="px-1.5 py-2">
-          <TargetCell
-            price={opp.target3}
-            hit={opp.target3Hit}
-            isRec={recTarget === "aggressive"}
-          />
+          <TargetCell price={opp.target3} hit={opp.target3Hit} isRec={recTarget === "aggressive"} />
         </div>
 
         {/* Triggered */}
@@ -230,29 +254,29 @@ export function OpportunityRow({ opportunity: opp }: OpportunityRowProps) {
   );
 }
 
+// ── Header ────────────────────────────────────────────────────────────────────
 export function OpportunityListHeader() {
-  const cols = "3.5rem 2rem 10rem 4.5rem 4rem 4rem 8rem 3rem 4rem 3.5rem 5rem 5rem 5rem 5.5rem";
-  const headers = [
-    ["px-2",  "Symbol"],
-    ["px-1 text-center", "Conv"],
-    ["px-1",  "Why"],
-    ["px-1.5","Disc%"],
-    ["px-1.5","Price"],
-    ["px-1.5","Entry"],
-    ["px-1.5","Strike/Exp"],
-    ["px-1 text-center","DTE"],
-    ["px-1.5 text-right","OTM"],
-    ["px-1.5 text-right","Vol/OI"],
-    ["px-1.5","T1 +50%"],
-    ["px-1.5","T2 +100%"],
-    ["px-1.5","T3 +200%"],
-    ["px-1.5 text-right","Triggered"],
+  const headers: [string, string][] = [
+    ["px-2",               "Symbol"],
+    ["px-1 text-center",   "Conv"],
+    ["px-2",               "Why"],
+    ["px-1.5",             "Disc%"],
+    ["px-1.5",             "Price"],
+    ["px-1.5",             "Entry"],
+    ["px-1.5",             "Strike/Exp"],
+    ["px-1 text-center",   "DTE"],
+    ["px-1.5 text-right",  "OTM"],
+    ["px-1.5 text-right",  "Vol/OI"],
+    ["px-1.5",             "T1 +50%"],
+    ["px-1.5",             "T2 +100%"],
+    ["px-1.5",             "T3 +200%"],
+    ["px-1.5 text-right",  "Triggered"],
   ];
 
   return (
     <div
       className="grid items-center border-b border-border bg-secondary/40 sticky top-0 z-10"
-      style={{ gridTemplateColumns: cols }}
+      style={{ gridTemplateColumns: LIST_COLS }}
     >
       {headers.map(([cls, label]) => (
         <div key={label} className={`py-1.5 text-[8px] font-mono uppercase tracking-widest text-muted-foreground/50 ${cls}`}>
