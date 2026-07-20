@@ -4,7 +4,7 @@ import { useListDiscountOpportunities, getListDiscountOpportunitiesQueryKey, use
 import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { OpportunityCard } from "@/components/opportunity-card";
-import { OpportunityRow, OpportunityListHeader } from "@/components/opportunity-row";
+import { OpportunityRow, OpportunityListHeader, MobileOpportunityCard } from "@/components/opportunity-row";
 import { Loader2, Search, Filter, Zap, ArrowDownNarrowWide, Clock, DollarSign, LayoutGrid, List, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -189,16 +189,25 @@ export default function Opportunities() {
           </p>
 
           {viewMode === "list" ? (
-            <div className="border border-border rounded-sm overflow-hidden overflow-x-auto">
-              <div className="min-w-[1120px]">
-                <OpportunityListHeader />
-                <div>
-                  {opportunities.map((opp) => (
-                    <OpportunityRow key={opp.id} opportunity={opp} />
-                  ))}
+            <>
+              {/* Mobile: stacked cards (hidden on sm+) */}
+              <div className="sm:hidden space-y-2">
+                {opportunities.map((opp) => (
+                  <MobileOpportunityCard key={opp.id} opportunity={opp} />
+                ))}
+              </div>
+              {/* Desktop: scrollable table (hidden on mobile) */}
+              <div className="hidden sm:block border border-border rounded-sm overflow-hidden overflow-x-auto">
+                <div className="min-w-[1040px]">
+                  <OpportunityListHeader />
+                  <div>
+                    {opportunities.map((opp) => (
+                      <OpportunityRow key={opp.id} opportunity={opp} />
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
+            </>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {opportunities.map((opp, i) => (
