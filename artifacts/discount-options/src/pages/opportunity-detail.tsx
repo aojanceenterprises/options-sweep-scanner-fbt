@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useParams, Link } from "wouter";
 import { useGetOpportunityHistory, getGetOpportunityHistoryQueryKey } from "@workspace/api-client-react";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, ReferenceDot, ReferenceLine } from "recharts";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, ReferenceDot, ReferenceLine, ReferenceArea } from "recharts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -410,7 +410,7 @@ export default function OpportunityDetail() {
     triggerDataPoint = chartData.find((b: any) => b.date === h.triggerDate);
   }
   if (!triggerDataPoint) {
-    const tierMultiplier = history.tier === 'black-friday-plus' ? 0.25 : history.tier === 'black-friday' ? 0.40 : 0.60;
+    const tierMultiplier = history.tier === 'position' ? 0.55 : history.tier === 'swing' ? 0.60 : 0.65;
     const triggerLevel = history.peakPrice * tierMultiplier;
     let pastPeak = false;
     for (const b of chartData) {
@@ -421,6 +421,34 @@ export default function OpportunityDetail() {
       }
     }
   }
+
+  // ── Discount Zone ────────────────────────────────────────────────────────
+  // Zone ceiling = trigger price (the max you should pay — buying above it means
+  // you're not actually getting the discount the thesis requires).
+  // Zone floor = how much further it can reasonably fall before the trade breaks.
+  //   bounce   (3-13 DTE):  floor = ceiling × 0.68  (32% more = too far gone)
+  //   swing   (14-45 DTE):  floor = ceiling × 0.62  (38% more — swing can absorb more)
+  //   position (46+ DTE):   floor = ceiling × 0.52  (48% more — position play has time)
+  const zoneCeiling: number =
+    h.triggerPrice != null ? Number(h.triggerPrice)
+    : triggerDataPoint ? triggerDataPoint.close
+    : history.currentPrice * 1.20; // fallback: 20% above current
+
+  const zoneFloorMultiplier =
+    history.tier === 'position' ? 0.52
+    : history.tier === 'swing'  ? 0.62
+    : 0.68;
+  const zoneFloor = zoneCeiling * zoneFloorMultiplier;
+
+  // Zone status
+  const inZone      = history.currentPrice <= zoneCeiling && history.currentPrice >= zoneFloor;
+  const aboveZone   = history.currentPrice > zoneCeiling;
+  const belowFloor  = history.currentPrice < zoneFloor;
+
+  // Position within zone as 0-100% (0 = at floor, 100 = at ceiling)
+  const zoneRangePct = zoneCeiling - zoneFloor > 0
+    ? Math.max(0, Math.min(100, ((history.currentPrice - zoneFloor) / (zoneCeiling - zoneFloor)) * 100))
+    : 50;
 
   const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
@@ -542,12 +570,79 @@ export default function OpportunityDetail() {
             </CardContent>
           </Card>
 
+          {/* ── Discount Zone Status Card ──────────────────────── */}
+          <Card className={`border ${
+            inZone     ? "border-emerald-500/40 bg-emerald-500/5" :
+            aboveZone  ? "border-amber-500/40 bg-amber-500/5" :
+            belowFloor ? "border-red-500/40 bg-red-500/5" :
+            "border-border bg-card"
+          }`}>
+            <CardContent className="p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">Discount Zone</span>
+                <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded-sm border ${
+                  inZone     ? "text-emerald-400 border-emerald-500/40 bg-emerald-500/10" :
+                  aboveZone  ? "text-amber-400 border-amber-500/40 bg-amber-500/10" :
+                  "text-red-400 border-red-500/40 bg-red-500/10"
+                }`}>
+                  {inZone ? "✓ IN ZONE" : aboveZone ? "↑ ABOVE ZONE" : "↓ BELOW FLOOR"}
+                </span>
+              </div>
+
+              {/* Zone bar */}
+              <div className="relative h-6 rounded-sm overflow-hidden bg-secondary border border-border">
+                {/* Green zone band */}
+                <div className="absolute inset-0 bg-emerald-500/15" />
+                {/* Current price indicator */}
+                {inZone && (
+                  <div
+                    className="absolute top-0 bottom-0 w-0.5 bg-emerald-400"
+                    style={{ left: `${zoneRangePct}%` }}
+                  />
+                )}
+                {/* Labels */}
+                <div className="absolute inset-0 flex items-center justify-between px-2">
+                  <span className="text-[9px] font-mono text-amber-400/80">FLOOR ${zoneFloor.toFixed(2)}</span>
+                  <span className="text-[9px] font-mono text-emerald-400/80">CEIL ${zoneCeiling.toFixed(2)}</span>
+                </div>
+              </div>
+
+              {/* Current price vs zone */}
+              <div className="flex justify-between items-center text-xs font-mono">
+                <span className="text-muted-foreground">Current</span>
+                <span className={`font-bold ${
+                  inZone ? "text-emerald-400" : aboveZone ? "text-amber-400" : "text-red-400"
+                }`}>
+                  ${history.currentPrice.toFixed(2)}
+                  {inZone && <span className="text-muted-foreground font-normal ml-1">
+                    ({zoneRangePct.toFixed(0)}% into zone)
+                  </span>}
+                  {aboveZone && <span className="text-muted-foreground font-normal ml-1">
+                    (${(history.currentPrice - zoneCeiling).toFixed(2)} above ceiling)
+                  </span>}
+                  {belowFloor && <span className="text-muted-foreground font-normal ml-1">
+                    (${(zoneFloor - history.currentPrice).toFixed(2)} below floor)
+                  </span>}
+                </span>
+              </div>
+
+              <p className="text-[10px] font-mono text-muted-foreground leading-relaxed border-t border-border/50 pt-2">
+                {inZone
+                  ? `Entry in zone — you're paying a discounted price within the expected bounce range. The ceiling (${zoneCeiling.toFixed(2)}) is where the thesis first triggered.`
+                  : aboveZone
+                  ? `Price is above the zone ceiling. Waiting for a pullback below ${zoneCeiling.toFixed(2)} would put you in the discount range the thesis requires.`
+                  : `Price is below the floor — the option has declined further than typical bounce setups. ${history.tier === 'position' ? 'Position-tier DTE provides time for recovery.' : 'Consider smaller size or skip — elevated risk of zero.'}`
+                }
+              </p>
+            </CardContent>
+          </Card>
+
           <div className="bg-secondary p-4 border-l-2 border-primary text-sm font-mono text-muted-foreground flex items-start gap-3">
             <Info className="w-5 h-5 text-primary shrink-0 mt-0.5" />
             <p>
               This contract has lost {history.discountPct.toFixed(1)}% of its value since its 90-day peak.
               {triggerDataPoint
-                ? ` The discount threshold was crossed on ${format(parseISO(triggerDataPoint.date), 'MMM d')} at $${triggerDataPoint.close.toFixed(2)}.`
+                ? ` The discount threshold was crossed on ${format(parseISO(triggerDataPoint.date), 'MMM d')} at ${triggerDataPoint.close.toFixed(2)}.`
                 : ' High discounts indicate extreme oversold conditions or rapid sentiment shifts.'}{' '}
               Trade with caution.
             </p>
@@ -558,9 +653,9 @@ export default function OpportunityDetail() {
         <div className="lg:col-span-2">
           <Card className="border-border h-full min-h-[400px]">
             <CardContent className="p-6 h-full flex flex-col">
-              <div className="mb-6 flex justify-between items-center">
+              <div className="mb-6 flex justify-between items-center flex-wrap gap-3">
                 <h3 className="font-sans font-bold text-xl">90-Day Price Action</h3>
-                <div className="flex items-center gap-5 text-xs font-mono">
+                <div className="flex items-center gap-4 text-xs font-mono flex-wrap">
                   <div className="flex items-center gap-1.5">
                     <div className="w-3 h-3 rounded-full bg-primary" />
                     <span className="text-muted-foreground">PRICE</span>
@@ -575,6 +670,10 @@ export default function OpportunityDetail() {
                       <span className="text-muted-foreground">TRIGGERED</span>
                     </div>
                   )}
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-8 h-3 rounded-sm bg-[#22c55e]/20 border border-[#22c55e]/40" />
+                    <span className="text-muted-foreground">DISCOUNT ZONE</span>
+                  </div>
                 </div>
               </div>
 
@@ -595,10 +694,37 @@ export default function OpportunityDetail() {
                       fontSize={12}
                       tickLine={false}
                       axisLine={false}
-                      tickFormatter={(value) => `$${value}`}
+                      tickFormatter={(value) => `${value}`}
                       domain={['auto', 'auto']}
                     />
                     <RechartsTooltip content={<CustomTooltip />} />
+
+                    {/* ── Discount Zone shading ──────────────────────────── */}
+                    <ReferenceArea
+                      y1={zoneFloor}
+                      y2={zoneCeiling}
+                      fill="#22c55e"
+                      fillOpacity={0.07}
+                      ifOverflow="extendDomain"
+                    />
+                    {/* Zone ceiling — dashed green line (entry trigger) */}
+                    <ReferenceLine
+                      y={zoneCeiling}
+                      stroke="#22c55e"
+                      strokeDasharray="4 3"
+                      strokeWidth={1.5}
+                      opacity={0.6}
+                      label={{ value: "ZONE CEILING", position: "insideTopRight", fontSize: 9, fill: "#22c55e", opacity: 0.7 }}
+                    />
+                    {/* Zone floor — dashed amber line (caution below here) */}
+                    <ReferenceLine
+                      y={zoneFloor}
+                      stroke="#f59e0b"
+                      strokeDasharray="2 4"
+                      strokeWidth={1}
+                      opacity={0.5}
+                      label={{ value: "ZONE FLOOR", position: "insideBottomRight", fontSize: 9, fill: "#f59e0b", opacity: 0.6 }}
+                    />
 
                     <Line
                       type="monotone"
