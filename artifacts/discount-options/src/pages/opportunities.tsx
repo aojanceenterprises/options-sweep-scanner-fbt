@@ -4,11 +4,13 @@ import { useListDiscountOpportunities, getListDiscountOpportunitiesQueryKey, use
 import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { OpportunityCard } from "@/components/opportunity-card";
-import { Loader2, Search, Filter, Zap, ArrowDownNarrowWide, Clock, DollarSign } from "lucide-react";
+import { OpportunityRow, OpportunityListHeader } from "@/components/opportunity-row";
+import { Loader2, Search, Filter, Zap, ArrowDownNarrowWide, Clock, DollarSign, LayoutGrid, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-type SortMode = "discount" | "recent";
+type SortMode   = "discount" | "recent";
 type PriceRange = "all" | "under1" | "1to3" | "3to7" | "7to15";
+type ViewMode   = "grid" | "list";
 
 const PRICE_LABELS: Record<PriceRange, string> = {
   all:    "All Prices",
@@ -20,7 +22,7 @@ const PRICE_LABELS: Record<PriceRange, string> = {
 
 const TIER_BUTTONS = [
   { value: null,               label: "All Tiers" },
-  { value: "yolo",             label: "🔥 YOLO  1-6 DTE" },
+  { value: "yolo",             label: "🔥 YOLO  2-6 DTE" },
   { value: "short-dated",      label: "Short Dated  7-13 DTE" },
   { value: "weekend",          label: "Weekend  40%+" },
   { value: "black-friday",     label: "Black Friday  60%+" },
@@ -32,9 +34,9 @@ export default function Opportunities() {
   const [activeTier, setActiveTier]       = useState<string | null>(null);
   const [sortMode, setSortMode]           = useState<SortMode>("recent");
   const [priceRange, setPriceRange]       = useState<PriceRange>("all");
+  const [viewMode, setViewMode]           = useState<ViewMode>("grid");
   const queryClient = useQueryClient();
 
-  // Fetch all active opportunities — we do client-side sort + price filter
   const queryParams = {
     ...(symbolSearch ? { symbol: symbolSearch.toUpperCase() } : {}),
     ...(activeTier   ? { tier: activeTier as any }            : {}),
@@ -54,7 +56,6 @@ export default function Opportunities() {
     if (!raw) return [];
     let list = [...raw] as any[];
 
-    // Price filter
     list = list.filter((o) => {
       const p = o.currentPrice;
       if (priceRange === "under1") return p < 1;
@@ -64,12 +65,11 @@ export default function Opportunities() {
       return true;
     });
 
-    // Sort
     if (sortMode === "recent") {
       list.sort((a, b) => {
         const da = a.triggerDate ?? "";
         const db = b.triggerDate ?? "";
-        return db.localeCompare(da); // most recent first
+        return db.localeCompare(da);
       });
     } else {
       list.sort((a, b) => b.discountPct - a.discountPct);
@@ -89,11 +89,31 @@ export default function Opportunities() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
-      <div className="pb-4 border-b border-border">
-        <h1 className="text-2xl font-bold tracking-tight mb-1">All Opportunities</h1>
-        <p className="text-muted-foreground text-sm">
-          Filter and discover deeply discounted options contracts.
-        </p>
+      <div className="pb-4 border-b border-border flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight mb-1">All Opportunities</h1>
+          <p className="text-muted-foreground text-sm">
+            Filter and discover deeply discounted options contracts.
+          </p>
+        </div>
+
+        {/* Grid / List toggle */}
+        <div className="flex items-center border border-border rounded-sm overflow-hidden shrink-0 mt-1">
+          <button
+            onClick={() => setViewMode("grid")}
+            className={`p-2 transition-colors ${viewMode === "grid" ? "bg-primary text-primary-foreground" : "bg-transparent text-muted-foreground hover:text-foreground"}`}
+            title="Grid view"
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => setViewMode("list")}
+            className={`p-2 transition-colors border-l border-border ${viewMode === "list" ? "bg-primary text-primary-foreground" : "bg-transparent text-muted-foreground hover:text-foreground"}`}
+            title="List view"
+          >
+            <List className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
 
       {/* ── Filter bar ────────────────────────────────────────────── */}
@@ -184,11 +204,23 @@ export default function Opportunities() {
             {sortMode === "recent" ? " — sorted by most recent trigger" : " — sorted by biggest discount"}
             {priceRange !== "all" ? ` · ${PRICE_LABELS[priceRange]}` : ""}
           </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {opportunities.map((opp, i) => (
-              <OpportunityCard key={opp.id} opportunity={opp} delay={Math.min(i * 50, 500)} />
-            ))}
-          </div>
+
+          {viewMode === "list" ? (
+            <div className="border border-border rounded-sm overflow-hidden overflow-x-auto">
+              <OpportunityListHeader />
+              <div>
+                {opportunities.map((opp) => (
+                  <OpportunityRow key={opp.id} opportunity={opp} />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {opportunities.map((opp, i) => (
+                <OpportunityCard key={opp.id} opportunity={opp} delay={Math.min(i * 50, 500)} />
+              ))}
+            </div>
+          )}
         </>
       ) : (
         <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-border p-12">

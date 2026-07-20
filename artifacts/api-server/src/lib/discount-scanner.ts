@@ -96,12 +96,12 @@ export type DiscountTier = "yolo" | "short-dated" | "weekend" | "black-friday" |
 
 /**
  * Classify a contract into a discount tier.
- *   yolo        1-6 DTE,  35%+ discount — gap-down/bounce plays, pennies to dollars
+ *   yolo        2-6 DTE,  35%+ discount — gap-down/bounce plays, pennies to dollars
  *   short-dated 7-13 DTE, 40%+ discount — high-risk/reward weekly plays
  *   weekend+    14+ DTE,  40%+ discount — standard discount tiers
  */
 export function classifyTier(discountPct: number, dte: number): DiscountTier | null {
-  if (dte < 1) return null;  // 0DTE — skip entirely
+  if (dte < 2) return null;  // 0-1 DTE — skip entirely (too close to expiry)
   if (dte <= 6)  return discountPct >= 35 ? "yolo" : null;
   if (dte <= 13) return discountPct >= 40 ? "short-dated" : null;
   if (discountPct >= 75) return "black-friday-plus";
@@ -133,7 +133,7 @@ interface SnapshotResult {
  */
 async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   const now = new Date();
-  const minDate = new Date(now.getTime() + 1 * 86400000);   // 1-day minimum DTE — captures yolo (1-6 DTE) plays
+  const minDate = new Date(now.getTime() + 2 * 86400000);   // 2-day minimum DTE — captures yolo (2-6 DTE) plays
   const maxDate = new Date(now.getTime() + 120 * 86400000);
   const fromStr = minDate.toISOString().slice(0, 10);
   const toStr = maxDate.toISOString().slice(0, 10);
