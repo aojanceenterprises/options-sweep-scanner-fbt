@@ -716,6 +716,8 @@ export const ListDiscountOpportunitiesResponseItem = zod.object({
   "openInterest": zod.number().nullish(),
   "dayVolume": zod.number().nullish(),
   "dte": zod.number().describe('Days to expiration'),
+  "triggerDate": zod.coerce.date().nullish().describe('First date the option crossed the current tier\'s discount threshold — when it would have fired on the scanner'),
+  "triggerPrice": zod.number().nullish().describe('Option price at triggerDate'),
   "scannedAt": zod.coerce.date()
 })
 export const ListDiscountOpportunitiesResponse = zod.array(ListDiscountOpportunitiesResponseItem)
@@ -739,6 +741,8 @@ export const GetOpportunityHistoryResponse = zod.object({
   "currentPrice": zod.number(),
   "discountPct": zod.number(),
   "tier": zod.enum(['weekend', 'black-friday', 'black-friday-plus']),
+  "triggerDate": zod.coerce.date().nullish().describe('First date the option crossed the current tier\'s discount threshold'),
+  "triggerPrice": zod.number().nullish().describe('Option price at triggerDate'),
   "bars": zod.array(zod.object({
   "date": zod.coerce.date(),
   "close": zod.number()
@@ -786,6 +790,8 @@ export const GetDiscountDashboardResponse = zod.object({
   "openInterest": zod.number().nullish(),
   "dayVolume": zod.number().nullish(),
   "dte": zod.number().describe('Days to expiration'),
+  "triggerDate": zod.coerce.date().nullish().describe('First date the option crossed the current tier\'s discount threshold — when it would have fired on the scanner'),
+  "triggerPrice": zod.number().nullish().describe('Option price at triggerDate'),
   "scannedAt": zod.coerce.date()
 }))
 })

@@ -48,6 +48,8 @@ router.get("/discount-options/opportunities", async (req, res): Promise<void> =>
       openInterest: r.openInterest ?? null,
       dayVolume: r.dayVolume ?? null,
       dte: r.dte,
+      triggerDate: r.triggerDate ?? null,
+      triggerPrice: r.triggerPrice ?? null,
       scannedAt: r.scannedAt.toISOString(),
     }))
   );
@@ -82,6 +84,8 @@ router.get("/discount-options/opportunities/:id/history", async (req, res): Prom
     currentPrice: row.currentPrice,
     discountPct: row.discountPct,
     tier: row.tier,
+    triggerDate: row.triggerDate ?? null,
+    triggerPrice: row.triggerPrice ?? null,
     bars: history?.bars ?? [],
   });
 });
@@ -139,6 +143,8 @@ router.get("/discount-options/dashboard", async (req, res): Promise<void> => {
     openInterest: r.openInterest ?? null,
     dayVolume: r.dayVolume ?? null,
     dte: r.dte,
+    triggerDate: r.triggerDate ?? null,
+    triggerPrice: r.triggerPrice ?? null,
     scannedAt: r.scannedAt.toISOString(),
   }));
 

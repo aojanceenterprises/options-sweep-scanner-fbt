@@ -35,5 +35,15 @@ export interface DiscountOpportunity {
   dayVolume?: number | null;
   /** Days to expiration */
   dte: number;
+  /**
+     * First date the option crossed the current tier's discount threshold — when it would have fired on the scanner
+     * @nullable
+     */
+  triggerDate?: Date | null;
+  /**
+     * Option price at triggerDate
+     * @nullable
+     */
+  triggerPrice?: number | null;
   scannedAt: Date;
 }

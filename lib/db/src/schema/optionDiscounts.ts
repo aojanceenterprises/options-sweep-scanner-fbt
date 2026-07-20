@@ -19,6 +19,8 @@ export const optionDiscountsTable = pgTable("option_discounts", {
   openInterest: real("open_interest"),
   dayVolume: real("day_volume"),
   dte: integer("dte").notNull(),
+  triggerDate: text("trigger_date"),   // YYYY-MM-DD — first bar where discount crossed tier threshold
+  triggerPrice: real("trigger_price"), // option price at trigger date
   isActive: boolean("is_active").notNull().default(true),
   scannedAt: timestamp("scanned_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

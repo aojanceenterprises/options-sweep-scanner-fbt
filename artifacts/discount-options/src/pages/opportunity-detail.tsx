@@ -5,7 +5,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsToolti
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, Loader2, Info, TrendingDown, Clock, Activity, BarChart4 } from "lucide-react";
+import { ArrowLeft, Loader2, Info, TrendingDown, Clock, Activity, BarChart4, Zap } from "lucide-react";
 import { format, parseISO } from "date-fns";
 
 export default function OpportunityDetail() {
@@ -68,11 +68,31 @@ export default function OpportunityDetail() {
     displayDate: format(parseISO(bar.date), 'MMM d'),
   }));
 
-  // Find the exact object in the bars that represents the peak
-  const peakDataPoint = chartData.find((b) => b.date.startsWith(history.peakDate.split('T')[0]));
-  
+  // Peak: red dot — the high water mark
+  const peakDataPoint = chartData.find((b) => b.date === history.peakDate || b.date.startsWith(history.peakDate.split('T')[0]));
+
+  // Trigger: green dot — first time the option crossed the tier discount threshold.
+  // Use stored triggerDate from DB if available; otherwise compute from bars.
+  let triggerDataPoint: typeof chartData[number] | undefined = undefined;
+  if ((history as any).triggerDate) {
+    triggerDataPoint = chartData.find((b) => b.date === (history as any).triggerDate);
+  }
+  if (!triggerDataPoint) {
+    // Fallback: compute from bars
+    const tierMultiplier = history.tier === 'black-friday-plus' ? 0.25 : history.tier === 'black-friday' ? 0.40 : 0.60;
+    const triggerLevel = history.peakPrice * tierMultiplier;
+    let pastPeak = false;
+    for (const b of chartData) {
+      if (b.date >= history.peakDate) pastPeak = true;
+      if (pastPeak && b.close <= triggerLevel) {
+        triggerDataPoint = b;
+        break;
+      }
+    }
+  }
+
   // Custom tooltip for chart
-  const CustomTooltip = ({ active, payload, label }: any) => {
+  const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
       return (
         <div className="bg-popover border border-border p-3 shadow-lg">
@@ -144,12 +164,30 @@ export default function OpportunityDetail() {
                 </div>
                 <div className="flex justify-between items-center py-3 border-b border-border/50">
                   <span className="text-sm font-mono text-muted-foreground flex items-center gap-2">
-                    <BarChart4 className="w-4 h-4" /> Peak Date
+                    <BarChart4 className="w-4 h-4" />
+                    <span className="flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-full bg-destructive inline-block" />
+                      Peak Date
+                    </span>
                   </span>
                   <span className="text-sm font-mono text-foreground text-right">
                     {format(parseISO(history.peakDate), 'MMM d, yyyy')}
                   </span>
                 </div>
+                {triggerDataPoint && (
+                  <div className="flex justify-between items-center py-3 border-b border-border/50">
+                    <span className="text-sm font-mono text-muted-foreground flex items-center gap-2">
+                      <Zap className="w-4 h-4" />
+                      <span className="flex items-center gap-1">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#22c55e] inline-block" />
+                        Triggered
+                      </span>
+                    </span>
+                    <span className="text-sm font-mono text-[#22c55e] text-right font-bold">
+                      {format(parseISO(triggerDataPoint.date), 'MMM d, yyyy')}
+                    </span>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -157,8 +195,10 @@ export default function OpportunityDetail() {
           <div className="bg-secondary p-4 border-l-2 border-primary text-sm font-mono text-muted-foreground flex items-start gap-3">
             <Info className="w-5 h-5 text-primary shrink-0 mt-0.5" />
             <p>
-              This contract has lost {history.discountPct.toFixed(1)}% of its value since its 90-day peak. 
-              High discounts indicate extreme oversold conditions or rapid sentiment shifts. 
+              This contract has lost {history.discountPct.toFixed(1)}% of its value since its 90-day peak.
+              {triggerDataPoint
+                ? ` The discount threshold was crossed on ${format(parseISO(triggerDataPoint.date), 'MMM d')} at $${triggerDataPoint.close.toFixed(2)}.`
+                : ' High discounts indicate extreme oversold conditions or rapid sentiment shifts.'}{' '}
               Trade with caution.
             </p>
           </div>
@@ -170,28 +210,38 @@ export default function OpportunityDetail() {
             <CardContent className="p-6 h-full flex flex-col">
               <div className="mb-6 flex justify-between items-center">
                 <h3 className="font-sans font-bold text-xl">90-Day Price Action</h3>
-                <div className="flex items-center gap-4 text-xs font-mono">
+                <div className="flex items-center gap-5 text-xs font-mono">
                   <div className="flex items-center gap-1.5">
                     <div className="w-3 h-3 rounded-full bg-primary" />
                     <span className="text-muted-foreground">PRICE</span>
                   </div>
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-3 h-3 rounded-full bg-destructive" />
+                    <span className="text-muted-foreground">PEAK</span>
+                  </div>
+                  {triggerDataPoint && (
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-3 h-3 rounded-full bg-[#22c55e]" />
+                      <span className="text-muted-foreground">TRIGGERED</span>
+                    </div>
+                  )}
                 </div>
               </div>
-              
+
               <div className="flex-1 w-full relative min-h-[350px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={chartData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                    <XAxis 
-                      dataKey="displayDate" 
-                      stroke="hsl(var(--muted-foreground))" 
-                      fontSize={12} 
+                    <XAxis
+                      dataKey="displayDate"
+                      stroke="hsl(var(--muted-foreground))"
+                      fontSize={12}
                       tickLine={false}
                       axisLine={false}
                       minTickGap={30}
                     />
-                    <YAxis 
-                      stroke="hsl(var(--muted-foreground))" 
+                    <YAxis
+                      stroke="hsl(var(--muted-foreground))"
                       fontSize={12}
                       tickLine={false}
                       axisLine={false}
@@ -199,35 +249,45 @@ export default function OpportunityDetail() {
                       domain={['auto', 'auto']}
                     />
                     <RechartsTooltip content={<CustomTooltip />} />
-                    
-                    <Line 
-                      type="monotone" 
-                      dataKey="close" 
-                      stroke="hsl(var(--primary))" 
+
+                    <Line
+                      type="monotone"
+                      dataKey="close"
+                      stroke="hsl(var(--primary))"
                       strokeWidth={2}
                       dot={false}
                       activeDot={{ r: 6, fill: "hsl(var(--primary))", stroke: "hsl(var(--background))", strokeWidth: 2 }}
                     />
 
-                    {/* Annotate Peak */}
+                    {/* Red dot + dashed line at peak */}
                     {peakDataPoint && (
-                      <ReferenceDot 
-                        x={peakDataPoint.displayDate} 
-                        y={peakDataPoint.close} 
-                        r={6} 
-                        fill="hsl(var(--destructive))" 
+                      <ReferenceDot
+                        x={peakDataPoint.displayDate}
+                        y={peakDataPoint.close}
+                        r={7}
+                        fill="hsl(var(--destructive))"
                         stroke="hsl(var(--background))"
                         strokeWidth={2}
                       />
                     )}
-                    
-                    {/* Visual guide for peak level */}
-                    <ReferenceLine 
-                      y={history.peakPrice} 
-                      stroke="hsl(var(--destructive))" 
-                      strokeDasharray="3 3" 
-                      opacity={0.5} 
+                    <ReferenceLine
+                      y={history.peakPrice}
+                      stroke="hsl(var(--destructive))"
+                      strokeDasharray="3 3"
+                      opacity={0.4}
                     />
+
+                    {/* Green dot at trigger — when the discount threshold was first crossed */}
+                    {triggerDataPoint && (
+                      <ReferenceDot
+                        x={triggerDataPoint.displayDate}
+                        y={triggerDataPoint.close}
+                        r={7}
+                        fill="#22c55e"
+                        stroke="hsl(var(--background))"
+                        strokeWidth={2}
+                      />
+                    )}
                   </LineChart>
                 </ResponsiveContainer>
               </div>

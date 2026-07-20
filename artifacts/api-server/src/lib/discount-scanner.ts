@@ -111,7 +111,7 @@ interface SnapshotResult {
  */
 async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   const now = new Date();
-  const minDate = new Date(now.getTime() + 30 * 86400000);
+  const minDate = new Date(now.getTime() + 14 * 86400000);  // 14-day minimum DTE
   const maxDate = new Date(now.getTime() + 120 * 86400000);
   const fromStr = minDate.toISOString().slice(0, 10);
   const toStr = maxDate.toISOString().slice(0, 10);
@@ -143,18 +143,18 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
       // (ETFs and some large-caps sometimes don't populate underlying_asset.price)
       if (underlyingPrice <= 0) return false;
 
-      // OTM band: at-the-money to 25% out-of-the-money.
+      // OTM band: at-the-money to 12% out-of-the-money.
       // Lower bound (0.98x) — kills expensive deep-ITM calls.
-      // Upper bound (1.25x) — kills hopeless far-OTM lottery tickets that have
-      // decayed 99% simply because the stock moved away, not because of a "deal."
+      // Upper bound (1.12x) — tight band so options are realistically close
+      // to the money; anything beyond 12% OTM is too far for this strategy.
       const isOTMorATM =
-        strike >= underlyingPrice * 0.98 && strike <= underlyingPrice * 1.25;
-      // Cheap option only — dollar-range premiums with enough real value left.
-      // $0.50 floor cuts out near-dead options (99% off = basically worthless);
-      // $15 ceiling keeps out the expensive deep-ITM noise.
-      const isCheap = price >= 0.50 && price <= 15.00;
-      // Liquid enough to have a real bid-ask spread
-      const isLiquid = oi >= 25 && vol >= 10;
+        strike >= underlyingPrice * 0.98 && strike <= underlyingPrice * 1.12;
+      // Dollar-range premiums with real value remaining.
+      // $1.00 floor: sub-dollar options are YOLO plays with near-zero probability;
+      // $15 ceiling: keeps out expensive deep-ITM noise.
+      const isCheap = price >= 1.00 && price <= 15.00;
+      // Liquid enough to have a real market — higher vol = tighter spread
+      const isLiquid = oi >= 25 && vol >= 25;
 
       return isOTMorATM && isCheap && isLiquid;
     })
@@ -283,6 +283,23 @@ export async function runDiscountScan(): Promise<ScanSummary> {
 
       if (!tier) continue; // below 40% threshold
 
+      // Trigger date: first bar after peak where the price dropped to the tier threshold.
+      // This is the moment the opportunity would have "fired" on the scanner.
+      // Thresholds: weekend=60% of peak, black-friday=40%, black-friday-plus=25%
+      const tierMultiplier = tier === "black-friday-plus" ? 0.25 : tier === "black-friday" ? 0.40 : 0.60;
+      const triggerLevel = history.peakPrice * tierMultiplier;
+      let triggerDate: string | null = null;
+      let triggerPrice: number | null = null;
+      let pastPeak = false;
+      for (const bar of history.bars) {
+        if (bar.date >= history.peakDate) pastPeak = true;
+        if (pastPeak && bar.close <= triggerLevel) {
+          triggerDate = bar.date;
+          triggerPrice = bar.close;
+          break;
+        }
+      }
+
       opportunities.push({
         id: randomUUID(),
         symbol,
@@ -300,6 +317,8 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         openInterest: contract.openInterest,
         dayVolume: contract.dayVolume,
         dte: contract.dte,
+        triggerDate: triggerDate ?? undefined,
+        triggerPrice: triggerPrice ?? undefined,
         isActive: true,
         scannedAt,
       });

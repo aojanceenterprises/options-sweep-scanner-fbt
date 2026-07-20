@@ -1256,6 +1256,13 @@ components:
         dte:
           type: integer
           description: "Days to expiration"
+        triggerDate:
+          type: ["string", "null"]
+          format: date
+          description: "First date the option crossed the current tier's discount threshold — when it would have fired on the scanner"
+        triggerPrice:
+          type: ["number", "null"]
+          description: "Option price at triggerDate"
         scannedAt:
           type: string
           format: date-time
@@ -1310,6 +1317,13 @@ components:
         tier:
           type: string
           enum: [weekend, black-friday, black-friday-plus]
+        triggerDate:
+          type: ["string", "null"]
+          format: date
+          description: "First date the option crossed the current tier's discount threshold"
+        triggerPrice:
+          type: ["number", "null"]
+          description: "Option price at triggerDate"
         bars:
           type: array
           items:

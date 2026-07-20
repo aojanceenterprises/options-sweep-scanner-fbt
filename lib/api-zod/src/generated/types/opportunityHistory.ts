@@ -19,5 +19,15 @@ export interface OpportunityHistory {
   currentPrice: number;
   discountPct: number;
   tier: OpportunityHistoryTier;
+  /**
+     * First date the option crossed the current tier's discount threshold
+     * @nullable
+     */
+  triggerDate?: Date | null;
+  /**
+     * Option price at triggerDate
+     * @nullable
+     */
+  triggerPrice?: number | null;
   bars: DiscountHistoryBar[];
 }

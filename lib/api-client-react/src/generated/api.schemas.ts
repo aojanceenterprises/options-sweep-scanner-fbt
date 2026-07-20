@@ -651,6 +651,16 @@ export interface DiscountOpportunity {
   dayVolume?: number | null;
   /** Days to expiration */
   dte: number;
+  /**
+     * First date the option crossed the current tier's discount threshold — when it would have fired on the scanner
+     * @nullable
+     */
+  triggerDate?: string | null;
+  /**
+     * Option price at triggerDate
+     * @nullable
+     */
+  triggerPrice?: number | null;
   scannedAt: string;
 }
 
@@ -679,6 +689,16 @@ export interface OpportunityHistory {
   currentPrice: number;
   discountPct: number;
   tier: OpportunityHistoryTier;
+  /**
+     * First date the option crossed the current tier's discount threshold
+     * @nullable
+     */
+  triggerDate?: string | null;
+  /**
+     * Option price at triggerDate
+     * @nullable
+     */
+  triggerPrice?: number | null;
   bars: DiscountHistoryBar[];
 }
 

@@ -83,9 +83,18 @@ export function OpportunityCard({ opportunity, delay = 0 }: OpportunityCardProps
              <div className="text-[10px] font-mono text-muted-foreground">
                DTE: {opportunity.dte}
              </div>
-             <div className="text-[10px] font-mono text-muted-foreground text-right">
-               Since {new Date(opportunity.peakDate + "T00:00:00").toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
-             </div>
+             {(opportunity as any).triggerDate ? (
+               <div className="text-[10px] font-mono text-right flex items-center gap-1">
+                 <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e] inline-block shrink-0" />
+                 <span className="text-[#22c55e]">
+                   Triggered {new Date((opportunity as any).triggerDate + "T00:00:00").toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                 </span>
+               </div>
+             ) : (
+               <div className="text-[10px] font-mono text-muted-foreground text-right">
+                 Peak {new Date(opportunity.peakDate + "T00:00:00").toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+               </div>
+             )}
           </div>
         </div>
       </Card>
