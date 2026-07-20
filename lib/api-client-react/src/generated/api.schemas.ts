@@ -701,6 +701,14 @@ export interface OpportunityHistory {
   currentPrice: number;
   discountPct: number;
   tier: OpportunityHistoryTier;
+  /** Current price of the underlying stock */
+  underlyingPrice?: number | null;
+  /** How far above its recent low the underlying stock trades now (%) */
+  underlyingPctOffLow?: number | null;
+  /** Direction of the underlying stock over the last 5 sessions */
+  underlyingTrend?: string | null;
+  /** Days to expiration (live, computed at request time) */
+  dte?: number | null;
   /**
      * First date the option crossed the current tier's discount threshold
      * @nullable

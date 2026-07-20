@@ -75,6 +75,9 @@ router.get("/discount-options/opportunities/:id/history", async (req, res): Prom
 
   const history = await fetchOptionHistory(row.contractTicker);
 
+  const todayMs = Date.now();
+  const dte = Math.round((new Date(row.expiry).getTime() - todayMs) / 86400000);
+
   res.json({
     id: row.id,
     symbol: row.symbol,
@@ -86,6 +89,10 @@ router.get("/discount-options/opportunities/:id/history", async (req, res): Prom
     currentPrice: row.currentPrice,
     discountPct: row.discountPct,
     tier: row.tier,
+    underlyingPrice: row.underlyingPrice,
+    underlyingPctOffLow: row.underlyingPctOffLow ?? null,
+    underlyingTrend: row.underlyingTrend ?? null,
+    dte,
     triggerDate: row.triggerDate ?? null,
     triggerPrice: row.triggerPrice ?? null,
     bars: history?.bars ?? [],
