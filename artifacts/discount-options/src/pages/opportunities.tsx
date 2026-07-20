@@ -20,7 +20,8 @@ const PRICE_LABELS: Record<PriceRange, string> = {
 
 const TIER_BUTTONS = [
   { value: null,               label: "All Tiers" },
-  { value: "short-dated",      label: "Short Dated" },
+  { value: "yolo",             label: "🔥 YOLO  1-6 DTE" },
+  { value: "short-dated",      label: "Short Dated  7-13 DTE" },
   { value: "weekend",          label: "Weekend  40%+" },
   { value: "black-friday",     label: "Black Friday  60%+" },
   { value: "black-friday-plus",label: "BF Plus  75%+" },
@@ -118,7 +119,8 @@ export default function Opportunities() {
                 onClick={() => setActiveTier(value)}
                 className={filterChipClass(
                   activeTier === value,
-                  value === "short-dated"      ? "text-purple-400 border-purple-400/40"
+                  value === "yolo"             ? "text-red-400 border-red-400/60 font-bold"
+                  : value === "short-dated"    ? "text-purple-400 border-purple-400/40"
                   : value === "weekend"        ? "text-amber-400 border-amber-400/40"
                   : value === "black-friday"   ? "text-orange-400 border-orange-400/40"
                   : value === "black-friday-plus" ? "text-red-400 border-red-400/40"

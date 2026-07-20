@@ -18,6 +18,7 @@ const badgeVariants = cva(
         blackFriday: "border-black-friday/30 bg-black-friday/10 text-black-friday",
         blackFridayPlus: "border-black-friday-plus/30 bg-black-friday-plus/10 text-black-friday-plus",
         shortDated: "border-purple-500/30 bg-purple-500/10 text-purple-400",
+        yolo: "border-red-500/50 bg-red-500/15 text-red-400 font-bold",
       },
     },
     defaultVariants: {

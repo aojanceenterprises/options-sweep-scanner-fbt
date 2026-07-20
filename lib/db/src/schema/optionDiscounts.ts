@@ -22,8 +22,9 @@ export const optionDiscountsTable = pgTable("option_discounts", {
   triggerDate: text("trigger_date"),   // YYYY-MM-DD — first bar where discount crossed tier threshold
   triggerPrice: real("trigger_price"), // option price at trigger date
   // Underlying stock context — computed at scan time from 30-day daily bars
-  underlyingPctOffLow: real("underlying_pct_off_low"), // how far above 20-day low the stock is now (%)
-  underlyingTrend: text("underlying_trend"),           // 'up' | 'flat' | 'down'
+  underlyingPctOffLow: real("underlying_pct_off_low"),   // how far above 20-day low the stock is now (%)
+  underlyingTrend: text("underlying_trend"),             // 'up' | 'flat' | 'down'
+  underlyingRecentDrop: boolean("underlying_recent_drop").default(false), // true = 1.5%+ drop in last 2 sessions
   isActive: boolean("is_active").notNull().default(true),
   scannedAt: timestamp("scanned_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

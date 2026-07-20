@@ -2,14 +2,15 @@
  * Discount Options Scanner
  *
  * Scans option chains for deeply discounted call options.
- * Strategy: for each watched ticker, find calls expiring 7-120 days out,
+ * Strategy: for each watched ticker, find calls expiring 1-120 days out,
  * compare current price to the 90-day peak, and classify by discount depth.
  *
  * Tiers:
+ *   yolo             = 35%+  off 90-day peak, 1-6 DTE  (gap-down lottery plays)
+ *   short-dated      = 40%+  off 90-day peak, 7-13 DTE (high-risk/reward)
  *   weekend          = 40-59% off 90-day peak, 14+ DTE (moderate discount)
  *   black-friday     = 60-74% off 90-day peak, 14+ DTE (deep discount)
  *   black-friday-plus= 75%+  off 90-day peak, 14+ DTE  (extreme discount)
- *   short-dated      = 40%+  off 90-day peak, 7-13 DTE (high-risk/reward)
  */
 
 import { logger } from "./logger";
@@ -91,15 +92,17 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   IBIT: "iShares Bitcoin Trust",
 };
 
-export type DiscountTier = "weekend" | "black-friday" | "black-friday-plus" | "short-dated";
+export type DiscountTier = "yolo" | "short-dated" | "weekend" | "black-friday" | "black-friday-plus";
 
 /**
  * Classify a contract into a discount tier.
- * Short-dated (7-13 DTE) is its own tier regardless of discount depth,
- * as long as it clears the 40% minimum.
+ *   yolo        1-6 DTE,  35%+ discount — gap-down/bounce plays, pennies to dollars
+ *   short-dated 7-13 DTE, 40%+ discount — high-risk/reward weekly plays
+ *   weekend+    14+ DTE,  40%+ discount — standard discount tiers
  */
 export function classifyTier(discountPct: number, dte: number): DiscountTier | null {
-  if (dte < 7) return null; // too close — likely illiquid / erratic pricing
+  if (dte < 1) return null;  // 0DTE — skip entirely
+  if (dte <= 6)  return discountPct >= 35 ? "yolo" : null;
   if (dte <= 13) return discountPct >= 40 ? "short-dated" : null;
   if (discountPct >= 75) return "black-friday-plus";
   if (discountPct >= 60) return "black-friday";
@@ -130,7 +133,7 @@ interface SnapshotResult {
  */
 async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   const now = new Date();
-  const minDate = new Date(now.getTime() + 7 * 86400000);   // 7-day minimum DTE
+  const minDate = new Date(now.getTime() + 1 * 86400000);   // 1-day minimum DTE — captures yolo (1-6 DTE) plays
   const maxDate = new Date(now.getTime() + 120 * 86400000);
   const fromStr = minDate.toISOString().slice(0, 10);
   const toStr = maxDate.toISOString().slice(0, 10);
@@ -188,13 +191,15 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
         : sharedUnderlyingPrice;
       const strike = r.details.strike_price;
 
-      // Strike band: up to 5% ITM to 22% OTM.
-      // Wider upper bound captures deeply OTM short-dated contracts (e.g. SPY/QQQ
-      // weekly calls 15-20% OTM that trade under $1 — the high-risk/reward plays).
-      // This is the ONLY filter applied here — Polygon's bulk snapshot unreliably
-      // omits price, volume, and OI for longer-dated contracts. All other quality
-      // gates are applied after fetchOptionHistory where we have authoritative data.
-      return strike >= underlyingPrice * 0.95 && strike <= underlyingPrice * 1.22;
+      const expiryMsEarly = new Date(r.details.expiration_date).getTime();
+      const dteEarly = Math.round((expiryMsEarly - Date.now()) / 86400000);
+
+      // Strike band: up to 5% ITM to 25% OTM for yolo (1-6 DTE), 22% for others.
+      // Yolo plays live slightly further OTM — gap-down crushing moves options
+      // that were near-ATM to 8-15% OTM in a single session.
+      // This is the ONLY filter applied here — all quality gates come post-history.
+      const otmCap = dteEarly <= 6 ? 1.25 : 1.22;
+      return strike >= underlyingPrice * 0.95 && strike <= underlyingPrice * otmCap;
     })
     .map((r) => {
       const expiryMs = new Date(r.details.expiration_date).getTime();
@@ -214,15 +219,17 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
         dte,
       };
     })
-    // Reduce to at most 5 contracts per expiry, capped at 40 total.
-    // 5 slots per expiry (up from 3) ensures both near-ATM and deeply-OTM
-    // short-dated contracts get sampled — the cheap sub-$1 plays live further out.
+    // Reduce to at most N contracts per expiry, capped at 50 total.
+    // Yolo (≤6 DTE) gets 8 slots per expiry — gap-down moves can crush multiple
+    // strikes in the same weekly, so we want to sample further OTM.
+    // Standard tiers keep 5 slots — enough to catch both ATM and OTM discounts.
     .reduce<Array<{contractTicker:string;strike:number;expiry:string;currentPrice:number;underlyingPrice:number;openInterest:number;dayVolume:number;dte:number}>>((acc, c) => {
       const countForExpiry = acc.filter((x) => x.expiry === c.expiry).length;
-      if (countForExpiry < 5) acc.push(c);
+      const slotsForExpiry = c.dte <= 6 ? 8 : 5;
+      if (countForExpiry < slotsForExpiry) acc.push(c);
       return acc;
     }, [])
-    .slice(0, 40);
+    .slice(0, 50);
 }
 
 interface HistoryResult {
@@ -269,14 +276,16 @@ export async function fetchOptionHistory(contractTicker: string): Promise<Histor
 }
 
 interface UnderlyingContext {
-  pctOffLow: number;   // how far above the 20-day low the stock is (%)
+  pctOffLow: number;        // how far above the 20-day low the stock is (%)
   trend: "up" | "flat" | "down";  // price direction over last 5 sessions
+  recentBigDrop: boolean;   // true if either of the last 2 sessions had a 1.5%+ drop from prior close
 }
 
 /**
  * Fetch 30-day daily bars for the underlying stock and compute:
  *   - pctOffLow: how far above the recent 20-day low the stock trades now
  *   - trend: "up" / "flat" / "down" based on price change over last 5 sessions
+ *   - recentBigDrop: true when the stock gap-downed or fell hard recently (last 2 bars)
  *
  * No indicator names are surfaced in the UI — this feeds proprietary signals.
  */
@@ -310,7 +319,19 @@ async function fetchUnderlyingContext(symbol: string): Promise<UnderlyingContext
     const trend: "up" | "flat" | "down" =
       change5d > 1.5 ? "up" : change5d < -1.5 ? "down" : "flat";
 
-    return { pctOffLow: Math.round(pctOffLow * 10) / 10, trend };
+    // recentBigDrop: did either of the last 2 sessions drop 1.5%+ from the prior close?
+    // This flags the gap-down conditions that crush short-dated options to pennies.
+    let recentBigDrop = false;
+    for (let i = Math.max(1, closes.length - 2); i < closes.length; i++) {
+      const prev = closes[i - 1]!;
+      const cur  = closes[i]!;
+      if (prev > 0 && ((cur - prev) / prev) * 100 <= -1.5) {
+        recentBigDrop = true;
+        break;
+      }
+    }
+
+    return { pctOffLow: Math.round(pctOffLow * 10) / 10, trend, recentBigDrop };
   } catch {
     return null;
   }
@@ -387,17 +408,20 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       if (currentPrice <= 0) continue;
 
       // Price and liquidity gates — thresholds differ by DTE band:
-      //   Short-dated (7-13 DTE): $0.50 floor, softer liquidity (more volatile/thin)
-      //   Standard (14+ DTE):     $1.00 floor, normal liquidity
+      //   Yolo     (1-6 DTE):  $0.05 floor — gap-down plays can be penny options
+      //   Short-dated (7-13):  $0.25 floor — cheap OTM weekly plays
+      //   Standard (14+ DTE):  $1.00 floor — filters near-dead longer-dated options
+      const isYolo      = contract.dte >= 1 && contract.dte <= 6;
       const isShortDated = contract.dte >= 7 && contract.dte <= 13;
-      // Short-dated floor $0.25 — captures cheap OTM weekly/biweekly plays.
-      // Standard floor $1.00 — filters near-dead longer-dated options.
-      const priceFloor = isShortDated ? 0.25 : 1.00;
+      const priceFloor  = isYolo ? 0.05 : isShortDated ? 0.25 : 1.00;
       const priceCeiling = 15.00;
       const hasRealPrice = currentPrice >= priceFloor && currentPrice <= priceCeiling;
-      // Short-dated liquidity bar is lower — weekly options can have thin OI
-      // but still be tradable if day volume shows real interest.
-      const isLiquid = isShortDated
+      // Yolo liquidity: vol≥1 or OI≥5 — SPY/QQQ pennies always qualify; don't over-gate
+      // Short-dated liquidity: vol≥5 or OI≥15
+      // Standard: vol≥25 or OI≥100
+      const isLiquid = isYolo
+        ? (contract.dayVolume >= 1 || contract.openInterest >= 5)
+        : isShortDated
         ? (contract.dayVolume >= 5 || contract.openInterest >= 15)
         : (contract.dayVolume >= 25 || contract.openInterest >= 100);
 
@@ -410,11 +434,11 @@ export async function runDiscountScan(): Promise<ScanSummary> {
 
       // Trigger date: first bar after peak where the price dropped to the tier threshold.
       // This is the moment the opportunity would have "fired" on the scanner.
-      // Thresholds: weekend/short-dated=60% of peak, black-friday=40%, black-friday-plus=25%
+      // Thresholds: yolo/short-dated/weekend=65% of peak, black-friday=40%, black-friday-plus=25%
       const tierMultiplier =
         tier === "black-friday-plus" ? 0.25
         : tier === "black-friday" ? 0.40
-        : 0.60; // weekend + short-dated
+        : 0.65; // yolo + short-dated + weekend
       const triggerLevel = history.peakPrice * tierMultiplier;
       let triggerDate: string | null = null;
       let triggerPrice: number | null = null;
@@ -449,21 +473,37 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         triggerPrice: triggerPrice ?? undefined,
         underlyingPctOffLow: underlyingCtx?.pctOffLow ?? undefined,
         underlyingTrend: underlyingCtx?.trend ?? undefined,
+        underlyingRecentDrop: underlyingCtx?.recentBigDrop ?? false,
         isActive: true,
         scannedAt,
       });
     }
 
-    // Keep only the BEST contract per tier (highest discountPct).
-    // This gives at most 4 rows per ticker (one per tier) — clean, not noisy.
-    const bestPerTier = new Map<string, typeof opportunities[number]>();
+    // Dedup: keep best N contracts per tier.
+    // Yolo gets 2 slots — users want to see multiple DTE options (e.g. 1DTE vs 5DTE).
+    // All other tiers keep 1 (one best per tier per ticker — clean, not noisy).
+    const YOLO_MAX_SLOTS = 2;
+    const tierBuckets = new Map<string, Array<typeof opportunities[number]>>();
     for (const opp of opportunities) {
-      const existing = bestPerTier.get(opp.tier as string);
-      if (!existing || (opp.discountPct as number) > (existing.discountPct as number)) {
-        bestPerTier.set(opp.tier as string, opp);
+      const key = opp.tier as string;
+      const bucket = tierBuckets.get(key) ?? [];
+      const maxSlots = key === "yolo" ? YOLO_MAX_SLOTS : 1;
+      if (bucket.length < maxSlots) {
+        bucket.push(opp);
+        tierBuckets.set(key, bucket);
+      } else {
+        // Replace the lowest-discount entry if this one is better
+        const minIdx = bucket.reduce(
+          (mi, o, i) => ((o.discountPct as number) < (bucket[mi]!.discountPct as number) ? i : mi),
+          0
+        );
+        if ((opp.discountPct as number) > (bucket[minIdx]!.discountPct as number)) {
+          bucket[minIdx] = opp;
+        }
+        tierBuckets.set(key, bucket);
       }
     }
-    const dedupedOpportunities = Array.from(bestPerTier.values());
+    const dedupedOpportunities = Array.from(tierBuckets.values()).flat();
 
     // Insert new records FIRST — dashboard is never empty mid-scan.
     // Then deactivate only the old rows (not the ones we just inserted).

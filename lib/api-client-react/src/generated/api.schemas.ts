@@ -619,6 +619,7 @@ export type DiscountOpportunityTier = typeof DiscountOpportunityTier[keyof typeo
 
 
 export const DiscountOpportunityTier = {
+  yolo: 'yolo',
   weekend: 'weekend',
   'black-friday': 'black-friday',
   'black-friday-plus': 'black-friday-plus',
@@ -672,6 +673,8 @@ export interface DiscountOpportunity {
      * @nullable
      */
   underlyingTrend?: string | null;
+  /** True if the underlying had a 1.5%+ drop in either of the last 2 sessions (gap-down signal) */
+  underlyingRecentDrop?: boolean | null;
   scannedAt: string;
 }
 
@@ -684,6 +687,7 @@ export type OpportunityHistoryTier = typeof OpportunityHistoryTier[keyof typeof 
 
 
 export const OpportunityHistoryTier = {
+  yolo: 'yolo',
   weekend: 'weekend',
   'black-friday': 'black-friday',
   'black-friday-plus': 'black-friday-plus',
@@ -707,6 +711,8 @@ export interface OpportunityHistory {
   underlyingPctOffLow?: number | null;
   /** Direction of the underlying stock over the last 5 sessions */
   underlyingTrend?: string | null;
+  /** True if the underlying had a 1.5%+ drop in either of the last 2 sessions */
+  underlyingRecentDrop?: boolean | null;
   /** Days to expiration (live, computed at request time) */
   dte?: number | null;
   /**

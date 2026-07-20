@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { DiscountOpportunity } from "@workspace/api-client-react";
-import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { TrendingUp, TrendingDown, Minus, Flame } from "lucide-react";
 
 interface OpportunityCardProps {
   opportunity: DiscountOpportunity & {
@@ -16,26 +16,30 @@ interface OpportunityCardProps {
 export function OpportunityCard({ opportunity, delay = 0 }: OpportunityCardProps) {
   const getTierVariant = (tier: string) => {
     switch (tier) {
-      case 'weekend': return 'weekend';
-      case 'black-friday': return 'blackFriday';
-      case 'black-friday-plus': return 'blackFridayPlus';
-      case 'short-dated': return 'shortDated';
+      case 'yolo':             return 'yolo';
+      case 'weekend':          return 'weekend';
+      case 'black-friday':     return 'blackFriday';
+      case 'black-friday-plus':return 'blackFridayPlus';
+      case 'short-dated':      return 'shortDated';
       default: return 'outline';
     }
   };
 
   const getTierLabel = (tier: string) => {
     switch (tier) {
-      case 'weekend': return 'WEEKEND DEAL';
-      case 'black-friday': return 'BLACK FRIDAY';
-      case 'black-friday-plus': return 'BLACK FRIDAY PLUS';
-      case 'short-dated': return 'SHORT DATED';
+      case 'yolo':             return 'YOLO';
+      case 'weekend':          return 'WEEKEND DEAL';
+      case 'black-friday':     return 'BLACK FRIDAY';
+      case 'black-friday-plus':return 'BLACK FRIDAY PLUS';
+      case 'short-dated':      return 'SHORT DATED';
       default: return tier.toUpperCase();
     }
   };
 
-  const pctOffLow = (opportunity as any).underlyingPctOffLow as number | null | undefined;
-  const trend = (opportunity as any).underlyingTrend as string | null | undefined;
+  const pctOffLow    = (opportunity as any).underlyingPctOffLow as number | null | undefined;
+  const trend        = (opportunity as any).underlyingTrend as string | null | undefined;
+  const recentDrop   = (opportunity as any).underlyingRecentDrop as boolean | null | undefined;
+  const isYolo       = opportunity.tier === "yolo";
 
   const trendConfig = {
     up:   { icon: TrendingUp,   color: "text-emerald-400", label: "recovering" },
@@ -96,8 +100,16 @@ export function OpportunityCard({ opportunity, delay = 0 }: OpportunityCardProps
             </div>
           </div>
 
+          {/* Gap-down badge for YOLO + recent big drop */}
+          {isYolo && recentDrop && (
+            <div className="mt-3 flex items-center gap-1.5 text-red-400">
+              <Flame className="w-3 h-3 shrink-0" />
+              <span className="text-[10px] font-mono font-bold tracking-wide">GAP DOWN — bounce play</span>
+            </div>
+          )}
+
           {/* Stock context row */}
-          {trendInfo && pctOffLow != null && (
+          {!recentDrop && trendInfo && pctOffLow != null && (
             <div className={`mt-3 flex items-center gap-1.5 ${trendInfo.color}`}>
               <trendInfo.icon className="w-3 h-3 shrink-0" />
               <span className="text-[10px] font-mono">

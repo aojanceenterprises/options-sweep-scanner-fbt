@@ -6,7 +6,7 @@ import { runDiscountScan, fetchOptionHistory, DISCOUNT_WATCHLIST } from "../../l
 
 const router: IRouter = Router();
 
-const TierEnum = z.enum(["weekend", "black-friday", "black-friday-plus", "short-dated"]);
+const TierEnum = z.enum(["yolo", "weekend", "black-friday", "black-friday-plus", "short-dated"]);
 
 // ─── GET /discount-options/opportunities ─────────────────────────────────────
 
@@ -52,6 +52,7 @@ router.get("/discount-options/opportunities", async (req, res): Promise<void> =>
       triggerPrice: r.triggerPrice ?? null,
       underlyingPctOffLow: r.underlyingPctOffLow ?? null,
       underlyingTrend: r.underlyingTrend ?? null,
+      underlyingRecentDrop: r.underlyingRecentDrop ?? false,
       scannedAt: r.scannedAt.toISOString(),
     }))
   );
@@ -92,6 +93,7 @@ router.get("/discount-options/opportunities/:id/history", async (req, res): Prom
     underlyingPrice: row.underlyingPrice,
     underlyingPctOffLow: row.underlyingPctOffLow ?? null,
     underlyingTrend: row.underlyingTrend ?? null,
+    underlyingRecentDrop: row.underlyingRecentDrop ?? false,
     dte,
     triggerDate: row.triggerDate ?? null,
     triggerPrice: row.triggerPrice ?? null,
@@ -121,9 +123,10 @@ router.get("/discount-options/dashboard", async (req, res): Promise<void> => {
     .where(eq(optionDiscountsTable.isActive, true))
     .orderBy(desc(optionDiscountsTable.discountPct));
 
-  const counts = { weekend: 0, "black-friday": 0, "black-friday-plus": 0, "short-dated": 0 };
+  const counts = { yolo: 0, weekend: 0, "black-friday": 0, "black-friday-plus": 0, "short-dated": 0 };
   for (const r of allActive) {
-    if (r.tier === "weekend") counts.weekend++;
+    if (r.tier === "yolo") counts.yolo++;
+    else if (r.tier === "weekend") counts.weekend++;
     else if (r.tier === "black-friday") counts["black-friday"]++;
     else if (r.tier === "black-friday-plus") counts["black-friday-plus"]++;
     else if (r.tier === "short-dated") counts["short-dated"]++;
@@ -163,6 +166,7 @@ router.get("/discount-options/dashboard", async (req, res): Promise<void> => {
   res.json({
     totalOpportunities: allActive.length,
     byTier: {
+      yolo: counts.yolo,
       weekend: counts.weekend,
       blackFriday: counts["black-friday"],
       blackFridayPlus: counts["black-friday-plus"],

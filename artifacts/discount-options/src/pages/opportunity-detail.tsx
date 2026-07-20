@@ -23,6 +23,7 @@ interface PlaybookProps {
 }
 
 function TradePlaybook({ tier, dte, discountPct, trend, pctOffLow }: PlaybookProps) {
+  const isYolo       = tier === "yolo";
   const isShortDated = tier === "short-dated";
   const isBFPlus     = tier === "black-friday-plus";
   const isBF         = tier === "black-friday";
@@ -39,7 +40,9 @@ function TradePlaybook({ tier, dte, discountPct, trend, pctOffLow }: PlaybookPro
   const dteHealthy   = dte > 20;
 
   // ── Sizing copy
-  const sizingCopy = isShortDated
+  const sizingCopy = isYolo
+    ? { size: "0.5–1% of account", note: "This is a lottery ticket, not an investment. Size for total loss — because that outcome is very real. If it works, it works big. If not, you lose the whole thing. That's the deal." }
+    : isShortDated
     ? { size: "1–2% of account", note: "Treat this as a speculative position. Short-dated options can expire worthless — size accordingly. Never risk money you can't lose entirely." }
     : isBFPlus
     ? { size: "2–4% of account", note: "Extreme discounts carry extreme uncertainty. The asymmetry is real but so is the risk of zero. Keep individual sizing modest even if the setup looks perfect." }
@@ -50,6 +53,12 @@ function TradePlaybook({ tier, dte, discountPct, trend, pctOffLow }: PlaybookPro
   // ── Averaging down logic
   type AvgDown = { verdict: "no" | "conditional" | "yes"; headline: string; detail: string; color: string };
   const avgDown: AvgDown = (() => {
+    if (isYolo) return {
+      verdict: "no",
+      headline: "Absolutely not.",
+      detail: `With ${dte} day${dte === 1 ? "" : "s"} left, there is no time for a trade to "work out." Adding more to a YOLO position that's going against you means you're throwing more money at a position that is almost certainly expiring worthless. Hold what you have or cut it. That's your only move.`,
+      color: "border-red-500/50 bg-red-500/8",
+    };
     if (isShortDated) return {
       verdict: "no",
       headline: "Do not average down.",
@@ -101,7 +110,13 @@ function TradePlaybook({ tier, dte, discountPct, trend, pctOffLow }: PlaybookPro
   })();
 
   // ── Exit plan copy
-  const exitPlan = isShortDated
+  const exitPlan = isYolo
+    ? [
+        { step: "1", action: "First green candle / +50% gain", do: "Sell the whole position.", why: "With 1-6 DTE, a 50% gain is outstanding. Theta will eat it back faster than you think. First green = take money." },
+        { step: "2", action: "If it doubles (+100%)", do: "Close immediately — do not hold for more.", why: "A 2x on a YOLO play is the target. It is not the starting point. Getting greedy turns winners into zeros." },
+        { step: "3", action: "1 DTE rule", do: "Exit everything 1 day before expiry — no exceptions.", why: "The last day is when options go binary. They either expire worthless or they don't. Don't gamble on that coin flip with real money." },
+      ]
+    : isShortDated
     ? [
         { step: "1", action: "Hit Conservative target", do: "Sell 50% of your position immediately.", why: "Lock in a win. Short-dated options can reverse fast — guaranteed profit in hand beats a potential 2x." },
         { step: "2", action: "Remaining 50%", do: "Ride to Moderate target, then close everything.", why: "Don't get greedy with short-dated. The Moderate target on a short-dated play is usually more than enough." },
@@ -128,7 +143,9 @@ function TradePlaybook({ tier, dte, discountPct, trend, pctOffLow }: PlaybookPro
       ];
 
   // ── Stop rule
-  const stopCopy = isShortDated
+  const stopCopy = isYolo
+    ? { pct: "40–50%", detail: `Set a mental stop at 40-50% loss from entry. Below that, it's almost certainly expiring worthless anyway — the stop just formalizes what the market has already told you. A half-loss now is better than a full loss in ${dte} day${dte === 1 ? "" : "s"}.` }
+    : isShortDated
     ? { pct: "40–50%", detail: `Set a mental stop at 40-50% loss from your entry. Below that level, theta is winning and the option will likely expire worthless. A small loss is always better than a total loss.` }
     : isBFPlus
     ? { pct: "50%", detail: `Deep discounts can go deeper — give the position room. But 50% loss from YOUR entry is the absolute limit. Beyond that, the math has broken down. Cut it.` }
@@ -337,6 +354,7 @@ export default function OpportunityDetail() {
 
   const getTierVariant = (tier: string) => {
     switch (tier) {
+      case 'yolo':              return 'yolo';
       case 'weekend':           return 'weekend';
       case 'black-friday':      return 'blackFriday';
       case 'black-friday-plus': return 'blackFridayPlus';
@@ -347,6 +365,7 @@ export default function OpportunityDetail() {
 
   const getTierLabel = (tier: string) => {
     switch (tier) {
+      case 'yolo':              return '🔥 YOLO (1-6 DTE)';
       case 'weekend':           return 'WEEKEND DEAL (40%+)';
       case 'black-friday':      return 'BLACK FRIDAY (60%+)';
       case 'black-friday-plus': return 'BLACK FRIDAY PLUS (75%+)';
