@@ -8,17 +8,19 @@ import { Loader2, Search, Filter, Zap, ArrowDownNarrowWide, Clock, DollarSign } 
 import { Button } from "@/components/ui/button";
 
 type SortMode = "discount" | "recent";
-type PriceRange = "all" | "under3" | "3to7" | "7to15";
+type PriceRange = "all" | "under1" | "1to3" | "3to7" | "7to15";
 
 const PRICE_LABELS: Record<PriceRange, string> = {
   all:    "All Prices",
-  under3: "Under $3",
+  under1: "Under $1",
+  "1to3": "$1 – $3",
   "3to7": "$3 – $7",
   "7to15":"$7 – $15",
 };
 
 const TIER_BUTTONS = [
   { value: null,               label: "All Tiers" },
+  { value: "short-dated",      label: "Short Dated" },
   { value: "weekend",          label: "Weekend  40%+" },
   { value: "black-friday",     label: "Black Friday  60%+" },
   { value: "black-friday-plus",label: "BF Plus  75%+" },
@@ -49,12 +51,13 @@ export default function Opportunities() {
 
   const opportunities = useMemo(() => {
     if (!raw) return [];
-    let list = [...raw];
+    let list = [...raw] as any[];
 
     // Price filter
     list = list.filter((o) => {
       const p = o.currentPrice;
-      if (priceRange === "under3") return p < 3;
+      if (priceRange === "under1") return p < 1;
+      if (priceRange === "1to3")   return p >= 1 && p < 3;
       if (priceRange === "3to7")   return p >= 3 && p <= 7;
       if (priceRange === "7to15")  return p > 7 && p <= 15;
       return true;
@@ -63,8 +66,8 @@ export default function Opportunities() {
     // Sort
     if (sortMode === "recent") {
       list.sort((a, b) => {
-        const da = (a as any).triggerDate ?? "";
-        const db = (b as any).triggerDate ?? "";
+        const da = a.triggerDate ?? "";
+        const db = b.triggerDate ?? "";
         return db.localeCompare(da); // most recent first
       });
     } else {
@@ -115,8 +118,9 @@ export default function Opportunities() {
                 onClick={() => setActiveTier(value)}
                 className={filterChipClass(
                   activeTier === value,
-                  value === "weekend"           ? "text-amber-400 border-amber-400/40"
-                  : value === "black-friday"    ? "text-orange-400 border-orange-400/40"
+                  value === "short-dated"      ? "text-purple-400 border-purple-400/40"
+                  : value === "weekend"        ? "text-amber-400 border-amber-400/40"
+                  : value === "black-friday"   ? "text-orange-400 border-orange-400/40"
                   : value === "black-friday-plus" ? "text-red-400 border-red-400/40"
                   : undefined
                 )}
@@ -150,10 +154,10 @@ export default function Opportunities() {
           </div>
 
           {/* Price range */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <DollarSign className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
             <span className="text-xs text-muted-foreground mr-1">Price:</span>
-            {(["all", "under3", "3to7", "7to15"] as PriceRange[]).map((r) => (
+            {(["all", "under1", "1to3", "3to7", "7to15"] as PriceRange[]).map((r) => (
               <button
                 key={r}
                 onClick={() => setPriceRange(r)}

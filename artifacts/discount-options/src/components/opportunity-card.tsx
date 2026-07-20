@@ -3,9 +3,13 @@ import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { DiscountOpportunity } from "@workspace/api-client-react";
+import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 interface OpportunityCardProps {
-  opportunity: DiscountOpportunity;
+  opportunity: DiscountOpportunity & {
+    underlyingPctOffLow?: number | null;
+    underlyingTrend?: string | null;
+  };
   delay?: number;
 }
 
@@ -15,6 +19,7 @@ export function OpportunityCard({ opportunity, delay = 0 }: OpportunityCardProps
       case 'weekend': return 'weekend';
       case 'black-friday': return 'blackFriday';
       case 'black-friday-plus': return 'blackFridayPlus';
+      case 'short-dated': return 'shortDated';
       default: return 'outline';
     }
   };
@@ -24,9 +29,21 @@ export function OpportunityCard({ opportunity, delay = 0 }: OpportunityCardProps
       case 'weekend': return 'WEEKEND DEAL';
       case 'black-friday': return 'BLACK FRIDAY';
       case 'black-friday-plus': return 'BLACK FRIDAY PLUS';
+      case 'short-dated': return 'SHORT DATED';
       default: return tier.toUpperCase();
     }
   };
+
+  const pctOffLow = (opportunity as any).underlyingPctOffLow as number | null | undefined;
+  const trend = (opportunity as any).underlyingTrend as string | null | undefined;
+
+  const trendConfig = {
+    up:   { icon: TrendingUp,   color: "text-emerald-400", label: "recovering" },
+    flat: { icon: Minus,        color: "text-amber-400",   label: "consolidating" },
+    down: { icon: TrendingDown, color: "text-red-400",     label: "declining" },
+  } as const;
+
+  const trendInfo = trend && trend in trendConfig ? trendConfig[trend as keyof typeof trendConfig] : null;
 
   return (
     <Link href={`/opportunities/${opportunity.id}`} className="block h-full group">
@@ -73,13 +90,24 @@ export function OpportunityCard({ opportunity, delay = 0 }: OpportunityCardProps
               <div className="text-[10px] text-muted-foreground font-mono mb-1 uppercase tracking-wider">% OTM</div>
               <div className="text-xs font-mono text-muted-foreground">
                 {opportunity.underlyingPrice > 0
-                  ? `+${(((opportunity.strike - opportunity.underlyingPrice) / opportunity.underlyingPrice) * 100).toFixed(1)}%`
+                  ? `${(((opportunity.strike - opportunity.underlyingPrice) / opportunity.underlyingPrice) * 100) >= 0 ? "+" : ""}${(((opportunity.strike - opportunity.underlyingPrice) / opportunity.underlyingPrice) * 100).toFixed(1)}%`
                   : "—"}
               </div>
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-border flex justify-between items-center">
+          {/* Stock context row */}
+          {trendInfo && pctOffLow != null && (
+            <div className={`mt-3 flex items-center gap-1.5 ${trendInfo.color}`}>
+              <trendInfo.icon className="w-3 h-3 shrink-0" />
+              <span className="text-[10px] font-mono">
+                Stock {trendInfo.label}
+                {pctOffLow > 0 ? ` · +${pctOffLow.toFixed(1)}% off low` : ""}
+              </span>
+            </div>
+          )}
+
+          <div className="mt-3 pt-3 border-t border-border flex justify-between items-center">
              <div className="text-[10px] font-mono text-muted-foreground">
                DTE: {opportunity.dte}
              </div>

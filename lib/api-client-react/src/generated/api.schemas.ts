@@ -613,7 +613,7 @@ export const DiscountOpportunityOptionType = {
 } as const;
 
 /**
- * weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off
+ * weekend=40-59% off 14+DTE, black-friday=60-74% off 14+DTE, black-friday-plus=75%+ off 14+DTE, short-dated=40%+ off 7-13 DTE
  */
 export type DiscountOpportunityTier = typeof DiscountOpportunityTier[keyof typeof DiscountOpportunityTier];
 
@@ -622,6 +622,7 @@ export const DiscountOpportunityTier = {
   weekend: 'weekend',
   'black-friday': 'black-friday',
   'black-friday-plus': 'black-friday-plus',
+  'short-dated': 'short-dated',
 } as const;
 
 export interface DiscountOpportunity {
@@ -661,6 +662,16 @@ export interface DiscountOpportunity {
      * @nullable
      */
   triggerPrice?: number | null;
+  /**
+     * How far above its recent low the underlying stock trades now (%)
+     * @nullable
+     */
+  underlyingPctOffLow?: number | null;
+  /**
+     * Direction of the underlying stock over the last 5 sessions
+     * @nullable
+     */
+  underlyingTrend?: string | null;
   scannedAt: string;
 }
 
@@ -676,6 +687,7 @@ export const OpportunityHistoryTier = {
   weekend: 'weekend',
   'black-friday': 'black-friday',
   'black-friday-plus': 'black-friday-plus',
+  'short-dated': 'short-dated',
 } as const;
 
 export interface OpportunityHistory {

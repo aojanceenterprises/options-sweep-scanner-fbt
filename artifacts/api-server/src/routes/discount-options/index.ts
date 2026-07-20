@@ -6,7 +6,7 @@ import { runDiscountScan, fetchOptionHistory, DISCOUNT_WATCHLIST } from "../../l
 
 const router: IRouter = Router();
 
-const TierEnum = z.enum(["weekend", "black-friday", "black-friday-plus"]);
+const TierEnum = z.enum(["weekend", "black-friday", "black-friday-plus", "short-dated"]);
 
 // ─── GET /discount-options/opportunities ─────────────────────────────────────
 
@@ -16,7 +16,7 @@ router.get("/discount-options/opportunities", async (req, res): Promise<void> =>
 
   const tier = tierRaw ? TierEnum.safeParse(tierRaw) : null;
   if (tier && !tier.success) {
-    res.status(400).json({ error: "Invalid tier. Must be weekend, black-friday, or black-friday-plus." });
+    res.status(400).json({ error: "Invalid tier. Must be weekend, black-friday, black-friday-plus, or short-dated." });
     return;
   }
 
@@ -50,6 +50,8 @@ router.get("/discount-options/opportunities", async (req, res): Promise<void> =>
       dte: r.dte,
       triggerDate: r.triggerDate ?? null,
       triggerPrice: r.triggerPrice ?? null,
+      underlyingPctOffLow: r.underlyingPctOffLow ?? null,
+      underlyingTrend: r.underlyingTrend ?? null,
       scannedAt: r.scannedAt.toISOString(),
     }))
   );
@@ -112,11 +114,12 @@ router.get("/discount-options/dashboard", async (req, res): Promise<void> => {
     .where(eq(optionDiscountsTable.isActive, true))
     .orderBy(desc(optionDiscountsTable.discountPct));
 
-  const counts = { weekend: 0, "black-friday": 0, "black-friday-plus": 0 };
+  const counts = { weekend: 0, "black-friday": 0, "black-friday-plus": 0, "short-dated": 0 };
   for (const r of allActive) {
     if (r.tier === "weekend") counts.weekend++;
     else if (r.tier === "black-friday") counts["black-friday"]++;
     else if (r.tier === "black-friday-plus") counts["black-friday-plus"]++;
+    else if (r.tier === "short-dated") counts["short-dated"]++;
   }
 
   const lastScanned =
@@ -145,6 +148,8 @@ router.get("/discount-options/dashboard", async (req, res): Promise<void> => {
     dte: r.dte,
     triggerDate: r.triggerDate ?? null,
     triggerPrice: r.triggerPrice ?? null,
+    underlyingPctOffLow: r.underlyingPctOffLow ?? null,
+    underlyingTrend: r.underlyingTrend ?? null,
     scannedAt: r.scannedAt.toISOString(),
   }));
 
@@ -154,6 +159,7 @@ router.get("/discount-options/dashboard", async (req, res): Promise<void> => {
       weekend: counts.weekend,
       blackFriday: counts["black-friday"],
       blackFridayPlus: counts["black-friday-plus"],
+      shortDated: counts["short-dated"],
     },
     lastScanned,
     watchlistSize: Object.keys(DISCOUNT_WATCHLIST).length,

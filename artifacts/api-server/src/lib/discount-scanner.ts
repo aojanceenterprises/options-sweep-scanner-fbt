@@ -2,13 +2,14 @@
  * Discount Options Scanner
  *
  * Scans option chains for deeply discounted call options.
- * Strategy: for each watched ticker, find calls expiring 45-90 days out,
+ * Strategy: for each watched ticker, find calls expiring 7-120 days out,
  * compare current price to the 90-day peak, and classify by discount depth.
  *
  * Tiers:
- *   weekend          = 40-59% off 90-day peak (moderate discount)
- *   black-friday     = 60-74% off 90-day peak (deep discount)
- *   black-friday-plus= 75%+  off 90-day peak  (extreme discount, highest risk/reward)
+ *   weekend          = 40-59% off 90-day peak, 14+ DTE (moderate discount)
+ *   black-friday     = 60-74% off 90-day peak, 14+ DTE (deep discount)
+ *   black-friday-plus= 75%+  off 90-day peak, 14+ DTE  (extreme discount)
+ *   short-dated      = 40%+  off 90-day peak, 7-13 DTE (high-risk/reward)
  */
 
 import { logger } from "./logger";
@@ -79,11 +80,20 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   PLTR: "Palantir",
 };
 
-export function classifyTier(discountPct: number): "weekend" | "black-friday" | "black-friday-plus" | null {
+export type DiscountTier = "weekend" | "black-friday" | "black-friday-plus" | "short-dated";
+
+/**
+ * Classify a contract into a discount tier.
+ * Short-dated (7-13 DTE) is its own tier regardless of discount depth,
+ * as long as it clears the 40% minimum.
+ */
+export function classifyTier(discountPct: number, dte: number): DiscountTier | null {
+  if (dte < 7) return null; // too close — likely illiquid / erratic pricing
+  if (dte <= 13) return discountPct >= 40 ? "short-dated" : null;
   if (discountPct >= 75) return "black-friday-plus";
   if (discountPct >= 60) return "black-friday";
   if (discountPct >= 40) return "weekend";
-  return null; // not discounted enough
+  return null;
 }
 
 interface SnapshotResult {
@@ -101,17 +111,15 @@ interface SnapshotResult {
  * Fetch option chain snapshot for a ticker and return viable OTM call contracts.
  *
  * Strategy filters:
- *   - DTE 30-120 days  (wide enough to find real opportunities)
- *   - Strike >= underlying price * 0.98  (at-the-money or out-of-the-money only)
- *   - Current premium $0.05 – $15  (cheap OTM options, kills the expensive ITM noise)
- *   - Open interest >= 25           (enough liquidity to have a real market)
- *   - Day volume >= 10              (proxy for tight bid-ask spread)
+ *   - DTE 7-120 days  (7-13 = short-dated tier; 14+ = standard tiers)
+ *   - Strike >= underlying price * 0.95  (up to 5% ITM allowed)
+ *   - All price/liquidity gates applied post-history-fetch for accuracy
  *
  * Results sorted by strike ascending so OTM contracts are evaluated from ATM outward.
  */
 async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   const now = new Date();
-  const minDate = new Date(now.getTime() + 14 * 86400000);  // 14-day minimum DTE
+  const minDate = new Date(now.getTime() + 7 * 86400000);   // 7-day minimum DTE
   const maxDate = new Date(now.getTime() + 120 * 86400000);
   const fromStr = minDate.toISOString().slice(0, 10);
   const toStr = maxDate.toISOString().slice(0, 10);
@@ -196,7 +204,7 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
       };
     })
     // Reduce to at most 3 contracts per expiry (best by vol/OI), then cap the
-    // total at 30.  Without per-expiry capping, SLV's 25+ liquid near-term
+    // total at 35.  Without per-expiry capping, SLV's 25+ liquid near-term
     // contracts fill the slice and longer-dated entries (like Oct $50C) never
     // get a history fetch even though they're the most interesting setups.
     .reduce<Array<{contractTicker:string;strike:number;expiry:string;currentPrice:number;underlyingPrice:number;openInterest:number;dayVolume:number;dte:number}>>((acc, c) => {
@@ -204,7 +212,7 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
       if (countForExpiry < 3) acc.push(c);
       return acc;
     }, [])
-    .slice(0, 30);
+    .slice(0, 35);
 }
 
 interface HistoryResult {
@@ -245,6 +253,54 @@ export async function fetchOptionHistory(contractTicker: string): Promise<Histor
     }
 
     return { peakPrice, peakDate, bars };
+  } catch {
+    return null;
+  }
+}
+
+interface UnderlyingContext {
+  pctOffLow: number;   // how far above the 20-day low the stock is (%)
+  trend: "up" | "flat" | "down";  // price direction over last 5 sessions
+}
+
+/**
+ * Fetch 30-day daily bars for the underlying stock and compute:
+ *   - pctOffLow: how far above the recent 20-day low the stock trades now
+ *   - trend: "up" / "flat" / "down" based on price change over last 5 sessions
+ *
+ * No indicator names are surfaced in the UI — this feeds proprietary signals.
+ */
+async function fetchUnderlyingContext(symbol: string): Promise<UnderlyingContext | null> {
+  const to = new Date();
+  const from = new Date(to.getTime() - 30 * 86400000);
+  const fromStr = from.toISOString().slice(0, 10);
+  const toStr = to.toISOString().slice(0, 10);
+
+  const path = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/1/day/${fromStr}/${toStr}?adjusted=true&sort=asc&limit=35`;
+
+  try {
+    const json = (await polygonGet(path)) as {
+      results?: Array<{ t: number; c: number }>;
+    };
+    if (!json.results || json.results.length < 5) return null;
+
+    const closes = json.results.map((b) => b.c);
+    const current = closes.at(-1)!;
+
+    // 20-day low (or all available bars if < 20)
+    const windowBars = closes.slice(-20);
+    const low20d = Math.min(...windowBars);
+
+    // pctOffLow: how much the current price is above the recent low
+    const pctOffLow = low20d > 0 ? ((current - low20d) / low20d) * 100 : 0;
+
+    // Trend: compare current close to 5 sessions ago
+    const ref5d = closes.at(-6) ?? closes[0]!;
+    const change5d = ref5d > 0 ? ((current - ref5d) / ref5d) * 100 : 0;
+    const trend: "up" | "flat" | "down" =
+      change5d > 1.5 ? "up" : change5d < -1.5 ? "down" : "flat";
+
+    return { pctOffLow: Math.round(pctOffLow * 10) / 10, trend };
   } catch {
     return null;
   }
@@ -292,6 +348,10 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       continue;
     }
 
+    // Fetch underlying stock context once per ticker (shared across all its contracts)
+    await sleep(150);
+    const underlyingCtx = await fetchUnderlyingContext(symbol).catch(() => null);
+
     const opportunities: Array<typeof optionDiscountsTable.$inferInsert> = [];
 
     for (const contract of contracts) {
@@ -314,22 +374,33 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         ? contract.currentPrice
         : (history.bars.at(-1)?.close ?? 0);
 
-      // Apply price and volume gates here now that we have a real price.
-      // $1 floor eliminates near-dead options; $15 ceiling blocks deep-ITM noise.
-      // Volume gate: snapshot vol when available, OI as proxy for longer-dated.
-      const hasRealPrice = currentPrice >= 1.00 && currentPrice <= 15.00;
-      const isLiquid = contract.dayVolume >= 25 || contract.openInterest >= 100;
+      if (currentPrice <= 0) continue;
+
+      // Price and liquidity gates — thresholds differ by DTE band:
+      //   Short-dated (7-13 DTE): $0.50 floor, softer liquidity (more volatile/thin)
+      //   Standard (14+ DTE):     $1.00 floor, normal liquidity
+      const isShortDated = contract.dte >= 7 && contract.dte <= 13;
+      const priceFloor = isShortDated ? 0.50 : 1.00;
+      const priceCeiling = 15.00;
+      const hasRealPrice = currentPrice >= priceFloor && currentPrice <= priceCeiling;
+      const isLiquid = isShortDated
+        ? (contract.dayVolume >= 10 || contract.openInterest >= 25)
+        : (contract.dayVolume >= 25 || contract.openInterest >= 100);
+
       if (!hasRealPrice || !isLiquid) continue;
 
       const discountPct = ((history.peakPrice - currentPrice) / history.peakPrice) * 100;
-      const tier = classifyTier(discountPct);
+      const tier = classifyTier(discountPct, contract.dte);
 
-      if (!tier) continue; // below 40% threshold
+      if (!tier) continue;
 
       // Trigger date: first bar after peak where the price dropped to the tier threshold.
       // This is the moment the opportunity would have "fired" on the scanner.
-      // Thresholds: weekend=60% of peak, black-friday=40%, black-friday-plus=25%
-      const tierMultiplier = tier === "black-friday-plus" ? 0.25 : tier === "black-friday" ? 0.40 : 0.60;
+      // Thresholds: weekend/short-dated=60% of peak, black-friday=40%, black-friday-plus=25%
+      const tierMultiplier =
+        tier === "black-friday-plus" ? 0.25
+        : tier === "black-friday" ? 0.40
+        : 0.60; // weekend + short-dated
       const triggerLevel = history.peakPrice * tierMultiplier;
       let triggerDate: string | null = null;
       let triggerPrice: number | null = null;
@@ -362,13 +433,15 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         dte: contract.dte,
         triggerDate: triggerDate ?? undefined,
         triggerPrice: triggerPrice ?? undefined,
+        underlyingPctOffLow: underlyingCtx?.pctOffLow ?? undefined,
+        underlyingTrend: underlyingCtx?.trend ?? undefined,
         isActive: true,
         scannedAt,
       });
     }
 
     // Keep only the BEST contract per tier (highest discountPct).
-    // This gives at most 3 rows per ticker (one per tier) — clean, not noisy.
+    // This gives at most 4 rows per ticker (one per tier) — clean, not noisy.
     const bestPerTier = new Map<string, typeof opportunities[number]>();
     for (const opp of opportunities) {
       const existing = bestPerTier.get(opp.tier as string);

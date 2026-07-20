@@ -17,6 +17,7 @@ const badgeVariants = cva(
         weekend: "border-weekend/30 bg-weekend/10 text-weekend",
         blackFriday: "border-black-friday/30 bg-black-friday/10 text-black-friday",
         blackFridayPlus: "border-black-friday-plus/30 bg-black-friday-plus/10 text-black-friday-plus",
+        shortDated: "border-purple-500/30 bg-purple-500/10 text-purple-400",
       },
     },
     defaultVariants: {
