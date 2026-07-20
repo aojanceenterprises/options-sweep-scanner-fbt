@@ -190,11 +190,13 @@ export default function Opportunities() {
 
           {viewMode === "list" ? (
             <div className="border border-border rounded-sm overflow-hidden overflow-x-auto">
-              <OpportunityListHeader />
-              <div>
-                {opportunities.map((opp) => (
-                  <OpportunityRow key={opp.id} opportunity={opp} />
-                ))}
+              <div className="min-w-[1060px]">
+                <OpportunityListHeader />
+                <div>
+                  {opportunities.map((opp) => (
+                    <OpportunityRow key={opp.id} opportunity={opp} />
+                  ))}
+                </div>
               </div>
             </div>
           ) : (
