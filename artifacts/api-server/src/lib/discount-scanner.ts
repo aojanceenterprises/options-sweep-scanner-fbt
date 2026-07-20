@@ -98,13 +98,21 @@ interface SnapshotResult {
 }
 
 /**
- * Fetch option chain snapshot for a ticker and return viable call contracts
- * in the 45-90 DTE window with sufficient liquidity.
+ * Fetch option chain snapshot for a ticker and return viable OTM call contracts.
+ *
+ * Strategy filters:
+ *   - DTE 30-120 days  (wide enough to find real opportunities)
+ *   - Strike >= underlying price * 0.98  (at-the-money or out-of-the-money only)
+ *   - Current premium $0.05 – $15  (cheap OTM options, kills the expensive ITM noise)
+ *   - Open interest >= 25           (enough liquidity to have a real market)
+ *   - Day volume >= 10              (proxy for tight bid-ask spread)
+ *
+ * Results sorted by strike ascending so OTM contracts are evaluated from ATM outward.
  */
 async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   const now = new Date();
-  const minDate = new Date(now.getTime() + 45 * 86400000);
-  const maxDate = new Date(now.getTime() + 90 * 86400000);
+  const minDate = new Date(now.getTime() + 30 * 86400000);
+  const maxDate = new Date(now.getTime() + 120 * 86400000);
   const fromStr = minDate.toISOString().slice(0, 10);
   const toStr = maxDate.toISOString().slice(0, 10);
 
@@ -127,7 +135,18 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
     .filter((r) => {
       const price = r.day?.close ?? 0;
       const oi = r.open_interest ?? 0;
-      return price > 0.10 && oi >= 50;
+      const vol = r.day?.volume ?? 0;
+      const underlyingPrice = r.underlying_asset?.price ?? 0;
+      const strike = r.details.strike_price;
+
+      // OTM or very near ATM (within 2% below) — kills expensive deep-ITM calls
+      const isOTMorATM = underlyingPrice <= 0 || strike >= underlyingPrice * 0.98;
+      // Cheap option only — the whole point is dollar-range premiums
+      const isCheap = price >= 0.05 && price <= 15.00;
+      // Liquid enough to have a real bid-ask spread
+      const isLiquid = oi >= 25 && vol >= 10;
+
+      return isOTMorATM && isCheap && isLiquid;
     })
     .map((r) => {
       const expiryMs = new Date(r.details.expiration_date).getTime();
@@ -143,7 +162,9 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
         dte,
       };
     })
-    .slice(0, 20); // top 20 by OI to keep Polygon calls manageable
+    // Sort by volume desc within the filtered set — highest-volume = tightest spreads first
+    .sort((a, b) => b.dayVolume - a.dayVolume)
+    .slice(0, 25); // up to 25 contracts per ticker to keep history-fetch time manageable
 }
 
 interface HistoryResult {

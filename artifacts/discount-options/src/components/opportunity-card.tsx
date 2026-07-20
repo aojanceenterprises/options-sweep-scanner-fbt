@@ -70,9 +70,11 @@ export function OpportunityCard({ opportunity, delay = 0 }: OpportunityCardProps
               </div>
             </div>
             <div className="text-right">
-              <div className="text-[10px] text-muted-foreground font-mono mb-1 uppercase tracking-wider">Peak Price</div>
-              <div className="text-xs font-mono line-through text-muted-foreground">
-                ${opportunity.peakPrice.toFixed(2)}
+              <div className="text-[10px] text-muted-foreground font-mono mb-1 uppercase tracking-wider">% OTM</div>
+              <div className="text-xs font-mono text-muted-foreground">
+                {opportunity.underlyingPrice > 0
+                  ? `+${(((opportunity.strike - opportunity.underlyingPrice) / opportunity.underlyingPrice) * 100).toFixed(1)}%`
+                  : "—"}
               </div>
             </div>
           </div>
