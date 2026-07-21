@@ -245,21 +245,16 @@ export function MobileOpportunityCard({ opportunity: opp, extraCount = 0 }: Oppo
           <ConvictionBadge score={opp.convictionScore} size="lg" />
         </div>
 
-        {/* Signal name + period status + full reason */}
+        {/* Signal name — badge color encodes period status */}
         <div className="mb-2">
-          <div className="flex items-center gap-1.5 mb-1">
-            <span className="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-sm border border-primary/30 bg-primary/8 text-primary/80">
-              {signalName}
-            </span>
-            {periodStatus && (
-              <span className={`text-[9px] font-mono font-bold ${
-                periodStatus === 'open'    ? "text-amber-400" :
-                periodStatus === 'closing' ? "text-orange-400" : "text-red-400/70"
-              }`}>
-                {periodStatus === 'open' ? "● WINDOW OPEN" : periodStatus === 'closing' ? "⚡ LAST DAY" : "○ CLOSED"}
-              </span>
-            )}
-          </div>
+          <span className={`inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-sm border mb-1 ${
+            periodStatus === 'open'    ? "border-amber-500/50 bg-amber-500/10 text-amber-400" :
+            periodStatus === 'closing' ? "border-orange-500/50 bg-orange-500/10 text-orange-400" :
+            periodStatus === 'expired' ? "border-border/40 bg-secondary/60 text-muted-foreground/50 line-through" :
+            "border-primary/30 bg-primary/8 text-primary/80"
+          }`}>
+            {signalName}
+          </span>
           {opp.reason && (
             <p className="text-[10px] font-mono text-muted-foreground leading-snug">{opp.reason}</p>
           )}
@@ -334,7 +329,7 @@ export function OpportunityRow({ opportunity: opp, extraCount = 0 }: Opportunity
         )}
 
         {/* Symbol + Logo */}
-        <div className="px-3 py-2.5 flex items-center gap-2 min-w-0">
+        <div className="px-3 py-3.5 flex items-center gap-2 min-w-0">
           <TickerLogo symbol={opp.symbol} size={22} />
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1">
@@ -355,44 +350,45 @@ export function OpportunityRow({ opportunity: opp, extraCount = 0 }: Opportunity
         </div>
 
         {/* Conviction */}
-        <div className="px-1 py-2.5 flex items-center justify-center">
+        <div className="px-1 py-3.5 flex items-center justify-center">
           <ConvictionBadge score={opp.convictionScore} />
         </div>
 
-        {/* Signal — short label + period status dot */}
-        <div className="px-2 py-2 min-w-0" title={fullReason || undefined}>
-          <span className="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-sm border border-primary/30 bg-primary/8 text-primary/80 whitespace-nowrap truncate max-w-full">
+        {/* Signal — badge color encodes period status; full reason in tooltip */}
+        <div className="px-2 py-3 min-w-0" title={
+          fullReason
+            ? `${fullReason}${periodStatus ? ` · Window: ${periodStatus}` : ''}`
+            : undefined
+        }>
+          <span className={`inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-sm border whitespace-nowrap truncate max-w-full ${
+            periodStatus === 'open'    ? "border-amber-500/50 bg-amber-500/10 text-amber-400" :
+            periodStatus === 'closing' ? "border-orange-500/50 bg-orange-500/10 text-orange-400" :
+            periodStatus === 'expired' ? "border-border/40 bg-secondary/60 text-muted-foreground/50 line-through" :
+            "border-primary/30 bg-primary/8 text-primary/80"
+          }`}>
             {signalName || "—"}
           </span>
-          {periodStatus && (
-            <div className={`mt-0.5 text-[8px] font-mono font-bold ${
-              periodStatus === 'open'    ? "text-amber-400" :
-              periodStatus === 'closing' ? "text-orange-400" : "text-red-400/70"
-            }`}>
-              {periodStatus === 'open' ? "● OPEN" : periodStatus === 'closing' ? "● CLOSING" : "○ CLOSED"}
-            </div>
-          )}
         </div>
 
         {/* Discount % */}
-        <div className={`px-2 py-2.5 font-mono text-xs font-bold ${discountCls}`}>
+        <div className={`px-2 py-3.5 font-mono text-xs font-bold ${discountCls}`}>
           -{opp.discountPct.toFixed(1)}%
         </div>
 
         {/* Current Price */}
-        <div className="px-2 py-2.5 font-mono text-xs font-medium">
+        <div className="px-2 py-3.5 font-mono text-xs font-medium">
           ${opp.currentPrice.toFixed(2)}
         </div>
 
         {/* Entry Price */}
-        <div className="px-2 py-2.5 font-mono text-xs text-muted-foreground">
+        <div className="px-2 py-3.5 font-mono text-xs text-muted-foreground">
           {(opp as any).triggerPrice != null
-            ? `$${Number((opp as any).triggerPrice).toFixed(2)}`
+            ? `${Number((opp as any).triggerPrice).toFixed(2)}`
             : "—"}
         </div>
 
         {/* Contract — two-line: Strike / Expiry */}
-        <div className="px-2 py-2 min-w-0">
+        <div className="px-2 py-3 min-w-0">
           <div className="font-mono font-bold text-xs text-foreground leading-tight">
             ${opp.strike} Call
           </div>
@@ -402,37 +398,37 @@ export function OpportunityRow({ opportunity: opp, extraCount = 0 }: Opportunity
         </div>
 
         {/* DTE */}
-        <div className={`px-1 py-2.5 font-mono text-xs text-center font-bold ${dteCls}`}>
+        <div className={`px-1 py-3.5 font-mono text-xs text-center font-bold ${dteCls}`}>
           {opp.dte}d
         </div>
 
         {/* % OTM */}
-        <div className="px-1.5 py-2.5 font-mono text-xs text-muted-foreground text-right">
+        <div className="px-1.5 py-3.5 font-mono text-xs text-muted-foreground text-right">
           {otmPct != null ? `${otmPct >= 0 ? "+" : ""}${otmPct.toFixed(1)}%` : "—"}
         </div>
 
         {/* Vol/OI */}
-        <div className={`px-2 py-2.5 font-mono text-xs text-right ${volOiCls}`}>
+        <div className={`px-2 py-3.5 font-mono text-xs text-right ${volOiCls}`}>
           {volOi != null ? `${volOi.toFixed(1)}×` : "—"}
         </div>
 
         {/* T1 */}
-        <div className="px-2 py-2.5">
+        <div className="px-2 py-3.5">
           <TargetCell price={opp.target1} hit={opp.target1Hit} isRec={recTarget === "conservative"} />
         </div>
 
         {/* T2 */}
-        <div className="px-2 py-2.5">
+        <div className="px-2 py-3.5">
           <TargetCell price={opp.target2} hit={opp.target2Hit} isRec={recTarget === "moderate"} />
         </div>
 
         {/* T3 */}
-        <div className="px-2 py-2.5">
+        <div className="px-2 py-3.5">
           <TargetCell price={opp.target3} hit={opp.target3Hit} isRec={recTarget === "aggressive"} />
         </div>
 
         {/* Fired — date + time */}
-        <div className="px-2 py-2.5 min-w-0">
+        <div className="px-2 py-3.5 min-w-0">
           {firedLabel ? (
             <span className={`text-[10px] font-mono leading-tight ${firedToday ? "text-primary font-bold" : "text-muted-foreground"}`}>
               {firedLabel}
