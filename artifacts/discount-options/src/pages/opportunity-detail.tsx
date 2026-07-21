@@ -376,6 +376,9 @@ export default function OpportunityDetail() {
     displayDate: format(parseISO(bar.date), 'MMM d'),
   }));
 
+  // chartDataMin used later to compute the y-axis domain anchor
+  const chartDataMin = chartData.reduce((min: number, b: any) => Math.min(min, b.close as number), Infinity);
+
   // Peak: red dot — the high water mark
   const peakDataPoint = chartData.find((b: any) => b.date === history.peakDate || b.date.startsWith(history.peakDate.split('T')[0]));
 
@@ -487,6 +490,16 @@ export default function OpportunityDetail() {
     : history.tier === 'swing'  ? 0.62
     : 0.68;
   const staticZoneFloor = zoneCeiling * zoneFloorMultiplier;
+
+  // Anchor the y-axis domain by injecting a hidden value into the last bar.
+  // Recharts always includes all Line dataKeys in its domain calculation,
+  // so a transparent Line on this field reliably pulls the domain down.
+  // Dense anchor on every bar — Recharts skips sparse/undefined values in domain calc
+  const yAxisAnchor = Math.min(chartDataMin, staticZoneFloor) * 0.82;
+  const chartDataWithAnchor = chartData.map((b: any) => ({
+    ...b,
+    _domainAnchor: yAxisAnchor,
+  }));
 
   // ── Time-adjusted floor ────────────────────────────────────────────────────
   // As the entry window progresses, the valid entry range narrows because there
@@ -816,9 +829,9 @@ export default function OpportunityDetail() {
                 </div>
               </div>
 
-              <div className="flex-1 w-full relative min-h-[350px]">
+              <div className="w-full relative" style={{ height: 480 }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={chartData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+                  <LineChart data={chartDataWithAnchor} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
                     <XAxis
                       dataKey="displayDate"
@@ -833,8 +846,7 @@ export default function OpportunityDetail() {
                       fontSize={12}
                       tickLine={false}
                       axisLine={false}
-                      tickFormatter={(value) => `${value}`}
-                      domain={['auto', 'auto']}
+                      tickFormatter={(value) => `${Number(value).toFixed(2)}`}
                     />
                     <RechartsTooltip content={<CustomTooltip />} />
 
@@ -845,16 +857,15 @@ export default function OpportunityDetail() {
                         x2={periodEndDisplayDate}
                         fill={periodStatus === 'expired' ? "#ef4444" : "#f59e0b"}
                         fillOpacity={periodStatus === 'expired' ? 0.04 : 0.08}
-                        ifOverflow="extendDomain"
                       />
                     )}
 
-                    {/* ── Discount Zone shading ──────────────────────────── */}
+                    {/* ── Discount Zone shading — uses STATIC floor for full historical context */}
                     <ReferenceArea
-                      y1={zoneFloor}
+                      y1={staticZoneFloor}
                       y2={zoneCeiling}
                       fill="#22c55e"
-                      fillOpacity={0.07}
+                      fillOpacity={0.12}
                       ifOverflow="extendDomain"
                     />
                     {/* Zone ceiling — dashed green line (entry trigger) */}
@@ -866,15 +877,26 @@ export default function OpportunityDetail() {
                       opacity={0.6}
                       label={{ value: "ZONE CEILING", position: "insideTopRight", fontSize: 9, fill: "#22c55e", opacity: 0.7 }}
                     />
-                    {/* Zone floor — dashed amber line (caution below here) */}
+                    {/* Static zone floor — dashed amber line */}
                     <ReferenceLine
-                      y={zoneFloor}
+                      y={staticZoneFloor}
                       stroke="#f59e0b"
                       strokeDasharray="2 4"
                       strokeWidth={1}
                       opacity={0.5}
                       label={{ value: "ZONE FLOOR", position: "insideBottomRight", fontSize: 9, fill: "#f59e0b", opacity: 0.6 }}
                     />
+                    {/* Time-adjusted floor — shown only when it has risen above static (window in progress) */}
+                    {periodStatus !== 'expired' && zoneFloor > staticZoneFloor && (
+                      <ReferenceLine
+                        y={zoneFloor}
+                        stroke="#f59e0b"
+                        strokeDasharray="6 2"
+                        strokeWidth={1.5}
+                        opacity={0.8}
+                        label={{ value: "TODAY'S FLOOR", position: "insideTopRight", fontSize: 9, fill: "#f59e0b", opacity: 0.9 }}
+                      />
+                    )}
 
                     <Line
                       type="monotone"
@@ -883,6 +905,16 @@ export default function OpportunityDetail() {
                       strokeWidth={2}
                       dot={false}
                       activeDot={{ r: 6, fill: "hsl(var(--primary))", stroke: "hsl(var(--background))", strokeWidth: 2 }}
+                    />
+                    {/* Invisible anchor: pulls the y-axis domain down to always show the zone */}
+                    <Line
+                      type="monotone"
+                      dataKey="_domainAnchor"
+                      stroke="transparent"
+                      dot={false}
+                      legendType="none"
+                      tooltipType="none"
+                      isAnimationActive={false}
                     />
 
                     {peakDataPoint && (
