@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { OpportunityCard } from "@/components/opportunity-card";
 import { OpportunityRow, OpportunityListHeader, MobileOpportunityCard } from "@/components/opportunity-row";
-import { Loader2, Search, Filter, Zap, ArrowDownNarrowWide, Clock, DollarSign, LayoutGrid, List, Target } from "lucide-react";
+import { Loader2, Search, Filter, Zap, ArrowDownNarrowWide, Clock, DollarSign, LayoutGrid, List, Target, Layers, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type SortMode   = "conviction" | "discount" | "recent";
@@ -33,6 +33,7 @@ export default function Opportunities() {
   const [sortMode, setSortMode]         = useState<SortMode>("conviction");
   const [priceRange, setPriceRange]     = useState<PriceRange>("all");
   const [viewMode, setViewMode]         = useState<ViewMode>("list");
+  const [bestOnly, setBestOnly]         = useState(true); // default: one best play per ticker
   const queryClient = useQueryClient();
 
   const queryParams = {
@@ -50,7 +51,8 @@ export default function Opportunities() {
     },
   });
 
-  const opportunities = useMemo(() => {
+  // All filtered+sorted opportunities (before dedup)
+  const sortedOpportunities = useMemo(() => {
     if (!raw) return [];
     let list = [...raw] as any[];
 
@@ -77,6 +79,29 @@ export default function Opportunities() {
 
     return list;
   }, [raw, sortMode, priceRange]);
+
+  // Contract counts per ticker (from full sorted list, for "+N" badge)
+  const tickerCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const o of sortedOpportunities) {
+      counts[o.symbol] = (counts[o.symbol] ?? 0) + 1;
+    }
+    return counts;
+  }, [sortedOpportunities]);
+
+  // Apply best-only dedup (keep first = highest conviction per ticker)
+  const opportunities = useMemo(() => {
+    if (!bestOnly) return sortedOpportunities;
+    const seen = new Set<string>();
+    return sortedOpportunities.filter((o) => {
+      if (seen.has(o.symbol)) return false;
+      seen.add(o.symbol);
+      return true;
+    });
+  }, [sortedOpportunities, bestOnly]);
+
+  const totalTickers  = opportunities.length;
+  const totalContracts = sortedOpportunities.length;
 
   const filterChipClass = (active: boolean, accent?: string) =>
     `px-3 py-1.5 border text-xs font-medium whitespace-nowrap transition-colors rounded-sm cursor-pointer ${
@@ -145,9 +170,9 @@ export default function Opportunities() {
           </div>
         </div>
 
-        {/* Row 2: Sort + Price */}
+        {/* Row 2: Sort + Price + Best-Only toggle */}
         <div className="flex flex-col sm:flex-row gap-3 pt-1 border-t border-border/40">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <ArrowDownNarrowWide className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
             <span className="text-xs text-muted-foreground mr-1">Sort:</span>
             <button onClick={() => setSortMode("conviction")} className={filterChipClass(sortMode === "conviction")}>
@@ -160,6 +185,19 @@ export default function Opportunities() {
             </button>
             <button onClick={() => setSortMode("discount")} className={filterChipClass(sortMode === "discount")}>
               Discount
+            </button>
+
+            {/* Separator */}
+            <span className="text-border mx-1">|</span>
+
+            {/* Best-only toggle */}
+            <button
+              onClick={() => setBestOnly(!bestOnly)}
+              className={filterChipClass(bestOnly, bestOnly ? "text-amber-400 border-amber-400/60" : undefined)}
+              title={bestOnly ? "Showing best contract per ticker — click to show all" : "Showing all contracts — click to show best only"}
+            >
+              <Star className="w-3 h-3 inline mr-1 mb-0.5" />
+              {bestOnly ? "Best Only" : "All Contracts"}
             </button>
           </div>
 
@@ -183,7 +221,9 @@ export default function Opportunities() {
       ) : opportunities.length > 0 ? (
         <>
           <p className="text-xs text-muted-foreground -mt-2">
-            {opportunities.length} setup{opportunities.length !== 1 ? "s" : ""}
+            {bestOnly
+              ? `${totalTickers} ticker${totalTickers !== 1 ? "s" : ""} — best play each · ${totalContracts} total contracts`
+              : `${totalContracts} contract${totalContracts !== 1 ? "s" : ""} across ${Object.keys(tickerCounts).length} tickers`}
             {sortMode === "conviction" ? " — sorted by conviction" : sortMode === "recent" ? " — sorted by most recent trigger" : " — sorted by biggest discount"}
             {priceRange !== "all" ? ` · ${PRICE_LABELS[priceRange]}` : ""}
           </p>
@@ -193,7 +233,11 @@ export default function Opportunities() {
               {/* Mobile: stacked cards (hidden on sm+) */}
               <div className="sm:hidden space-y-2">
                 {opportunities.map((opp) => (
-                  <MobileOpportunityCard key={opp.id} opportunity={opp} />
+                  <MobileOpportunityCard
+                    key={opp.id}
+                    opportunity={opp}
+                    extraCount={bestOnly ? Math.max(0, (tickerCounts[opp.symbol] ?? 1) - 1) : 0}
+                  />
                 ))}
               </div>
               {/* Desktop: scrollable table (hidden on mobile) */}
@@ -202,7 +246,11 @@ export default function Opportunities() {
                   <OpportunityListHeader />
                   <div>
                     {opportunities.map((opp) => (
-                      <OpportunityRow key={opp.id} opportunity={opp} />
+                      <OpportunityRow
+                        key={opp.id}
+                        opportunity={opp}
+                        extraCount={bestOnly ? Math.max(0, (tickerCounts[opp.symbol] ?? 1) - 1) : 0}
+                      />
                     ))}
                   </div>
                 </div>
@@ -211,7 +259,12 @@ export default function Opportunities() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {opportunities.map((opp, i) => (
-                <OpportunityCard key={opp.id} opportunity={opp} delay={Math.min(i * 50, 400)} />
+                <OpportunityCard
+                  key={opp.id}
+                  opportunity={opp}
+                  delay={Math.min(i * 50, 400)}
+                  extraCount={bestOnly ? Math.max(0, (tickerCounts[opp.symbol] ?? 1) - 1) : 0}
+                />
               ))}
             </div>
           )}

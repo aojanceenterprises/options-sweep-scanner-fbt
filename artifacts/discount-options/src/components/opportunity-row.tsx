@@ -23,6 +23,7 @@ type Opp = DiscountOpportunity & {
 
 interface OpportunityRowProps {
   opportunity: Opp;
+  extraCount?: number; // additional contracts hidden in best-only mode
 }
 
 const TIER_VARIANT: Record<string, string> = {
@@ -154,7 +155,7 @@ function useDerived(opp: Opp) {
 }
 
 // ── Mobile Card ───────────────────────────────────────────────────────────────
-export function MobileOpportunityCard({ opportunity: opp }: OpportunityRowProps) {
+export function MobileOpportunityCard({ opportunity: opp, extraCount = 0 }: OpportunityRowProps) {
   const { triggerDate, firedToday, expiryLabel, triggerLabel, otmPct, dteCls, discountCls, volOi, volOiCls } = useDerived(opp);
   const recTarget = opp.recommendedTarget;
   const triggerPrice = (opp as any).triggerPrice as number | null;
@@ -173,6 +174,11 @@ export function MobileOpportunityCard({ opportunity: opp }: OpportunityRowProps)
                 <span className="font-bold text-sm tracking-tight">{opp.symbol}</span>
                 {firedToday && (
                   <span className="text-[8px] font-bold text-primary bg-primary/10 border border-primary/20 px-1 rounded-sm leading-none py-0.5">NEW</span>
+                )}
+                {extraCount > 0 && (
+                  <span className="text-[8px] font-mono text-muted-foreground/60 border border-border/40 px-1 py-0.5 rounded-sm leading-none">
+                    +{extraCount}
+                  </span>
                 )}
               </div>
               <Badge variant={TIER_VARIANT[opp.tier] as any} className="text-[8px] px-1.5 py-0 mt-0.5 w-fit leading-none">
@@ -239,7 +245,7 @@ export function MobileOpportunityCard({ opportunity: opp }: OpportunityRowProps)
 }
 
 // ── Desktop Row ───────────────────────────────────────────────────────────────
-export function OpportunityRow({ opportunity: opp }: OpportunityRowProps) {
+export function OpportunityRow({ opportunity: opp, extraCount = 0 }: OpportunityRowProps) {
   const { triggerDate, firedToday, expiryLabel, triggerLabel, otmPct, dteCls, discountCls, volOi, volOiCls } = useDerived(opp);
   const recTarget = opp.recommendedTarget;
   const fullReason = opp.reason ?? "";
@@ -264,13 +270,18 @@ export function OpportunityRow({ opportunity: opp }: OpportunityRowProps) {
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1">
               <span className="text-sm font-bold tracking-tight leading-none">{opp.symbol}</span>
-              {firedToday && (
-                <Zap className="w-3 h-3 text-primary shrink-0" />
+              {firedToday && <Zap className="w-3 h-3 text-primary shrink-0" />}
+            </div>
+            <div className="flex items-center gap-1 mt-1">
+              <Badge variant={TIER_VARIANT[opp.tier] as any} className="text-[8px] px-1 py-0 w-fit leading-none">
+                {TIER_LABEL[opp.tier] ?? opp.tier}
+              </Badge>
+              {extraCount > 0 && (
+                <span className="text-[8px] font-mono text-muted-foreground/50 border border-border/40 px-1 rounded-sm leading-none py-0.5">
+                  +{extraCount}
+                </span>
               )}
             </div>
-            <Badge variant={TIER_VARIANT[opp.tier] as any} className="text-[8px] px-1 py-0 mt-1 w-fit leading-none">
-              {TIER_LABEL[opp.tier] ?? opp.tier}
-            </Badge>
           </div>
         </div>
 

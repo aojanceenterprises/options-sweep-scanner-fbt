@@ -23,6 +23,7 @@ interface OpportunityCardProps {
     reason?:               string | null;
   };
   delay?: number;
+  extraCount?: number; // number of additional contracts hidden (best-only mode)
 }
 
 const TIER_VARIANT: Record<string, string> = {
@@ -37,7 +38,7 @@ const TIER_LABEL: Record<string, string> = {
   position: "POSITION",
 };
 
-export function OpportunityCard({ opportunity: opp, delay = 0 }: OpportunityCardProps) {
+export function OpportunityCard({ opportunity: opp, delay = 0, extraCount = 0 }: OpportunityCardProps) {
   const pctOffLow  = opp.underlyingPctOffLow as number | null | undefined;
   const trend      = opp.underlyingTrend as string | null | undefined;
   const recentDrop = opp.underlyingRecentDrop;
@@ -89,6 +90,11 @@ export function OpportunityCard({ opportunity: opp, delay = 0 }: OpportunityCard
               {conviction != null && (
                 <span className={`text-[9px] font-mono font-bold px-1.5 py-0.5 border rounded-sm ${convictionCls}`}>
                   {conviction} conviction
+                </span>
+              )}
+              {extraCount > 0 && (
+                <span className="text-[9px] font-mono text-muted-foreground/60 border border-border/40 px-1.5 py-0.5 rounded-sm">
+                  +{extraCount} contract{extraCount !== 1 ? "s" : ""}
                 </span>
               )}
             </div>
