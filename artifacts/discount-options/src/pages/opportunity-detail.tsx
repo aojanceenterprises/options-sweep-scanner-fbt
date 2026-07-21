@@ -5,11 +5,33 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsToolti
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useState as useStateLocal } from "react";
 import {
   ArrowLeft, Loader2, Info, TrendingDown, Clock, BarChart4, Zap, Target,
   CheckCircle2, Circle, TrendingUp, Minus, AlertTriangle, ShieldAlert,
-  BookOpen, DollarSign, Ban, Scale, Flame, Timer,
+  BookOpen, DollarSign, Ban, Scale, Flame, Timer, ChevronDown,
 } from "lucide-react";
+
+// ── Collapsible "What does this mean?" toggle ─────────────────────────────────
+function InfoToggle({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useStateLocal(false);
+  return (
+    <div className="border-t border-border/50 pt-2 mt-1">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-1 text-[10px] font-mono text-muted-foreground/60 hover:text-muted-foreground transition-colors"
+      >
+        <ChevronDown className={`w-3 h-3 transition-transform ${open ? "rotate-180" : ""}`} />
+        {open ? "Hide" : "What does this mean?"}
+      </button>
+      {open && (
+        <p className="mt-1.5 text-[10px] font-mono text-muted-foreground leading-relaxed">
+          {children}
+        </p>
+      )}
+    </div>
+  );
+}
 import { format, parseISO } from "date-fns";
 
 // ─── Trade Playbook ────────────────────────────────────────────────────────────
@@ -688,14 +710,27 @@ export default function OpportunityDetail() {
                 </span>
               </div>
 
-              <p className="text-[10px] font-mono text-muted-foreground leading-relaxed border-t border-border/50 pt-2">
+              {/* Below-floor explicit warning */}
+              {belowFloor && (
+                <div className="flex items-start gap-2 bg-red-500/10 border border-red-500/40 rounded-sm px-3 py-2">
+                  <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-mono font-bold text-red-400">HIGH RISK — SIZE DOWN OR SKIP</p>
+                    <p className="text-[10px] font-mono text-red-300/70 mt-0.5">
+                      Price is {(zoneFloor - history.currentPrice).toFixed(2)} below the floor. If you enter, use ½ position max.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <InfoToggle>
                 {inZone
-                  ? `Entry in zone — you're paying a discounted price within the expected bounce range. The ceiling (${zoneCeiling.toFixed(2)}) is where the thesis first triggered.`
+                  ? `Entry in zone — you're paying a discounted price within the expected bounce range. The ceiling (${zoneCeiling.toFixed(2)}) is where the thesis first triggered. The floor (${zoneFloor.toFixed(2)}) is the deepest healthy discount for this tier.`
                   : aboveZone
                   ? `Price is above the zone ceiling. Waiting for a pullback below ${zoneCeiling.toFixed(2)} would put you in the discount range the thesis requires.`
-                  : `Price is below the floor — the option has declined further than typical bounce setups. ${history.tier === 'position' ? 'Position-tier DTE provides time for recovery.' : 'Consider smaller size or skip — elevated risk of zero.'}`
+                  : `The option has fallen past the typical discount range for this tier. Below the floor the probability of going to zero increases significantly. If you still want exposure, cut size in half.`
                 }
-              </p>
+              </InfoToggle>
             </CardContent>
           </Card>
 
@@ -758,27 +793,33 @@ export default function OpportunityDetail() {
                   </span>
                 </div>
 
-                <p className="text-[10px] font-mono text-muted-foreground leading-relaxed border-t border-border/50 pt-2">
+                <InfoToggle>
                   {periodStatus === 'open'
-                    ? `Entry window is open. ${history.tier === 'bounce' ? 'Bounce plays close quickly' : history.tier === 'swing' ? 'Swing plays have a week or so' : 'Position plays give you up to 3 weeks'}. Being in the price zone during the period is what matters — not one or the other.`
+                    ? `Entry window is open. ${history.tier === 'bounce' ? 'Bounce plays close quickly — act within a day or two.' : history.tier === 'swing' ? 'Swing plays have a week or so.' : 'Position plays give you up to 3 weeks.'} Being in the price zone during the period is what matters — not one or the other.`
                     : periodStatus === 'closing'
-                    ? `Last day of the entry window. ${history.tier === 'bounce' ? 'This is a bounce play — time to decide now.' : 'If you haven\'t entered, do it today or let it go.'}  After the window the setup is no longer fresh.`
+                    ? `Last day of the entry window. ${history.tier === 'bounce' ? 'This is a bounce play — time to decide now.' : "If you haven't entered, do it today or let it go."} After the window the setup is no longer fresh.`
                     : `Entry window closed ${Math.abs(daysLeft)} day${Math.abs(daysLeft) !== 1 ? 's' : ''} ago. Even if the price is still in zone, the setup is stale — the thesis has had time to fail or resolve. Skip this one and wait for a fresh signal.`
                   }
-                </p>
+                </InfoToggle>
               </CardContent>
             </Card>
           )}
 
           <div className="bg-secondary p-4 border-l-2 border-primary text-sm font-mono text-muted-foreground flex items-start gap-3">
             <Info className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-            <p>
-              This contract has lost {history.discountPct.toFixed(1)}% of its value since its 90-day peak.
-              {triggerDataPoint
-                ? ` The discount threshold was crossed on ${format(parseISO(triggerDataPoint.date), 'MMM d')} at ${triggerDataPoint.close.toFixed(2)}.`
-                : ' High discounts indicate extreme oversold conditions or rapid sentiment shifts.'}{' '}
-              Trade with caution.
-            </p>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-mono font-medium text-foreground/80">
+                -{history.discountPct.toFixed(1)}% from peak
+                {triggerDataPoint ? ` · triggered ${format(parseISO(triggerDataPoint.date), 'MMM d')} at ${triggerDataPoint.close.toFixed(2)}` : ''}
+              </p>
+              <InfoToggle>
+                This contract has lost {history.discountPct.toFixed(1)}% of its value since its 90-day peak.
+                {triggerDataPoint
+                  ? ` The discount threshold was crossed on ${format(parseISO(triggerDataPoint.date), 'MMM d')} at ${triggerDataPoint.close.toFixed(2)}.`
+                  : ' High discounts indicate extreme oversold conditions or rapid sentiment shifts.'}{' '}
+                High discounts create asymmetric setups — small recovery = big % gain on the option.
+              </InfoToggle>
+            </div>
           </div>
         </div>
 
