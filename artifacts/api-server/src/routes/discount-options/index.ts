@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { desc, eq, and } from "drizzle-orm";
+import { desc, eq, and, sql } from "drizzle-orm";
 import { db, optionDiscountsTable } from "@workspace/db";
 import { z } from "zod";
 import { runDiscountScan, fetchOptionHistory, DISCOUNT_WATCHLIST } from "../../lib/discount-scanner";
@@ -208,6 +208,45 @@ router.get("/discount-options/opportunities/:id/history", async (req, res): Prom
     triggerPrice: row.triggerPrice ?? null,
     bars:         history?.bars    ?? [],
   });
+});
+
+// ─── GET /discount-options/history ───────────────────────────────────────────
+
+router.get("/discount-options/history", async (req, res): Promise<void> => {
+  const symbolRaw  = req.query.symbol as string | undefined;
+  const tierRaw    = req.query.tier   as string | undefined;
+  const limitRaw   = req.query.limit  as string | undefined;
+  const offsetRaw  = req.query.offset as string | undefined;
+
+  const limit  = Math.min(parseInt(limitRaw  ?? "60", 10), 150);
+  const offset = Math.max(parseInt(offsetRaw ?? "0",  10), 0);
+
+  const tier = tierRaw ? TierEnum.safeParse(tierRaw) : null;
+  if (tier && !tier.success) {
+    res.status(400).json({ error: "Invalid tier." });
+    return;
+  }
+
+  const conditions = [eq(optionDiscountsTable.isActive, false)];
+  if (tier?.data)  conditions.push(eq(optionDiscountsTable.tier, tier.data));
+  if (symbolRaw)   conditions.push(eq(optionDiscountsTable.symbol, symbolRaw.toUpperCase()));
+
+  const rows = await db
+    .select()
+    .from(optionDiscountsTable)
+    .where(and(...conditions))
+    .orderBy(
+      desc(sql`coalesce(${optionDiscountsTable.archivedAt}, ${optionDiscountsTable.scannedAt})`),
+      desc(optionDiscountsTable.createdAt),
+    )
+    .limit(limit)
+    .offset(offset);
+
+  res.json(rows.map((r) => ({
+    ...formatOpportunity(r),
+    archivedReason: r.archivedReason ?? null,
+    archivedAt:     r.archivedAt?.toISOString() ?? null,
+  })));
 });
 
 // ─── POST /discount-options/scan ─────────────────────────────────────────────

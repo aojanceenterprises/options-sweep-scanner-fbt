@@ -613,15 +613,15 @@ export const DiscountOpportunityOptionType = {
 } as const;
 
 /**
- * bounce=3-13 DTE, swing=14-45 DTE, position=46-180 DTE
+ * weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off
  */
 export type DiscountOpportunityTier = typeof DiscountOpportunityTier[keyof typeof DiscountOpportunityTier];
 
 
 export const DiscountOpportunityTier = {
-  bounce: 'bounce',
-  swing: 'swing',
-  position: 'position',
+  weekend: 'weekend',
+  'black-friday': 'black-friday',
+  'black-friday-plus': 'black-friday-plus',
 } as const;
 
 export interface DiscountOpportunity {
@@ -633,15 +633,15 @@ export interface DiscountOpportunity {
   strike: number;
   expiry: string;
   optionType: DiscountOpportunityOptionType;
-  /** Highest closing price in the 90-day lookback window */
+  /** Highest closing price in the 90-day lookback window (the full price) */
   peakPrice: number;
   /** Date when the option hit its 90-day peak price */
   peakDate: string;
   /** Current option price (day close) */
   currentPrice: number;
-  /** Percentage off from peak price (0-100) */
+  /** Percentage off from peak price (0-100). 75 means 75% cheaper than peak. */
   discountPct: number;
-  /** bounce=3-13 DTE, swing=14-45 DTE, position=46-180 DTE */
+  /** weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off */
   tier: DiscountOpportunityTier;
   /** Current price of the underlying stock */
   underlyingPrice: number;
@@ -651,38 +651,16 @@ export interface DiscountOpportunity {
   dayVolume?: number | null;
   /** Days to expiration */
   dte: number;
-  /** @nullable */
+  /**
+     * First date the option crossed the current tier's discount threshold — when it would have fired on the scanner
+     * @nullable
+     */
   triggerDate?: string | null;
-  /** @nullable */
+  /**
+     * Option price at triggerDate
+     * @nullable
+     */
   triggerPrice?: number | null;
-  /** @nullable */
-  underlyingPctOffLow?: number | null;
-  /** @nullable */
-  underlyingTrend?: string | null;
-  /** @nullable */
-  underlyingRecentDrop?: boolean | null;
-  /** Conviction score 0-100 (drop magnitude + pre-drop trend + vol/OI + strike proximity) */
-  convictionScore?: number | null;
-  /** dayVolume / openInterest — unusual when > 0.5, very unusual when > 1.5 */
-  volOiRatio?: number | null;
-  /** % the underlying fell from its recent local high (negative = fell) */
-  underlyingDropPct?: number | null;
-  /** Conservative target price (+50% from entry) */
-  target1?: number | null;
-  /** Moderate target price (+100% from entry) */
-  target2?: number | null;
-  /** Aggressive target price (+200% from entry) */
-  target3?: number | null;
-  /** True when current price has reached this target */
-  target1Hit?: boolean | null;
-  /** True when current price has reached this target */
-  target2Hit?: boolean | null;
-  /** True when current price has reached this target */
-  target3Hit?: boolean | null;
-  /** Which target tier we recommend for this setup based on conviction */
-  recommendedTarget?: string | null;
-  /** Human-readable reason string explaining why this setup appears */
-  reason?: string | null;
   scannedAt: string;
 }
 
@@ -695,9 +673,9 @@ export type OpportunityHistoryTier = typeof OpportunityHistoryTier[keyof typeof 
 
 
 export const OpportunityHistoryTier = {
-  bounce: 'bounce',
-  swing: 'swing',
-  position: 'position',
+  weekend: 'weekend',
+  'black-friday': 'black-friday',
+  'black-friday-plus': 'black-friday-plus',
 } as const;
 
 export interface OpportunityHistory {
@@ -711,16 +689,6 @@ export interface OpportunityHistory {
   currentPrice: number;
   discountPct: number;
   tier: OpportunityHistoryTier;
-  /** Current price of the underlying stock */
-  underlyingPrice?: number | null;
-  /** How far above its recent low the underlying stock trades now (%) */
-  underlyingPctOffLow?: number | null;
-  /** Direction of the underlying stock over the last 5 sessions */
-  underlyingTrend?: string | null;
-  /** True if the underlying had a 1.5%+ drop in either of the last 2 sessions */
-  underlyingRecentDrop?: boolean | null;
-  /** Days to expiration (live, computed at request time) */
-  dte?: number | null;
   /**
      * First date the option crossed the current tier's discount threshold
      * @nullable
@@ -734,6 +702,34 @@ export interface OpportunityHistory {
   bars: DiscountHistoryBar[];
 }
 
+/**
+ * Why this setup left the active list
+ * @nullable
+ */
+export type ArchivedOpportunityArchivedReason = typeof ArchivedOpportunityArchivedReason[keyof typeof ArchivedOpportunityArchivedReason] | null;
+
+
+export const ArchivedOpportunityArchivedReason = {
+  superseded: 'superseded',
+  no_signal: 'no_signal',
+  no_contracts: 'no_contracts',
+  window_closed: 'window_closed',
+  expired_contract: 'expired_contract',
+} as const;
+
+export type ArchivedOpportunity = DiscountOpportunity & ({
+  /**
+     * Why this setup left the active list
+     * @nullable
+     */
+  archivedReason?: ArchivedOpportunityArchivedReason;
+  /**
+     * When this setup was archived
+     * @nullable
+     */
+  archivedAt?: string | null;
+});
+
 export interface DiscountScanResult {
   scannedAt: string;
   totalFound: number;
@@ -742,9 +738,9 @@ export interface DiscountScanResult {
 }
 
 export interface DiscountTierCounts {
-  bounce: number;
-  swing: number;
-  position: number;
+  weekend: number;
+  blackFriday: number;
+  blackFridayPlus: number;
 }
 
 export interface DiscountDashboard {
@@ -790,6 +786,22 @@ export type ListDiscountOpportunitiesTier = typeof ListDiscountOpportunitiesTier
 
 
 export const ListDiscountOpportunitiesTier = {
+  weekend: 'weekend',
+  'black-friday': 'black-friday',
+  'black-friday-plus': 'black-friday-plus',
+} as const;
+
+export type ListDiscountHistoryParams = {
+tier?: ListDiscountHistoryTier;
+symbol?: string;
+limit?: number;
+offset?: number;
+};
+
+export type ListDiscountHistoryTier = typeof ListDiscountHistoryTier[keyof typeof ListDiscountHistoryTier];
+
+
+export const ListDiscountHistoryTier = {
   bounce: 'bounce',
   swing: 'swing',
   position: 'position',

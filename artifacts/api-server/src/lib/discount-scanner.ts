@@ -410,7 +410,58 @@ interface ScanSummary {
 
 const MIN_CONVICTION = 30; // setups below this score don't reach the UI
 
+// ─── Window-closed cleanup ─────────────────────────────────────────────────────
+// Mirrors the frontend computePeriodStatus logic — any active row whose entry
+// window has passed gets archived as 'window_closed' before we start scanning.
+async function archiveStaleWindows(): Promise<void> {
+  const activeRows = await db
+    .select()
+    .from(optionDiscountsTable)
+    .where(eq(optionDiscountsTable.isActive, true));
+
+  const windowClosedIds: string[] = [];
+  const expiredContractIds: string[] = [];
+  const now = new Date(); now.setHours(12, 0, 0, 0);
+
+  for (const row of activeRows) {
+    // Contract expiry
+    const currentDte = Math.round((new Date(row.expiry).getTime() - now.getTime()) / 86400000);
+    if (currentDte <= 0) { expiredContractIds.push(row.id); continue; }
+
+    // Entry window
+    if (row.triggerDate) {
+      const days =
+        row.tier === "bounce"   ? Math.min(3,  Math.max(1, Math.round(row.dte * 0.35))) :
+        row.tier === "swing"    ? Math.min(10, Math.max(3, Math.round(row.dte * 0.25))) :
+        /* position */            Math.min(21, Math.max(7, Math.round(row.dte * 0.20)));
+      const windowEnd = new Date(new Date(row.triggerDate + "T12:00:00").getTime() + days * 86400000);
+      if (now > windowEnd) windowClosedIds.push(row.id);
+    }
+  }
+
+  const archivedAt = new Date();
+  if (expiredContractIds.length > 0) {
+    await db.update(optionDiscountsTable)
+      .set({ isActive: false, archivedReason: "expired_contract", archivedAt })
+      .where(inArray(optionDiscountsTable.id, expiredContractIds))
+      .catch(() => {});
+    logger.info({ count: expiredContractIds.length }, "Discount cleanup: archived expired contracts");
+  }
+  if (windowClosedIds.length > 0) {
+    await db.update(optionDiscountsTable)
+      .set({ isActive: false, archivedReason: "window_closed", archivedAt })
+      .where(inArray(optionDiscountsTable.id, windowClosedIds))
+      .catch(() => {});
+    logger.info({ count: windowClosedIds.length }, "Discount cleanup: archived window-closed setups");
+  }
+}
+
 export async function runDiscountScan(): Promise<ScanSummary> {
+  // Archive stale setups before scanning so the history is populated
+  await archiveStaleWindows().catch((err) =>
+    logger.warn({ err }, "Discount cleanup: archiveStaleWindows failed")
+  );
+
   const scannedAt = new Date();
   const tickers   = Object.keys(DISCOUNT_WATCHLIST);
   let totalFound  = 0;
@@ -431,8 +482,8 @@ export async function runDiscountScan(): Promise<ScanSummary> {
     if (contracts.length === 0) {
       await db
         .update(optionDiscountsTable)
-        .set({ isActive: false })
-        .where(eq(optionDiscountsTable.symbol, symbol))
+        .set({ isActive: false, archivedReason: "no_contracts", archivedAt: new Date() })
+        .where(and(eq(optionDiscountsTable.symbol, symbol), eq(optionDiscountsTable.isActive, true)))
         .catch(() => {});
       continue;
     }
@@ -587,7 +638,7 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       const newIds = dedupedOpportunities.map((o) => o.id as string);
       await db
         .update(optionDiscountsTable)
-        .set({ isActive: false })
+        .set({ isActive: false, archivedReason: "superseded", archivedAt: new Date() })
         .where(
           and(
             eq(optionDiscountsTable.symbol, symbol),
@@ -605,8 +656,8 @@ export async function runDiscountScan(): Promise<ScanSummary> {
     } else {
       await db
         .update(optionDiscountsTable)
-        .set({ isActive: false })
-        .where(eq(optionDiscountsTable.symbol, symbol))
+        .set({ isActive: false, archivedReason: "no_signal", archivedAt: new Date() })
+        .where(and(eq(optionDiscountsTable.symbol, symbol), eq(optionDiscountsTable.isActive, true)))
         .catch(() => {});
     }
 

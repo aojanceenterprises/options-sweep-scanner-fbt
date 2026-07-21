@@ -1,12 +1,13 @@
 import * as React from "react";
 import { useState, useMemo, useEffect } from "react";
-import { useListDiscountOpportunities, getListDiscountOpportunitiesQueryKey, useTriggerDiscountScan } from "@workspace/api-client-react";
+import { useListDiscountOpportunities, getListDiscountOpportunitiesQueryKey, useTriggerDiscountScan, useListDiscountHistory } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { OpportunityCard } from "@/components/opportunity-card";
 import { OpportunityRow, OpportunityListHeader, MobileOpportunityCard, computePeriodStatus } from "@/components/opportunity-row";
-import { Loader2, Search, Filter, Zap, ArrowDownNarrowWide, Clock, DollarSign, LayoutGrid, List, Target, Layers, Star, RefreshCw } from "lucide-react";
+import { Loader2, Search, Filter, Zap, ArrowDownNarrowWide, Clock, DollarSign, LayoutGrid, List, Target, Layers, Star, RefreshCw, History, CheckCircle2, XCircle, RefreshCcw, Hourglass, Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { format, parseISO } from "date-fns";
 
 /** Counts down to the next :00 or :30 mark — when the auto-scan fires. */
 function useNextScanCountdown() {
@@ -29,6 +30,80 @@ function useNextScanCountdown() {
 type SortMode   = "conviction" | "discount" | "recent";
 type PriceRange = "all" | "under1" | "1to3" | "3to7" | "7to15";
 type ViewMode   = "grid" | "list";
+type TabMode    = "active" | "history";
+
+// ── Archive reason badge ───────────────────────────────────────────────────────
+const REASON_META: Record<string, { label: string; color: string; Icon: React.FC<{ className?: string }> }> = {
+  window_closed:    { label: "Window Closed",  color: "border-amber-500/40 bg-amber-500/10 text-amber-400",   Icon: Hourglass    },
+  expired_contract: { label: "Contract Expired", color: "border-red-500/40 bg-red-500/10 text-red-400",       Icon: XCircle      },
+  superseded:       { label: "Replaced",        color: "border-border/40 bg-secondary/60 text-muted-foreground", Icon: RefreshCcw },
+  no_signal:        { label: "Setup Faded",     color: "border-border/40 bg-secondary/60 text-muted-foreground", Icon: CheckCircle2 },
+  no_contracts:     { label: "Chain Closed",    color: "border-border/40 bg-secondary/60 text-muted-foreground", Icon: Ban         },
+};
+
+function ArchiveReasonBadge({ reason }: { reason: string | null }) {
+  const meta = reason ? (REASON_META[reason] ?? REASON_META["no_signal"]) : REASON_META["no_signal"];
+  const { label, color, Icon } = meta;
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border text-[10px] font-mono font-medium ${color}`}>
+      <Icon className="w-3 h-3 shrink-0" />
+      {label}
+    </span>
+  );
+}
+
+// ── History row ────────────────────────────────────────────────────────────────
+function HistoryRow({ opp }: { opp: any }) {
+  const tierColor =
+    opp.tier === "bounce"   ? "text-orange-400" :
+    opp.tier === "swing"    ? "text-amber-400"  :
+    "text-blue-400";
+
+  const archivedDate = opp.archivedAt
+    ? format(parseISO(opp.archivedAt), "MMM d")
+    : opp.triggerDate
+    ? format(parseISO(opp.triggerDate), "MMM d")
+    : "—";
+
+  return (
+    <div className="flex items-center gap-4 px-4 py-3 border-b border-border/40 hover:bg-secondary/30 transition-colors text-xs font-mono">
+      {/* Symbol + contract */}
+      <div className="w-32 shrink-0">
+        <p className="font-bold text-foreground">{opp.symbol}</p>
+        <p className="text-muted-foreground/60 text-[10px] truncate">{opp.contractTicker.replace("O:", "")}</p>
+      </div>
+      {/* Tier */}
+      <div className="w-28 shrink-0">
+        <span className={`text-[10px] font-bold uppercase tracking-wide ${tierColor}`}>{opp.tier}</span>
+        <p className="text-muted-foreground/60">{opp.dte}d DTE</p>
+      </div>
+      {/* Discount at time */}
+      <div className="w-20 shrink-0 text-right">
+        <p className="text-foreground font-bold">-{opp.discountPct.toFixed(1)}%</p>
+        <p className="text-muted-foreground/60">off peak</p>
+      </div>
+      {/* Price at archive */}
+      <div className="w-20 shrink-0 text-right">
+        <p className="text-foreground">${opp.currentPrice.toFixed(2)}</p>
+        <p className="text-muted-foreground/60">last price</p>
+      </div>
+      {/* Triggered */}
+      <div className="w-20 shrink-0 text-right">
+        <p className="text-foreground">{opp.triggerDate ? format(parseISO(opp.triggerDate), "MMM d") : "—"}</p>
+        <p className="text-muted-foreground/60">triggered</p>
+      </div>
+      {/* Archived */}
+      <div className="w-20 shrink-0 text-right">
+        <p className="text-foreground">{archivedDate}</p>
+        <p className="text-muted-foreground/60">archived</p>
+      </div>
+      {/* Reason */}
+      <div className="flex-1 flex justify-end">
+        <ArchiveReasonBadge reason={opp.archivedReason} />
+      </div>
+    </div>
+  );
+}
 
 const PRICE_LABELS: Record<PriceRange, string> = {
   all:    "All Prices",
@@ -46,12 +121,15 @@ const TIER_BUTTONS = [
 ] as const;
 
 export default function Opportunities() {
+  const [tabMode, setTabMode]           = useState<TabMode>("active");
   const [symbolSearch, setSymbolSearch] = useState("");
   const [activeTier, setActiveTier]     = useState<string | null>(null);
   const [sortMode, setSortMode]         = useState<SortMode>("conviction");
   const [priceRange, setPriceRange]     = useState<PriceRange>("all");
   const [viewMode, setViewMode]         = useState<ViewMode>("list");
   const [bestOnly, setBestOnly]         = useState(true);
+  const [historyOffset, setHistoryOffset] = useState(0);
+  const HISTORY_PAGE = 60;
   const queryClient = useQueryClient();
   const nextScan = useNextScanCountdown();
 
@@ -62,6 +140,16 @@ export default function Opportunities() {
 
   const { data: raw, isLoading } = useListDiscountOpportunities(queryParams, {
     query: { queryKey: getListDiscountOpportunitiesQueryKey(queryParams) },
+  });
+
+  const historyParams = {
+    ...(symbolSearch ? { symbol: symbolSearch.toUpperCase() } : {}),
+    ...(activeTier   ? { tier: activeTier as any }            : {}),
+    limit:  HISTORY_PAGE,
+    offset: historyOffset,
+  };
+  const { data: historyRaw, isLoading: historyLoading } = useListDiscountHistory(historyParams, {
+    query: { enabled: tabMode === "history" },
   });
 
   const scanMutation = useTriggerDiscountScan({
@@ -153,48 +241,58 @@ export default function Opportunities() {
           </p>
         </div>
 
-        {/* Scan controls */}
         <div className="flex items-center gap-3 shrink-0 mt-1">
-          <button
-            onClick={() => scanMutation.mutate({})}
-            disabled={scanMutation.isPending}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-medium border border-primary/40 text-primary bg-primary/8 hover:bg-primary/15 rounded-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            title="Run a fresh market scan now"
-          >
-            {scanMutation.isPending
-              ? <Loader2 className="w-3 h-3 animate-spin" />
-              : <RefreshCw className="w-3 h-3" />}
-            {scanMutation.isPending ? "Scanning…" : "Scan Now"}
-          </button>
-          <div className="flex items-center gap-1 text-[10px] font-mono text-muted-foreground/60" title="Auto-scan runs every 30 min during market hours">
-            <Clock className="w-3 h-3" />
-            <span>Next scan <span className="text-muted-foreground tabular-nums">{nextScan}</span></span>
+          {/* Tab toggle */}
+          <div className="flex items-center border border-border rounded-sm overflow-hidden">
+            <button
+              onClick={() => setTabMode("active")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-medium transition-colors ${tabMode === "active" ? "bg-primary text-primary-foreground" : "bg-transparent text-muted-foreground hover:text-foreground"}`}
+            >
+              <Zap className="w-3 h-3" /> Active
+            </button>
+            <button
+              onClick={() => { setTabMode("history"); setHistoryOffset(0); }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-medium border-l border-border transition-colors ${tabMode === "history" ? "bg-primary text-primary-foreground" : "bg-transparent text-muted-foreground hover:text-foreground"}`}
+            >
+              <History className="w-3 h-3" /> Past Setups
+            </button>
           </div>
-        </div>
 
-        {/* Grid / List toggle */}
-        <div className="flex items-center border border-border rounded-sm overflow-hidden shrink-0 mt-1">
-          <button
-            onClick={() => setViewMode("grid")}
-            className={`p-2 transition-colors ${viewMode === "grid" ? "bg-primary text-primary-foreground" : "bg-transparent text-muted-foreground hover:text-foreground"}`}
-            title="Grid view"
-          >
-            <LayoutGrid className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={() => setViewMode("list")}
-            className={`p-2 transition-colors border-l border-border ${viewMode === "list" ? "bg-primary text-primary-foreground" : "bg-transparent text-muted-foreground hover:text-foreground"}`}
-            title="List view"
-          >
-            <List className="w-3.5 h-3.5" />
-          </button>
+          {/* Scan controls — only in active tab */}
+          {tabMode === "active" && (
+            <>
+              <button
+                onClick={() => scanMutation.mutate({})}
+                disabled={scanMutation.isPending}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-medium border border-primary/40 text-primary bg-primary/8 hover:bg-primary/15 rounded-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                title="Run a fresh market scan now"
+              >
+                {scanMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                {scanMutation.isPending ? "Scanning…" : "Scan Now"}
+              </button>
+              <div className="flex items-center gap-1 text-[10px] font-mono text-muted-foreground/60" title="Auto-scan runs every 30 min during market hours">
+                <Clock className="w-3 h-3" />
+                <span>Next scan <span className="text-muted-foreground tabular-nums">{nextScan}</span></span>
+              </div>
+            </>
+          )}
+
+          {/* Grid / List toggle — only in active tab */}
+          {tabMode === "active" && (
+            <div className="flex items-center border border-border rounded-sm overflow-hidden">
+              <button onClick={() => setViewMode("grid")} className={`p-2 transition-colors ${viewMode === "grid" ? "bg-primary text-primary-foreground" : "bg-transparent text-muted-foreground hover:text-foreground"}`} title="Grid view">
+                <LayoutGrid className="w-3.5 h-3.5" />
+              </button>
+              <button onClick={() => setViewMode("list")} className={`p-2 transition-colors border-l border-border ${viewMode === "list" ? "bg-primary text-primary-foreground" : "bg-transparent text-muted-foreground hover:text-foreground"}`} title="List view">
+                <List className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* ── Filter bar ─────────────────────────────────── */}
+      {/* ── Shared filter bar (symbol + tier work for both tabs) ───────────── */}
       <div className="flex flex-col gap-3">
-
-        {/* Row 1: Symbol + Tier */}
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1 max-w-xs">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -205,140 +303,179 @@ export default function Opportunities() {
               onChange={(e) => setSymbolSearch(e.target.value)}
             />
           </div>
-
           <div className="flex items-center gap-1.5 flex-wrap">
             <Filter className="w-3.5 h-3.5 text-muted-foreground mr-1 shrink-0" />
             {TIER_BUTTONS.map(({ value, label, accent }) => (
-              <button
-                key={String(value)}
-                onClick={() => setActiveTier(value)}
-                className={filterChipClass(activeTier === value, accent)}
-              >
+              <button key={String(value)} onClick={() => setActiveTier(value)} className={filterChipClass(activeTier === value, accent)}>
                 {label}
               </button>
             ))}
           </div>
         </div>
 
-        {/* Row 2: Sort + Price + Best-Only toggle */}
-        <div className="flex flex-col sm:flex-row gap-3 pt-1 border-t border-border/40">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <ArrowDownNarrowWide className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            <span className="text-xs text-muted-foreground mr-1">Sort:</span>
-            <button onClick={() => setSortMode("conviction")} className={filterChipClass(sortMode === "conviction")}>
-              <Target className="w-3 h-3 inline mr-1 mb-0.5" />
-              Conviction
-            </button>
-            <button onClick={() => setSortMode("recent")} className={filterChipClass(sortMode === "recent")}>
-              <Clock className="w-3 h-3 inline mr-1 mb-0.5" />
-              Recent
-            </button>
-            <button onClick={() => setSortMode("discount")} className={filterChipClass(sortMode === "discount")}>
-              Discount
-            </button>
-
-            {/* Separator */}
-            <span className="text-border mx-1">|</span>
-
-            {/* Best-only toggle */}
-            <button
-              onClick={() => setBestOnly(!bestOnly)}
-              className={filterChipClass(bestOnly, bestOnly ? "text-amber-400 border-amber-400/60" : undefined)}
-              title={bestOnly ? "Showing best contract per ticker — click to show all" : "Showing all contracts — click to show best only"}
-            >
-              <Star className="w-3 h-3 inline mr-1 mb-0.5" />
-              {bestOnly ? "Best Only" : "All Contracts"}
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <DollarSign className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            <span className="text-xs text-muted-foreground mr-1">Price:</span>
-            {(["all", "under1", "1to3", "3to7", "7to15"] as PriceRange[]).map((r) => (
-              <button key={r} onClick={() => setPriceRange(r)} className={filterChipClass(priceRange === r)}>
-                {PRICE_LABELS[r]}
+        {/* Row 2: active-tab-only sort/price/best controls */}
+        {tabMode === "active" && (
+          <div className="flex flex-col sm:flex-row gap-3 pt-1 border-t border-border/40">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <ArrowDownNarrowWide className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              <span className="text-xs text-muted-foreground mr-1">Sort:</span>
+              <button onClick={() => setSortMode("conviction")} className={filterChipClass(sortMode === "conviction")}>
+                <Target className="w-3 h-3 inline mr-1 mb-0.5" />Conviction
               </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* ── Results ──────────────────────────────────────── */}
-      {isLoading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        </div>
-      ) : opportunities.length > 0 ? (
-        <>
-          <p className="text-xs text-muted-foreground -mt-2">
-            {bestOnly
-              ? `${totalTickers} ticker${totalTickers !== 1 ? "s" : ""} — best play each · ${totalContracts} total contracts`
-              : `${totalContracts} contract${totalContracts !== 1 ? "s" : ""} across ${Object.keys(tickerCounts).length} tickers`}
-            {sortMode === "conviction" ? " — sorted by conviction" : sortMode === "recent" ? " — sorted by most recent trigger" : " — sorted by biggest discount"}
-            {priceRange !== "all" ? ` · ${PRICE_LABELS[priceRange]}` : ""}
-          </p>
-
-          {viewMode === "list" ? (
-            <>
-              {/* Mobile: stacked cards (hidden on sm+) */}
-              <div className="sm:hidden space-y-2">
-                {opportunities.map((opp) => (
-                  <MobileOpportunityCard
-                    key={opp.id}
-                    opportunity={opp}
-                    extraCount={bestOnly ? Math.max(0, (tickerCounts[opp.symbol] ?? 1) - 1) : 0}
-                  />
-                ))}
-              </div>
-              {/* Desktop: scrollable table (hidden on mobile) */}
-              <div className="hidden sm:block border border-border rounded-sm overflow-hidden overflow-x-auto">
-                <div className="min-w-[1392px]">
-                  <OpportunityListHeader />
-                  <div>
-                    {opportunities.map((opp) => (
-                      <OpportunityRow
-                        key={opp.id}
-                        opportunity={opp}
-                        extraCount={bestOnly ? Math.max(0, (tickerCounts[opp.symbol] ?? 1) - 1) : 0}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {opportunities.map((opp, i) => (
-                <OpportunityCard
-                  key={opp.id}
-                  opportunity={opp}
-                  delay={Math.min(i * 50, 400)}
-                  extraCount={bestOnly ? Math.max(0, (tickerCounts[opp.symbol] ?? 1) - 1) : 0}
-                />
+              <button onClick={() => setSortMode("recent")} className={filterChipClass(sortMode === "recent")}>
+                <Clock className="w-3 h-3 inline mr-1 mb-0.5" />Recent
+              </button>
+              <button onClick={() => setSortMode("discount")} className={filterChipClass(sortMode === "discount")}>
+                Discount
+              </button>
+              <span className="text-border mx-1">|</span>
+              <button
+                onClick={() => setBestOnly(!bestOnly)}
+                className={filterChipClass(bestOnly, bestOnly ? "text-amber-400 border-amber-400/60" : undefined)}
+                title={bestOnly ? "Showing best contract per ticker — click to show all" : "Showing all contracts — click to show best only"}
+              >
+                <Star className="w-3 h-3 inline mr-1 mb-0.5" />
+                {bestOnly ? "Best Only" : "All Contracts"}
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <DollarSign className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              <span className="text-xs text-muted-foreground mr-1">Price:</span>
+              {(["all", "under1", "1to3", "3to7", "7to15"] as PriceRange[]).map((r) => (
+                <button key={r} onClick={() => setPriceRange(r)} className={filterChipClass(priceRange === r)}>
+                  {PRICE_LABELS[r]}
+                </button>
               ))}
             </div>
-          )}
-        </>
-      ) : (
-        <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-border p-12">
-          <div className="w-16 h-16 rounded-full bg-secondary flex items-center justify-center mb-4">
-            <Search className="w-8 h-8 text-muted-foreground" />
           </div>
-          <h3 className="text-xl font-bold mb-2">No setups found</h3>
-          <p className="text-muted-foreground text-sm max-w-md mb-6">
-            {symbolSearch || activeTier || priceRange !== "all"
-              ? "Try adjusting your filters."
-              : "No high-conviction setups in the latest scan."}
-          </p>
-          {!symbolSearch && !activeTier && priceRange === "all" && (
-            <Button onClick={() => scanMutation.mutate({})} disabled={scanMutation.isPending}>
-              {scanMutation.isPending
-                ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                : <Zap className="w-4 h-4 mr-2" />}
-              Run Market Scan
-            </Button>
-          )}
-        </div>
+        )}
+      </div>
+
+      {/* ── Active setups ─────────────────────────────────────────────────── */}
+      {tabMode === "active" && (
+        isLoading ? (
+          <div className="flex items-center justify-center py-20">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          </div>
+        ) : opportunities.length > 0 ? (
+          <>
+            <p className="text-xs text-muted-foreground -mt-2">
+              {bestOnly
+                ? `${totalTickers} ticker${totalTickers !== 1 ? "s" : ""} — best play each · ${totalContracts} total contracts`
+                : `${totalContracts} contract${totalContracts !== 1 ? "s" : ""} across ${Object.keys(tickerCounts).length} tickers`}
+              {sortMode === "conviction" ? " — sorted by conviction" : sortMode === "recent" ? " — sorted by most recent trigger" : " — sorted by biggest discount"}
+              {priceRange !== "all" ? ` · ${PRICE_LABELS[priceRange]}` : ""}
+            </p>
+            {viewMode === "list" ? (
+              <>
+                <div className="sm:hidden space-y-2">
+                  {opportunities.map((opp) => (
+                    <MobileOpportunityCard key={opp.id} opportunity={opp} extraCount={bestOnly ? Math.max(0, (tickerCounts[opp.symbol] ?? 1) - 1) : 0} />
+                  ))}
+                </div>
+                <div className="hidden sm:block border border-border rounded-sm overflow-hidden overflow-x-auto">
+                  <div className="min-w-[1392px]">
+                    <OpportunityListHeader />
+                    <div>
+                      {opportunities.map((opp) => (
+                        <OpportunityRow key={opp.id} opportunity={opp} extraCount={bestOnly ? Math.max(0, (tickerCounts[opp.symbol] ?? 1) - 1) : 0} />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                {opportunities.map((opp, i) => (
+                  <OpportunityCard key={opp.id} opportunity={opp} delay={Math.min(i * 50, 400)} extraCount={bestOnly ? Math.max(0, (tickerCounts[opp.symbol] ?? 1) - 1) : 0} />
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-border p-12">
+            <div className="w-16 h-16 rounded-full bg-secondary flex items-center justify-center mb-4">
+              <Search className="w-8 h-8 text-muted-foreground" />
+            </div>
+            <h3 className="text-xl font-bold mb-2">No setups found</h3>
+            <p className="text-muted-foreground text-sm max-w-md mb-6">
+              {symbolSearch || activeTier || priceRange !== "all"
+                ? "Try adjusting your filters."
+                : "No high-conviction setups in the latest scan."}
+            </p>
+            {!symbolSearch && !activeTier && priceRange === "all" && (
+              <Button onClick={() => scanMutation.mutate({})} disabled={scanMutation.isPending}>
+                {scanMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Zap className="w-4 h-4 mr-2" />}
+                Run Market Scan
+              </Button>
+            )}
+          </div>
+        )
+      )}
+
+      {/* ── Past Setups ───────────────────────────────────────────────────── */}
+      {tabMode === "history" && (
+        historyLoading ? (
+          <div className="flex items-center justify-center py-20">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          </div>
+        ) : (historyRaw?.length ?? 0) > 0 ? (
+          <>
+            <p className="text-xs text-muted-foreground -mt-2">
+              {historyRaw!.length} archived setup{historyRaw!.length !== 1 ? "s" : ""}
+              {historyOffset > 0 ? ` · page ${Math.floor(historyOffset / HISTORY_PAGE) + 1}` : ""}
+              {" · "} newest first
+            </p>
+            {/* Legend */}
+            <div className="flex items-center gap-3 flex-wrap text-[10px] font-mono text-muted-foreground/60 -mt-2">
+              <span className="font-semibold text-muted-foreground/80 mr-1">Why archived:</span>
+              {Object.entries(REASON_META).map(([key, { label, color }]) => (
+                <span key={key} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border ${color}`}>{label}</span>
+              ))}
+            </div>
+            {/* Table */}
+            <div className="border border-border rounded-sm overflow-hidden">
+              {/* Header */}
+              <div className="flex items-center gap-4 px-4 py-2 bg-secondary/60 text-[10px] font-mono font-semibold text-muted-foreground/70 uppercase tracking-wide border-b border-border">
+                <div className="w-32 shrink-0">Symbol</div>
+                <div className="w-28 shrink-0">Tier / DTE</div>
+                <div className="w-20 shrink-0 text-right">Discount</div>
+                <div className="w-20 shrink-0 text-right">Last Price</div>
+                <div className="w-20 shrink-0 text-right">Triggered</div>
+                <div className="w-20 shrink-0 text-right">Archived</div>
+                <div className="flex-1 text-right">Reason</div>
+              </div>
+              {historyRaw!.map((opp: any) => <HistoryRow key={opp.id} opp={opp} />)}
+            </div>
+            {/* Pagination */}
+            <div className="flex items-center justify-between pt-2">
+              <button
+                disabled={historyOffset === 0}
+                onClick={() => setHistoryOffset(Math.max(0, historyOffset - HISTORY_PAGE))}
+                className="px-3 py-1.5 text-xs font-mono border border-border rounded-sm text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              >
+                ← Newer
+              </button>
+              <button
+                disabled={(historyRaw?.length ?? 0) < HISTORY_PAGE}
+                onClick={() => setHistoryOffset(historyOffset + HISTORY_PAGE)}
+                className="px-3 py-1.5 text-xs font-mono border border-border rounded-sm text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              >
+                Older →
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-border p-12">
+            <div className="w-16 h-16 rounded-full bg-secondary flex items-center justify-center mb-4">
+              <History className="w-8 h-8 text-muted-foreground" />
+            </div>
+            <h3 className="text-xl font-bold mb-2">No history yet</h3>
+            <p className="text-muted-foreground text-sm max-w-md">
+              Past setups will appear here as they get replaced, expire, or close their entry windows.
+            </p>
+          </div>
+        )
       )}
     </div>
   );

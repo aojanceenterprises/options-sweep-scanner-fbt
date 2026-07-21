@@ -22,6 +22,7 @@ import type {
 import type {
   AiInsight,
   AlertPage,
+  ArchivedOpportunity,
   BacktestRunResult,
   BacktestSimulateRequest,
   BacktestSimulateResult,
@@ -35,6 +36,7 @@ import type {
   GetBacktestTradesParams,
   HealthStatus,
   ListAlertsParams,
+  ListDiscountHistoryParams,
   ListDiscountOpportunitiesParams,
   ListSignalsParams,
   MarketRegime,
@@ -1519,6 +1521,90 @@ export function useGetOpportunityHistory<TData = Awaited<ReturnType<typeof getOp
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetOpportunityHistoryQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListDiscountHistoryUrl = (params?: ListDiscountHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/discount-options/history?${stringifiedParams}` : `/api/discount-options/history`
+}
+
+/**
+ * @summary List past (archived) discount option setups
+ */
+export const listDiscountHistory = async (params?: ListDiscountHistoryParams, options?: RequestInit): Promise<ArchivedOpportunity[]> => {
+
+  return customFetch<ArchivedOpportunity[]>(getListDiscountHistoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListDiscountHistoryQueryKey = (params?: ListDiscountHistoryParams,) => {
+    return [
+    `/api/discount-options/history`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListDiscountHistoryQueryOptions = <TData = Awaited<ReturnType<typeof listDiscountHistory>>, TError = ErrorType<unknown>>(params?: ListDiscountHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDiscountHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDiscountHistoryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDiscountHistory>>> = ({ signal }) => listDiscountHistory(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDiscountHistory>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListDiscountHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof listDiscountHistory>>>
+export type ListDiscountHistoryQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List past (archived) discount option setups
+ */
+
+export function useListDiscountHistory<TData = Awaited<ReturnType<typeof listDiscountHistory>>, TError = ErrorType<unknown>>(
+ params?: ListDiscountHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDiscountHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListDiscountHistoryQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

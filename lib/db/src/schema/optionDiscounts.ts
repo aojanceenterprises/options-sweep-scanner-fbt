@@ -30,6 +30,14 @@ export const optionDiscountsTable = pgTable("option_discounts", {
   volOiRatio: real("vol_oi_ratio"),                      // dayVolume / openInterest (unusual when > 0.5)
   underlyingDropPct: real("underlying_drop_pct"),        // % the underlying fell from its recent local high
   isActive: boolean("is_active").notNull().default(true),
+  // Why did this setup leave the active list?
+  // 'superseded'       — a better contract replaced it on the same symbol this scan
+  // 'no_signal'        — the symbol no longer qualifies (recovered, low liquidity, etc.)
+  // 'no_contracts'     — Polygon returned an empty chain for this symbol
+  // 'window_closed'    — entry window expired without the setup being replaced
+  // 'expired_contract' — DTE hit 0, option contract has expired
+  archivedReason: text("archived_reason"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
   scannedAt: timestamp("scanned_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

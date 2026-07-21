@@ -357,6 +357,45 @@ paths:
         "404":
           description: Opportunity not found
 
+  /discount-options/history:
+    get:
+      operationId: listDiscountHistory
+      tags: [discount-options]
+      summary: List past (archived) discount option setups
+      parameters:
+        - name: tier
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [bounce, swing, position]
+        - name: symbol
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 60
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Archived setups, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ArchivedOpportunity"
+
   /discount-options/scan:
     post:
       operationId: triggerDiscountScan
@@ -1328,6 +1367,20 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DiscountHistoryBar"
+
+    ArchivedOpportunity:
+      allOf:
+        - $ref: "#/components/schemas/DiscountOpportunity"
+        - type: object
+          properties:
+            archivedReason:
+              type: ["string", "null"]
+              enum: [superseded, no_signal, no_contracts, window_closed, expired_contract, null]
+              description: "Why this setup left the active list"
+            archivedAt:
+              type: ["string", "null"]
+              format: date-time
+              description: "When this setup was archived"
 
     DiscountScanResult:
       type: object

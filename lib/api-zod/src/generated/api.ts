@@ -751,6 +751,46 @@ export const GetOpportunityHistoryResponse = zod.object({
 
 
 /**
+ * @summary List past (archived) discount option setups
+ */
+export const listDiscountHistoryQueryLimitDefault = 60;
+export const listDiscountHistoryQueryOffsetDefault = 0;
+
+export const ListDiscountHistoryQueryParams = zod.object({
+  "tier": zod.enum(['bounce', 'swing', 'position']).optional(),
+  "symbol": zod.coerce.string().optional(),
+  "limit": zod.coerce.number().default(listDiscountHistoryQueryLimitDefault),
+  "offset": zod.coerce.number().default(listDiscountHistoryQueryOffsetDefault)
+})
+
+export const ListDiscountHistoryResponseItem = zod.object({
+  "id": zod.string(),
+  "symbol": zod.string(),
+  "companyName": zod.string(),
+  "contractTicker": zod.string().describe('OCC option ticker e.g. O:SLV251016C00050000'),
+  "strike": zod.number(),
+  "expiry": zod.coerce.date(),
+  "optionType": zod.enum(['call', 'put']),
+  "peakPrice": zod.number().describe('Highest closing price in the 90-day lookback window (the full price)'),
+  "peakDate": zod.coerce.date().describe('Date when the option hit its 90-day peak price'),
+  "currentPrice": zod.number().describe('Current option price (day close)'),
+  "discountPct": zod.number().describe('Percentage off from peak price (0-100). 75 means 75% cheaper than peak.'),
+  "tier": zod.enum(['weekend', 'black-friday', 'black-friday-plus']).describe('weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off'),
+  "underlyingPrice": zod.number().describe('Current price of the underlying stock'),
+  "openInterest": zod.number().nullish(),
+  "dayVolume": zod.number().nullish(),
+  "dte": zod.number().describe('Days to expiration'),
+  "triggerDate": zod.coerce.date().nullish().describe('First date the option crossed the current tier\'s discount threshold — when it would have fired on the scanner'),
+  "triggerPrice": zod.number().nullish().describe('Option price at triggerDate'),
+  "scannedAt": zod.coerce.date()
+}).and(zod.object({
+  "archivedReason": zod.union([zod.literal('superseded'),zod.literal('no_signal'),zod.literal('no_contracts'),zod.literal('window_closed'),zod.literal('expired_contract'),zod.literal(null)]).nullish().describe('Why this setup left the active list'),
+  "archivedAt": zod.coerce.date().nullish().describe('When this setup was archived')
+}))
+export const ListDiscountHistoryResponse = zod.array(ListDiscountHistoryResponseItem)
+
+
+/**
  * @summary Trigger a fresh scan of all watchlist tickers for discounted option opportunities
  */
 export const TriggerDiscountScanResponse = zod.object({
