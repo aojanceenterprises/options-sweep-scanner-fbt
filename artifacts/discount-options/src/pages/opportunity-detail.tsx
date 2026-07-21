@@ -486,9 +486,21 @@ export default function OpportunityDetail() {
     history.tier === 'position' ? 0.52
     : history.tier === 'swing'  ? 0.62
     : 0.68;
-  const zoneFloor = zoneCeiling * zoneFloorMultiplier;
+  const staticZoneFloor = zoneCeiling * zoneFloorMultiplier;
 
-  // Zone status
+  // ── Time-adjusted floor ────────────────────────────────────────────────────
+  // As the entry window progresses, the valid entry range narrows because there
+  // is less time remaining for the thesis to play out.
+  // At window start:  full zone (floor = staticFloor)
+  // At window end:    floor has risen 60% of the way toward ceiling
+  // After expiry:     floor = ceiling (zone collapsed — no valid entry)
+  const windowProgress = Math.min(1, periodWindowPct / 100); // 0→1 over the window
+  const zoneFloor =
+    periodStatus === 'expired'
+      ? zoneCeiling // zone fully collapsed
+      : staticZoneFloor + (zoneCeiling - staticZoneFloor) * windowProgress * 0.6;
+
+  // Zone status (uses time-adjusted floor)
   const inZone      = history.currentPrice <= zoneCeiling && history.currentPrice >= zoneFloor;
   const aboveZone   = history.currentPrice > zoneCeiling;
   const belowFloor  = history.currentPrice < zoneFloor;
