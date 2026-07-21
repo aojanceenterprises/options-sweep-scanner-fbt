@@ -1,12 +1,30 @@
 import * as React from "react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useListDiscountOpportunities, getListDiscountOpportunitiesQueryKey, useTriggerDiscountScan } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { OpportunityCard } from "@/components/opportunity-card";
 import { OpportunityRow, OpportunityListHeader, MobileOpportunityCard, computePeriodStatus } from "@/components/opportunity-row";
-import { Loader2, Search, Filter, Zap, ArrowDownNarrowWide, Clock, DollarSign, LayoutGrid, List, Target, Layers, Star } from "lucide-react";
+import { Loader2, Search, Filter, Zap, ArrowDownNarrowWide, Clock, DollarSign, LayoutGrid, List, Target, Layers, Star, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+
+/** Counts down to the next :00 or :30 mark — when the auto-scan fires. */
+function useNextScanCountdown() {
+  const getSecsToNext = () => {
+    const now = new Date();
+    const secs = now.getMinutes() * 60 + now.getSeconds();
+    const next = secs < 1800 ? 1800 - secs : 3600 - secs;
+    return next;
+  };
+  const [secs, setSecs] = useState(getSecsToNext);
+  useEffect(() => {
+    const id = setInterval(() => setSecs(getSecsToNext()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const m = String(Math.floor(secs / 60)).padStart(2, "0");
+  const s = String(secs % 60).padStart(2, "0");
+  return `${m}:${s}`;
+}
 
 type SortMode   = "conviction" | "discount" | "recent";
 type PriceRange = "all" | "under1" | "1to3" | "3to7" | "7to15";
@@ -33,8 +51,9 @@ export default function Opportunities() {
   const [sortMode, setSortMode]         = useState<SortMode>("conviction");
   const [priceRange, setPriceRange]     = useState<PriceRange>("all");
   const [viewMode, setViewMode]         = useState<ViewMode>("list");
-  const [bestOnly, setBestOnly]         = useState(true); // default: one best play per ticker
+  const [bestOnly, setBestOnly]         = useState(true);
   const queryClient = useQueryClient();
+  const nextScan = useNextScanCountdown();
 
   const queryParams = {
     ...(symbolSearch ? { symbol: symbolSearch.toUpperCase() } : {}),
@@ -132,6 +151,25 @@ export default function Opportunities() {
           <p className="text-muted-foreground text-sm">
             Quality stocks that dropped from an uptrend — calls deeply discounted. One thesis, high conviction only.
           </p>
+        </div>
+
+        {/* Scan controls */}
+        <div className="flex items-center gap-3 shrink-0 mt-1">
+          <button
+            onClick={() => scanMutation.mutate({})}
+            disabled={scanMutation.isPending}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-medium border border-primary/40 text-primary bg-primary/8 hover:bg-primary/15 rounded-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            title="Run a fresh market scan now"
+          >
+            {scanMutation.isPending
+              ? <Loader2 className="w-3 h-3 animate-spin" />
+              : <RefreshCw className="w-3 h-3" />}
+            {scanMutation.isPending ? "Scanning…" : "Scan Now"}
+          </button>
+          <div className="flex items-center gap-1 text-[10px] font-mono text-muted-foreground/60" title="Auto-scan runs every 30 min during market hours">
+            <Clock className="w-3 h-3" />
+            <span>Next scan <span className="text-muted-foreground tabular-nums">{nextScan}</span></span>
+          </div>
         </div>
 
         {/* Grid / List toggle */}
