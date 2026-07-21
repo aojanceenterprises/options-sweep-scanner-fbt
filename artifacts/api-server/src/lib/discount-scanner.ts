@@ -243,7 +243,11 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
         : sharedUnderlyingPrice;
       const strike = r.details.strike_price;
       // Tightened to 10% OTM max — no delta-death far OTM noise
-      return strike >= underlyingPrice * 0.95 && strike <= underlyingPrice * 1.10;
+      if (strike < underlyingPrice * 0.95 || strike > underlyingPrice * 1.10) return false;
+      // Only standard $2.50-increment strikes — filters out $1-increment non-standard
+      // contracts that exist on exchanges but are hidden by retail brokers (Robinhood, etc.)
+      const isStandardStrike = Math.round(strike * 10) % 25 === 0;
+      return isStandardStrike;
     })
     .map((r) => {
       const expiryMs = new Date(r.details.expiration_date).getTime();
