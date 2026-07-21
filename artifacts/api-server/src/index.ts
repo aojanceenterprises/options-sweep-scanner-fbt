@@ -65,15 +65,13 @@ app.listen(port, (err) => {
       logger.error({ err }, "Alert detection failed");
     }
 
-    // Discount options scan — piggybacks on same market-hours cadence.
-    // Only runs at :00 ticks (not :30) to stagger load and keep Polygon
-    // rate limits comfortable alongside the main signal scan.
-    if (etMinute === 0) {
-      try {
-        await runDiscountScan();
-      } catch (err) {
-        logger.error({ err }, "Discount options auto-scan failed");
-      }
+    // Discount options scan — runs every 30 min alongside the main scan.
+    // With 15-min delayed Polygon data the first meaningful scan is the
+    // 9:30 tick (bars through 9:15) — by 10:00 we have the full 9:30-open bar.
+    try {
+      await runDiscountScan();
+    } catch (err) {
+      logger.error({ err }, "Discount options auto-scan failed");
     }
   }, { timezone: "UTC" });
 

@@ -111,15 +111,47 @@ function TargetCell({
   );
 }
 
+// ── Signal name extractor ─────────────────────────────────────────────────────
+function extractSignalName(reason: string): string {
+  const first = (reason.split(" · ")[0] ?? reason).trim();
+  if (/flush/i.test(first))                       return "Flush";
+  if (/single.session/i.test(first))              return "Flush";
+  if (/pullback/i.test(first))                    return "Pullback";
+  if (/stock.drop|gap.down/i.test(first))         return "Gap Down";
+  if (/recent.dip/i.test(first))                  return "Dip";
+  if (/consolidat/i.test(first))                  return "Coiling";
+  if (/recover/i.test(first))                     return "Recovery";
+  if (/breakout/i.test(first))                    return "Breakout";
+  // fallback: trim to ≤12 chars
+  return first.length > 12 ? first.slice(0, 11) + "…" : first;
+}
+
+// ── Fire-time formatter ───────────────────────────────────────────────────────
+function formatFireTime(scannedAt: string | null | undefined, triggerDate: string | null): string | null {
+  if (scannedAt) {
+    try {
+      const d = new Date(scannedAt);
+      const date = d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+      const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "America/New_York" });
+      return `${date} · ${time}`;
+    } catch { /* fall through */ }
+  }
+  if (triggerDate) {
+    return new Date(triggerDate + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  }
+  return null;
+}
+
 // ── Desktop column template ───────────────────────────────────────────────────
-// Symbol(6) Conv(2.5) Signal(14) Disc%(3.5) Price(3.5) Entry(3.5)
-// Contract(7) DTE(2.5) OTM(3) Vol/OI(3.5) T1(4) T2(4) T3(4) Triggered(3.5)
+// Symbol(6) Conv(2.5) Signal(7) Disc%(3.5) Price(3.5) Entry(3.5)
+// Contract(7) DTE(2.5) OTM(3) Vol/OI(3.5) T1(4) T2(4) T3(4) Fired(7)
 export const LIST_COLS =
-  "6rem 2.5rem 14rem 3.5rem 3.5rem 3.5rem 7rem 2.5rem 3rem 3.5rem 4rem 4rem 4rem 3.5rem";
+  "6rem 2.5rem 7rem 3.5rem 3.5rem 3.5rem 7rem 2.5rem 3rem 3.5rem 4rem 4rem 4rem 7rem";
 
 // ── Shared derived values ────────────────────────────────────────────────────
 function useDerived(opp: Opp) {
   const triggerDate  = (opp as any).triggerDate as string | null;
+  const scannedAt    = (opp as any).scannedAt   as string | null | undefined;
   const todayStr     = new Date().toISOString().slice(0, 10);
   const firedToday   = triggerDate === todayStr;
 
@@ -129,6 +161,9 @@ function useDerived(opp: Opp) {
   const triggerLabel = triggerDate
     ? new Date(triggerDate + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })
     : null;
+
+  const signalName = extractSignalName(opp.reason ?? "");
+  const firedLabel = formatFireTime(scannedAt, triggerDate);
 
   const otmPct = opp.underlyingPrice > 0
     ? (((opp.strike - opp.underlyingPrice) / opp.underlyingPrice) * 100)
@@ -151,12 +186,12 @@ function useDerived(opp: Opp) {
     (volOi ?? 0) > 0.5 ? "text-amber-400" :
     "text-muted-foreground/50";
 
-  return { triggerDate, firedToday, expiryLabel, triggerLabel, otmPct, dteCls, discountCls, volOi, volOiCls };
+  return { triggerDate, firedToday, expiryLabel, triggerLabel, otmPct, dteCls, discountCls, volOi, volOiCls, signalName, firedLabel };
 }
 
 // ── Mobile Card ───────────────────────────────────────────────────────────────
 export function MobileOpportunityCard({ opportunity: opp, extraCount = 0 }: OpportunityRowProps) {
-  const { triggerDate, firedToday, expiryLabel, triggerLabel, otmPct, dteCls, discountCls, volOi, volOiCls } = useDerived(opp);
+  const { triggerDate, firedToday, expiryLabel, otmPct, dteCls, discountCls, volOi, volOiCls, signalName, firedLabel } = useDerived(opp);
   const recTarget = opp.recommendedTarget;
   const triggerPrice = (opp as any).triggerPrice as number | null;
 
@@ -189,12 +224,15 @@ export function MobileOpportunityCard({ opportunity: opp, extraCount = 0 }: Oppo
           <ConvictionBadge score={opp.convictionScore} size="lg" />
         </div>
 
-        {/* Signal */}
-        {opp.reason && (
-          <p className="text-[11px] font-mono text-muted-foreground mb-2 leading-snug">
-            {opp.reason}
-          </p>
-        )}
+        {/* Signal name + full reason in subtitle */}
+        <div className="mb-2">
+          <span className="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-sm border border-primary/30 bg-primary/8 text-primary/80 mb-1">
+            {signalName}
+          </span>
+          {opp.reason && (
+            <p className="text-[10px] font-mono text-muted-foreground leading-snug">{opp.reason}</p>
+          )}
+        </div>
 
         {/* Price row */}
         <div className="flex items-center gap-3 mb-2 text-sm font-mono">
@@ -230,11 +268,11 @@ export function MobileOpportunityCard({ opportunity: opp, extraCount = 0 }: Oppo
             <span className="text-[8px] font-mono text-muted-foreground/50 uppercase mb-0.5">T3 +200%</span>
             <TargetCell price={opp.target3} hit={opp.target3Hit} isRec={recTarget === "aggressive"} />
           </div>
-          {triggerLabel && (
+          {firedLabel && (
             <div className="flex flex-col ml-auto">
-              <span className="text-[8px] font-mono text-muted-foreground/50 uppercase mb-0.5">Triggered</span>
-              <span className={`text-xs font-mono ${firedToday ? "text-primary font-bold" : "text-muted-foreground"}`}>
-                {firedToday ? "Today" : triggerLabel}
+              <span className="text-[8px] font-mono text-muted-foreground/50 uppercase mb-0.5">Fired (ET)</span>
+              <span className={`text-[10px] font-mono leading-tight ${firedToday ? "text-primary font-bold" : "text-muted-foreground"}`}>
+                {firedLabel}
               </span>
             </div>
           )}
@@ -246,7 +284,7 @@ export function MobileOpportunityCard({ opportunity: opp, extraCount = 0 }: Oppo
 
 // ── Desktop Row ───────────────────────────────────────────────────────────────
 export function OpportunityRow({ opportunity: opp, extraCount = 0 }: OpportunityRowProps) {
-  const { triggerDate, firedToday, expiryLabel, triggerLabel, otmPct, dteCls, discountCls, volOi, volOiCls } = useDerived(opp);
+  const { triggerDate, firedToday, expiryLabel, otmPct, dteCls, discountCls, volOi, volOiCls, signalName, firedLabel } = useDerived(opp);
   const recTarget = opp.recommendedTarget;
   const fullReason = opp.reason ?? "";
 
@@ -290,13 +328,10 @@ export function OpportunityRow({ opportunity: opp, extraCount = 0 }: Opportunity
           <ConvictionBadge score={opp.convictionScore} />
         </div>
 
-        {/* Signal (renamed from WHY) */}
-        <div className="px-2 py-2 min-w-0">
-          <span
-            className="text-[10px] font-mono text-muted-foreground leading-snug line-clamp-2 break-words"
-            title={fullReason}
-          >
-            {fullReason || "—"}
+        {/* Signal — short label badge, full reason in tooltip */}
+        <div className="px-2 py-2.5 min-w-0" title={fullReason || undefined}>
+          <span className="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-sm border border-primary/30 bg-primary/8 text-primary/80 whitespace-nowrap truncate max-w-full">
+            {signalName || "—"}
           </span>
         </div>
 
@@ -357,13 +392,13 @@ export function OpportunityRow({ opportunity: opp, extraCount = 0 }: Opportunity
           <TargetCell price={opp.target3} hit={opp.target3Hit} isRec={recTarget === "aggressive"} />
         </div>
 
-        {/* Triggered */}
-        <div className="px-2 py-2.5 text-[10px] font-mono text-right">
-          {triggerDate ? (
-            <span className={firedToday ? "text-primary font-bold" : "text-muted-foreground"}>
-              {firedToday ? "Today" : triggerLabel}
+        {/* Fired — date + time */}
+        <div className="px-2 py-2.5 min-w-0">
+          {firedLabel ? (
+            <span className={`text-[10px] font-mono leading-tight ${firedToday ? "text-primary font-bold" : "text-muted-foreground"}`}>
+              {firedLabel}
             </span>
-          ) : <span className="text-muted-foreground/30">—</span>}
+          ) : <span className="text-muted-foreground/30 text-[10px] font-mono">—</span>}
         </div>
       </div>
     </Link>
@@ -375,18 +410,18 @@ export function OpportunityListHeader() {
   const headers: [string, string][] = [
     ["px-3",               "Symbol"],
     ["px-1 text-center",   "Conv"],
-    ["px-2",               "Signal"],    // renamed from WHY
+    ["px-2",               "Signal"],
     ["px-2",               "Disc%"],
     ["px-2",               "Price"],
     ["px-2",               "Entry"],
-    ["px-2",               "Contract"],  // renamed from Strike/Exp, two-line now
+    ["px-2",               "Contract"],
     ["px-1 text-center",   "DTE"],
     ["px-1.5 text-right",  "OTM"],
     ["px-2 text-right",    "Vol/OI"],
     ["px-2",               "T1 +50%"],
     ["px-2",               "T2 +100%"],
     ["px-2",               "T3 +200%"],
-    ["px-2 text-right",    "Fired"],
+    ["px-2",               "Fired (ET)"],
   ];
 
   return (

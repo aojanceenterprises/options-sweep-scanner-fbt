@@ -8,7 +8,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen w-full bg-background flex flex-col">
       <header className="border-b border-border sticky top-0 z-50 bg-background/95 backdrop-blur">
-        <div className="container mx-auto px-4 h-16 flex items-center justify-between">
+        <div className="max-w-screen-2xl mx-auto w-full px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-6">
             <Link href="/" className="flex items-center gap-2 group">
               <div className="w-8 h-8 bg-primary text-primary-foreground flex items-center justify-center font-bold font-mono text-lg group-hover:scale-105 transition-transform">
@@ -36,7 +36,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="flex-1 container mx-auto px-4 py-8">
+      <main className="flex-1 max-w-screen-2xl mx-auto w-full px-4 py-8">
         {children}
       </main>
     </div>
