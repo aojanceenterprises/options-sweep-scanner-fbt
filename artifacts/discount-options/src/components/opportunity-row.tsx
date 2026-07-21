@@ -163,10 +163,10 @@ function formatFireTime(scannedAt: string | null | undefined, triggerDate: strin
 }
 
 // ── Desktop column template ───────────────────────────────────────────────────
-// Symbol(6) Conv(2.5) Signal(7) Disc%(3.5) Price(3.5) Entry(3.5)
-// Contract(7) DTE(2.5) OTM(3) Vol/OI(3.5) T1(4) T2(4) T3(4) Fired(7)
+// Symbol(8) Conv(3) Signal(10) Disc%(5) Price(5) Entry(5)
+// Contract(10) DTE(3) OTM(5) Vol/OI(5) T1(6) T2(6) T3(6) Fired(10)
 export const LIST_COLS =
-  "6rem 2.5rem 7rem 3.5rem 3.5rem 3.5rem 7rem 2.5rem 3rem 3.5rem 4rem 4rem 4rem 7rem";
+  "8rem 3rem 10rem 5rem 5rem 5rem 10rem 3rem 5rem 5rem 6rem 6rem 6rem 10rem";
 
 // ── Shared derived values ────────────────────────────────────────────────────
 function useDerived(opp: Opp) {

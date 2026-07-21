@@ -242,7 +242,7 @@ export default function Opportunities() {
               </div>
               {/* Desktop: scrollable table (hidden on mobile) */}
               <div className="hidden sm:block border border-border rounded-sm overflow-hidden overflow-x-auto">
-                <div className="min-w-[1040px]">
+                <div className="min-w-[1392px]">
                   <OpportunityListHeader />
                   <div>
                     {opportunities.map((opp) => (
