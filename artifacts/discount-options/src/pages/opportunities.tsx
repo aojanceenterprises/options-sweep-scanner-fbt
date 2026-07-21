@@ -4,7 +4,7 @@ import { useListDiscountOpportunities, getListDiscountOpportunitiesQueryKey, use
 import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { OpportunityCard } from "@/components/opportunity-card";
-import { OpportunityRow, OpportunityListHeader, MobileOpportunityCard } from "@/components/opportunity-row";
+import { OpportunityRow, OpportunityListHeader, MobileOpportunityCard, computePeriodStatus } from "@/components/opportunity-row";
 import { Loader2, Search, Filter, Zap, ArrowDownNarrowWide, Clock, DollarSign, LayoutGrid, List, Target, Layers, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -90,14 +90,26 @@ export default function Opportunities() {
   }, [sortedOpportunities]);
 
   // Apply best-only dedup (keep first = highest conviction per ticker)
+  // Expired setups are hidden from Best Only and pushed to the bottom in All Contracts
   const opportunities = useMemo(() => {
-    if (!bestOnly) return sortedOpportunities;
-    const seen = new Set<string>();
-    return sortedOpportunities.filter((o) => {
-      if (seen.has(o.symbol)) return false;
-      seen.add(o.symbol);
-      return true;
-    });
+    const isExpired = (o: any) =>
+      computePeriodStatus(o.tier, o.dte, o.triggerDate) === 'expired';
+
+    if (bestOnly) {
+      // Best Only: skip expired entirely — entry window has closed, not tradeable
+      const seen = new Set<string>();
+      return sortedOpportunities.filter((o) => {
+        if (isExpired(o)) return false;
+        if (seen.has(o.symbol)) return false;
+        seen.add(o.symbol);
+        return true;
+      });
+    }
+
+    // All Contracts: show expired at the very bottom, clearly separated
+    const active  = sortedOpportunities.filter((o) => !isExpired(o));
+    const expired = sortedOpportunities.filter((o) =>  isExpired(o));
+    return [...active, ...expired];
   }, [sortedOpportunities, bestOnly]);
 
   const totalTickers  = opportunities.length;

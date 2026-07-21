@@ -112,7 +112,7 @@ function TargetCell({
 }
 
 // ── Period status calculator ──────────────────────────────────────────────────
-function computePeriodStatus(
+export function computePeriodStatus(
   tier: string,
   dte: number | null | undefined,
   triggerDate: string | null,
@@ -318,9 +318,11 @@ export function OpportunityRow({ opportunity: opp, extraCount = 0 }: Opportunity
     <Link href={`/opportunities/${opp.id}`} className="block group">
       <div
         className={`
-          relative grid items-center border-b border-border/40
-          hover:bg-secondary/50 transition-colors cursor-pointer
-          ${firedToday ? "bg-primary/5 hover:bg-primary/8" : ""}
+          relative grid items-center border-b transition-colors cursor-pointer
+          ${periodStatus === 'expired'
+            ? "bg-red-950/20 border-red-900/30 opacity-50 hover:opacity-70 grayscale-[40%]"
+            : `border-border/40 hover:bg-secondary/50 ${firedToday ? "bg-primary/5 hover:bg-primary/8" : ""}`
+          }
         `}
         style={{ gridTemplateColumns: LIST_COLS }}
       >
