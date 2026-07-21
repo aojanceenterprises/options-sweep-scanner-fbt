@@ -111,6 +111,26 @@ function TargetCell({
   );
 }
 
+// ── Period status calculator ──────────────────────────────────────────────────
+function computePeriodStatus(
+  tier: string,
+  dte: number | null | undefined,
+  triggerDate: string | null,
+): 'open' | 'closing' | 'expired' | null {
+  if (!triggerDate || dte == null) return null;
+  const days =
+    tier === 'bounce'   ? Math.min(3,  Math.max(1, Math.round(dte * 0.35))) :
+    tier === 'swing'    ? Math.min(10, Math.max(3, Math.round(dte * 0.25))) :
+    /* position */        Math.min(21, Math.max(7, Math.round(dte * 0.20)));
+  const start = new Date(triggerDate + "T12:00:00");
+  const end   = new Date(start.getTime() + days * 86400000);
+  const now   = new Date(); now.setHours(12, 0, 0, 0);
+  const left  = Math.round((end.getTime() - now.getTime()) / 86400000);
+  if (now > end) return 'expired';
+  if (left <= 1) return 'closing';
+  return 'open';
+}
+
 // ── Signal name extractor ─────────────────────────────────────────────────────
 function extractSignalName(reason: string): string {
   const first = (reason.split(" · ")[0] ?? reason).trim();
@@ -162,8 +182,9 @@ function useDerived(opp: Opp) {
     ? new Date(triggerDate + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })
     : null;
 
-  const signalName = extractSignalName(opp.reason ?? "");
-  const firedLabel = formatFireTime(scannedAt, triggerDate);
+  const signalName   = extractSignalName(opp.reason ?? "");
+  const firedLabel   = formatFireTime(scannedAt, triggerDate);
+  const periodStatus = computePeriodStatus(opp.tier, opp.dte, triggerDate);
 
   const otmPct = opp.underlyingPrice > 0
     ? (((opp.strike - opp.underlyingPrice) / opp.underlyingPrice) * 100)
@@ -186,12 +207,12 @@ function useDerived(opp: Opp) {
     (volOi ?? 0) > 0.5 ? "text-amber-400" :
     "text-muted-foreground/50";
 
-  return { triggerDate, firedToday, expiryLabel, triggerLabel, otmPct, dteCls, discountCls, volOi, volOiCls, signalName, firedLabel };
+  return { triggerDate, firedToday, expiryLabel, otmPct, dteCls, discountCls, volOi, volOiCls, signalName, firedLabel, periodStatus };
 }
 
 // ── Mobile Card ───────────────────────────────────────────────────────────────
 export function MobileOpportunityCard({ opportunity: opp, extraCount = 0 }: OpportunityRowProps) {
-  const { triggerDate, firedToday, expiryLabel, otmPct, dteCls, discountCls, volOi, volOiCls, signalName, firedLabel } = useDerived(opp);
+  const { triggerDate, firedToday, expiryLabel, otmPct, dteCls, discountCls, volOi, volOiCls, signalName, firedLabel, periodStatus } = useDerived(opp);
   const recTarget = opp.recommendedTarget;
   const triggerPrice = (opp as any).triggerPrice as number | null;
 
@@ -224,11 +245,21 @@ export function MobileOpportunityCard({ opportunity: opp, extraCount = 0 }: Oppo
           <ConvictionBadge score={opp.convictionScore} size="lg" />
         </div>
 
-        {/* Signal name + full reason in subtitle */}
+        {/* Signal name + period status + full reason */}
         <div className="mb-2">
-          <span className="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-sm border border-primary/30 bg-primary/8 text-primary/80 mb-1">
-            {signalName}
-          </span>
+          <div className="flex items-center gap-1.5 mb-1">
+            <span className="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-sm border border-primary/30 bg-primary/8 text-primary/80">
+              {signalName}
+            </span>
+            {periodStatus && (
+              <span className={`text-[9px] font-mono font-bold ${
+                periodStatus === 'open'    ? "text-amber-400" :
+                periodStatus === 'closing' ? "text-orange-400" : "text-red-400/70"
+              }`}>
+                {periodStatus === 'open' ? "● WINDOW OPEN" : periodStatus === 'closing' ? "⚡ LAST DAY" : "○ CLOSED"}
+              </span>
+            )}
+          </div>
           {opp.reason && (
             <p className="text-[10px] font-mono text-muted-foreground leading-snug">{opp.reason}</p>
           )}
@@ -284,7 +315,7 @@ export function MobileOpportunityCard({ opportunity: opp, extraCount = 0 }: Oppo
 
 // ── Desktop Row ───────────────────────────────────────────────────────────────
 export function OpportunityRow({ opportunity: opp, extraCount = 0 }: OpportunityRowProps) {
-  const { triggerDate, firedToday, expiryLabel, otmPct, dteCls, discountCls, volOi, volOiCls, signalName, firedLabel } = useDerived(opp);
+  const { triggerDate, firedToday, expiryLabel, otmPct, dteCls, discountCls, volOi, volOiCls, signalName, firedLabel, periodStatus } = useDerived(opp);
   const recTarget = opp.recommendedTarget;
   const fullReason = opp.reason ?? "";
 
@@ -328,11 +359,19 @@ export function OpportunityRow({ opportunity: opp, extraCount = 0 }: Opportunity
           <ConvictionBadge score={opp.convictionScore} />
         </div>
 
-        {/* Signal — short label badge, full reason in tooltip */}
-        <div className="px-2 py-2.5 min-w-0" title={fullReason || undefined}>
+        {/* Signal — short label + period status dot */}
+        <div className="px-2 py-2 min-w-0" title={fullReason || undefined}>
           <span className="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-sm border border-primary/30 bg-primary/8 text-primary/80 whitespace-nowrap truncate max-w-full">
             {signalName || "—"}
           </span>
+          {periodStatus && (
+            <div className={`mt-0.5 text-[8px] font-mono font-bold ${
+              periodStatus === 'open'    ? "text-amber-400" :
+              periodStatus === 'closing' ? "text-orange-400" : "text-red-400/70"
+            }`}>
+              {periodStatus === 'open' ? "● OPEN" : periodStatus === 'closing' ? "● CLOSING" : "○ CLOSED"}
+            </div>
+          )}
         </div>
 
         {/* Discount % */}

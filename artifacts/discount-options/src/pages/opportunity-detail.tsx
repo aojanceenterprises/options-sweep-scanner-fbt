@@ -422,6 +422,54 @@ export default function OpportunityDetail() {
     }
   }
 
+  // ── Discount Period ──────────────────────────────────────────────────────
+  // How long AFTER the signal fires is it still valid to enter?
+  // Bounce (3-13 DTE):  window = min(3d, ~35% of DTE)  — must enter same/next session
+  // Swing (14-45 DTE):  window = min(10d, ~25% of DTE) — up to a week
+  // Position (46+ DTE): window = min(21d, ~20% of DTE) — up to three weeks
+  const triggerDateStr = h.triggerDate as string | null;
+  const periodDays =
+    history.tier === 'bounce'   ? Math.min(3,  Math.max(1, Math.round(dte * 0.35))) :
+    history.tier === 'swing'    ? Math.min(10, Math.max(3, Math.round(dte * 0.25))) :
+    /* position */                Math.min(21, Math.max(7, Math.round(dte * 0.20)));
+
+  const periodStart = triggerDateStr
+    ? (() => { const d = new Date(triggerDateStr + "T12:00:00"); return d; })()
+    : null;
+  const periodEnd = periodStart
+    ? new Date(periodStart.getTime() + periodDays * 86400000)
+    : null;
+
+  const todayMid = new Date();
+  todayMid.setHours(12, 0, 0, 0);
+
+  const daysIntoWindow = periodStart
+    ? Math.max(0, Math.round((todayMid.getTime() - periodStart.getTime()) / 86400000))
+    : 0;
+  const daysLeft = periodEnd
+    ? Math.round((periodEnd.getTime() - todayMid.getTime()) / 86400000)
+    : 0;
+  const periodWindowPct = periodDays > 0
+    ? Math.min(100, Math.max(0, (daysIntoWindow / periodDays) * 100))
+    : 0;
+
+  const periodStatus: 'open' | 'closing' | 'expired' =
+    !periodEnd         ? 'expired'  :
+    todayMid > periodEnd ? 'expired' :
+    daysLeft <= 1      ? 'closing'  : 'open';
+
+  // Map period dates to chart x-axis displayDate values
+  const periodStartDisplayDate = triggerDataPoint?.displayDate ?? null;
+  const periodEndDisplayDate = (() => {
+    if (!periodEnd) return null;
+    const endStr = periodEnd.toISOString().slice(0, 10);
+    let last: string | null = null;
+    for (const b of chartData) {
+      if (b.date <= endStr) last = b.displayDate;
+    }
+    return last ?? chartData[chartData.length - 1]?.displayDate ?? null;
+  })();
+
   // ── Discount Zone ────────────────────────────────────────────────────────
   // Zone ceiling = trigger price (the max you should pay — buying above it means
   // you're not actually getting the discount the thesis requires).
@@ -637,6 +685,77 @@ export default function OpportunityDetail() {
             </CardContent>
           </Card>
 
+          {/* ── Discount Period Card ───────────────────────────── */}
+          {periodStart && periodEnd && (
+            <Card className={`border ${
+              periodStatus === 'open'    ? "border-amber-500/40 bg-amber-500/5" :
+              periodStatus === 'closing' ? "border-orange-500/40 bg-orange-500/5" :
+              "border-red-500/30 bg-red-500/5"
+            }`}>
+              <CardContent className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground">Discount Period</span>
+                  <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded-sm border ${
+                    periodStatus === 'open'    ? "text-amber-400 border-amber-500/40 bg-amber-500/10" :
+                    periodStatus === 'closing' ? "text-orange-400 border-orange-500/40 bg-orange-500/10" :
+                    "text-red-400 border-red-500/40 bg-red-500/10"
+                  }`}>
+                    {periodStatus === 'open' ? `✓ OPEN · ${daysLeft}d LEFT` : periodStatus === 'closing' ? "⚡ LAST DAY" : "✗ WINDOW CLOSED"}
+                  </span>
+                </div>
+
+                {/* Timeline bar: signal → now → period end */}
+                <div className="relative h-5 rounded-sm overflow-hidden bg-secondary border border-border">
+                  {/* Elapsed portion */}
+                  <div
+                    className={`absolute top-0 left-0 bottom-0 transition-all ${
+                      periodStatus === 'expired' ? "bg-red-500/30" :
+                      periodStatus === 'closing' ? "bg-orange-500/40" : "bg-amber-500/30"
+                    }`}
+                    style={{ width: `${Math.min(100, periodWindowPct)}%` }}
+                  />
+                  {/* "Now" cursor */}
+                  {periodStatus !== 'expired' && (
+                    <div
+                      className="absolute top-0 bottom-0 w-0.5 bg-foreground/50"
+                      style={{ left: `${Math.min(99, periodWindowPct)}%` }}
+                    />
+                  )}
+                  <div className="absolute inset-0 flex items-center justify-between px-2 text-[9px] font-mono">
+                    <span className="text-emerald-400/80">{format(periodStart, 'MMM d')}</span>
+                    <span className={periodStatus === 'expired' ? "text-red-400/80" : "text-amber-400/80"}>
+                      {format(periodEnd, 'MMM d')} end
+                    </span>
+                  </div>
+                </div>
+
+                {/* Days summary */}
+                <div className="flex justify-between text-xs font-mono">
+                  <span className="text-muted-foreground">Window: {periodDays} days</span>
+                  <span className={
+                    periodStatus === 'open'    ? "text-amber-400" :
+                    periodStatus === 'closing' ? "text-orange-400" : "text-red-400"
+                  }>
+                    {periodStatus === 'expired'
+                      ? `Expired ${Math.abs(daysLeft)} day${Math.abs(daysLeft) !== 1 ? 's' : ''} ago`
+                      : periodStatus === 'closing'
+                      ? "Closes today — enter now or skip"
+                      : `Day ${daysIntoWindow + 1} of ${periodDays}`}
+                  </span>
+                </div>
+
+                <p className="text-[10px] font-mono text-muted-foreground leading-relaxed border-t border-border/50 pt-2">
+                  {periodStatus === 'open'
+                    ? `Entry window is open. ${history.tier === 'bounce' ? 'Bounce plays close quickly' : history.tier === 'swing' ? 'Swing plays have a week or so' : 'Position plays give you up to 3 weeks'}. Being in the price zone during the period is what matters — not one or the other.`
+                    : periodStatus === 'closing'
+                    ? `Last day of the entry window. ${history.tier === 'bounce' ? 'This is a bounce play — time to decide now.' : 'If you haven\'t entered, do it today or let it go.'}  After the window the setup is no longer fresh.`
+                    : `Entry window closed ${Math.abs(daysLeft)} day${Math.abs(daysLeft) !== 1 ? 's' : ''} ago. Even if the price is still in zone, the setup is stale — the thesis has had time to fail or resolve. Skip this one and wait for a fresh signal.`
+                  }
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
           <div className="bg-secondary p-4 border-l-2 border-primary text-sm font-mono text-muted-foreground flex items-start gap-3">
             <Info className="w-5 h-5 text-primary shrink-0 mt-0.5" />
             <p>
@@ -674,6 +793,14 @@ export default function OpportunityDetail() {
                     <div className="w-8 h-3 rounded-sm bg-[#22c55e]/20 border border-[#22c55e]/40" />
                     <span className="text-muted-foreground">DISCOUNT ZONE</span>
                   </div>
+                  {periodStartDisplayDate && (
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-8 h-3 rounded-sm bg-amber-500/20 border border-amber-500/40" />
+                      <span className={periodStatus === 'expired' ? "text-red-400/70" : periodStatus === 'closing' ? "text-amber-400/80" : "text-muted-foreground"}>
+                        ENTRY WINDOW{periodStatus === 'expired' ? " (CLOSED)" : periodStatus === 'closing' ? " (CLOSING)" : ""}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -698,6 +825,17 @@ export default function OpportunityDetail() {
                       domain={['auto', 'auto']}
                     />
                     <RechartsTooltip content={<CustomTooltip />} />
+
+                    {/* ── Entry Window (time band) ───────────────────────── */}
+                    {periodStartDisplayDate && periodEndDisplayDate && (
+                      <ReferenceArea
+                        x1={periodStartDisplayDate}
+                        x2={periodEndDisplayDate}
+                        fill={periodStatus === 'expired' ? "#ef4444" : "#f59e0b"}
+                        fillOpacity={periodStatus === 'expired' ? 0.04 : 0.08}
+                        ifOverflow="extendDomain"
+                      />
+                    )}
 
                     {/* ── Discount Zone shading ──────────────────────────── */}
                     <ReferenceArea
