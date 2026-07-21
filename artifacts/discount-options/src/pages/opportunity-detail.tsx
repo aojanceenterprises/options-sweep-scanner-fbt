@@ -501,19 +501,8 @@ export default function OpportunityDetail() {
     _domainAnchor: yAxisAnchor,
   }));
 
-  // ── Time-adjusted floor ────────────────────────────────────────────────────
-  // As the entry window progresses, the valid entry range narrows because there
-  // is less time remaining for the thesis to play out.
-  // At window start:  full zone (floor = staticFloor)
-  // At window end:    floor has risen 60% of the way toward ceiling
-  // After expiry:     floor = ceiling (zone collapsed — no valid entry)
-  const windowProgress = Math.min(1, periodWindowPct / 100); // 0→1 over the window
-  const zoneFloor =
-    periodStatus === 'expired'
-      ? zoneCeiling // zone fully collapsed
-      : staticZoneFloor + (zoneCeiling - staticZoneFloor) * windowProgress * 0.6;
-
-  // Zone status (uses time-adjusted floor)
+  // Zone status — uses static floor only; window countdown handles urgency
+  const zoneFloor   = staticZoneFloor;
   const inZone      = history.currentPrice <= zoneCeiling && history.currentPrice >= zoneFloor;
   const aboveZone   = history.currentPrice > zoneCeiling;
   const belowFloor  = history.currentPrice < zoneFloor;
@@ -886,17 +875,6 @@ export default function OpportunityDetail() {
                       opacity={0.5}
                       label={{ value: "ZONE FLOOR", position: "insideBottomRight", fontSize: 9, fill: "#f59e0b", opacity: 0.6 }}
                     />
-                    {/* Time-adjusted floor — shown only when it has risen above static (window in progress) */}
-                    {periodStatus !== 'expired' && zoneFloor > staticZoneFloor && (
-                      <ReferenceLine
-                        y={zoneFloor}
-                        stroke="#f59e0b"
-                        strokeDasharray="6 2"
-                        strokeWidth={1.5}
-                        opacity={0.8}
-                        label={{ value: "TODAY'S FLOOR", position: "insideTopRight", fontSize: 9, fill: "#f59e0b", opacity: 0.9 }}
-                      />
-                    )}
 
                     <Line
                       type="monotone"
