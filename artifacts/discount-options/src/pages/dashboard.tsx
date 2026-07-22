@@ -49,12 +49,14 @@ function InsightsCard() {
 
   if (!insightsData) return null;
 
-  const insights = (insightsData as any).insights as string[];
-  const stats    = (insightsData as any).stats    as any;
-  const genAt    = (insightsData as any).generatedAt as string;
-  const cached   = (insightsData as any).cached   as boolean;
+  const insights    = (insightsData as any).insights    as string[];
+  const stats       = (insightsData as any).stats       as any;
+  const genAt       = (insightsData as any).generatedAt as string;
+  const cached      = (insightsData as any).cached      as boolean;
+  const dataWarning = (insightsData as any).dataWarning as string | null;
 
-  const hasData = stats?.totalAnalyzed > 0;
+  const hasData = stats?.totalArchived > 0;
+  const coveragePct = stats?.trackingCoveragePct ?? 0;
 
   return (
     <Card className="border-primary/20 bg-primary/5">
@@ -89,11 +91,27 @@ function InsightsCard() {
           </div>
         </div>
 
+        {/* Data quality warning */}
+        {dataWarning && (
+          <div className="mb-4 flex items-start gap-2 px-3 py-2 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-300/80 text-xs font-mono leading-relaxed">
+            <span className="shrink-0 mt-0.5">⚠</span>
+            <span>{dataWarning}</span>
+          </div>
+        )}
+
         {/* Quick stat strip */}
         {hasData && (
           <div className="flex flex-wrap gap-4 mb-4 pb-4 border-b border-primary/10">
-            <StatPill label="Setups analyzed" value={stats.totalAnalyzed} />
-            {stats.totalAnalyzed >= 5 && (
+            <StatPill
+              label="Archived setups"
+              value={stats.totalArchived}
+            />
+            <StatPill
+              label="Tracked"
+              value={`${stats.trackedRows} (${coveragePct}%)`}
+              color={coveragePct >= 50 ? "text-emerald-400" : coveragePct >= 20 ? "text-amber-400" : "text-red-400/70"}
+            />
+            {stats.trackedRows >= 5 && (
               <>
                 <StatPill
                   label="Win rate"
