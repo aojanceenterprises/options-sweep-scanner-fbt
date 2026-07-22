@@ -260,12 +260,24 @@ router.get("/discount-options/history", async (req, res): Promise<void> => {
 });
 
 // ─── GET /discount-options/ai-insights ───────────────────────────────────────
+// Public callers get a slim status-only response.
+// Admin callers (x-bdt-admin header matching BDT_ADMIN_SECRET) get the full breakdown.
 
 router.get("/discount-options/ai-insights", async (req, res): Promise<void> => {
+  const adminSecret = process.env.BDT_ADMIN_SECRET;
+  const provided    = req.headers["x-bdt-admin"] as string | undefined;
+  const isAdmin     = !!adminSecret && provided === adminSecret;
+
+  if (!isAdmin) {
+    // Public response: just confirms the system is running
+    res.json({ status: "active", adminOnly: true });
+    return;
+  }
+
   const force = req.query.refresh === "true";
   try {
     const result = await getInsights(force);
-    res.json(result);
+    res.json({ ...result, adminOnly: false });
   } catch (err) {
     req.log.error({ err }, "AI insights failed");
     res.status(500).json({ error: "Could not generate insights" });

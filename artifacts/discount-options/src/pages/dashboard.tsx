@@ -1,70 +1,157 @@
 import * as React from "react";
-import { useState } from "react";
-import { useGetDiscountDashboard, getGetDiscountDashboardQueryKey, useGetDiscountInsights, getGetDiscountInsightsQueryKey } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { useGetDiscountDashboard, getGetDiscountDashboardQueryKey } from "@workspace/api-client-react";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { OpportunityCard } from "@/components/opportunity-card";
-import { Loader2, Zap, ArrowRight, TrendingDown, Search, Brain, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
+import { Loader2, Zap, ArrowRight, TrendingDown, Search, Brain, RefreshCw, ChevronDown, ChevronUp, CheckCircle2 } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO } from "date-fns";
 
 import { useTriggerDiscountScan, getListDiscountOpportunitiesQueryKey } from "@workspace/api-client-react";
 
+const ADMIN_KEY = "bdt_do_admin_secret";
+const BASE_URL  = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
+
+function useAdminSecret() {
+  const [secret, setSecretState] = useState<string | null>(() => localStorage.getItem(ADMIN_KEY));
+  const set = useCallback((s: string) => {
+    localStorage.setItem(ADMIN_KEY, s);
+    setSecretState(s);
+  }, []);
+  const clear = useCallback(() => {
+    localStorage.removeItem(ADMIN_KEY);
+    setSecretState(null);
+  }, []);
+  return { secret, set, clear };
+}
+
+function useAdminInsights(secret: string | null, forceRefresh = false) {
+  return useQuery({
+    queryKey: ["discount-ai-insights-admin", secret, forceRefresh],
+    queryFn: async () => {
+      const url = `${BASE_URL}/api/discount-options/ai-insights${forceRefresh ? "?refresh=true" : ""}`;
+      const res = await fetch(url, {
+        headers: secret ? { "x-bdt-admin": secret } : {},
+      });
+      if (!res.ok) throw new Error("Failed to fetch insights");
+      return res.json() as Promise<any>;
+    },
+    staleTime: 6 * 60 * 60 * 1000,
+    refetchInterval: 6 * 60 * 60 * 1000,
+    retry: false,
+  });
+}
+
 // ── AI Insights card ──────────────────────────────────────────────────────────
 function InsightsCard() {
-  const [expanded, setExpanded] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const { secret, set: setSecret, clear: clearSecret } = useAdminSecret();
+  const [expanded, setExpanded]       = useState(true);
+  const [refreshing, setRefreshing]   = useState(false);
+  const [unlocking, setUnlocking]     = useState(false);
+  const [unlockInput, setUnlockInput] = useState("");
+  const [unlockErr, setUnlockErr]     = useState("");
+  const clickCountRef = useRef(0);
+  const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queryClient = useQueryClient();
 
-  const { data: insightsData, isLoading } = useGetDiscountInsights({}, {
-    query: {
-      queryKey: getGetDiscountInsightsQueryKey(),
-      refetchInterval: 6 * 60 * 60 * 1000, // match the 6-hour cache
-      staleTime:       6 * 60 * 60 * 1000,
+  const { data: insightsData, isLoading } = useAdminInsights(secret);
+
+  const isAdmin    = !!insightsData && !(insightsData as any).adminOnly;
+  const insights   = isAdmin ? (insightsData as any).insights   as string[] : [];
+  const stats      = isAdmin ? (insightsData as any).stats      as any       : null;
+  const genAt      = isAdmin ? (insightsData as any).generatedAt as string   : null;
+  const cached     = isAdmin ? (insightsData as any).cached     as boolean   : false;
+  const dataWarning= isAdmin ? (insightsData as any).dataWarning as string | null : null;
+  const coveragePct = stats?.trackingCoveragePct ?? 0;
+
+  // Triple-click the brain icon to open the admin unlock dialog
+  const handleBrainClick = () => {
+    clickCountRef.current += 1;
+    if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
+    clickTimerRef.current = setTimeout(() => { clickCountRef.current = 0; }, 600);
+    if (clickCountRef.current >= 3) {
+      clickCountRef.current = 0;
+      if (secret) { clearSecret(); } else { setUnlocking(true); setUnlockErr(""); }
     }
-  });
+  };
+
+  const handleUnlock = () => {
+    if (!unlockInput.trim()) { setUnlockErr("Enter the admin key."); return; }
+    setSecret(unlockInput.trim());
+    setUnlocking(false);
+    setUnlockInput("");
+    queryClient.invalidateQueries({ queryKey: ["discount-ai-insights-admin"] });
+  };
 
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      await fetch("/api/discount-options/ai-insights?refresh=true");
-      await queryClient.invalidateQueries({ queryKey: getGetDiscountInsightsQueryKey() });
+      const url = `${BASE_URL}/api/discount-options/ai-insights?refresh=true`;
+      await fetch(url, { headers: secret ? { "x-bdt-admin": secret } : {} });
+      queryClient.invalidateQueries({ queryKey: ["discount-ai-insights-admin"] });
     } finally {
       setRefreshing(false);
     }
   };
 
-  if (isLoading) {
+  // ── Public (non-admin) view ────────────────────────────────────────────────
+  if (!isAdmin) {
     return (
-      <Card className="border-border/50 bg-secondary/20">
-        <CardContent className="p-6 flex items-center gap-3">
-          <Brain className="w-5 h-5 text-primary animate-pulse shrink-0" />
-          <p className="text-sm font-mono text-muted-foreground animate-pulse">Analyzing strategy performance...</p>
+      <Card className="border-emerald-500/20 bg-emerald-500/5">
+        <CardContent className="p-5 flex items-center gap-4">
+          <button onClick={handleBrainClick} className="shrink-0 focus:outline-none">
+            <Brain className="w-5 h-5 text-emerald-400" />
+          </button>
+          <div className="flex items-center gap-3 flex-1">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <div>
+              <p className="text-sm font-mono font-bold text-emerald-400 tracking-wide">STRATEGY INTELLIGENCE ACTIVE</p>
+              <p className="text-xs text-muted-foreground font-mono mt-0.5">
+                AI is continuously analyzing option discount patterns across {isLoading ? "…" : "the watchlist"}.
+              </p>
+            </div>
+          </div>
+
+          {/* Admin unlock modal */}
+          {unlocking && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+              <div className="bg-background border border-border rounded-lg p-6 w-80 shadow-2xl">
+                <p className="text-sm font-mono font-bold mb-4 text-foreground">Admin Access</p>
+                <input
+                  autoFocus
+                  type="password"
+                  placeholder="Admin key"
+                  value={unlockInput}
+                  onChange={(e) => setUnlockInput(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleUnlock(); if (e.key === "Escape") setUnlocking(false); }}
+                  className="w-full bg-secondary border border-border rounded px-3 py-2 text-sm font-mono mb-2 focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+                {unlockErr && <p className="text-xs text-red-400 mb-2 font-mono">{unlockErr}</p>}
+                <div className="flex gap-2 justify-end">
+                  <Button variant="ghost" size="sm" onClick={() => setUnlocking(false)}>Cancel</Button>
+                  <Button size="sm" onClick={handleUnlock}>Unlock</Button>
+                </div>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
     );
   }
 
-  if (!insightsData) return null;
-
-  const insights    = (insightsData as any).insights    as string[];
-  const stats       = (insightsData as any).stats       as any;
-  const genAt       = (insightsData as any).generatedAt as string;
-  const cached      = (insightsData as any).cached      as boolean;
-  const dataWarning = (insightsData as any).dataWarning as string | null;
-
-  const hasData = stats?.totalArchived > 0;
-  const coveragePct = stats?.trackingCoveragePct ?? 0;
-
+  // ── Admin view ─────────────────────────────────────────────────────────────
   return (
     <Card className="border-primary/20 bg-primary/5">
       <CardContent className="p-6">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <Brain className="w-5 h-5 text-primary shrink-0" />
+            <button onClick={handleBrainClick} title="Triple-click to revoke admin" className="focus:outline-none">
+              <Brain className="w-5 h-5 text-primary shrink-0" />
+            </button>
             <h3 className="font-bold text-sm font-mono tracking-wide text-foreground">STRATEGY INTELLIGENCE</h3>
             {cached && (
               <span className="text-[10px] font-mono text-muted-foreground/50 border border-border/30 rounded px-1">CACHED</span>
@@ -99,13 +186,10 @@ function InsightsCard() {
           </div>
         )}
 
-        {/* Quick stat strip */}
-        {hasData && (
+        {/* Stat strip */}
+        {stats && (
           <div className="flex flex-wrap gap-4 mb-4 pb-4 border-b border-primary/10">
-            <StatPill
-              label="Archived setups"
-              value={stats.totalArchived}
-            />
+            <StatPill label="Archived setups" value={stats.totalArchived} />
             <StatPill
               label="Tracked"
               value={`${stats.trackedRows} (${coveragePct}%)`}
@@ -133,7 +217,7 @@ function InsightsCard() {
           </div>
         )}
 
-        {/* AI insights */}
+        {/* Insights */}
         {expanded && (
           <ul className="space-y-2.5">
             {insights.map((insight, i) => (
