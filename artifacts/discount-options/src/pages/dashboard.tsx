@@ -229,93 +229,233 @@ function InsightsCard() {
   }
 
   // ── Admin view ─────────────────────────────────────────────────────────────
+  const learnedWeights  = isAdmin ? (insightsData as any).learnedWeights  as any | null  : null;
+  const patterns        = isAdmin ? (insightsData as any).patterns        as any[] : [];
+  const isCalibrated    = learnedWeights?.sampleSize >= 20;
+
+  const byTierPat       = patterns.filter((p: any) => p.patternType === "by_tier");
+  const byBandPat       = patterns.filter((p: any) => p.patternType === "by_conviction_band");
+  const byDepthPat      = patterns.filter((p: any) => p.patternType === "by_discount_depth");
+  const byTickerPat     = patterns.filter((p: any) => p.patternType === "by_ticker" && p.sampleSize >= 5)
+                                  .sort((a: any, b: any) => b.winRate - a.winRate).slice(0, 6);
+
+  // Weight bars — show effective vs base
+  const BASE = { drop: 35, trend: 25, volOi: 25, strike: 15 };
+  const wts = isCalibrated ? {
+    drop:   learnedWeights.dropMagnitudeWeight,
+    trend:  learnedWeights.trendWeight,
+    volOi:  learnedWeights.volOiWeight,
+    strike: learnedWeights.strikeProximityWeight,
+  } : BASE;
+
   return (
-    <Card className="border-primary/20 bg-primary/5">
-      <CardContent className="p-6">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <button onClick={handleBrainClick} title="Triple-click to revoke admin" className="focus:outline-none">
-              <Brain className="w-5 h-5 text-primary shrink-0" />
-            </button>
-            <h3 className="font-bold text-sm font-mono tracking-wide text-foreground">DISCOUNT HUNTER FORMULA</h3>
-            {cached && (
-              <span className="text-[10px] font-mono text-muted-foreground/50 border border-border/30 rounded px-1">CACHED</span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono text-muted-foreground/40">
-              {genAt ? format(parseISO(genAt), "MMM d h:mma") : ""}
-            </span>
-            <button
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="text-muted-foreground/50 hover:text-muted-foreground transition-colors"
-              title="Refresh insights"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
-            </button>
-            <button
-              onClick={() => setExpanded(!expanded)}
-              className="text-muted-foreground/50 hover:text-muted-foreground transition-colors"
-            >
-              {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </button>
-          </div>
+    <div className="border border-primary/30 bg-card" style={{ borderLeft: "4px solid hsl(35 90% 50%)" }}>
+      {/* Header bar */}
+      <div className="flex items-center justify-between px-5 py-3 border-b border-border/40">
+        <div className="flex items-center gap-3">
+          <button onClick={handleBrainClick} title="Triple-click to revoke admin" className="focus:outline-none">
+            <Brain className="w-4 h-4 text-primary shrink-0" />
+          </button>
+          <span className="font-black text-sm font-mono tracking-widest text-foreground">DISCOUNT HUNTER FORMULA™</span>
+          <span className={`text-[10px] font-mono px-2 py-0.5 border ${isCalibrated ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10" : "text-amber-400 border-amber-500/30 bg-amber-500/10"}`}>
+            {isCalibrated ? `SELF-CALIBRATED · ${learnedWeights.sampleSize} SETUPS` : "BASE FORMULA · LEARNING"}
+          </span>
+          {cached && <span className="text-[10px] font-mono text-muted-foreground/40 border border-border/30 px-1">CACHED</span>}
         </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-mono text-muted-foreground/40">
+            {genAt ? format(parseISO(genAt), "MMM d h:mma") : ""}
+          </span>
+          <button onClick={handleRefresh} disabled={refreshing} className="text-muted-foreground/50 hover:text-muted-foreground transition-colors">
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+          </button>
+          <button onClick={() => setExpanded(!expanded)} className="text-muted-foreground/50 hover:text-muted-foreground transition-colors">
+            {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+        </div>
+      </div>
 
-        {/* Data quality warning */}
-        {dataWarning && (
-          <div className="mb-4 flex items-start gap-2 px-3 py-2 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-300/80 text-xs font-mono leading-relaxed">
-            <span className="shrink-0 mt-0.5">⚠</span>
-            <span>{dataWarning}</span>
-          </div>
-        )}
+      {expanded && (
+        <div className="p-5 space-y-5">
+          {/* Data quality warning */}
+          {dataWarning && (
+            <div className="flex items-start gap-2 px-3 py-2 bg-amber-500/10 border border-amber-500/20 text-amber-300/80 text-xs font-mono leading-relaxed">
+              <span className="shrink-0 mt-0.5">⚠</span>
+              <span>{dataWarning}</span>
+            </div>
+          )}
 
-        {/* Stat strip */}
-        {stats && (
-          <div className="flex flex-wrap gap-4 mb-4 pb-4 border-b border-primary/10">
-            <StatPill label="Archived setups" value={stats.totalArchived} />
-            <StatPill
-              label="Tracked"
-              value={`${stats.trackedRows} (${coveragePct}%)`}
-              color={coveragePct >= 50 ? "text-emerald-400" : coveragePct >= 20 ? "text-amber-400" : "text-red-400/70"}
-            />
-            {stats.trackedRows >= 5 && (
-              <>
-                <StatPill
-                  label="Win rate"
-                  value={`${Math.round(stats.winRate * 100)}%`}
-                  color={stats.winRate >= 0.4 ? "text-emerald-400" : "text-red-400"}
-                />
-                <StatPill
-                  label="T1 hit rate"
-                  value={`${Math.round(stats.t1HitRate * 100)}%`}
-                  color={stats.t1HitRate >= 0.2 ? "text-emerald-400" : "text-muted-foreground"}
-                />
-                <StatPill
-                  label="Avg peak return"
-                  value={`${stats.avgPeakReturn >= 0 ? "+" : ""}${stats.avgPeakReturn?.toFixed(1)}%`}
-                  color={stats.avgPeakReturn >= 0 ? "text-emerald-400" : "text-red-400"}
-                />
-              </>
+          {/* ── Overall stats ── */}
+          {stats && (
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <StatPill label="Archived" value={stats.totalArchived} />
+              <StatPill label="Tracked" value={`${stats.trackedRows} (${coveragePct}%)`}
+                color={coveragePct >= 50 ? "text-emerald-400" : coveragePct >= 20 ? "text-amber-400" : "text-red-400/70"} />
+              {stats.trackedRows >= 5 && (<>
+                <StatPill label="Win rate" value={`${Math.round(stats.winRate * 100)}%`}
+                  color={stats.winRate >= 0.4 ? "text-emerald-400" : "text-red-400"} />
+                <StatPill label="T1 hit rate" value={`${Math.round(stats.t1HitRate * 100)}%`}
+                  color={stats.t1HitRate >= 0.2 ? "text-emerald-400" : "text-muted-foreground"} />
+                <StatPill label="Avg peak" value={`${stats.avgPeakReturn >= 0 ? "+" : ""}${stats.avgPeakReturn?.toFixed(1)}%`}
+                  color={stats.avgPeakReturn >= 0 ? "text-emerald-400" : "text-red-400"} />
+              </>)}
+            </div>
+          )}
+
+          {/* ── Learned weights ── */}
+          <div className="border border-border/40 p-4">
+            <p className="text-[10px] font-mono text-muted-foreground/60 tracking-widest mb-3">
+              CONVICTION COMPONENT WEIGHTS {isCalibrated ? "(LEARNED FROM YOUR DATA)" : "(BASE — AWAITING DATA)"}
+            </p>
+            <div className="space-y-2">
+              {([
+                { key: "drop",   label: "Drop Magnitude",   base: BASE.drop,   val: wts.drop,   lift: learnedWeights?.dropLift },
+                { key: "trend",  label: "Pre-drop Trend",   base: BASE.trend,  val: wts.trend,  lift: learnedWeights?.trendLift },
+                { key: "volOi",  label: "Vol / OI Ratio",   base: BASE.volOi,  val: wts.volOi,  lift: learnedWeights?.volOiLift },
+                { key: "strike", label: "Strike Proximity", base: BASE.strike, val: wts.strike, lift: learnedWeights?.strikeLift },
+              ] as const).map(({ key, label, base, val, lift }) => {
+                const delta   = val - base;
+                const barW    = Math.round((val / 100) * 100);
+                const baseW   = Math.round((base / 100) * 100);
+                const shifted = isCalibrated && Math.abs(delta) >= 0.5;
+                return (
+                  <div key={key} className="flex items-center gap-3">
+                    <span className="text-[10px] font-mono text-muted-foreground/60 w-32 shrink-0">{label}</span>
+                    <div className="flex-1 relative h-3 bg-secondary/50">
+                      {/* Base marker */}
+                      <div className="absolute top-0 bottom-0 w-px bg-border/60" style={{ left: `${baseW}%` }} />
+                      {/* Learned bar */}
+                      <div
+                        className={`absolute top-0 left-0 h-full transition-all ${shifted ? (delta > 0 ? "bg-emerald-500/70" : "bg-red-500/60") : "bg-primary/50"}`}
+                        style={{ width: `${barW}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5 w-28 shrink-0">
+                      <span className="text-xs font-mono font-bold text-foreground/80">{val.toFixed(1)}</span>
+                      {shifted && (
+                        <span className={`text-[10px] font-mono ${delta > 0 ? "text-emerald-400" : "text-red-400"}`}>
+                          {delta > 0 ? "▲" : "▼"}{Math.abs(delta).toFixed(1)}
+                        </span>
+                      )}
+                      {lift != null && (
+                        <span className={`text-[10px] font-mono text-muted-foreground/40`}>
+                          ({lift > 0 ? "+" : ""}{(lift * 100).toFixed(0)}%)
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {!isCalibrated && (
+              <p className="text-[10px] font-mono text-muted-foreground/40 mt-2">
+                Needs {20 - (learnedWeights?.sampleSize ?? 0)} more tracked setups before weight calibration kicks in.
+              </p>
             )}
           </div>
-        )}
 
-        {/* Insights */}
-        {expanded && (
-          <ul className="space-y-2.5">
-            {insights.map((insight, i) => (
-              <li key={i} className="flex gap-2.5 text-sm">
-                <span className="text-primary/60 font-mono text-xs mt-0.5 shrink-0">{i + 1}.</span>
-                <span className="text-muted-foreground leading-relaxed">{insight}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
+          {/* ── Pattern breakdown ── */}
+          {patterns.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {/* By tier */}
+              {byTierPat.length > 0 && (
+                <div className="border border-border/40 p-3">
+                  <p className="text-[10px] font-mono text-muted-foreground/50 tracking-widest mb-2">BY TIER</p>
+                  <div className="space-y-1.5">
+                    {byTierPat.map((p: any) => (
+                      <div key={p.key} className="flex items-center justify-between">
+                        <span className="text-xs font-mono capitalize text-muted-foreground/70">{p.key}</span>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-xs font-mono font-bold ${p.winRate >= 0.5 ? "text-emerald-400" : p.winRate >= 0.35 ? "text-amber-400" : "text-red-400"}`}>
+                            {Math.round(p.winRate * 100)}%
+                          </span>
+                          <span className="text-[10px] font-mono text-muted-foreground/40">n={p.sampleSize}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* By conviction band */}
+              {byBandPat.length > 0 && (
+                <div className="border border-border/40 p-3">
+                  <p className="text-[10px] font-mono text-muted-foreground/50 tracking-widest mb-2">BY CONVICTION</p>
+                  <div className="space-y-1.5">
+                    {byBandPat.map((p: any) => (
+                      <div key={p.key} className="flex items-center justify-between">
+                        <span className="text-xs font-mono capitalize text-muted-foreground/70">{p.key}</span>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-xs font-mono font-bold ${p.winRate >= 0.5 ? "text-emerald-400" : p.winRate >= 0.35 ? "text-amber-400" : "text-red-400"}`}>
+                            {Math.round(p.winRate * 100)}%
+                          </span>
+                          <span className="text-[10px] font-mono text-muted-foreground/40">n={p.sampleSize}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* By discount depth */}
+              {byDepthPat.length > 0 && (
+                <div className="border border-border/40 p-3">
+                  <p className="text-[10px] font-mono text-muted-foreground/50 tracking-widest mb-2">BY DISCOUNT DEPTH</p>
+                  <div className="space-y-1.5">
+                    {byDepthPat.map((p: any) => (
+                      <div key={p.key} className="flex items-center justify-between">
+                        <span className="text-xs font-mono text-muted-foreground/70">{p.key}</span>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-xs font-mono font-bold ${p.winRate >= 0.5 ? "text-emerald-400" : p.winRate >= 0.35 ? "text-amber-400" : "text-red-400"}`}>
+                            {Math.round(p.winRate * 100)}%
+                          </span>
+                          <span className="text-[10px] font-mono text-muted-foreground/40">n={p.sampleSize}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* By ticker — top performers */}
+          {byTickerPat.length > 0 && (
+            <div className="border border-border/40 p-3">
+              <p className="text-[10px] font-mono text-muted-foreground/50 tracking-widest mb-2">TOP TICKERS (≥5 RESOLVED SETUPS)</p>
+              <div className="flex flex-wrap gap-3">
+                {byTickerPat.map((p: any) => (
+                  <div key={p.key} className="flex items-center gap-2 border border-border/30 bg-secondary/30 px-2.5 py-1.5">
+                    <span className="text-xs font-mono font-bold text-foreground/80">{p.key}</span>
+                    <span className={`text-xs font-mono font-bold ${p.winRate >= 0.5 ? "text-emerald-400" : p.winRate >= 0.35 ? "text-amber-400" : "text-red-400"}`}>
+                      {Math.round(p.winRate * 100)}%
+                    </span>
+                    <span className="text-[10px] font-mono text-muted-foreground/40">
+                      avg {p.avgPeakReturn >= 0 ? "+" : ""}{p.avgPeakReturn?.toFixed(0)}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── AI Insights ── */}
+          {insights.length > 0 && (
+            <div className="border-t border-border/30 pt-4">
+              <p className="text-[10px] font-mono text-muted-foreground/50 tracking-widest mb-3">FORMULA INTELLIGENCE REPORT</p>
+              <ul className="space-y-2.5">
+                {insights.map((insight: string, i: number) => (
+                  <li key={i} className="flex gap-2.5 text-sm">
+                    <span className="text-primary/60 font-mono text-xs mt-0.5 shrink-0">{i + 1}.</span>
+                    <span className="text-muted-foreground leading-relaxed">{insight}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

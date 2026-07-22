@@ -4,6 +4,7 @@ import { runScan } from "./lib/scanner";
 import { detectAndRecordAlerts } from "./lib/alerts";
 import { runDiscountScan } from "./lib/discount-scanner";
 import { scheduleInsightsRefresh } from "./lib/insights-generator";
+import { runLearningCycle } from "./lib/pattern-miner";
 import cron from "node-cron";
 
 const rawPort = process.env["PORT"];
@@ -71,7 +72,14 @@ app.listen(port, (err) => {
     // 9:30 tick (bars through 9:15) — by 10:00 we have the full 9:30-open bar.
     try {
       await runDiscountScan();
-      scheduleInsightsRefresh();
+      // Learning cycle: mine patterns + calibrate conviction weights from trade history.
+      // Runs after every scan — gets smarter with every resolved setup.
+      setTimeout(() => {
+        runLearningCycle().catch((err) =>
+          logger.warn({ err }, "Learning cycle failed")
+        );
+        scheduleInsightsRefresh();
+      }, 3000);
     } catch (err) {
       logger.error({ err }, "Discount options auto-scan failed");
     }

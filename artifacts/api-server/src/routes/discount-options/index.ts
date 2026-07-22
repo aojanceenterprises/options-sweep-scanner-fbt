@@ -4,6 +4,7 @@ import { db, optionDiscountsTable } from "@workspace/db";
 import { z } from "zod";
 import { runDiscountScan, fetchOptionHistory, DISCOUNT_WATCHLIST } from "../../lib/discount-scanner";
 import { getInsights, scheduleInsightsRefresh } from "../../lib/insights-generator";
+import { runLearningCycle } from "../../lib/pattern-miner";
 
 const router: IRouter = Router();
 
@@ -290,11 +291,36 @@ router.post("/discount-options/scan", async (req, res): Promise<void> => {
   req.log.info("Discount options scan triggered");
   try {
     const result = await runDiscountScan();
-    scheduleInsightsRefresh();
+    // Run learning cycle in background — mines patterns, calibrates weights
+    setTimeout(() => {
+      runLearningCycle().catch((err) =>
+        req.log.warn({ err }, "Background learning cycle failed")
+      );
+      scheduleInsightsRefresh();
+    }, 3000);
     res.json(result);
   } catch (err) {
     req.log.error({ err }, "Discount scan failed");
     res.status(500).json({ error: "Scan failed" });
+  }
+});
+
+// ─── POST /discount-options/learn ────────────────────────────────────────────
+// Admin-only: trigger the learning cycle immediately without running a full scan.
+
+router.post("/discount-options/learn", async (req, res): Promise<void> => {
+  const adminSecret = process.env.BDT_ADMIN_SECRET;
+  const provided    = req.headers["x-bdt-admin"];
+  if (!adminSecret || provided !== adminSecret) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  try {
+    await runLearningCycle();
+    res.json({ ok: true, message: "Learning cycle complete" });
+  } catch (err) {
+    req.log.error({ err }, "Learning cycle failed");
+    res.status(500).json({ error: "Learning cycle failed" });
   }
 });
 

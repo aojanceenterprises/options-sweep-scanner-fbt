@@ -7,3 +7,4 @@ export * from "./dynamicTickers";
 export * from "./webinarSessions";
 export * from "./alerts";
 export * from "./optionDiscounts";
+export * from "./discountLearning";

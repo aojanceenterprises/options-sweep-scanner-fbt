@@ -22,6 +22,7 @@ import { logger } from "./logger";
 import { randomUUID } from "crypto";
 import { db, optionDiscountsTable } from "@workspace/db";
 import { eq, and, not, inArray, isNull, or } from "drizzle-orm";
+import { loadLearnedWeights, BASE_WEIGHTS, type LearnedWeights } from "./pattern-miner";
 
 const POLYGON_BASE = "https://api.polygon.io";
 const API_KEY = process.env.POLYGON_API_KEY ?? "";
@@ -255,48 +256,86 @@ export function classifyTier(discountPct: number, dte: number): DiscountTier | n
  *
  * High conviction = large drop from an uptrend + unusual call buying + near-ATM strike.
  * Low conviction  = small drift lower + no vol spike + far OTM.
+ *
+ * When `weights` are provided (from the learning engine), each component's
+ * base score is scaled by its learned multiplier before summing. Weights are
+ * already normalized so the maximum is still ~100.
  */
-export function computeConviction(params: {
-  dropPct: number;         // % the underlying fell from recent local high (negative number)
-  wasTrendingUp: boolean;  // was the stock in an uptrend BEFORE the drop?
-  volOiRatio: number;      // dayVolume / openInterest on the specific contract
-  otmPct: number;          // % the strike is above the current underlying price
-}): number {
+export function computeConviction(
+  params: {
+    dropPct: number;         // % the underlying fell from recent local high (negative number)
+    wasTrendingUp: boolean;  // was the stock in an uptrend BEFORE the drop?
+    volOiRatio: number;      // dayVolume / openInterest on the specific contract
+    otmPct: number;          // % the strike is above the current underlying price
+  },
+  weights?: LearnedWeights | null,
+): number {
   const { dropPct, wasTrendingUp, volOiRatio, otmPct } = params;
   const absDrop = Math.abs(dropPct);
 
-  // Component 1: Drop magnitude (0-35 pts)
-  // Bigger flush = more option premium crushed = more potential snap-back
-  const dropScore =
-    absDrop >= 15 ? 35 :
-    absDrop >= 10 ? 28 :
-    absDrop >= 7  ? 22 :
-    absDrop >= 4  ? 14 :
-    absDrop >= 2  ? 7  : 3;
+  // Effective weights (use learned if available, else fall back to base)
+  const wDrop   = weights?.dropMagnitudeWeight   ?? BASE_WEIGHTS.dropMagnitude;
+  const wTrend  = weights?.trendWeight           ?? BASE_WEIGHTS.trend;
+  const wVol    = weights?.volOiWeight           ?? BASE_WEIGHTS.volOi;
+  const wStrike = weights?.strikeProximityWeight ?? BASE_WEIGHTS.strikeProximity;
 
-  // Component 2: Pre-drop trend (0-25 pts)
-  // Was this a DIP in an uptrend, or a continuation of a downtrend?
-  const trendScore = wasTrendingUp ? 25 : 8;
+  // Component 1: Drop magnitude — scale to effective weight
+  const dropFrac =
+    absDrop >= 15 ? 1.00 :
+    absDrop >= 10 ? 0.80 :
+    absDrop >= 7  ? 0.63 :
+    absDrop >= 4  ? 0.40 :
+    absDrop >= 2  ? 0.20 : 0.09;
+  const dropScore = wDrop * dropFrac;
 
-  // Component 3: Volume/OI ratio — unusual call buying = smart money signal (0-25 pts)
-  const volScore =
-    volOiRatio > 3.0 ? 25 :
-    volOiRatio > 1.5 ? 22 :
-    volOiRatio > 0.7 ? 17 :
-    volOiRatio > 0.3 ? 11 :
-    volOiRatio > 0.1 ? 6  : 2;
+  // Component 2: Pre-drop trend
+  const trendFrac = wasTrendingUp ? 1.0 : 0.32;
+  const trendScore = wTrend * trendFrac;
 
-  // Component 4: Strike proximity — within 10% OTM (0-15 pts)
-  // Tighter to ATM = more delta, faster response to a bounce
-  const strikeScore =
-    otmPct <= 1  ? 15 :
-    otmPct <= 3  ? 13 :
-    otmPct <= 5  ? 10 :
-    otmPct <= 7  ? 7  :
-    otmPct <= 10 ? 4  : 0;
+  // Component 3: Volume/OI ratio — unusual call buying = smart money signal
+  const volFrac =
+    volOiRatio > 3.0 ? 1.00 :
+    volOiRatio > 1.5 ? 0.88 :
+    volOiRatio > 0.7 ? 0.68 :
+    volOiRatio > 0.3 ? 0.44 :
+    volOiRatio > 0.1 ? 0.24 : 0.08;
+  const volScore = wVol * volFrac;
+
+  // Component 4: Strike proximity — tighter to ATM = more delta, faster response
+  const strikeFrac =
+    otmPct <= 1  ? 1.00 :
+    otmPct <= 3  ? 0.87 :
+    otmPct <= 5  ? 0.67 :
+    otmPct <= 7  ? 0.47 :
+    otmPct <= 10 ? 0.27 : 0;
+  const strikeScore = wStrike * strikeFrac;
 
   return Math.min(100, Math.round(dropScore + trendScore + volScore + strikeScore));
 }
+
+// Cache learned weights for the duration of one scan run (reset after each run)
+let _scanWeights: LearnedWeights | null | undefined = undefined;
+
+async function getScanWeights(): Promise<LearnedWeights | null> {
+  if (_scanWeights !== undefined) return _scanWeights;
+  _scanWeights = await loadLearnedWeights();
+  if (_scanWeights) {
+    logger.info(
+      { sampleSize: _scanWeights.sampleSize, weights: {
+        drop: _scanWeights.dropMagnitudeWeight,
+        trend: _scanWeights.trendWeight,
+        volOi: _scanWeights.volOiWeight,
+        strike: _scanWeights.strikeProximityWeight,
+      }},
+      "Discount scan: using learned conviction weights"
+    );
+  } else {
+    logger.info("Discount scan: no learned weights yet — using base formula");
+  }
+  return _scanWeights;
+}
+
+function resetScanWeights(): void { _scanWeights = undefined; }
 
 // ─── Polygon Fetching ─────────────────────────────────────────────────────────
 
@@ -638,6 +677,10 @@ export async function runDiscountScan(): Promise<ScanSummary> {
     logger.warn({ err }, "Discount cleanup: archiveStaleWindows failed")
   );
 
+  // Load latest learned weights once for the whole scan run
+  resetScanWeights();
+  const learnedWeights = await getScanWeights();
+
   const scannedAt = new Date();
   const tickers   = Object.keys(DISCOUNT_WATCHLIST);
   let totalFound  = 0;
@@ -733,7 +776,7 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         wasTrendingUp: underlyingCtx?.wasTrendingUp ?? false,
         volOiRatio,
         otmPct,
-      });
+      }, learnedWeights);
 
       // Filter out low-conviction noise before saving
       if (convictionScore < MIN_CONVICTION) continue;

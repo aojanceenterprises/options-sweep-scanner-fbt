@@ -10,6 +10,7 @@
 import { db, optionDiscountsTable } from "@workspace/db";
 import { eq, and, isNotNull } from "drizzle-orm";
 import { logger } from "./logger";
+import { loadLatestPatterns, loadLearnedWeights, BASE_WEIGHTS, type PatternSlice, type LearnedWeights } from "./pattern-miner";
 
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
@@ -47,6 +48,8 @@ export interface InsightsStats {
 export interface InsightsResult {
   insights: string[];
   stats: InsightsStats;
+  patterns: PatternSlice[];
+  learnedWeights: LearnedWeights | null;
   generatedAt: string;
   cached: boolean;
   dataWarning: string | null; // shown to user when data is too immature
@@ -162,7 +165,7 @@ async function computeStats(): Promise<InsightsStats> {
 
 // ── Gemini call ───────────────────────────────────────────────────────────────
 
-async function callGemini(stats: InsightsStats): Promise<string[]> {
+async function callGemini(stats: InsightsStats, patterns: PatternSlice[], weights: LearnedWeights | null): Promise<string[]> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     logger.warn("GEMINI_API_KEY not set — skipping AI insights");
@@ -183,30 +186,48 @@ async function callGemini(stats: InsightsStats): Promise<string[]> {
     ? `DATA CONTEXT: Outcome tracking is relatively new. ${stats.trackedRows} of ${stats.totalArchived} archived setups (${coveragePct}%) have tracking data. T1/T2/T3 hit rates and win rates are computed from tracked setups only. Historical rows (${stats.totalArchived - stats.trackedRows} total) predate this feature. Acknowledge data immaturity where relevant but don't let it dominate every insight.`
     : `DATA CONTEXT: ${stats.trackedRows} of ${stats.totalArchived} archived setups (${coveragePct}%) have full outcome tracking. Data is reasonably mature for analysis.`;
 
-  const prompt = `You are analyzing a discounted options trading strategy dashboard. The strategy identifies call options that have dropped 40–75%+ from their 90-day peak price, categorizes them as Bounce (3–13 DTE), Swing (14–45 DTE), or Position (46+ DTE) setups, and buys them expecting a mean-reversion bounce.
+  // Format pattern slices for the prompt
+  const byTierPatterns   = patterns.filter((p) => p.patternType === "by_tier");
+  const byBandPatterns   = patterns.filter((p) => p.patternType === "by_conviction_band");
+  const byDepthPatterns  = patterns.filter((p) => p.patternType === "by_discount_depth");
+  const byTickerPatterns = patterns.filter((p) => p.patternType === "by_ticker" && p.sampleSize >= 5);
+  const byTrendPatterns  = patterns.filter((p) => p.patternType === "by_trend");
+
+  const patternsSection = patterns.length > 0
+    ? `\nLEARNED PATTERN DATA (from ${stats.trackedRows} tracked setups):
+By tier: ${JSON.stringify(byTierPatterns.map((p) => ({ key: p.key, n: p.sampleSize, wr: `${Math.round(p.winRate*100)}%`, avg: `${p.avgPeakReturn}%`, t1: `${Math.round(p.t1HitRate*100)}%` })))}
+By conviction band: ${JSON.stringify(byBandPatterns.map((p) => ({ key: p.key, n: p.sampleSize, wr: `${Math.round(p.winRate*100)}%`, avg: `${p.avgPeakReturn}%` })))}
+By discount depth: ${JSON.stringify(byDepthPatterns.map((p) => ({ key: p.key, n: p.sampleSize, wr: `${Math.round(p.winRate*100)}%`, avg: `${p.avgPeakReturn}%` })))}
+By underlying trend: ${JSON.stringify(byTrendPatterns.map((p) => ({ key: p.key, n: p.sampleSize, wr: `${Math.round(p.winRate*100)}%` })))}
+Top tickers by data: ${JSON.stringify(byTickerPatterns.slice(0,8).map((p) => ({ ticker: p.key, n: p.sampleSize, wr: `${Math.round(p.winRate*100)}%`, avg: `${p.avgPeakReturn}%` })))}`
+    : "\nNo pattern data yet — not enough resolved setups.";
+
+  const weightsSection = weights && weights.sampleSize >= 20
+    ? `\nLEARNED CONVICTION WEIGHTS (auto-calibrated from ${weights.sampleSize} setups):
+Current effective weights (sum=100): Drop=${weights.dropMagnitudeWeight} Trend=${weights.trendWeight} Vol/OI=${weights.volOiWeight} Strike=${weights.strikeProximityWeight}
+Component lifts (positive = this factor predicts wins): Drop=${weights.dropLift?.toFixed(2) ?? "n/a"} Trend=${weights.trendLift?.toFixed(2) ?? "n/a"} Vol/OI=${weights.volOiLift?.toFixed(2) ?? "n/a"} Strike=${weights.strikeLift?.toFixed(2) ?? "n/a"}`
+    : "\nConviction weights: still using base formula (need 20+ resolved setups to calibrate).";
+
+  const prompt = `You are the intelligence engine behind a proprietary discounted options trading formula. The strategy identifies call options that have dropped 40–75%+ from their 90-day peak price, categorizes them as Bounce (3–13 DTE), Swing (14–45 DTE), or Position (46+ DTE) setups, and buys them expecting a mean-reversion bounce.
+
+The formula scores every setup on four components: drop magnitude, pre-drop trend, volume/OI ratio, and strike proximity. The scoring weights are now SELF-CALIBRATING — they drift toward what actually wins based on accumulated trade history. This is a proprietary learning system.
 
 ${dataMaturityContext}
+${patternsSection}
+${weightsSection}
 
-Here are the current performance stats (all rates computed from tracked setups only, not all archived rows):
+Overall stats (tracked setups only):
+${JSON.stringify({ winRate: `${Math.round(stats.winRate*100)}%`, avgPeakReturn: `${stats.avgPeakReturn}%`, t1HitRate: `${Math.round(stats.t1HitRate*100)}%`, t2HitRate: `${Math.round(stats.t2HitRate*100)}%`, t3HitRate: `${Math.round(stats.t3HitRate*100)}%`, tracked: stats.trackedRows, archived: stats.totalArchived }, null, 2)}
 
-${JSON.stringify(stats, null, 2)}
+Write 4–6 sharp, specific insights for Ben (the trader/owner). These are for his eyes only — be direct and honest, no fluff. Guidelines:
+1. Lead with the most actionable finding from the pattern data — which tier, band, depth, or ticker is showing the best results.
+2. If the conviction weights have shifted from the base (35/25/25/15), explain what the data is saying: which component is pulling its weight and which isn't.
+3. Be specific — cite actual numbers. "Swing setups at 60–74% discount are winning 72% of the time on 11 setups" is good. "Results look promising" is useless.
+4. If a pattern is surprising or counter-intuitive, flag it.
+5. End with one forward-looking note: what to watch for as the next batch of setups resolves.
+6. One brief caveat about sample size is fine — don't repeat it in every bullet.
 
-Stats key:
-- winRate: fraction of TRACKED setups where peakReturnPct > 0 (option price rose above entry at some point)
-- t1HitRate: fraction of TRACKED setups that hit +50% option gain vs entry (T1 milestone)
-- t2HitRate: fraction reaching +100% gain (T2)
-- t3HitRate: fraction reaching +200% gain (T3)
-- avgPeakReturn: average of the peak (best) return % seen while each setup was active
-- byTier stats are also from tracked setups within each tier only
-
-Write 4–5 concise, honest insights. Guidelines:
-1. If data coverage is low (< 20%), lead with what the data IS showing (even if small sample), not a lengthy disclaimer. One brief caveat up front is enough — don't repeat it in every bullet.
-2. Be specific — cite the actual numbers. Don't say "poor performance" if you mean "36% win rate with -4.9% avg peak return."  
-3. If early data shows some tiers performing better than others, note it even with caveats.
-4. Focus on what the trader should watch as data accumulates: which metrics matter most, what a healthy pattern looks like.
-5. Be honest but constructive. "The data is too early to judge" is fine — but pair it with something actionable.
-
-Respond ONLY with a JSON array of strings, one insight per string. No preamble, no explanation.
+Respond ONLY with a JSON array of strings, one insight per string. No preamble.
 ["Insight 1.", "Insight 2.", ...]`;
 
   try {
@@ -264,6 +285,8 @@ export async function getInsights(forceRefresh = false): Promise<InsightsResult>
         `Only ${stats.totalArchived} archived setups so far. Run more scans to build enough history for pattern analysis.`,
       ],
       stats,
+      patterns: [],
+      learnedWeights: null,
       generatedAt: new Date().toISOString(),
       cached: false,
       dataWarning: null,
@@ -272,7 +295,13 @@ export async function getInsights(forceRefresh = false): Promise<InsightsResult>
     return result;
   }
 
-  const insights = await callGemini(stats);
+  // Load patterns and learned weights in parallel
+  const [patterns, learnedWeights] = await Promise.all([
+    loadLatestPatterns(),
+    loadLearnedWeights(),
+  ]);
+
+  const insights = await callGemini(stats, patterns, learnedWeights);
 
   // Surface a user-facing warning when tracked data is very sparse
   let dataWarning: string | null = null;
@@ -285,6 +314,8 @@ export async function getInsights(forceRefresh = false): Promise<InsightsResult>
   const result: InsightsResult = {
     insights,
     stats,
+    patterns,
+    learnedWeights,
     generatedAt: new Date().toISOString(),
     cached: false,
     dataWarning,
