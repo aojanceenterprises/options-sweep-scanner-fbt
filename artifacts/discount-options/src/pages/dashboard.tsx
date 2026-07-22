@@ -98,47 +98,133 @@ function InsightsCard() {
   };
 
   // ── Public (non-admin) view ────────────────────────────────────────────────
+  const MARQUEE_TICKERS = [
+    "AAPL","NVDA","TSLA","MSFT","AMZN","META","GOOGL","AMD","PLTR","SMCI",
+    "MSTR","COIN","SPY","QQQ","TQQQ","SOXL","TSLL","MSOS","GLD","SLV",
+    "NFLX","UBER","CRM","SNOW","SHOP","CRWD","DKNG","HIMS","ASTS","ZETA",
+    "AAPL","NVDA","TSLA","MSFT","AMZN","META","GOOGL","AMD","PLTR","SMCI",
+    "MSTR","COIN","SPY","QQQ","TQQQ","SOXL","TSLL","MSOS","GLD","SLV",
+    "NFLX","UBER","CRM","SNOW","SHOP","CRWD","DKNG","HIMS","ASTS","ZETA",
+  ];
+
   if (!isAdmin) {
     return (
-      <Card className="border-emerald-500/20 bg-emerald-500/5">
-        <CardContent className="p-5 flex items-center gap-4">
-          <button onClick={handleBrainClick} className="shrink-0 focus:outline-none">
-            <Brain className="w-5 h-5 text-emerald-400" />
-          </button>
-          <div className="flex items-center gap-3 flex-1">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <div>
-              <p className="text-sm font-mono font-bold text-emerald-400 tracking-wide">DISCOUNT HUNTER FORMULA ACTIVE</p>
-              <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                Proprietary scoring engine continuously hunting discounted options across {isLoading ? "…" : "the watchlist"}.
-              </p>
+      <>
+        {/* Admin unlock modal */}
+        {unlocking && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+            <div className="bg-background border border-border rounded-lg p-6 w-80 shadow-2xl">
+              <p className="text-sm font-mono font-bold mb-4 text-foreground">Admin Access</p>
+              <input
+                autoFocus
+                type="password"
+                placeholder="Admin key"
+                value={unlockInput}
+                onChange={(e) => setUnlockInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") handleUnlock(); if (e.key === "Escape") setUnlocking(false); }}
+                className="w-full bg-secondary border border-border rounded px-3 py-2 text-sm font-mono mb-2 focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+              {unlockErr && <p className="text-xs text-red-400 mb-2 font-mono">{unlockErr}</p>}
+              <div className="flex gap-2 justify-end">
+                <Button variant="ghost" size="sm" onClick={() => setUnlocking(false)}>Cancel</Button>
+                <Button size="sm" onClick={handleUnlock}>Unlock</Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div
+          className="relative overflow-hidden border border-primary/30 bg-card"
+          style={{ borderLeft: "4px solid hsl(35 90% 50%)" }}
+        >
+          {/* Decorative background "%" */}
+          <div
+            className="pointer-events-none absolute -right-4 -top-6 select-none font-black text-primary/5 leading-none dhf-flicker"
+            style={{ fontSize: "9rem" }}
+          >
+            %
+          </div>
+
+          {/* Red diagonal slash accent */}
+          <div
+            className="pointer-events-none absolute top-0 left-0 w-full h-full"
+            style={{
+              background: "linear-gradient(105deg, transparent 40%, rgba(220,40,40,0.04) 40%, rgba(220,40,40,0.04) 42%, transparent 42%)",
+            }}
+          />
+
+          {/* Scan line */}
+          <div
+            className="dhf-scan-line pointer-events-none absolute left-0 w-full h-px"
+            style={{ background: "linear-gradient(90deg, transparent, hsl(35 90% 50% / 0.3), transparent)" }}
+          />
+
+          {/* Main content */}
+          <div className="relative px-5 pt-5 pb-3">
+            <div className="flex items-start justify-between gap-4">
+              {/* Left: title block */}
+              <div>
+                <button onClick={handleBrainClick} className="block focus:outline-none text-left">
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <span className="font-black text-primary tracking-tight leading-none" style={{ fontSize: "1.45rem" }}>
+                      DISCOUNT HUNTER
+                    </span>
+                    <span className="font-bold text-muted-foreground/60 tracking-widest text-xs font-mono">
+                      FORMULA™
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground/50 font-mono mt-1.5 tracking-wide">
+                    PROPRIETARY SCORING ENGINE · ACTIVE
+                  </p>
+                </button>
+              </div>
+
+              {/* Right: live status badge */}
+              <div className="flex items-center gap-2.5 shrink-0 mt-0.5">
+                {/* Pulsing dot */}
+                <div className="relative flex items-center justify-center w-3 h-3">
+                  <div className="dhf-pulse-ring absolute w-3 h-3 rounded-full bg-emerald-500/40" />
+                  <div className="relative w-2 h-2 rounded-full bg-emerald-400" />
+                </div>
+                <span className="text-xs font-mono font-bold text-emerald-400 tracking-widest">LIVE</span>
+              </div>
+            </div>
+
+            {/* Stat pills row */}
+            <div className="flex items-center gap-3 mt-3 flex-wrap">
+              <div className="flex items-center gap-1.5 bg-primary/10 border border-primary/20 px-2.5 py-1">
+                <span className="text-[10px] font-mono text-muted-foreground/60 tracking-widest">WATCHING</span>
+                <span className="text-xs font-black font-mono text-primary">137</span>
+                <span className="text-[10px] font-mono text-muted-foreground/60 tracking-widest">TICKERS</span>
+              </div>
+              <div className="flex items-center gap-1.5 bg-red-500/10 border border-red-500/20 px-2.5 py-1">
+                <span className="text-[10px] font-mono text-muted-foreground/60 tracking-widest">HUNTING</span>
+                <span className="text-xs font-black font-mono text-red-400">40%+</span>
+                <span className="text-[10px] font-mono text-muted-foreground/60 tracking-widest">DISCOUNTS</span>
+              </div>
+              <div className="flex items-center gap-1.5 bg-secondary/80 border border-border/50 px-2.5 py-1">
+                <span className="text-[10px] font-mono text-muted-foreground/60 tracking-widest">REFRESH</span>
+                <span className="text-xs font-black font-mono text-foreground/80">30MIN</span>
+              </div>
             </div>
           </div>
 
-          {/* Admin unlock modal */}
-          {unlocking && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-              <div className="bg-background border border-border rounded-lg p-6 w-80 shadow-2xl">
-                <p className="text-sm font-mono font-bold mb-4 text-foreground">Admin Access</p>
-                <input
-                  autoFocus
-                  type="password"
-                  placeholder="Admin key"
-                  value={unlockInput}
-                  onChange={(e) => setUnlockInput(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") handleUnlock(); if (e.key === "Escape") setUnlocking(false); }}
-                  className="w-full bg-secondary border border-border rounded px-3 py-2 text-sm font-mono mb-2 focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-                {unlockErr && <p className="text-xs text-red-400 mb-2 font-mono">{unlockErr}</p>}
-                <div className="flex gap-2 justify-end">
-                  <Button variant="ghost" size="sm" onClick={() => setUnlocking(false)}>Cancel</Button>
-                  <Button size="sm" onClick={handleUnlock}>Unlock</Button>
-                </div>
-              </div>
+          {/* Ticker marquee strip */}
+          <div
+            className="relative mt-1 overflow-hidden border-t border-primary/10"
+            style={{ background: "hsl(0 0% 5%)" }}
+          >
+            <div className="dhf-marquee-track py-1.5">
+              {MARQUEE_TICKERS.map((t, i) => (
+                <span key={i} className="inline-flex items-center gap-1 mx-3">
+                  <span className="text-[10px] font-mono font-bold text-muted-foreground/40 tracking-widest">{t}</span>
+                  <span className="text-[10px] font-mono text-primary/30">·</span>
+                </span>
+              ))}
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+        </div>
+      </>
     );
   }
 
