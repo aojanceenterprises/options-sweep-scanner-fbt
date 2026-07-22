@@ -30,6 +30,13 @@ export const optionDiscountsTable = pgTable("option_discounts", {
   volOiRatio: real("vol_oi_ratio"),                      // dayVolume / openInterest (unusual when > 0.5)
   underlyingDropPct: real("underlying_drop_pct"),        // % the underlying fell from its recent local high
   isActive: boolean("is_active").notNull().default(true),
+  // T1/T2/T3 milestone hit timestamps — stamped the first time current price crosses the threshold
+  // T1 = triggerPrice × 1.5 (+50%), T2 = triggerPrice × 2.0 (+100%), T3 = triggerPrice × 3.0 (+200%)
+  t1HitAt: timestamp("t1_hit_at", { withTimezone: true }),
+  t2HitAt: timestamp("t2_hit_at", { withTimezone: true }),
+  t3HitAt: timestamp("t3_hit_at", { withTimezone: true }),
+  // Highest option return % seen across all scans while this row was active (negative = loss)
+  peakReturnPct: real("peak_return_pct"),
   // Why did this setup leave the active list?
   // 'superseded'       — a better contract replaced it on the same symbol this scan
   // 'no_signal'        — the symbol no longer qualifies (recovered, low liquidity, etc.)

@@ -21,7 +21,7 @@
 import { logger } from "./logger";
 import { randomUUID } from "crypto";
 import { db, optionDiscountsTable } from "@workspace/db";
-import { eq, and, not, inArray } from "drizzle-orm";
+import { eq, and, not, inArray, isNull, or } from "drizzle-orm";
 
 const POLYGON_BASE = "https://api.polygon.io";
 const API_KEY = process.env.POLYGON_API_KEY ?? "";
@@ -456,6 +456,57 @@ async function archiveStaleWindows(): Promise<void> {
   }
 }
 
+// ─── Milestone tracker ────────────────────────────────────────────────────────
+// For each active row whose contract appears in the fresh snapshot, check whether
+// the current option price has crossed T1 (+50%), T2 (+100%), or T3 (+200%)
+// relative to triggerPrice. Stamps hit timestamps once and tracks peakReturnPct.
+async function updateMilestones(
+  symbol: string,
+  contractPrices: Map<string, number>, // contractTicker → currentPrice
+): Promise<void> {
+  const activeRows = await db
+    .select()
+    .from(optionDiscountsTable)
+    .where(and(eq(optionDiscountsTable.symbol, symbol), eq(optionDiscountsTable.isActive, true)));
+
+  if (activeRows.length === 0) return;
+
+  const now = new Date();
+
+  for (const row of activeRows) {
+    const currentPrice = contractPrices.get(row.contractTicker);
+    if (currentPrice == null || currentPrice <= 0) continue;
+
+    const entry = row.triggerPrice;
+    if (!entry || entry <= 0) continue;
+
+    const returnPct = Math.round(((currentPrice - entry) / entry) * 1000) / 10; // one decimal
+
+    const updates: Partial<typeof optionDiscountsTable.$inferInsert> = {};
+
+    // Update peak return unconditionally
+    if (row.peakReturnPct == null || returnPct > row.peakReturnPct) {
+      updates.peakReturnPct = returnPct;
+    }
+
+    // T1: +50%
+    if (!row.t1HitAt && currentPrice >= entry * 1.5) updates.t1HitAt = now;
+    // T2: +100%
+    if (!row.t2HitAt && currentPrice >= entry * 2.0) updates.t2HitAt = now;
+    // T3: +200% (capped at 90% of peak, same as computeTargets in the route)
+    const t3Target = Math.min(entry * 3.0, row.peakPrice * 0.90);
+    if (!row.t3HitAt && currentPrice >= t3Target) updates.t3HitAt = now;
+
+    if (Object.keys(updates).length > 0) {
+      await db
+        .update(optionDiscountsTable)
+        .set(updates)
+        .where(eq(optionDiscountsTable.id, row.id))
+        .catch((err) => logger.warn({ err, id: row.id }, "Milestone update failed"));
+    }
+  }
+}
+
 export async function runDiscountScan(): Promise<ScanSummary> {
   // Archive stale setups before scanning so the history is populated
   await archiveStaleWindows().catch((err) =>
@@ -487,6 +538,14 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         .catch(() => {});
       continue;
     }
+
+    // Track T1/T2/T3 milestones for currently-active rows before we supersede them
+    const contractPrices = new Map<string, number>(
+      contracts.map((c) => [c.contractTicker, c.currentPrice])
+    );
+    await updateMilestones(symbol, contractPrices).catch((err) =>
+      logger.warn({ err, symbol }, "Discount scan: milestone update failed")
+    );
 
     await sleep(150);
     const underlyingCtx = await fetchUnderlyingContext(symbol).catch(() => null);

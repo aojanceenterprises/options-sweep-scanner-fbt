@@ -52,6 +52,45 @@ function ArchiveReasonBadge({ reason }: { reason: string | null }) {
   );
 }
 
+// ── Milestone badges ───────────────────────────────────────────────────────────
+function MilestoneBadges({ t1HitAt, t2HitAt, t3HitAt, peakReturnPct }: {
+  t1HitAt?: string | null;
+  t2HitAt?: string | null;
+  t3HitAt?: string | null;
+  peakReturnPct?: number | null;
+}) {
+  const anyHit = t1HitAt || t2HitAt || t3HitAt;
+  if (!anyHit && peakReturnPct == null) return <span className="text-muted-foreground/40 text-[10px]">—</span>;
+
+  return (
+    <div className="flex items-center gap-1 flex-wrap">
+      {t1HitAt && (
+        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold font-mono"
+          title={`T1 hit ${format(parseISO(t1HitAt), "MMM d h:mma")}`}>
+          T1 ✓
+        </span>
+      )}
+      {t2HitAt && (
+        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm bg-amber-500/15 border border-amber-500/30 text-amber-400 text-[10px] font-bold font-mono"
+          title={`T2 hit ${format(parseISO(t2HitAt), "MMM d h:mma")}`}>
+          T2 ✓
+        </span>
+      )}
+      {t3HitAt && (
+        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm bg-primary/15 border border-primary/30 text-primary text-[10px] font-bold font-mono"
+          title={`T3 hit ${format(parseISO(t3HitAt), "MMM d h:mma")}`}>
+          T3 ✓
+        </span>
+      )}
+      {!anyHit && peakReturnPct != null && (
+        <span className={`text-[10px] font-mono ${peakReturnPct >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+          {peakReturnPct >= 0 ? "+" : ""}{peakReturnPct.toFixed(1)}%
+        </span>
+      )}
+    </div>
+  );
+}
+
 // ── History row ────────────────────────────────────────────────────────────────
 function HistoryRow({ opp }: { opp: any }) {
   const tierColor =
@@ -65,35 +104,61 @@ function HistoryRow({ opp }: { opp: any }) {
     ? format(parseISO(opp.triggerDate), "MMM d")
     : "—";
 
+  const entryPrice: number | null = opp.triggerPrice ?? null;
+  const lastPrice: number = opp.currentPrice;
+  const returnPct = entryPrice && entryPrice > 0
+    ? ((lastPrice - entryPrice) / entryPrice) * 100
+    : null;
+  // Use persisted peakReturnPct if available, fall back to point-in-time calc
+  const displayReturn: number | null = opp.peakReturnPct ?? returnPct;
+
   return (
-    <div className="flex items-center gap-4 px-4 py-3 border-b border-border/40 hover:bg-secondary/30 transition-colors text-xs font-mono">
+    <div className="flex items-center gap-3 px-4 py-3 border-b border-border/40 hover:bg-secondary/30 transition-colors text-xs font-mono">
       {/* Symbol + contract */}
-      <div className="w-32 shrink-0">
+      <div className="w-28 shrink-0">
         <p className="font-bold text-foreground">{opp.symbol}</p>
         <p className="text-muted-foreground/60 text-[10px] truncate">{opp.contractTicker.replace("O:", "")}</p>
       </div>
       {/* Tier */}
-      <div className="w-28 shrink-0">
+      <div className="w-24 shrink-0">
         <span className={`text-[10px] font-bold uppercase tracking-wide ${tierColor}`}>{opp.tier}</span>
         <p className="text-muted-foreground/60">{opp.dte}d DTE</p>
       </div>
-      {/* Discount at time */}
-      <div className="w-20 shrink-0 text-right">
-        <p className="text-foreground font-bold">-{opp.discountPct.toFixed(1)}%</p>
-        <p className="text-muted-foreground/60">off peak</p>
+      {/* Entry → last price + return */}
+      <div className="w-32 shrink-0 text-right">
+        {entryPrice != null ? (
+          <>
+            <p className="text-foreground">
+              ${entryPrice.toFixed(2)}
+              <span className="text-muted-foreground/50 mx-0.5">→</span>
+              ${lastPrice.toFixed(2)}
+            </p>
+            {displayReturn != null && (
+              <p className={`text-[10px] font-bold ${displayReturn >= 50 ? "text-emerald-400" : displayReturn >= 0 ? "text-emerald-400/70" : "text-red-400"}`}>
+                {displayReturn >= 0 ? "+" : ""}{displayReturn.toFixed(1)}% {opp.peakReturnPct != null ? "peak" : ""}
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="text-foreground">${lastPrice.toFixed(2)}</p>
+        )}
       </div>
-      {/* Price at archive */}
-      <div className="w-20 shrink-0 text-right">
-        <p className="text-foreground">${opp.currentPrice.toFixed(2)}</p>
-        <p className="text-muted-foreground/60">last price</p>
+      {/* Milestones hit */}
+      <div className="w-28 shrink-0">
+        <MilestoneBadges
+          t1HitAt={opp.t1HitAt}
+          t2HitAt={opp.t2HitAt}
+          t3HitAt={opp.t3HitAt}
+          peakReturnPct={opp.peakReturnPct}
+        />
       </div>
       {/* Triggered */}
-      <div className="w-20 shrink-0 text-right">
+      <div className="w-16 shrink-0 text-right">
         <p className="text-foreground">{opp.triggerDate ? format(parseISO(opp.triggerDate), "MMM d") : "—"}</p>
         <p className="text-muted-foreground/60">triggered</p>
       </div>
       {/* Archived */}
-      <div className="w-20 shrink-0 text-right">
+      <div className="w-16 shrink-0 text-right">
         <p className="text-foreground">{archivedDate}</p>
         <p className="text-muted-foreground/60">archived</p>
       </div>

@@ -718,6 +718,10 @@ export const ListDiscountOpportunitiesResponseItem = zod.object({
   "dte": zod.number().describe('Days to expiration'),
   "triggerDate": zod.coerce.date().nullish().describe('First date the option crossed the current tier\'s discount threshold — when it would have fired on the scanner'),
   "triggerPrice": zod.number().nullish().describe('Option price at triggerDate'),
+  "t1HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 1.5 (+50%)'),
+  "t2HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 2.0 (+100%)'),
+  "t3HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 3.0 (+200%)'),
+  "peakReturnPct": zod.number().nullish().describe('Highest return % achieved vs triggerPrice while this row was being scanned'),
   "scannedAt": zod.coerce.date()
 })
 export const ListDiscountOpportunitiesResponse = zod.array(ListDiscountOpportunitiesResponseItem)
@@ -782,6 +786,10 @@ export const ListDiscountHistoryResponseItem = zod.object({
   "dte": zod.number().describe('Days to expiration'),
   "triggerDate": zod.coerce.date().nullish().describe('First date the option crossed the current tier\'s discount threshold — when it would have fired on the scanner'),
   "triggerPrice": zod.number().nullish().describe('Option price at triggerDate'),
+  "t1HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 1.5 (+50%)'),
+  "t2HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 2.0 (+100%)'),
+  "t3HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 3.0 (+200%)'),
+  "peakReturnPct": zod.number().nullish().describe('Highest return % achieved vs triggerPrice while this row was being scanned'),
   "scannedAt": zod.coerce.date()
 }).and(zod.object({
   "archivedReason": zod.union([zod.literal('superseded'),zod.literal('no_signal'),zod.literal('no_contracts'),zod.literal('window_closed'),zod.literal('expired_contract'),zod.literal(null)]).nullish().describe('Why this setup left the active list'),
@@ -832,6 +840,10 @@ export const GetDiscountDashboardResponse = zod.object({
   "dte": zod.number().describe('Days to expiration'),
   "triggerDate": zod.coerce.date().nullish().describe('First date the option crossed the current tier\'s discount threshold — when it would have fired on the scanner'),
   "triggerPrice": zod.number().nullish().describe('Option price at triggerDate'),
+  "t1HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 1.5 (+50%)'),
+  "t2HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 2.0 (+100%)'),
+  "t3HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 3.0 (+200%)'),
+  "peakReturnPct": zod.number().nullish().describe('Highest return % achieved vs triggerPrice while this row was being scanned'),
   "scannedAt": zod.coerce.date()
 }))
 })

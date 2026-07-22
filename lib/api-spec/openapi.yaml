@@ -1302,6 +1302,21 @@ components:
         triggerPrice:
           type: ["number", "null"]
           description: "Option price at triggerDate"
+        t1HitAt:
+          type: ["string", "null"]
+          format: date-time
+          description: "Timestamp when option price first crossed triggerPrice × 1.5 (+50%)"
+        t2HitAt:
+          type: ["string", "null"]
+          format: date-time
+          description: "Timestamp when option price first crossed triggerPrice × 2.0 (+100%)"
+        t3HitAt:
+          type: ["string", "null"]
+          format: date-time
+          description: "Timestamp when option price first crossed triggerPrice × 3.0 (+200%)"
+        peakReturnPct:
+          type: ["number", "null"]
+          description: "Highest return % achieved vs triggerPrice while this row was being scanned"
         scannedAt:
           type: string
           format: date-time

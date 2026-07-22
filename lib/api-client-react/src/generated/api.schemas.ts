@@ -661,6 +661,26 @@ export interface DiscountOpportunity {
      * @nullable
      */
   triggerPrice?: number | null;
+  /**
+     * Timestamp when option price first crossed triggerPrice × 1.5 (+50%)
+     * @nullable
+     */
+  t1HitAt?: string | null;
+  /**
+     * Timestamp when option price first crossed triggerPrice × 2.0 (+100%)
+     * @nullable
+     */
+  t2HitAt?: string | null;
+  /**
+     * Timestamp when option price first crossed triggerPrice × 3.0 (+200%)
+     * @nullable
+     */
+  t3HitAt?: string | null;
+  /**
+     * Highest return % achieved vs triggerPrice while this row was being scanned
+     * @nullable
+     */
+  peakReturnPct?: number | null;
   scannedAt: string;
 }
 

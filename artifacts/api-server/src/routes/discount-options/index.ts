@@ -119,6 +119,11 @@ function formatOpportunity(r: typeof optionDiscountsTable.$inferSelect) {
     target1Hit: targets.t1 != null ? r.currentPrice >= targets.t1 : false,
     target2Hit: targets.t2 != null ? r.currentPrice >= targets.t2 : false,
     target3Hit: targets.t3 != null ? r.currentPrice >= targets.t3 : false,
+    // Milestone hit timestamps — stamped by the scanner when price crossed T1/T2/T3
+    t1HitAt: r.t1HitAt?.toISOString() ?? null,
+    t2HitAt: r.t2HitAt?.toISOString() ?? null,
+    t3HitAt: r.t3HitAt?.toISOString() ?? null,
+    peakReturnPct: r.peakReturnPct ?? null,
     recommendedTarget: recTarget,
     reason,
     scannedAt: r.scannedAt.toISOString(),
@@ -195,6 +200,10 @@ router.get("/discount-options/opportunities/:id/history", async (req, res): Prom
     target1Hit: targets.t1 != null ? row.currentPrice >= targets.t1 : false,
     target2Hit: targets.t2 != null ? row.currentPrice >= targets.t2 : false,
     target3Hit: targets.t3 != null ? row.currentPrice >= targets.t3 : false,
+    t1HitAt: row.t1HitAt?.toISOString() ?? null,
+    t2HitAt: row.t2HitAt?.toISOString() ?? null,
+    t3HitAt: row.t3HitAt?.toISOString() ?? null,
+    peakReturnPct: row.peakReturnPct ?? null,
     recommendedTarget: recommendedTarget(row.convictionScore ?? null),
     reason: buildReason(
       row.underlyingDropPct ?? null,
