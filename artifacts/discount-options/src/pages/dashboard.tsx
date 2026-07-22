@@ -108,9 +108,9 @@ function InsightsCard() {
           <div className="flex items-center gap-3 flex-1">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <div>
-              <p className="text-sm font-mono font-bold text-emerald-400 tracking-wide">STRATEGY INTELLIGENCE ACTIVE</p>
+              <p className="text-sm font-mono font-bold text-emerald-400 tracking-wide">DISCOUNT HUNTER FORMULA ACTIVE</p>
               <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                AI is continuously analyzing option discount patterns across {isLoading ? "…" : "the watchlist"}.
+                Proprietary scoring engine continuously hunting discounted options across {isLoading ? "…" : "the watchlist"}.
               </p>
             </div>
           </div>
@@ -152,7 +152,7 @@ function InsightsCard() {
             <button onClick={handleBrainClick} title="Triple-click to revoke admin" className="focus:outline-none">
               <Brain className="w-5 h-5 text-primary shrink-0" />
             </button>
-            <h3 className="font-bold text-sm font-mono tracking-wide text-foreground">STRATEGY INTELLIGENCE</h3>
+            <h3 className="font-bold text-sm font-mono tracking-wide text-foreground">DISCOUNT HUNTER FORMULA</h3>
             {cached && (
               <span className="text-[10px] font-mono text-muted-foreground/50 border border-border/30 rounded px-1">CACHED</span>
             )}
