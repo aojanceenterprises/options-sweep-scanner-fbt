@@ -750,6 +750,20 @@ export type ArchivedOpportunity = DiscountOpportunity & ({
   archivedAt?: string | null;
 });
 
+/**
+ * Raw performance stats used to generate the insights
+ */
+export type DiscountInsightsStats = { [key: string]: unknown };
+
+export interface DiscountInsights {
+  /** AI-generated insight bullets about strategy performance */
+  insights: string[];
+  /** Raw performance stats used to generate the insights */
+  stats: DiscountInsightsStats;
+  generatedAt: string;
+  cached: boolean;
+}
+
 export interface DiscountScanResult {
   scannedAt: string;
   totalFound: number;
@@ -825,5 +839,20 @@ export const ListDiscountHistoryTier = {
   bounce: 'bounce',
   swing: 'swing',
   position: 'position',
+} as const;
+
+export type GetDiscountInsightsParams = {
+/**
+ * Pass true to force-refresh the 6-hour cache
+ */
+refresh?: GetDiscountInsightsRefresh;
+};
+
+export type GetDiscountInsightsRefresh = typeof GetDiscountInsightsRefresh[keyof typeof GetDiscountInsightsRefresh];
+
+
+export const GetDiscountInsightsRefresh = {
+  true: 'true',
+  false: 'false',
 } as const;
 

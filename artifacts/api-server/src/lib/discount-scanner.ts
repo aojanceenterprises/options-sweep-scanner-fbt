@@ -64,14 +64,28 @@ async function polygonGet(path: string, retries = 5): Promise<unknown> {
 // not in perpetual secular downtrend.
 
 export const DISCOUNT_WATCHLIST: Record<string, string> = {
-  // Broad market ETFs — highest priority, most liquid, fire on any market pullback
+  // ── Broad market ETFs ───────────────────────────────────────────────────────
   SPY:  "S&P 500 ETF",
   QQQ:  "Nasdaq-100 ETF",
   IWM:  "Russell 2000 ETF",
-  // Leveraged ETFs — deep discounts when the underlying reverses hard
+  DIA:  "Dow Jones Industrial Average ETF",
+  // ── Leveraged ETFs ──────────────────────────────────────────────────────────
   TQQQ: "ProShares UltraPro QQQ (3x Bull)",
   SOXL: "Direxion Daily Semis Bull 3X",
-  // Mega-cap tech — deep liquid chains, strong historical bounce patterns
+  UPRO: "ProShares UltraPro S&P500 (3x Bull)",
+  // ── Sector ETFs ─────────────────────────────────────────────────────────────
+  XLK:  "Technology Select Sector SPDR",
+  XLF:  "Financial Select Sector SPDR",
+  XLE:  "Energy Select Sector SPDR",
+  XLV:  "Health Care Select Sector SPDR",
+  XLI:  "Industrial Select Sector SPDR",
+  XLC:  "Communication Services Select Sector SPDR",
+  // ── Thematic ETFs ───────────────────────────────────────────────────────────
+  SMH:  "VanEck Semiconductor ETF",
+  SOXX: "iShares Semiconductor ETF",
+  XBI:  "SPDR S&P Biotech ETF",
+  ARKK: "ARK Innovation ETF",
+  // ── Mega-cap tech ───────────────────────────────────────────────────────────
   AAPL: "Apple",
   MSFT: "Microsoft",
   NVDA: "NVIDIA",
@@ -79,28 +93,84 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   META: "Meta Platforms",
   GOOGL: "Alphabet",
   TSLA: "Tesla",
-  // Large-cap quality — mentioned for bounce characteristics
-  WMT:  "Walmart",
-  JPM:  "JPMorgan Chase",
+  // ── Semiconductors ──────────────────────────────────────────────────────────
+  AMD:  "AMD",
+  AVGO: "Broadcom",
+  QCOM: "Qualcomm",
+  MU:   "Micron Technology",
+  INTC: "Intel",
+  ASML: "ASML Holding",
+  LRCX: "Lam Research",
+  AMAT: "Applied Materials",
+  ARM:  "Arm Holdings",
+  SMCI: "Super Micro Computer",
+  // ── Cloud / SaaS ────────────────────────────────────────────────────────────
+  CRM:  "Salesforce",
+  NOW:  "ServiceNow",
+  SNOW: "Snowflake",
+  ORCL: "Oracle",
+  // ── Consumer tech / Platforms ───────────────────────────────────────────────
+  UBER: "Uber Technologies",
+  ABNB: "Airbnb",
+  SPOT: "Spotify",
   NFLX: "Netflix",
-  // Crypto-adjacent
+  RBLX: "Roblox",
+  DASH: "DoorDash",
+  RDDT: "Reddit",
+  // ── Cybersecurity ───────────────────────────────────────────────────────────
+  CRWD: "CrowdStrike",
+  PANW: "Palo Alto Networks",
+  NET:  "Cloudflare",
+  DDOG: "Datadog",
+  ZS:   "Zscaler",
+  // ── Payments / Fintech ──────────────────────────────────────────────────────
+  SQ:   "Block (Square)",
+  PYPL: "PayPal",
+  V:    "Visa",
+  MA:   "Mastercard",
   COIN: "Coinbase",
+  // ── Financials ──────────────────────────────────────────────────────────────
+  JPM:  "JPMorgan Chase",
+  GS:   "Goldman Sachs",
+  MS:   "Morgan Stanley",
+  BAC:  "Bank of America",
+  AXP:  "American Express",
+  // ── Healthcare ──────────────────────────────────────────────────────────────
+  UNH:  "UnitedHealth Group",
+  LLY:  "Eli Lilly",
+  JNJ:  "Johnson & Johnson",
+  ABBV: "AbbVie",
+  MRK:  "Merck",
+  ISRG: "Intuitive Surgical",
+  MRNA: "Moderna",
+  // ── Consumer discretionary ──────────────────────────────────────────────────
+  WMT:  "Walmart",
+  COST: "Costco",
+  HD:   "Home Depot",
+  TGT:  "Target",
+  MCD:  "McDonald's",
+  NKE:  "Nike",
+  SBUX: "Starbucks",
+  LULU: "Lululemon Athletica",
+  // ── Energy ──────────────────────────────────────────────────────────────────
+  XOM:  "ExxonMobil",
+  CVX:  "Chevron",
+  // ── Crypto-adjacent ─────────────────────────────────────────────────────────
   IBIT: "iShares Bitcoin Trust",
   MSTR: "MicroStrategy",
-  // High-beta growth — more volatile, higher discount opportunities
-  AMD:  "AMD",
-  PLTR: "Palantir",
-  ARM:  "Arm Holdings",
-  HOOD: "Robinhood Markets",
-  SHOP: "Shopify",
-  // Commodities
+  // ── Commodities ─────────────────────────────────────────────────────────────
   GLD:  "SPDR Gold Shares",
   SLV:  "iShares Silver Trust",
-  // High-volatility names (scan but expect more noise)
-  SMCI: "Super Micro Computer",
+  // ── High-beta growth ────────────────────────────────────────────────────────
+  PLTR: "Palantir",
+  HOOD: "Robinhood Markets",
+  SHOP: "Shopify",
   SOFI: "SoFi Technologies",
   RKLB: "Rocket Lab",
-  ORCL: "Oracle",
+  // ── Autos / EV ──────────────────────────────────────────────────────────────
+  F:    "Ford Motor",
+  GM:   "General Motors",
+  RIVN: "Rivian Automotive",
 };
 
 // ─── Tier Classification ──────────────────────────────────────────────────────

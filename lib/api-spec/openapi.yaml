@@ -396,6 +396,27 @@ paths:
                 items:
                   $ref: "#/components/schemas/ArchivedOpportunity"
 
+  /discount-options/ai-insights:
+    get:
+      operationId: getDiscountInsights
+      tags: [discount-options]
+      summary: Get AI-generated strategy insights from historical setup performance
+      parameters:
+        - name: refresh
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ["true", "false"]
+          description: "Pass true to force-refresh the 6-hour cache"
+      responses:
+        "200":
+          description: AI insights and performance stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscountInsights"
+
   /discount-options/scan:
     post:
       operationId: triggerDiscountScan
@@ -1396,6 +1417,24 @@ components:
               type: ["string", "null"]
               format: date-time
               description: "When this setup was archived"
+
+    DiscountInsights:
+      type: object
+      required: [insights, stats, generatedAt, cached]
+      properties:
+        insights:
+          type: array
+          items:
+            type: string
+          description: "AI-generated insight bullets about strategy performance"
+        stats:
+          type: object
+          description: "Raw performance stats used to generate the insights"
+        generatedAt:
+          type: string
+          format: date-time
+        cached:
+          type: boolean
 
     DiscountScanResult:
       type: object

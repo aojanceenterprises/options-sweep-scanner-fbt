@@ -112,8 +112,26 @@ function HistoryRow({ opp }: { opp: any }) {
   // Use persisted peakReturnPct if available, fall back to point-in-time calc
   const displayReturn: number | null = opp.peakReturnPct ?? returnPct;
 
+  // Outcome dot: green=T1+ hit, amber=positive no milestone, red=loss, gray=unknown
+  const outcomeDot =
+    opp.t1HitAt || opp.t2HitAt || opp.t3HitAt ? "bg-emerald-400" :
+    displayReturn != null && displayReturn > 0   ? "bg-emerald-400/50" :
+    displayReturn != null && displayReturn < 0   ? "bg-red-400/70" :
+    "bg-muted-foreground/30";
+
+  const outcomeTitle =
+    opp.t3HitAt ? "T3 hit (+200%)" :
+    opp.t2HitAt ? "T2 hit (+100%)" :
+    opp.t1HitAt ? "T1 hit (+50%)" :
+    displayReturn != null ? `Peak return: ${displayReturn >= 0 ? "+" : ""}${displayReturn.toFixed(1)}%` :
+    "Outcome unknown";
+
   return (
     <div className="flex items-center gap-3 px-4 py-3 border-b border-border/40 hover:bg-secondary/30 transition-colors text-xs font-mono">
+      {/* Outcome dot */}
+      <div className="shrink-0 flex items-center justify-center w-5">
+        <span className={`w-2 h-2 rounded-full ${outcomeDot}`} title={outcomeTitle} />
+      </div>
       {/* Symbol + contract */}
       <div className="w-28 shrink-0">
         <p className="font-bold text-foreground">{opp.symbol}</p>

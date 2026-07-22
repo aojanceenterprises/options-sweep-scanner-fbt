@@ -3,6 +3,7 @@ import { desc, eq, and, sql } from "drizzle-orm";
 import { db, optionDiscountsTable } from "@workspace/db";
 import { z } from "zod";
 import { runDiscountScan, fetchOptionHistory, DISCOUNT_WATCHLIST } from "../../lib/discount-scanner";
+import { getInsights, scheduleInsightsRefresh } from "../../lib/insights-generator";
 
 const router: IRouter = Router();
 
@@ -258,12 +259,26 @@ router.get("/discount-options/history", async (req, res): Promise<void> => {
   })));
 });
 
+// ─── GET /discount-options/ai-insights ───────────────────────────────────────
+
+router.get("/discount-options/ai-insights", async (req, res): Promise<void> => {
+  const force = req.query.refresh === "true";
+  try {
+    const result = await getInsights(force);
+    res.json(result);
+  } catch (err) {
+    req.log.error({ err }, "AI insights failed");
+    res.status(500).json({ error: "Could not generate insights" });
+  }
+});
+
 // ─── POST /discount-options/scan ─────────────────────────────────────────────
 
 router.post("/discount-options/scan", async (req, res): Promise<void> => {
   req.log.info("Discount options scan triggered");
   try {
     const result = await runDiscountScan();
+    scheduleInsightsRefresh();
     res.json(result);
   } catch (err) {
     req.log.error({ err }, "Discount scan failed");

@@ -31,9 +31,11 @@ import type {
   ContentFeed,
   DashboardSummary,
   DiscountDashboard,
+  DiscountInsights,
   DiscountOpportunity,
   DiscountScanResult,
   GetBacktestTradesParams,
+  GetDiscountInsightsParams,
   HealthStatus,
   ListAlertsParams,
   ListDiscountHistoryParams,
@@ -1605,6 +1607,90 @@ export function useListDiscountHistory<TData = Awaited<ReturnType<typeof listDis
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListDiscountHistoryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetDiscountInsightsUrl = (params?: GetDiscountInsightsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/discount-options/ai-insights?${stringifiedParams}` : `/api/discount-options/ai-insights`
+}
+
+/**
+ * @summary Get AI-generated strategy insights from historical setup performance
+ */
+export const getDiscountInsights = async (params?: GetDiscountInsightsParams, options?: RequestInit): Promise<DiscountInsights> => {
+
+  return customFetch<DiscountInsights>(getGetDiscountInsightsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDiscountInsightsQueryKey = (params?: GetDiscountInsightsParams,) => {
+    return [
+    `/api/discount-options/ai-insights`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetDiscountInsightsQueryOptions = <TData = Awaited<ReturnType<typeof getDiscountInsights>>, TError = ErrorType<unknown>>(params?: GetDiscountInsightsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDiscountInsights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDiscountInsightsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDiscountInsights>>> = ({ signal }) => getDiscountInsights(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDiscountInsights>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetDiscountInsightsQueryResult = NonNullable<Awaited<ReturnType<typeof getDiscountInsights>>>
+export type GetDiscountInsightsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get AI-generated strategy insights from historical setup performance
+ */
+
+export function useGetDiscountInsights<TData = Awaited<ReturnType<typeof getDiscountInsights>>, TError = ErrorType<unknown>>(
+ params?: GetDiscountInsightsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDiscountInsights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetDiscountInsightsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

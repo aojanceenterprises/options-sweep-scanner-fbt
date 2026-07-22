@@ -799,6 +799,23 @@ export const ListDiscountHistoryResponse = zod.array(ListDiscountHistoryResponse
 
 
 /**
+ * @summary Get AI-generated strategy insights from historical setup performance
+ */
+export const GetDiscountInsightsQueryParams = zod.object({
+  "refresh": zod.enum(['true', 'false']).optional().describe('Pass true to force-refresh the 6-hour cache')
+})
+
+export const GetDiscountInsightsResponse = zod.object({
+  "insights": zod.array(zod.string()).describe('AI-generated insight bullets about strategy performance'),
+  "stats": zod.object({
+
+}).passthrough().describe('Raw performance stats used to generate the insights'),
+  "generatedAt": zod.coerce.date(),
+  "cached": zod.boolean()
+})
+
+
+/**
  * @summary Trigger a fresh scan of all watchlist tickers for discounted option opportunities
  */
 export const TriggerDiscountScanResponse = zod.object({

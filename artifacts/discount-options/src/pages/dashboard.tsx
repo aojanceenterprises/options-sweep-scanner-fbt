@@ -1,23 +1,153 @@
 import * as React from "react";
-import { useGetDiscountDashboard, getGetDiscountDashboardQueryKey, useTriggerScan } from "@workspace/api-client-react";
+import { useState } from "react";
+import { useGetDiscountDashboard, getGetDiscountDashboardQueryKey, useGetDiscountInsights, getGetDiscountInsightsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { OpportunityCard } from "@/components/opportunity-card";
-import { Loader2, Zap, ArrowRight, TrendingDown, Search } from "lucide-react";
+import { Loader2, Zap, ArrowRight, TrendingDown, Search, Brain, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
+import { format, parseISO } from "date-fns";
 
-// We'll use useTriggerDiscountScan if it exists, otherwise fallback to triggerScan or generic mutation
 import { useTriggerDiscountScan, getListDiscountOpportunitiesQueryKey } from "@workspace/api-client-react";
 
+// ── AI Insights card ──────────────────────────────────────────────────────────
+function InsightsCard() {
+  const [expanded, setExpanded] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const queryClient = useQueryClient();
+
+  const { data: insightsData, isLoading } = useGetDiscountInsights({}, {
+    query: {
+      queryKey: getGetDiscountInsightsQueryKey(),
+      refetchInterval: 6 * 60 * 60 * 1000, // match the 6-hour cache
+      staleTime:       6 * 60 * 60 * 1000,
+    }
+  });
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await fetch("/api/discount-options/ai-insights?refresh=true");
+      await queryClient.invalidateQueries({ queryKey: getGetDiscountInsightsQueryKey() });
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <Card className="border-border/50 bg-secondary/20">
+        <CardContent className="p-6 flex items-center gap-3">
+          <Brain className="w-5 h-5 text-primary animate-pulse shrink-0" />
+          <p className="text-sm font-mono text-muted-foreground animate-pulse">Analyzing strategy performance...</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!insightsData) return null;
+
+  const insights = (insightsData as any).insights as string[];
+  const stats    = (insightsData as any).stats    as any;
+  const genAt    = (insightsData as any).generatedAt as string;
+  const cached   = (insightsData as any).cached   as boolean;
+
+  const hasData = stats?.totalAnalyzed > 0;
+
+  return (
+    <Card className="border-primary/20 bg-primary/5">
+      <CardContent className="p-6">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Brain className="w-5 h-5 text-primary shrink-0" />
+            <h3 className="font-bold text-sm font-mono tracking-wide text-foreground">STRATEGY INTELLIGENCE</h3>
+            {cached && (
+              <span className="text-[10px] font-mono text-muted-foreground/50 border border-border/30 rounded px-1">CACHED</span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-mono text-muted-foreground/40">
+              {genAt ? format(parseISO(genAt), "MMM d h:mma") : ""}
+            </span>
+            <button
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="text-muted-foreground/50 hover:text-muted-foreground transition-colors"
+              title="Refresh insights"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+            </button>
+            <button
+              onClick={() => setExpanded(!expanded)}
+              className="text-muted-foreground/50 hover:text-muted-foreground transition-colors"
+            >
+              {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Quick stat strip */}
+        {hasData && (
+          <div className="flex flex-wrap gap-4 mb-4 pb-4 border-b border-primary/10">
+            <StatPill label="Setups analyzed" value={stats.totalAnalyzed} />
+            {stats.totalAnalyzed >= 5 && (
+              <>
+                <StatPill
+                  label="Win rate"
+                  value={`${Math.round(stats.winRate * 100)}%`}
+                  color={stats.winRate >= 0.4 ? "text-emerald-400" : "text-red-400"}
+                />
+                <StatPill
+                  label="T1 hit rate"
+                  value={`${Math.round(stats.t1HitRate * 100)}%`}
+                  color={stats.t1HitRate >= 0.2 ? "text-emerald-400" : "text-muted-foreground"}
+                />
+                <StatPill
+                  label="Avg peak return"
+                  value={`${stats.avgPeakReturn >= 0 ? "+" : ""}${stats.avgPeakReturn?.toFixed(1)}%`}
+                  color={stats.avgPeakReturn >= 0 ? "text-emerald-400" : "text-red-400"}
+                />
+              </>
+            )}
+          </div>
+        )}
+
+        {/* AI insights */}
+        {expanded && (
+          <ul className="space-y-2.5">
+            {insights.map((insight, i) => (
+              <li key={i} className="flex gap-2.5 text-sm">
+                <span className="text-primary/60 font-mono text-xs mt-0.5 shrink-0">{i + 1}.</span>
+                <span className="text-muted-foreground leading-relaxed">{insight}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function StatPill({ label, value, color }: { label: string; value: string | number; color?: string }) {
+  return (
+    <div className="flex flex-col">
+      <span className="text-[10px] font-mono text-muted-foreground/50 uppercase tracking-wide">{label}</span>
+      <span className={`text-sm font-bold font-mono ${color ?? "text-foreground"}`}>{value}</span>
+    </div>
+  );
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
 export default function Dashboard() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { data: dashboard, isLoading } = useGetDiscountDashboard({
     query: {
       queryKey: getGetDiscountDashboardQueryKey(),
-      refetchInterval: 30_000,      // poll every 30s so results appear after scan
+      refetchInterval: 30_000,
       refetchOnWindowFocus: true,
     }
   });
@@ -25,19 +155,12 @@ export default function Dashboard() {
   const scanMutation = useTriggerDiscountScan({
     mutation: {
       onSuccess: () => {
-        toast({
-          title: "Scan Complete",
-          description: "New opportunities have been found.",
-        });
+        toast({ title: "Scan Complete", description: "New opportunities have been found." });
         queryClient.invalidateQueries({ queryKey: getGetDiscountDashboardQueryKey() });
         queryClient.invalidateQueries({ queryKey: getListDiscountOpportunitiesQueryKey() });
       },
-      onError: (err) => {
-        toast({
-          title: "Scan Failed",
-          description: "Could not complete the market scan.",
-          variant: "destructive"
-        });
+      onError: () => {
+        toast({ title: "Scan Failed", description: "Could not complete the market scan.", variant: "destructive" });
       }
     }
   });
@@ -53,12 +176,11 @@ export default function Dashboard() {
     );
   }
 
-  if (!dashboard) {
-    return null;
-  }
+  if (!dashboard) return null;
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
+      {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-border">
         <div>
           <h1 className="text-4xl md:text-5xl font-bold font-sans tracking-tight mb-2 text-foreground">
@@ -72,8 +194,8 @@ export default function Dashboard() {
           <div className="text-xs font-mono text-muted-foreground">
             LAST SCANNED: {dashboard.lastScanned ? new Date(dashboard.lastScanned).toLocaleTimeString() : 'NEVER'}
           </div>
-          <Button 
-            onClick={() => scanMutation.mutate()} 
+          <Button
+            onClick={() => scanMutation.mutate()}
             disabled={scanMutation.isPending}
             className="w-full md:w-auto font-mono text-sm tracking-widest px-6"
             size="lg"
@@ -87,7 +209,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Stats Grid */}
+      {/* Stats grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="bg-secondary/30 border-border">
           <CardContent className="p-6">
@@ -115,9 +237,12 @@ export default function Dashboard() {
         </Card>
       </div>
 
+      {/* AI Strategy Insights */}
+      <InsightsCard />
+
       {/* Top Deals */}
       <div>
-        <div className="flex items-center justify-between mb-6 mt-12">
+        <div className="flex items-center justify-between mb-6 mt-4">
           <h2 className="text-2xl font-bold font-sans flex items-center gap-3">
             <TrendingDown className="w-6 h-6 text-primary" />
             Top Discounted Assets
