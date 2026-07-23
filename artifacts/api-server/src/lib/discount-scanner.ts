@@ -445,10 +445,15 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
         ? r.underlying_asset!.price!
         : sharedUnderlyingPrice;
       const strike = r.details.strike_price;
-      // Index ETFs get a wider OTM window (12%) — on gap-down days the best
-      // opportunities are calls that shifted from near-ATM to moderately OTM.
-      // Stocks stay at 10% — beyond that delta is too low to recover.
-      const otmCap = INDEX_ETFS.has(symbol) ? 1.12 : 1.10;
+      // OTM cap is DTE-aware — cheap sub-$1 bounce plays live at 10–15% OTM.
+      //   bounce  (≤13 DTE): 15% OTM — these got crushed hardest; cheap lotto-to-ripper range
+      //   swing  (14-45 DTE): 12% OTM — some room but don't go too far for delta
+      //   position  (46+ DTE): 10% OTM — time helps but keep delta meaningful
+      // Index ETFs always get +2% extra (already liquid, efficiently priced).
+      const expiryMsFilter = new Date(r.details.expiration_date).getTime();
+      const dteFilter = Math.round((expiryMsFilter - todayMs) / 86400000);
+      const baseOtmCap = dteFilter <= 13 ? 1.15 : dteFilter <= 45 ? 1.12 : 1.10;
+      const otmCap = INDEX_ETFS.has(symbol) ? Math.min(baseOtmCap + 0.02, 1.17) : baseOtmCap;
       if (strike < underlyingPrice * 0.95 || strike > underlyingPrice * otmCap) return false;
       // Only standard $2.50-increment strikes — filters out $1-increment non-standard
       // contracts that exist on exchanges but are hidden by retail brokers (Robinhood, etc.)
@@ -479,13 +484,13 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
         dte,
       };
     })
-    // Up to 5 contracts per expiry (best ATM-to-OTM coverage), 40 total
+    // Up to 8 contracts per expiry (wider OTM range needs more slots), 60 total
     .reduce<SnapshotResult[]>((acc, c) => {
       const countForExpiry = acc.filter((x) => x.expiry === c.expiry).length;
-      if (countForExpiry < 5) acc.push(c);
+      if (countForExpiry < 8) acc.push(c);
       return acc;
     }, [])
-    .slice(0, 40);
+    .slice(0, 60);
 }
 
 interface HistoryResult {
@@ -789,23 +794,28 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       if (currentPrice <= 0) continue;
 
       // ── Price & Liquidity Gates ──────────────────────────────────────────
-      // Floors by DTE band — need some substance, not total lottery tickets
-      //   bounce  (3-13 DTE):  $0.15 floor
-      //   swing   (14-45 DTE): $0.75 floor
-      //   position (46+ DTE):  $1.50 floor
+      // Floors by DTE band — need some substance, not lottery dust
+      //   bounce  (3-13 DTE):  $0.10 floor — cheap by design; $0.20 can rip to $2+ on a flush reversal
+      //   swing   (14-45 DTE): $0.40 floor — sub-$1 swings are real; no reason to exclude $0.50-$0.99
+      //   position (46+ DTE):  $1.50 floor — longer DTE should carry real premium
       const isBounce   = contract.dte <= 13;
       const isSwing    = contract.dte >= 14 && contract.dte <= 45;
-      const priceFloor = isBounce ? 0.15 : isSwing ? 0.75 : 1.50;
+      const priceFloor = isBounce ? 0.10 : isSwing ? 0.40 : 1.50;
       // Higher ceiling for liquid index ETFs (SPY/QQQ near-ATM calls routinely cost $15-45)
       const priceCeiling = INDEX_ETFS.has(symbol) ? 75.00 : 30.00;
       const hasRealPrice = currentPrice >= priceFloor && currentPrice <= priceCeiling;
 
-      // Liquidity gates (tighter than before — no ghost contracts)
+      // Liquidity gates — scaled by DTE and price tier
+      // Cheap sub-$1 contracts are genuinely liquid at lower OI than their expensive cousins.
+      // A $0.40 call with OI=30 is real and tradeable; the old swing gate (OI≥75) killed them.
+      const isCheap = currentPrice < 1.00;
       const isLiquid = isBounce
-        ? (contract.dayVolume >= 5  || contract.openInterest >= 25)
+        ? (contract.dayVolume >= 5   || contract.openInterest >= 15)   // bounce: very permissive
         : isSwing
-        ? (contract.dayVolume >= 15 || contract.openInterest >= 75)
-        : (contract.dayVolume >= 30 || contract.openInterest >= 150);
+        ? isCheap
+          ? (contract.dayVolume >= 5  || contract.openInterest >= 30)  // cheap swing: lower bar
+          : (contract.dayVolume >= 15 || contract.openInterest >= 75)  // normal swing: unchanged
+        : (contract.dayVolume >= 30  || contract.openInterest >= 150); // position: unchanged
 
       if (!hasRealPrice || !isLiquid) continue;
 
