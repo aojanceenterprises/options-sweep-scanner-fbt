@@ -15,15 +15,22 @@ import { useTriggerDiscountScan, getListDiscountOpportunitiesQueryKey } from "@w
 const ADMIN_KEY = "bdt_do_admin_secret";
 const BASE_URL  = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 
+// VITE_ADMIN_KEY is set in the build environment — auto-unlocks admin mode
+// without requiring manual key entry. Falls back to localStorage for manual override.
+const VITE_ADMIN = import.meta.env.VITE_ADMIN_KEY as string | undefined;
+
 function useAdminSecret() {
-  const [secret, setSecretState] = useState<string | null>(() => localStorage.getItem(ADMIN_KEY));
+  const [secret, setSecretState] = useState<string | null>(
+    () => VITE_ADMIN ?? localStorage.getItem(ADMIN_KEY)
+  );
   const set = useCallback((s: string) => {
     localStorage.setItem(ADMIN_KEY, s);
     setSecretState(s);
   }, []);
   const clear = useCallback(() => {
     localStorage.removeItem(ADMIN_KEY);
-    setSecretState(null);
+    // Fall back to VITE key rather than going fully dark
+    setSecretState(VITE_ADMIN ?? null);
   }, []);
   return { secret, set, clear };
 }

@@ -265,9 +265,13 @@ router.get("/discount-options/history", async (req, res): Promise<void> => {
 // Admin callers (x-bdt-admin header matching BDT_ADMIN_SECRET) get the full breakdown.
 
 router.get("/discount-options/ai-insights", async (req, res): Promise<void> => {
-  const adminSecret = process.env.BDT_ADMIN_SECRET;
-  const provided    = req.headers["x-bdt-admin"] as string | undefined;
-  const isAdmin     = !!adminSecret && provided === adminSecret;
+  const adminSecret  = process.env.BDT_ADMIN_SECRET;
+  const adminSecret2 = process.env.BDT_ADMIN_KEY_2;
+  const provided     = req.headers["x-bdt-admin"] as string | undefined;
+  const isAdmin      = !!provided && (
+    (!!adminSecret  && provided === adminSecret)  ||
+    (!!adminSecret2 && provided === adminSecret2)
+  );
 
   if (!isAdmin) {
     // Public response: just confirms the system is running
