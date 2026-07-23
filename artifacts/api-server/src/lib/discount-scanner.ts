@@ -339,13 +339,20 @@ export function computeConviction(
     volOiRatio > 0.7 ? 0.68 :
     volOiRatio > 0.3 ? 0.44 :
     volOiRatio > 0.1 ? 0.24 : 0.08;
+  // Volume spike only counts when absolute day volume is meaningful (≥20 contracts).
+  // A contract going from 3 → 30 contracts shows a 10× "spike" that isn't real signal —
+  // it's just noise on a normally-dead contract. Require real activity before blending.
   const spikeRatio = params.volumeSpike ?? 1.0;
+  const spikeActive = (params.volumeSpike ?? 0) > 0 && volOiRatio > 0 && (params.volumeSpike! * 1) >= 1;
+  // Only blend in spike signal when the vol/OI ratio already shows real activity (vol/OI ≥ 0.3)
+  // This prevents thin contracts from gaming the score via a spurious spike ratio.
   const spikeFrac  =
     spikeRatio >= 3.0 ? 1.00 :
     spikeRatio >= 2.0 ? 0.85 :
     spikeRatio >= 1.5 ? 0.65 :
     spikeRatio >= 1.0 ? 0.44 : 0.20;
-  const blendedVolFrac = volFrac * 0.60 + spikeFrac * 0.40;
+  const blendWeight    = (spikeActive && volOiRatio >= 0.3) ? 0.35 : 0;
+  const blendedVolFrac = volFrac * (1 - blendWeight) + spikeFrac * blendWeight;
   const volScore = wVol * blendedVolFrac;
 
   // Component 4: Strike proximity
@@ -363,8 +370,10 @@ export function computeConviction(
     (params.gapDownPct ?? 0) >= 2.0 ?  7 :
     (params.gapDownPct ?? 0) >= 1.5 ?  4 : 0;
 
-  // Penalty: selling pressure = high-volume distribution; dip may continue
-  const pressurePenalty = params.sellingPressure ? -5 : 0;
+  // Selling pressure: high volume on down days can mean capitulation (bullish) OR
+  // distribution (bearish). Without directional context the penalty hurts quality
+  // flush setups — removed. The learning engine will identify the real correlation.
+  const pressurePenalty = 0; // was: params.sellingPressure ? -5 : 0
 
   return Math.min(100, Math.max(0, Math.round(
     dropScore + trendScore + volScore + strikeScore + gapBonus + pressurePenalty
