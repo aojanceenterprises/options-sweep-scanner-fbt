@@ -368,12 +368,30 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   type RawContract = {
     details: { ticker: string; strike_price: number; expiration_date: string };
     day?: { close?: number; volume?: number };
+    last_quote?: { midpoint?: number };
+    last_trade?: { price?: number; sip_timestamp?: number };
     open_interest?: number;
     underlying_asset?: { price?: number };
   };
   type SnapshotPage = { results?: RawContract[]; next_url?: string };
 
-  const path = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=250&order=asc&sort=strike_price`;
+  // Step 1: Get a small probe (5 contracts, any strike) just to resolve the underlying price.
+  // This is necessary because high-priced ETFs (SPY $736, QQQ $689) have thousands of
+  // deep-ITM strikes that fill the 250-result page before we reach near-ATM contracts.
+  const probePath = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=5&order=asc&sort=strike_price`;
+  const probe = (await polygonGet(probePath)) as SnapshotPage;
+  const underlyingFromProbe =
+    probe.results?.find((r) => (r.underlying_asset?.price ?? 0) > 0)
+      ?.underlying_asset?.price ?? 0;
+
+  // Step 2: Build a strike-bounded query so we only fetch contracts within 15% of ATM.
+  // Without this, SPY/QQQ fill the 250-result page with $50-$200 deep-ITM LEAPS.
+  let path = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=250&order=asc&sort=strike_price`;
+  if (underlyingFromProbe > 0) {
+    const strikeMin = Math.floor(underlyingFromProbe * 0.88);
+    const strikeMax = Math.ceil(underlyingFromProbe * 1.15);
+    path += `&strike_price.gte=${strikeMin}&strike_price.lte=${strikeMax}`;
+  }
 
   const page1 = (await polygonGet(path)) as SnapshotPage;
   const allRaw: RawContract[] = [...(page1.results ?? [])];
@@ -419,11 +437,18 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
       const underlyingPrice = (r.underlying_asset?.price ?? 0) > 0
         ? r.underlying_asset!.price!
         : sharedUnderlyingPrice;
+      // Price resolution: day.close (delayed/post-market) → last_quote midpoint → last_trade
+      // During live market hours day.close may be 0 on options not yet traded today,
+      // so we fall back to the real-time quote midpoint or last trade.
+      const dayClose   = r.day?.close ?? 0;
+      const midpoint   = r.last_quote?.midpoint ?? 0;
+      const lastTrade  = r.last_trade?.price ?? 0;
+      const resolvedPrice = dayClose > 0 ? dayClose : midpoint > 0 ? midpoint : lastTrade > 0 ? lastTrade : -1;
       return {
         contractTicker: r.details.ticker,
         strike: r.details.strike_price,
         expiry: r.details.expiration_date,
-        currentPrice: r.day?.close && r.day.close > 0 ? r.day.close : -1,
+        currentPrice: resolvedPrice,
         underlyingPrice,
         openInterest: r.open_interest ?? 0,
         dayVolume: r.day?.volume ?? 0,
@@ -747,7 +772,8 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       const isBounce   = contract.dte <= 13;
       const isSwing    = contract.dte >= 14 && contract.dte <= 45;
       const priceFloor = isBounce ? 0.15 : isSwing ? 0.75 : 1.50;
-      const priceCeiling = 30.00;
+      // Higher ceiling for liquid index ETFs (SPY/QQQ near-ATM calls routinely cost $15-45)
+      const priceCeiling = ["SPY", "QQQ", "IWM", "DIA", "TQQQ", "UPRO", "SOXL"].includes(symbol) ? 75.00 : 30.00;
       const hasRealPrice = currentPrice >= priceFloor && currentPrice <= priceCeiling;
 
       // Liquidity gates (tighter than before — no ghost contracts)
