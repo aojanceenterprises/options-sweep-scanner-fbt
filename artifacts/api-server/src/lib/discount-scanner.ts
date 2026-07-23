@@ -586,25 +586,18 @@ async function fetchUnderlyingContext(symbol: string): Promise<UnderlyingContext
       }
     }
 
-    // Drop from recent local high (last 10 trading days = ~2 weeks)
-    const last10 = closes.slice(-10);
-    const localHighIdx = last10.reduce(
-      (maxI, c, i) => (c > last10[maxI]! ? i : maxI),
-      0
-    );
-    const absoluteHighIdx = closes.length - 10 + localHighIdx;
-    const localHigh  = closes[absoluteHighIdx]!;
+    // Drop from recent local high — use the FULL 45-day window, not just 10 days.
+    // A 10-day lookback misses extended pullbacks like WMT dropping from $134 over
+    // several weeks: the 10-day high might only be $113, understating the real move.
+    const localHigh  = Math.max(...closes);
     const dropPct    = localHigh > 0 ? ((current - localHigh) / localHigh) * 100 : 0;
 
-    // Pre-drop trend: was the stock rising in the 7 bars BEFORE the local high?
-    // wasTrendingUp = true when the pre-drop 7-bar change was > +1%.
-    const preStart = Math.max(0, absoluteHighIdx - 7);
-    const preEnd   = Math.max(0, absoluteHighIdx - 1);
-    const preChange =
-      closes[preStart] && closes[preEnd] && closes[preStart]! > 0
-        ? ((closes[preEnd]! - closes[preStart]!) / closes[preStart]!) * 100
-        : 0;
-    const wasTrendingUp = preChange > 1;
+    // Pre-drop trend: was the stock meaningfully ABOVE current price 20+ days ago?
+    // This captures "quality stock on extended pullback to support" setups like WMT —
+    // the old 7-bar-before-local-high check always returned false for gradual declines.
+    // wasTrendingUp = true when the stock was >3% higher 20 days ago (it had more room).
+    const price20dAgo  = closes.at(-20) ?? closes[0]!;
+    const wasTrendingUp = price20dAgo > 0 && price20dAgo > current * 1.03;
 
     return {
       pctOffLow:     Math.round(pctOffLow * 10) / 10,
