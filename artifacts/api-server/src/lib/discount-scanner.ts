@@ -795,8 +795,13 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       const isBounce   = contract.dte <= 13;
       const isSwing    = contract.dte >= 14 && contract.dte <= 45;
       const priceFloor = isBounce ? 0.10 : isSwing ? 0.40 : 1.50;
-      // Higher ceiling for liquid index ETFs (SPY/QQQ near-ATM calls routinely cost $15-45)
-      const priceCeiling = INDEX_ETFS.has(symbol) ? 75.00 : 30.00;
+      // Price ceiling — short-dated index ETF calls (≤7 DTE) are capped at $5 so we
+      // don't surface $25-35 QQQ snap-back lotteries. Longer-dated index ETF options
+      // keep the wider ceiling because theta decay is slower and premium is justified.
+      const isShortDated  = contract.dte <= 7;
+      const priceCeiling  = INDEX_ETFS.has(symbol)
+        ? (isShortDated ? 5.00 : 75.00)
+        : 30.00;
       const hasRealPrice = currentPrice >= priceFloor && currentPrice <= priceCeiling;
 
       // Liquidity gates — scaled by DTE and price tier
