@@ -270,28 +270,32 @@ export default function Opportunities() {
     return list;
   }, [raw, sortMode, priceRange]);
 
-  // Contract counts per ticker (from full sorted list, for "+N" badge)
-  const tickerCounts = useMemo(() => {
+  // Contract counts per (symbol + tier) bucket, for "+N more in this tier" badge
+  const tierBucketCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const o of sortedOpportunities) {
-      counts[o.symbol] = (counts[o.symbol] ?? 0) + 1;
+      const key = `${o.symbol}|${o.tier}`;
+      counts[key] = (counts[key] ?? 0) + 1;
     }
     return counts;
   }, [sortedOpportunities]);
 
-  // Apply best-only dedup (keep first = highest conviction per ticker)
-  // Expired setups are hidden from Best Only and pushed to the bottom in All Contracts
+  // Apply best-only dedup — keep the highest-conviction contract per (symbol + tier).
+  // This means WMT can show a bounce row, a swing row, AND a position row when all
+  // three qualify — you see the full trade opportunity across time horizons.
+  // Expired setups are hidden from Best Only and pushed to the bottom in All Contracts.
   const opportunities = useMemo(() => {
     const isExpired = (o: any) =>
       computePeriodStatus(o.tier, o.dte, o.triggerDate) === 'expired';
 
     if (bestOnly) {
-      // Best Only: skip expired entirely — entry window has closed, not tradeable
+      // Best Only: one row per tier per ticker — skip expired entirely
       const seen = new Set<string>();
       return sortedOpportunities.filter((o) => {
         if (isExpired(o)) return false;
-        if (seen.has(o.symbol)) return false;
-        seen.add(o.symbol);
+        const key = `${o.symbol}|${o.tier}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
         return true;
       });
     }
@@ -302,7 +306,7 @@ export default function Opportunities() {
     return [...active, ...expired];
   }, [sortedOpportunities, bestOnly]);
 
-  const totalTickers  = opportunities.length;
+  const totalTickers   = useMemo(() => new Set(opportunities.map((o) => o.symbol)).size, [opportunities]);
   const totalContracts = sortedOpportunities.length;
 
   const filterChipClass = (active: boolean, accent?: string) =>
@@ -444,8 +448,8 @@ export default function Opportunities() {
           <>
             <p className="text-xs text-muted-foreground -mt-2">
               {bestOnly
-                ? `${totalTickers} ticker${totalTickers !== 1 ? "s" : ""} — best play each · ${totalContracts} total contracts`
-                : `${totalContracts} contract${totalContracts !== 1 ? "s" : ""} across ${Object.keys(tickerCounts).length} tickers`}
+                ? `${totalTickers} ticker${totalTickers !== 1 ? "s" : ""} — best per tier · ${totalContracts} total contracts`
+                : `${totalContracts} contract${totalContracts !== 1 ? "s" : ""} across ${totalTickers} tickers`}
               {sortMode === "conviction" ? " — sorted by conviction" : sortMode === "recent" ? " — sorted by most recent trigger" : " — sorted by biggest discount"}
               {priceRange !== "all" ? ` · ${PRICE_LABELS[priceRange]}` : ""}
             </p>
@@ -453,7 +457,7 @@ export default function Opportunities() {
               <>
                 <div className="sm:hidden space-y-2">
                   {opportunities.map((opp) => (
-                    <MobileOpportunityCard key={opp.id} opportunity={opp} extraCount={bestOnly ? Math.max(0, (tickerCounts[opp.symbol] ?? 1) - 1) : 0} />
+                    <MobileOpportunityCard key={opp.id} opportunity={opp} extraCount={bestOnly ? Math.max(0, (tierBucketCounts[`${opp.symbol}|${opp.tier}`] ?? 1) - 1) : 0} />
                   ))}
                 </div>
                 <div className="hidden sm:block border border-border rounded-sm overflow-hidden overflow-x-auto">
@@ -461,7 +465,7 @@ export default function Opportunities() {
                     <OpportunityListHeader />
                     <div>
                       {opportunities.map((opp) => (
-                        <OpportunityRow key={opp.id} opportunity={opp} extraCount={bestOnly ? Math.max(0, (tickerCounts[opp.symbol] ?? 1) - 1) : 0} />
+                        <OpportunityRow key={opp.id} opportunity={opp} extraCount={bestOnly ? Math.max(0, (tierBucketCounts[`${opp.symbol}|${opp.tier}`] ?? 1) - 1) : 0} />
                       ))}
                     </div>
                   </div>
@@ -470,7 +474,7 @@ export default function Opportunities() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 {opportunities.map((opp, i) => (
-                  <OpportunityCard key={opp.id} opportunity={opp} delay={Math.min(i * 50, 400)} extraCount={bestOnly ? Math.max(0, (tickerCounts[opp.symbol] ?? 1) - 1) : 0} />
+                  <OpportunityCard key={opp.id} opportunity={opp} delay={Math.min(i * 50, 400)} extraCount={bestOnly ? Math.max(0, (tierBucketCounts[`${opp.symbol}|${opp.tier}`] ?? 1) - 1) : 0} />
                 ))}
               </div>
             )}
