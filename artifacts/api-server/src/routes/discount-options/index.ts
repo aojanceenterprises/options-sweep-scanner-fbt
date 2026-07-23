@@ -8,7 +8,7 @@ import { runLearningCycle } from "../../lib/pattern-miner";
 
 const router: IRouter = Router();
 
-const TierEnum = z.enum(["bounce", "swing", "position"]);
+const TierEnum = z.enum(["bounce", "swing", "position", "spikedown"]);
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -140,7 +140,7 @@ router.get("/discount-options/opportunities", async (req, res): Promise<void> =>
 
   const tier = tierRaw ? TierEnum.safeParse(tierRaw) : null;
   if (tier && !tier.success) {
-    res.status(400).json({ error: "Invalid tier. Must be bounce, swing, or position." });
+    res.status(400).json({ error: "Invalid tier. Must be bounce, swing, position, or spikedown." });
     return;
   }
 
@@ -335,9 +335,10 @@ router.get("/discount-options/dashboard", async (req, res): Promise<void> => {
 
   const counts = { bounce: 0, swing: 0, position: 0 };
   for (const r of allActive) {
-    if (r.tier === "bounce")   counts.bounce++;
+    if (r.tier === "bounce")        counts.bounce++;
     else if (r.tier === "swing")    counts.swing++;
     else if (r.tier === "position") counts.position++;
+    else if (r.tier === "spikedown") counts.bounce++; // spikedown counts toward bounce in dashboard stats
   }
 
   const lastScanned =
