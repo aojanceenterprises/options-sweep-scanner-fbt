@@ -291,6 +291,7 @@ export function computeConviction(
     wasTrendingUp: boolean;       // was the stock in an uptrend before the drop?
     volOiRatio: number;           // dayVolume / openInterest on the specific contract
     otmPct: number;               // % the strike is above current underlying price
+    openInterest?: number;        // absolute OI — conviction anchor from holders who haven't bailed
     tier?: string;                // tier-specific weight adjustments
     gapDownPct?: number;          // overnight gap-down % (bonus for dislocating events)
     volumeSpike?: number;         // today's contract vol / 5d avg vol (normalized activity)
@@ -370,13 +371,30 @@ export function computeConviction(
     (params.gapDownPct ?? 0) >= 2.0 ?  7 :
     (params.gapDownPct ?? 0) >= 1.5 ?  4 : 0;
 
+  // Bonus: absolute open interest as a conviction anchor.
+  // High OI at a crushed strike = real money still committed there — holders who bought
+  // haven't bailed, and market makers hedging those contracts create gravitational pull
+  // back toward the strike. This is separate from vol/OI ratio (which measures unusual
+  // flow); this measures how much conviction is already baked in at this level.
+  // For ETF/index contracts (SPY $740 calls), 10k+ OI is routine. For small-cap stocks,
+  // 500 OI is genuinely crowded. We use a log scale so both are fairly weighted.
+  const oi = params.openInterest ?? 0;
+  const oiBonus =
+    oi >= 10000 ? 12 :
+    oi >=  5000 ? 10 :
+    oi >=  2000 ?  8 :
+    oi >=  1000 ?  6 :
+    oi >=   500 ?  4 :
+    oi >=   200 ?  2 :
+    oi >=   100 ?  1 : 0;
+
   // Selling pressure: high volume on down days can mean capitulation (bullish) OR
   // distribution (bearish). Without directional context the penalty hurts quality
   // flush setups — removed. The learning engine will identify the real correlation.
   const pressurePenalty = 0; // was: params.sellingPressure ? -5 : 0
 
   return Math.min(100, Math.max(0, Math.round(
-    dropScore + trendScore + volScore + strikeScore + gapBonus + pressurePenalty
+    dropScore + trendScore + volScore + strikeScore + gapBonus + oiBonus + pressurePenalty
   )));
 }
 
@@ -993,6 +1011,7 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         wasTrendingUp:   underlyingCtx?.wasTrendingUp   ?? false,
         volOiRatio,
         otmPct,
+        openInterest:    contract.openInterest,
         tier,
         gapDownPct:      underlyingCtx?.gapDownPct      ?? 0,
         volumeSpike,
