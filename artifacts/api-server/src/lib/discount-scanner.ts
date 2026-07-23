@@ -257,7 +257,7 @@ export type DiscountTier = "bounce" | "swing" | "position";
  *   position = 46-180 DTE, 35%+ off peak
  */
 export function classifyTier(discountPct: number, dte: number, isIndexETF = false): DiscountTier | null {
-  if (dte < 3)   return null;  // 0-2 DTE — too close, skip
+  if (dte < 1)   return null;  // 0 DTE — same-day expiry, too noisy to scan reliably
   if (isIndexETF) {
     if (dte <= 13)  return discountPct >= 25 ? "bounce"   : null;
     if (dte <= 45)  return discountPct >= 30 ? "swing"    : null;
@@ -375,13 +375,13 @@ interface SnapshotResult {
  * Fetch option chain snapshot for a ticker and return viable OTM call contracts.
  *
  * Filters applied:
- *   - DTE 3-180 days (min 3 — need room; max 180 — no LEAPS-style guessing)
- *   - Strike within 10% OTM (no delta-death far OTM plays)
+ *   - DTE 1-180 days (min 1 — allows tomorrow's expiry; 0DTE excluded, too noisy)
+ *   - Strike within 10% OTM (near-ATM; short DTE is what makes them cheap, not far OTM)
  *   - Up to 5% ITM allowed (near-ATM calls sometimes caught in crush)
  */
 async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   const now = new Date();
-  const minDate = new Date(now.getTime() + 3 * 86400000);   // 3-day minimum DTE
+  const minDate = new Date(now.getTime() + 1 * 86400000);   // 1-day minimum DTE (allows 1-2 DTE bounce plays)
   const maxDate = new Date(now.getTime() + 180 * 86400000);
   const fromStr = minDate.toISOString().slice(0, 10);
   const toStr   = maxDate.toISOString().slice(0, 10);
@@ -445,15 +445,13 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
         ? r.underlying_asset!.price!
         : sharedUnderlyingPrice;
       const strike = r.details.strike_price;
-      // OTM cap is DTE-aware — cheap sub-$1 bounce plays live at 10–15% OTM.
-      //   bounce  (≤13 DTE): 15% OTM — these got crushed hardest; cheap lotto-to-ripper range
-      //   swing  (14-45 DTE): 12% OTM — some room but don't go too far for delta
-      //   position  (46+ DTE): 10% OTM — time helps but keep delta meaningful
-      // Index ETFs always get +2% extra (already liquid, efficiently priced).
-      const expiryMsFilter = new Date(r.details.expiration_date).getTime();
-      const dteFilter = Math.round((expiryMsFilter - todayMs) / 86400000);
-      const baseOtmCap = dteFilter <= 13 ? 1.15 : dteFilter <= 45 ? 1.12 : 1.10;
-      const otmCap = INDEX_ETFS.has(symbol) ? Math.min(baseOtmCap + 0.02, 1.17) : baseOtmCap;
+      // OTM cap stays near-ATM — short DTE is what makes these cheap, not far strikes.
+      // Going far OTM kills delta and makes recovery harder; keep strikes meaningful.
+      //   bounce  (≤13 DTE): 10% OTM — short time horizon, need real delta
+      //   swing  (14-45 DTE): 10% OTM — standard
+      //   position  (46+ DTE): 10% OTM — unchanged
+      // Index ETFs get +2% extra (liquid, efficiently priced; gap-down plays shift ATM).
+      const otmCap = INDEX_ETFS.has(symbol) ? 1.12 : 1.10;
       if (strike < underlyingPrice * 0.95 || strike > underlyingPrice * otmCap) return false;
       // Only standard $2.50-increment strikes — filters out $1-increment non-standard
       // contracts that exist on exchanges but are hidden by retail brokers (Robinhood, etc.)
