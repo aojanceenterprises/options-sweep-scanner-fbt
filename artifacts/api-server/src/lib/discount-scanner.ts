@@ -448,13 +448,13 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
         ? r.underlying_asset!.price!
         : sharedUnderlyingPrice;
       const strike = r.details.strike_price;
-      // OTM cap stays near-ATM — short DTE is what makes these cheap, not far strikes.
-      // Going far OTM kills delta and makes recovery harder; keep strikes meaningful.
-      //   bounce  (≤13 DTE): 10% OTM — short time horizon, need real delta
-      //   swing  (14-45 DTE): 10% OTM — standard
-      //   position  (46+ DTE): 10% OTM — unchanged
-      // Index ETFs get +2% extra (liquid, efficiently priced; gap-down plays shift ATM).
-      const otmCap = INDEX_ETFS.has(symbol) ? 1.12 : 1.10;
+      // OTM cap — stocks stay within 10%, index ETFs get 18%.
+      // On a big gap-down day QQQ might be at $645 but the pre-gap level was $703.
+      // We want to offer calls ABOVE that gap-fill level ($703 = ~9% OTM), and even
+      // a bit further for cheap lottery plays. 18% captures that range comfortably
+      // without going to worthless penny strikes; non-spike days those contracts just
+      // won't clear the discount threshold and get filtered out naturally.
+      const otmCap = INDEX_ETFS.has(symbol) ? 1.18 : 1.10;
       if (strike < underlyingPrice * 0.95 || strike > underlyingPrice * otmCap) return false;
       // Only standard $2.50-increment strikes — filters out $1-increment non-standard
       // contracts that exist on exchanges but are hidden by retail brokers (Robinhood, etc.)
@@ -795,12 +795,13 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       const isBounce   = contract.dte <= 13;
       const isSwing    = contract.dte >= 14 && contract.dte <= 45;
       const priceFloor = isBounce ? 0.10 : isSwing ? 0.40 : 1.50;
-      // Price ceiling — short-dated index ETF calls (≤7 DTE) are capped at $5 so we
-      // don't surface $25-35 QQQ snap-back lotteries. Longer-dated index ETF options
-      // keep the wider ceiling because theta decay is slower and premium is justified.
+      // Price ceiling — short-dated index ETF calls (≤7 DTE) are capped at $12.
+      // Near-ATM QQQ/SPY calls cost $25-35 and aren't the play; the goal is slightly
+      // OTM above the gap-fill level which comes in at $5-8 naturally. $12 gives room
+      // for that range plus a little cushion without letting expensive ATM calls back in.
       const isShortDated  = contract.dte <= 7;
       const priceCeiling  = INDEX_ETFS.has(symbol)
-        ? (isShortDated ? 5.00 : 75.00)
+        ? (isShortDated ? 12.00 : 75.00)
         : 30.00;
       const hasRealPrice = currentPrice >= priceFloor && currentPrice <= priceCeiling;
 
