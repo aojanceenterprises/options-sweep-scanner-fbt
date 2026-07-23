@@ -151,7 +151,6 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   JNJ:  "Johnson & Johnson",
   ABBV: "AbbVie",
   MRK:  "Merck",
-  ISRG: "Intuitive Surgical",
   MRNA: "Moderna",
   // ── Consumer discretionary ──────────────────────────────────────────────────
   WMT:  "Walmart",
