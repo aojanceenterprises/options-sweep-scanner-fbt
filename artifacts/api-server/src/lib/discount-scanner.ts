@@ -29,6 +29,15 @@ const API_KEY = process.env.POLYGON_API_KEY ?? "";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Index ETFs get relaxed discount thresholds and a wider OTM window.
+ * Rationale: their options are more efficiently priced — IV spikes on selloff days
+ * partially offset delta losses, so a 3% index drop only produces ~25-30% option
+ * discounts vs 40-60%+ on individual stocks. Using stock thresholds means SPY/QQQ
+ * calls never qualify on gap-down days despite being genuinely cheap.
+ */
+export const INDEX_ETFS = new Set(["SPY", "QQQ", "IWM", "DIA", "TQQQ", "UPRO", "SOXL"]);
+
 function backoffMs(attempt: number): number {
   return Math.min(8000, 500 * 2 ** attempt) + Math.floor(Math.random() * 250);
 }
@@ -237,12 +246,24 @@ export type DiscountTier = "bounce" | "swing" | "position";
  * Classify by DTE (the "how long do I have" dimension).
  * Discount % is still required but the tier name reflects the TRADE TYPE.
  *
+ * Stock thresholds:
  *   bounce   = 3-13  DTE, 35%+ off peak — quick snap-back window
  *   swing    = 14-45 DTE, 40%+ off peak — standard bounce trade
  *   position = 46-180 DTE, 45%+ off peak — longer-runway thesis play
+ *
+ * Index ETF thresholds (lower — IV spikes on selloff days soften the option drop):
+ *   bounce   = 3-13  DTE, 25%+ off peak
+ *   swing    = 14-45 DTE, 30%+ off peak
+ *   position = 46-180 DTE, 35%+ off peak
  */
-export function classifyTier(discountPct: number, dte: number): DiscountTier | null {
+export function classifyTier(discountPct: number, dte: number, isIndexETF = false): DiscountTier | null {
   if (dte < 3)   return null;  // 0-2 DTE — too close, skip
+  if (isIndexETF) {
+    if (dte <= 13)  return discountPct >= 25 ? "bounce"   : null;
+    if (dte <= 45)  return discountPct >= 30 ? "swing"    : null;
+    if (dte <= 180) return discountPct >= 35 ? "position" : null;
+    return null;
+  }
   if (dte <= 13) return discountPct >= 35 ? "bounce"   : null;
   if (dte <= 45) return discountPct >= 40 ? "swing"    : null;
   if (dte <= 180) return discountPct >= 45 ? "position" : null;
@@ -424,8 +445,11 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
         ? r.underlying_asset!.price!
         : sharedUnderlyingPrice;
       const strike = r.details.strike_price;
-      // Tightened to 10% OTM max — no delta-death far OTM noise
-      if (strike < underlyingPrice * 0.95 || strike > underlyingPrice * 1.10) return false;
+      // Index ETFs get a wider OTM window (12%) — on gap-down days the best
+      // opportunities are calls that shifted from near-ATM to moderately OTM.
+      // Stocks stay at 10% — beyond that delta is too low to recover.
+      const otmCap = INDEX_ETFS.has(symbol) ? 1.12 : 1.10;
+      if (strike < underlyingPrice * 0.95 || strike > underlyingPrice * otmCap) return false;
       // Only standard $2.50-increment strikes — filters out $1-increment non-standard
       // contracts that exist on exchanges but are hidden by retail brokers (Robinhood, etc.)
       const isStandardStrike = Math.round(strike * 10) % 25 === 0;
@@ -773,7 +797,7 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       const isSwing    = contract.dte >= 14 && contract.dte <= 45;
       const priceFloor = isBounce ? 0.15 : isSwing ? 0.75 : 1.50;
       // Higher ceiling for liquid index ETFs (SPY/QQQ near-ATM calls routinely cost $15-45)
-      const priceCeiling = ["SPY", "QQQ", "IWM", "DIA", "TQQQ", "UPRO", "SOXL"].includes(symbol) ? 75.00 : 30.00;
+      const priceCeiling = INDEX_ETFS.has(symbol) ? 75.00 : 30.00;
       const hasRealPrice = currentPrice >= priceFloor && currentPrice <= priceCeiling;
 
       // Liquidity gates (tighter than before — no ghost contracts)
@@ -786,7 +810,7 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       if (!hasRealPrice || !isLiquid) continue;
 
       const discountPct = ((history.peakPrice - currentPrice) / history.peakPrice) * 100;
-      const tier        = classifyTier(discountPct, contract.dte);
+      const tier        = classifyTier(discountPct, contract.dte, INDEX_ETFS.has(symbol));
       if (!tier) continue;
 
       // ── Conviction Score ──────────────────────────────────────────────────
