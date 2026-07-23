@@ -13,15 +13,31 @@ const TierEnum = z.enum(["bounce", "swing", "position", "spikedown"]);
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /**
- * Compute the three target prices from trigger price.
- * Returns null targets when triggerPrice is unavailable.
+ * Compute DTE-scaled target prices from trigger price (#11).
+ *
+ * Short-dated bounce plays need smaller, faster targets — a 5-DTE option physically
+ * cannot hold for a +100% swing-style move. Longer positions get wider targets.
+ *
+ *   spikedown : T1 +30%  T2 +75%   T3 +150%   (1-7 DTE snap-back)
+ *   bounce    : T1 +40%  T2 +90%   T3 +175%   (3-13 DTE)
+ *   swing     : T1 +50%  T2 +100%  T3 +200%   (14-45 DTE — unchanged)
+ *   position  : T1 +60%  T2 +120%  T3 +250%   (46+ DTE)
  */
-function computeTargets(triggerPrice: number | null, currentPrice: number, peakPrice: number) {
+function computeTargets(
+  triggerPrice: number | null,
+  currentPrice: number,
+  peakPrice: number,
+  tier: string = "swing",
+) {
   if (!triggerPrice || triggerPrice <= 0) return { t1: null, t2: null, t3: null };
-  const t1 = Math.round(triggerPrice * 1.50 * 100) / 100;  // conservative +50%
-  const t2 = Math.round(triggerPrice * 2.00 * 100) / 100;  // moderate    +100%
-  // Aggressive: +200%, capped at 90% of peak (don't target "back to peak" as default)
-  const t3 = Math.round(Math.min(triggerPrice * 3.00, peakPrice * 0.90) * 100) / 100;
+  const [m1, m2, m3] =
+    tier === "spikedown" ? [1.30, 1.75, 2.50] :
+    tier === "bounce"    ? [1.40, 1.90, 2.75] :
+    tier === "position"  ? [1.60, 2.20, 3.50] :
+                           [1.50, 2.00, 3.00]; // swing default
+  const t1 = Math.round(triggerPrice * m1 * 100) / 100;
+  const t2 = Math.round(triggerPrice * m2 * 100) / 100;
+  const t3 = Math.round(Math.min(triggerPrice * m3, peakPrice * 0.90) * 100) / 100;
   return { t1, t2, t3 };
 }
 
@@ -78,7 +94,7 @@ function buildReason(
  * Computes derived fields (targets, recommended target, reason) at query time.
  */
 function formatOpportunity(r: typeof optionDiscountsTable.$inferSelect) {
-  const targets    = computeTargets(r.triggerPrice ?? null, r.currentPrice, r.peakPrice);
+  const targets    = computeTargets(r.triggerPrice ?? null, r.currentPrice, r.peakPrice, r.tier ?? "swing");
   const recTarget  = recommendedTarget(r.convictionScore ?? null);
   const reason     = buildReason(
     r.underlyingDropPct ?? null,
@@ -176,7 +192,7 @@ router.get("/discount-options/opportunities/:id/history", async (req, res): Prom
 
   const history = await fetchOptionHistory(row.contractTicker);
   const dte     = Math.round((new Date(row.expiry).getTime() - Date.now()) / 86400000);
-  const targets  = computeTargets(row.triggerPrice ?? null, row.currentPrice, row.peakPrice);
+  const targets  = computeTargets(row.triggerPrice ?? null, row.currentPrice, row.peakPrice, row.tier ?? "swing");
 
   res.json({
     id:              row.id,

@@ -287,23 +287,38 @@ export function classifyTier(discountPct: number, dte: number, isIndexETF = fals
  */
 export function computeConviction(
   params: {
-    dropPct: number;         // % the underlying fell from recent local high (negative number)
-    wasTrendingUp: boolean;  // was the stock in an uptrend BEFORE the drop?
-    volOiRatio: number;      // dayVolume / openInterest on the specific contract
-    otmPct: number;          // % the strike is above the current underlying price
+    dropPct: number;              // % the underlying fell from 45-day high (negative)
+    wasTrendingUp: boolean;       // was the stock in an uptrend before the drop?
+    volOiRatio: number;           // dayVolume / openInterest on the specific contract
+    otmPct: number;               // % the strike is above current underlying price
+    tier?: string;                // tier-specific weight adjustments
+    gapDownPct?: number;          // overnight gap-down % (bonus for dislocating events)
+    volumeSpike?: number;         // today's contract vol / 5d avg vol (normalized activity)
+    sellingPressure?: boolean;    // underlying has high-volume distribution recently
   },
   weights?: LearnedWeights | null,
 ): number {
   const { dropPct, wasTrendingUp, volOiRatio, otmPct } = params;
-  const absDrop = Math.abs(dropPct);
+  const absDrop     = Math.abs(dropPct);
+  const isSpikedown = params.tier === "spikedown";
 
-  // Effective weights (use learned if available, else fall back to base)
-  const wDrop   = weights?.dropMagnitudeWeight   ?? BASE_WEIGHTS.dropMagnitude;
-  const wTrend  = weights?.trendWeight           ?? BASE_WEIGHTS.trend;
-  const wVol    = weights?.volOiWeight           ?? BASE_WEIGHTS.volOi;
-  const wStrike = weights?.strikeProximityWeight ?? BASE_WEIGHTS.strikeProximity;
+  // Effective base weights (learned if available, else prior)
+  let wDrop   = weights?.dropMagnitudeWeight   ?? BASE_WEIGHTS.dropMagnitude;
+  let wTrend  = weights?.trendWeight           ?? BASE_WEIGHTS.trend;
+  let wVol    = weights?.volOiWeight           ?? BASE_WEIGHTS.volOi;
+  let wStrike = weights?.strikeProximityWeight ?? BASE_WEIGHTS.strikeProximity;
 
-  // Component 1: Drop magnitude — scale to effective weight
+  // Spikedown tier: strike proximity matters less — you intentionally target OTM above
+  // the gap level. Redistribute 70% of the strike weight to drop magnitude and vol/OI
+  // so the score reflects flush depth and smart money flow, not nearness to ATM.
+  if (isSpikedown) {
+    const redir = wStrike * 0.70;
+    wStrike -= redir;
+    wDrop   += redir * 0.55;
+    wVol    += redir * 0.45;
+  }
+
+  // Component 1: Drop magnitude
   const dropFrac =
     absDrop >= 15 ? 1.00 :
     absDrop >= 10 ? 0.80 :
@@ -313,19 +328,27 @@ export function computeConviction(
   const dropScore = wDrop * dropFrac;
 
   // Component 2: Pre-drop trend
-  const trendFrac = wasTrendingUp ? 1.0 : 0.32;
+  const trendFrac  = wasTrendingUp ? 1.0 : 0.32;
   const trendScore = wTrend * trendFrac;
 
-  // Component 3: Volume/OI ratio — unusual call buying = smart money signal
+  // Component 3: Vol/OI (smart money) blended with volume spike vs contract's 5d baseline.
+  // A contract trading 2x its own recent average = unusual interest regardless of OI level.
   const volFrac =
     volOiRatio > 3.0 ? 1.00 :
     volOiRatio > 1.5 ? 0.88 :
     volOiRatio > 0.7 ? 0.68 :
     volOiRatio > 0.3 ? 0.44 :
     volOiRatio > 0.1 ? 0.24 : 0.08;
-  const volScore = wVol * volFrac;
+  const spikeRatio = params.volumeSpike ?? 1.0;
+  const spikeFrac  =
+    spikeRatio >= 3.0 ? 1.00 :
+    spikeRatio >= 2.0 ? 0.85 :
+    spikeRatio >= 1.5 ? 0.65 :
+    spikeRatio >= 1.0 ? 0.44 : 0.20;
+  const blendedVolFrac = volFrac * 0.60 + spikeFrac * 0.40;
+  const volScore = wVol * blendedVolFrac;
 
-  // Component 4: Strike proximity — tighter to ATM = more delta, faster response
+  // Component 4: Strike proximity
   const strikeFrac =
     otmPct <= 1  ? 1.00 :
     otmPct <= 3  ? 0.87 :
@@ -334,7 +357,18 @@ export function computeConviction(
     otmPct <= 10 ? 0.27 : 0;
   const strikeScore = wStrike * strikeFrac;
 
-  return Math.min(100, Math.round(dropScore + trendScore + volScore + strikeScore));
+  // Bonus: overnight gap-down is a single dislocating event — higher-conviction bounce
+  const gapBonus =
+    (params.gapDownPct ?? 0) >= 3.0 ? 10 :
+    (params.gapDownPct ?? 0) >= 2.0 ?  7 :
+    (params.gapDownPct ?? 0) >= 1.5 ?  4 : 0;
+
+  // Penalty: selling pressure = high-volume distribution; dip may continue
+  const pressurePenalty = params.sellingPressure ? -5 : 0;
+
+  return Math.min(100, Math.max(0, Math.round(
+    dropScore + trendScore + volScore + strikeScore + gapBonus + pressurePenalty
+  )));
 }
 
 // Cache learned weights for the duration of one scan run (reset after each run)
@@ -497,11 +531,17 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
 interface HistoryResult {
   peakPrice: number;
   peakDate: string;
+  peakDaysAgo: number;   // days since peak — stale peaks (>30d) = likely theta decay, not a real setup
+  avgVolume5d: number;   // 5-day avg daily volume for this option contract (vol spike baseline)
   bars: Array<{ date: string; close: number }>;
 }
 
 /**
  * Fetch 90-day daily bars for an option contract and find the peak.
+ *
+ * Also computes:
+ *   peakDaysAgo  — freshness gate (#2): peaks >30 days old are likely pure theta decay
+ *   avgVolume5d  — 5-day avg bar volume for volume-spike normalization (#3)
  */
 export async function fetchOptionHistory(contractTicker: string): Promise<HistoryResult | null> {
   const to   = new Date();
@@ -510,12 +550,12 @@ export async function fetchOptionHistory(contractTicker: string): Promise<Histor
 
   try {
     const json = (await polygonGet(path)) as {
-      results?: Array<{ t: number; c: number; h: number }>;
+      results?: Array<{ t: number; c: number; h: number; v?: number }>;
     };
     if (!json.results?.length) return null;
 
     const bars = json.results.map((b) => ({
-      date: new Date(b.t).toISOString().slice(0, 10),
+      date:  new Date(b.t).toISOString().slice(0, 10),
       close: b.c,
     }));
 
@@ -528,18 +568,31 @@ export async function fetchOptionHistory(contractTicker: string): Promise<Histor
       }
     }
 
-    return { peakPrice, peakDate, bars };
+    // Days since peak — used to gate out stale discounts that are just theta decay
+    const peakDaysAgo = Math.round(
+      (Date.now() - new Date(peakDate + "T12:00:00").getTime()) / 86400000
+    );
+
+    // 5-day avg bar volume — baseline for contract volume-spike normalization
+    const recentVols  = json.results.slice(-5).map((b) => b.v ?? 0);
+    const avgVolume5d = recentVols.length > 0
+      ? recentVols.reduce((a, b) => a + b, 0) / recentVols.length
+      : 0;
+
+    return { peakPrice, peakDate, peakDaysAgo, avgVolume5d, bars };
   } catch {
     return null;
   }
 }
 
 interface UnderlyingContext {
-  pctOffLow: number;       // how far above the 20-day low the stock trades now (%)
+  pctOffLow: number;          // how far above the 20-day low the stock trades now (%)
   trend: "up" | "flat" | "down";
-  recentBigDrop: boolean;  // true if last 2 sessions had a 1.5%+ single-day drop
-  dropPct: number;         // % decline from recent local high to now (negative = fell)
-  wasTrendingUp: boolean;  // was the stock in an uptrend before the drop started?
+  recentBigDrop: boolean;     // 5-day lookback: single session ≥1.5% OR cumulative ≥3%
+  dropPct: number;            // % decline from 45-day high to now (negative = fell)
+  wasTrendingUp: boolean;     // was stock higher 20d ago AND not in a secular downtrend?
+  gapDownPct: number;         // overnight gap-down % today (0 if no gap or gap-up)
+  sellingPressure: boolean;   // recent down-day volume 1.5x+ the 20-day average
 }
 
 /**
@@ -557,54 +610,80 @@ async function fetchUnderlyingContext(symbol: string): Promise<UnderlyingContext
 
   try {
     const json = (await polygonGet(path)) as {
-      results?: Array<{ t: number; c: number }>;
+      results?: Array<{ t: number; o: number; c: number; v: number }>;
     };
     if (!json.results || json.results.length < 8) return null;
 
     const closes  = json.results.map((b) => b.c);
+    const opens   = json.results.map((b) => b.o ?? b.c);
+    const volumes = json.results.map((b) => b.v ?? 0);
     const current = closes.at(-1)!;
 
-    // 20-day low
-    const windowBars = closes.slice(-20);
-    const low20d     = Math.min(...windowBars);
-    const pctOffLow  = low20d > 0 ? ((current - low20d) / low20d) * 100 : 0;
+    // 20-day low (support level)
+    const low20d    = Math.min(...closes.slice(-20));
+    const pctOffLow = low20d > 0 ? ((current - low20d) / low20d) * 100 : 0;
 
     // 5-day trend
-    const ref5d     = closes.at(-6) ?? closes[0]!;
-    const change5d  = ref5d > 0 ? ((current - ref5d) / ref5d) * 100 : 0;
+    const ref5d    = closes.at(-6) ?? closes[0]!;
+    const change5d = ref5d > 0 ? ((current - ref5d) / ref5d) * 100 : 0;
     const trend: "up" | "flat" | "down" =
       change5d > 1.5 ? "up" : change5d < -1.5 ? "down" : "flat";
 
-    // Recent big single-session drop (last 2 bars)
+    // Recent big drop — 5-day lookback (#5):
+    // Triggers on a single session ≥1.5% drop OR cumulative 5-day net decline ≥3%.
     let recentBigDrop = false;
-    for (let i = Math.max(1, closes.length - 2); i < closes.length; i++) {
+    let cumulative5d  = 0;
+    for (let i = Math.max(1, closes.length - 5); i < closes.length; i++) {
       const prev = closes[i - 1]!;
       const cur  = closes[i]!;
-      if (prev > 0 && ((cur - prev) / prev) * 100 <= -1.5) {
-        recentBigDrop = true;
-        break;
+      if (prev > 0) {
+        const dayChg = ((cur - prev) / prev) * 100;
+        if (dayChg <= -1.5) { recentBigDrop = true; break; }
+        cumulative5d += dayChg;
+      }
+    }
+    if (!recentBigDrop && cumulative5d <= -3.0) recentBigDrop = true;
+
+    // Drop from 45-day high (full pullback magnitude)
+    const localHigh = Math.max(...closes);
+    const dropPct   = localHigh > 0 ? ((current - localHigh) / localHigh) * 100 : 0;
+
+    // Pre-drop trend with secular downtrend ceiling (#10):
+    // wasTrendingUp = stock was higher 20d ago AND the 45-day decline is <30%.
+    const price20dAgo = closes.at(-20) ?? closes[0]!;
+    const price45dAgo = closes[0]!;
+    const decline45d  = price45dAgo > 0 ? (price45dAgo - current) / price45dAgo : 0;
+    const wasTrendingUp = price20dAgo > 0
+      && price20dAgo > current * 1.03
+      && decline45d < 0.30;
+
+    // Overnight gap-down (#6)
+    const todayOpen  = opens.at(-1)  ?? 0;
+    const prevClose  = closes.at(-2) ?? 0;
+    const gapDownPct = prevClose > 0 && todayOpen > 0 && todayOpen < prevClose
+      ? ((prevClose - todayOpen) / prevClose) * 100
+      : 0;
+
+    // Selling pressure (#8): high-volume down days = distribution
+    const avgVol20d     = volumes.slice(-20).reduce((a, b) => a + b, 0) / Math.min(20, volumes.length);
+    let sellingPressure = false;
+    if (avgVol20d > 0) {
+      for (let i = Math.max(1, closes.length - 3); i < closes.length; i++) {
+        if (closes[i - 1]! > 0 && closes[i]! < closes[i - 1]! && (volumes[i] ?? 0) > avgVol20d * 1.5) {
+          sellingPressure = true;
+          break;
+        }
       }
     }
 
-    // Drop from recent local high — use the FULL 45-day window, not just 10 days.
-    // A 10-day lookback misses extended pullbacks like WMT dropping from $134 over
-    // several weeks: the 10-day high might only be $113, understating the real move.
-    const localHigh  = Math.max(...closes);
-    const dropPct    = localHigh > 0 ? ((current - localHigh) / localHigh) * 100 : 0;
-
-    // Pre-drop trend: was the stock meaningfully ABOVE current price 20+ days ago?
-    // This captures "quality stock on extended pullback to support" setups like WMT —
-    // the old 7-bar-before-local-high check always returned false for gradual declines.
-    // wasTrendingUp = true when the stock was >3% higher 20 days ago (it had more room).
-    const price20dAgo  = closes.at(-20) ?? closes[0]!;
-    const wasTrendingUp = price20dAgo > 0 && price20dAgo > current * 1.03;
-
     return {
-      pctOffLow:     Math.round(pctOffLow * 10) / 10,
+      pctOffLow:      Math.round(pctOffLow * 10) / 10,
       trend,
       recentBigDrop,
-      dropPct:       Math.round(dropPct * 10) / 10,
+      dropPct:        Math.round(dropPct * 10) / 10,
       wasTrendingUp,
+      gapDownPct:     Math.round(gapDownPct * 10) / 10,
+      sellingPressure,
     };
   } catch {
     return null;
@@ -701,12 +780,19 @@ async function updateMilestones(
       updates.peakReturnPct = returnPct;
     }
 
-    // T1: +50%
-    if (!row.t1HitAt && currentPrice >= entry * 1.5) updates.t1HitAt = now;
-    // T2: +100%
-    if (!row.t2HitAt && currentPrice >= entry * 2.0) updates.t2HitAt = now;
-    // T3: +200% (capped at 90% of peak, same as computeTargets in the route)
-    const t3Target = Math.min(entry * 3.0, row.peakPrice * 0.90);
+    // DTE-scaled targets (#11) — kept in lockstep with computeTargets in the API route:
+    //   spikedown: T1 +30%  T2 +75%   T3 +150%
+    //   bounce:    T1 +40%  T2 +90%   T3 +175%
+    //   swing:     T1 +50%  T2 +100%  T3 +200%
+    //   position:  T1 +60%  T2 +120%  T3 +250%
+    const [m1, m2, m3] =
+      row.tier === "spikedown" ? [1.30, 1.75, 2.50] :
+      row.tier === "bounce"    ? [1.40, 1.90, 2.75] :
+      row.tier === "position"  ? [1.60, 2.20, 3.50] :
+                                 [1.50, 2.00, 3.00]; // swing
+    if (!row.t1HitAt && currentPrice >= entry * m1) updates.t1HitAt = now;
+    if (!row.t2HitAt && currentPrice >= entry * m2) updates.t2HitAt = now;
+    const t3Target = Math.min(entry * m3, row.peakPrice * 0.90);
     if (!row.t3HitAt && currentPrice >= t3Target) updates.t3HitAt = now;
 
     if (Object.keys(updates).length > 0) {
@@ -728,6 +814,20 @@ export async function runDiscountScan(): Promise<ScanSummary> {
   // Load latest learned weights once for the whole scan run
   resetScanWeights();
   const learnedWeights = await getScanWeights();
+
+  // ── Pre-detect broad market / sector flush (#4) ──────────────────────────────
+  // If ≥2 of the three main broad ETFs are flushing simultaneously, it's a
+  // market-wide event (not a single-stock story) — add a conviction bonus to all
+  // setups fired that day. Cache the contexts so we don't re-fetch in the main loop.
+  const broadEtfSymbols = ["SPY", "QQQ", "IWM"] as const;
+  const preCtxCache     = new Map<string, UnderlyingContext | null>();
+  for (const sym of broadEtfSymbols) {
+    const ctx = await fetchUnderlyingContext(sym).catch(() => null);
+    preCtxCache.set(sym, ctx);
+    await sleep(200);
+  }
+  const marketWideFlush =
+    broadEtfSymbols.filter((s) => preCtxCache.get(s)?.recentBigDrop).length >= 2;
 
   const scannedAt = new Date();
   const tickers   = Object.keys(DISCOUNT_WATCHLIST);
@@ -764,7 +864,10 @@ export async function runDiscountScan(): Promise<ScanSummary> {
     );
 
     await sleep(150);
-    const underlyingCtx = await fetchUnderlyingContext(symbol).catch(() => null);
+    // Use pre-cached context for broad ETFs; fetch fresh for everything else
+    const underlyingCtx = preCtxCache.has(symbol)
+      ? (preCtxCache.get(symbol) ?? null)
+      : await fetchUnderlyingContext(symbol).catch(() => null);
 
     const opportunities: Array<typeof optionDiscountsTable.$inferInsert> = [];
 
@@ -780,6 +883,11 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       }
 
       if (!history || history.peakPrice <= 0) continue;
+
+      // Recency gate (#2): peak must be within the last 30 days.
+      // A peak older than 30 days almost always means the discount is pure theta decay
+      // (time value burning off), not a genuine mean-reversion bounce setup.
+      if (history.peakDaysAgo > 30) continue;
 
       const currentPrice = contract.currentPrice > 0
         ? contract.currentPrice
@@ -831,12 +939,26 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         ? Math.round((contract.dayVolume / contract.openInterest) * 100) / 100
         : 0;
 
-      const convictionScore = computeConviction({
-        dropPct:       underlyingCtx?.dropPct     ?? 0,
-        wasTrendingUp: underlyingCtx?.wasTrendingUp ?? false,
+      // Volume spike vs this contract's own 5-day baseline (#3)
+      const volumeSpike = history.avgVolume5d > 0
+        ? contract.dayVolume / history.avgVolume5d
+        : 1.0;
+
+      const baseConviction = computeConviction({
+        dropPct:         underlyingCtx?.dropPct         ?? 0,
+        wasTrendingUp:   underlyingCtx?.wasTrendingUp   ?? false,
         volOiRatio,
         otmPct,
+        tier,
+        gapDownPct:      underlyingCtx?.gapDownPct      ?? 0,
+        volumeSpike,
+        sellingPressure: underlyingCtx?.sellingPressure ?? false,
       }, learnedWeights);
+
+      // Sector/market-wide flush bonus (#4): when ≥2 broad ETFs are flushing,
+      // all active setups are in a coordinated selloff = stronger snap-back case.
+      const sectorBonus    = (marketWideFlush && underlyingCtx?.recentBigDrop) ? 5 : 0;
+      const convictionScore = Math.min(100, baseConviction + sectorBonus);
 
       // Filter out low-conviction noise before saving
       if (convictionScore < MIN_CONVICTION) continue;

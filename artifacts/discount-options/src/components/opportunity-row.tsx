@@ -118,15 +118,33 @@ export function computePeriodStatus(
   tier: string,
   dte: number | null | undefined,
   triggerDate: string | null,
+  expiry?: string | null,   // option expiry date (YYYY-MM-DD) — enables remaining-DTE awareness (#1)
 ): 'open' | 'closing' | 'expired' | null {
   if (!triggerDate || dte == null) return null;
+
+  const now = new Date(); now.setHours(12, 0, 0, 0);
+
+  // If we have the expiry date, compute how many days remain until option expiry.
+  // If the option itself is nearly expired, close the entry window immediately —
+  // there's no point entering a trade with no time left regardless of the original window.
+  if (expiry) {
+    const expiryMs = new Date(expiry + "T16:00:00").getTime();
+    const remainingDte = Math.round((expiryMs - now.getTime()) / 86400000);
+    const minRemaining =
+      tier === 'spikedown' ? 1 :
+      tier === 'bounce'    ? 1 :
+      tier === 'swing'     ? 3 : 7; // position
+    if (remainingDte <= minRemaining) return 'expired';
+  }
+
+  // Entry window from trigger date (based on original DTE to preserve original intent)
   const days =
-    tier === 'bounce'   ? Math.min(3,  Math.max(1, Math.round(dte * 0.35))) :
-    tier === 'swing'    ? Math.min(10, Math.max(3, Math.round(dte * 0.25))) :
-    /* position */        Math.min(21, Math.max(7, Math.round(dte * 0.20)));
+    tier === 'spikedown' ? Math.min(2,  Math.max(1, Math.round(dte * 0.50))) :
+    tier === 'bounce'    ? Math.min(3,  Math.max(1, Math.round(dte * 0.35))) :
+    tier === 'swing'     ? Math.min(10, Math.max(3, Math.round(dte * 0.25))) :
+    /* position */         Math.min(21, Math.max(7, Math.round(dte * 0.20)));
   const start = new Date(triggerDate + "T12:00:00");
   const end   = new Date(start.getTime() + days * 86400000);
-  const now   = new Date(); now.setHours(12, 0, 0, 0);
   const left  = Math.round((end.getTime() - now.getTime()) / 86400000);
   if (now > end) return 'expired';
   if (left <= 1) return 'closing';

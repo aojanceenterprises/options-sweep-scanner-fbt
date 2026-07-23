@@ -201,6 +201,27 @@ async function minePatterns(
     if (s && s.sampleSize >= 3) slices.push({ patternType: "by_trend", key: trend, ...s });
   }
 
+  // ── By day of week the setup triggered (#9) ────────────────────────────────
+  // Mon-Fri bounce setups have different profiles: morning flushes often recover by EOD,
+  // while late-week setups may need the weekend to resolve.
+  const dayNames = ["monday", "tuesday", "wednesday", "thursday", "friday"];
+  for (const [idx, dayName] of dayNames.entries()) {
+    const group = tracked.filter((r) => {
+      if (!r.triggerDate) return false;
+      // triggerDate is YYYY-MM-DD; getDay() returns 0=Sun,1=Mon,...,5=Fri
+      return new Date(r.triggerDate + "T12:00:00").getDay() === idx + 1;
+    });
+    const s = sliceStats(group);
+    if (s && s.sampleSize >= 3) slices.push({ patternType: "by_day_of_week", key: dayName, ...s });
+  }
+
+  // ── By spikedown tier (separate from regular bounce) ─────────────────────
+  for (const tier of ["spikedown"] as const) {
+    const group = tracked.filter((r) => r.tier === tier);
+    const s = sliceStats(group);
+    if (s && s.sampleSize >= 3) slices.push({ patternType: "by_tier", key: tier, ...s });
+  }
+
   return slices;
 }
 
