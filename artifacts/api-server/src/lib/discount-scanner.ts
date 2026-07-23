@@ -442,26 +442,57 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   };
   type SnapshotPage = { results?: RawContract[]; next_url?: string };
 
-  // Step 1: Get a small probe (5 contracts, any strike) just to resolve the underlying price.
-  // This is necessary because high-priced ETFs (SPY $736, QQQ $689) have thousands of
-  // deep-ITM strikes that fill the 250-result page before we reach near-ATM contracts.
-  const probePath = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=5&order=asc&sort=strike_price`;
-  const probe = (await polygonGet(probePath)) as SnapshotPage;
-  const underlyingFromProbe =
-    probe.results?.find((r) => (r.underlying_asset?.price ?? 0) > 0)
-      ?.underlying_asset?.price ?? 0;
-
-  // Step 2: Build a strike-bounded query so we only fetch contracts within 15% of ATM.
-  // Without this, SPY/QQQ fill the 250-result page with $50-$200 deep-ITM LEAPS.
-  let path = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=250&order=asc&sort=strike_price`;
-  if (underlyingFromProbe > 0) {
-    const strikeMin = Math.floor(underlyingFromProbe * 0.88);
-    const strikeMax = Math.ceil(underlyingFromProbe * 1.15);
-    path += `&strike_price.gte=${strikeMin}&strike_price.lte=${strikeMax}`;
+  // Step 1: Resolve the underlying price so we can bound the strike range.
+  // We CANNOT probe via options-snapshot sorted by strike ASC — that returns the deepest
+  // ITM calls (SPY $50 strikes) which Polygon never populates with underlying_asset.price.
+  // Instead, hit the stock/ETF ticker snapshot for a clean current price.
+  let underlyingPrice = 0;
+  try {
+    const tickerSnap = (await polygonGet(
+      `/v2/snapshot/locale/us/markets/stocks/tickers/${encodeURIComponent(symbol)}`
+    )) as { ticker?: { day?: { c?: number }; lastTrade?: { p?: number }; prevDay?: { c?: number } } };
+    const snap = tickerSnap.ticker;
+    underlyingPrice =
+      (snap?.day?.c   ?? 0) > 0 ? snap!.day!.c!        :
+      (snap?.lastTrade?.p ?? 0) > 0 ? snap!.lastTrade!.p! :
+      (snap?.prevDay?.c ?? 0) > 0 ? snap!.prevDay!.c!   : 0;
+    logger.info({ symbol, underlyingPrice, snapKeys: Object.keys(snap ?? {}) }, "Discount scan: stock snapshot result");
+  } catch (err) {
+    logger.warn({ symbol, err }, "Discount scan: stock snapshot failed — falling back to options probe");
   }
+
+  if (underlyingPrice <= 0) {
+    // Fallback: options snapshot sorted by EXPIRY ASC (soonest-expiry contracts are
+    // ATM-ish and more likely to carry underlying_asset.price than deep-ITM ones).
+    const probePath = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=5&order=asc&sort=expiration_date`;
+    try {
+      const probe = (await polygonGet(probePath)) as SnapshotPage;
+      underlyingPrice = probe.results?.find((r) => (r.underlying_asset?.price ?? 0) > 0)?.underlying_asset?.price ?? 0;
+      logger.info({ symbol, underlyingPrice, probeCount: probe.results?.length ?? 0 }, "Discount scan: options probe fallback result");
+    } catch (err) {
+      logger.warn({ symbol, err }, "Discount scan: options probe fallback also failed");
+    }
+  }
+
+  if (underlyingPrice <= 0) {
+    logger.warn({ symbol }, "Discount scan: could not resolve underlying price — skipping ticker");
+    return [];
+  }
+
+  // Step 2: Fetch the strike-bounded option chain.
+  // Lower bound = 94% (just below the 95% filter floor), NOT 88%.
+  // SPY/QQQ have 10+ expirations per strike — at $1 increments, a 250-contract page1
+  // starting at 88% covers only ~25 unique strikes ($649–$673 for SPY@$738), ALL below
+  // the 95% filter floor. They'd all get discarded and we'd return 0 results.
+  // Starting at 94% ensures page1 begins in the useful ATM/OTM zone.
+  const strikeMin = Math.floor(underlyingPrice * 0.94);
+  const strikeMax = Math.ceil(underlyingPrice  * 1.18);
+  const path = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=250&order=asc&sort=strike_price&strike_price.gte=${strikeMin}&strike_price.lte=${strikeMax}`;
+  logger.info({ symbol, strikeMin, strikeMax, fromStr, toStr }, "Discount scan: options chain query");
 
   const page1 = (await polygonGet(path)) as SnapshotPage;
   const allRaw: RawContract[] = [...(page1.results ?? [])];
+  logger.info({ symbol, page1Count: allRaw.length, hasNextUrl: !!page1.next_url }, "Discount scan: options chain page1");
 
   if (page1.next_url && allRaw.length > 0) {
     const nextPath = page1.next_url.replace("https://api.polygon.io", "").replace(/[?&]apiKey=[^&]+/, "");
@@ -469,21 +500,19 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
       const page2 = (await polygonGet(nextPath)) as SnapshotPage;
       allRaw.push(...(page2.results ?? []));
     } catch (err) {
-      logger.debug({ symbol, err }, "Discount scan: second snapshot page failed — using first page only");
+      logger.warn({ symbol, err }, "Discount scan: second snapshot page failed — using first page only");
     }
   }
 
-  if (!allRaw.length) return [];
-
-  const todayMs = Date.now();
-  const sharedUnderlyingPrice =
-    allRaw.find((r) => (r.underlying_asset?.price ?? 0) > 0)
-      ?.underlying_asset?.price ?? 0;
-
-  if (sharedUnderlyingPrice <= 0) {
-    logger.warn({ symbol }, "Discount scan: no underlying price — skipping ticker");
+  if (!allRaw.length) {
+    logger.warn({ symbol, strikeMin, strikeMax, fromStr }, "Discount scan: options chain returned 0 contracts after fetch");
     return [];
   }
+
+  const todayMs = Date.now();
+  // underlyingPrice was resolved above via the stock snapshot (or fallback probe).
+  // Use it as the shared fallback for any contracts Polygon didn't populate individually.
+  const sharedUnderlyingPrice = underlyingPrice;
 
   return allRaw
     .filter((r) => {
@@ -639,7 +668,12 @@ async function fetchUnderlyingContext(symbol: string): Promise<UnderlyingContext
       change5d > 1.5 ? "up" : change5d < -1.5 ? "down" : "flat";
 
     // Recent big drop — 5-day lookback (#5):
-    // Triggers on a single session ≥1.5% drop OR cumulative 5-day net decline ≥3%.
+    // Index ETFs use a lower threshold (1.0% / -2.0% cumulative): a 1% QQQ move is
+    // massive in dollar terms and represents genuine institutional distribution. Stocks
+    // need 1.5% / -3.0% since small-cap noise regularly moves that much without meaning anything.
+    const isIdx              = INDEX_ETFS.has(symbol);
+    const singleDayThreshold = isIdx ? -1.0 : -1.5;
+    const cumulativeThreshold = isIdx ? -2.0 : -3.0;
     let recentBigDrop = false;
     let cumulative5d  = 0;
     for (let i = Math.max(1, closes.length - 5); i < closes.length; i++) {
@@ -647,11 +681,11 @@ async function fetchUnderlyingContext(symbol: string): Promise<UnderlyingContext
       const cur  = closes[i]!;
       if (prev > 0) {
         const dayChg = ((cur - prev) / prev) * 100;
-        if (dayChg <= -1.5) { recentBigDrop = true; break; }
+        if (dayChg <= singleDayThreshold) { recentBigDrop = true; break; }
         cumulative5d += dayChg;
       }
     }
-    if (!recentBigDrop && cumulative5d <= -3.0) recentBigDrop = true;
+    if (!recentBigDrop && cumulative5d <= cumulativeThreshold) recentBigDrop = true;
 
     // Drop from 45-day high (full pullback magnitude)
     const localHigh = Math.max(...closes);
@@ -856,6 +890,7 @@ export async function runDiscountScan(): Promise<ScanSummary> {
     }
 
     if (contracts.length === 0) {
+      logger.info({ symbol }, "Discount scan: no viable contracts after filtering — skipping");
       await db
         .update(optionDiscountsTable)
         .set({ isActive: false, archivedReason: "no_contracts", archivedAt: new Date() })
