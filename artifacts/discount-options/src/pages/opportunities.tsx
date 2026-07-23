@@ -197,10 +197,11 @@ const PRICE_LABELS: Record<PriceRange, string> = {
 };
 
 const TIER_BUTTONS = [
-  { value: null,       label: "All Setups",                accent: undefined },
-  { value: "bounce",   label: "⚡ Bounce  3-13 DTE",       accent: "text-orange-400 border-orange-400/60 font-bold" },
-  { value: "swing",    label: "📈 Swing  14-45 DTE",       accent: "text-amber-400 border-amber-400/50"  },
-  { value: "position", label: "🏦 Position  46+ DTE",      accent: "text-blue-400 border-blue-400/40"    },
+  { value: null,         label: "All Setups",                 accent: undefined },
+  { value: "spikedown",  label: "⚡ Spike Down",              accent: "text-red-300 border-red-400/60 font-bold" },
+  { value: "bounce",     label: "🔁 Bounce  3-13 DTE",        accent: "text-orange-400 border-orange-400/60 font-bold" },
+  { value: "swing",      label: "📈 Swing  14-45 DTE",        accent: "text-amber-400 border-amber-400/50"  },
+  { value: "position",   label: "🏦 Position  46+ DTE",       accent: "text-blue-400 border-blue-400/40"    },
 ] as const;
 
 export default function Opportunities() {

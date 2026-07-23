@@ -239,7 +239,7 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
 
 // ─── Tier Classification ──────────────────────────────────────────────────────
 
-export type DiscountTier = "bounce" | "swing" | "position";
+export type DiscountTier = "bounce" | "swing" | "position" | "spikedown";
 
 /**
  * Classify by DTE (the "how long do I have" dimension).
@@ -251,13 +251,17 @@ export type DiscountTier = "bounce" | "swing" | "position";
  *   position = 46-180 DTE, 45%+ off peak — longer-runway thesis play
  *
  * Index ETF thresholds (lower — IV spikes on selloff days soften the option drop):
- *   bounce   = 3-13  DTE, 25%+ off peak
- *   swing    = 14-45 DTE, 30%+ off peak
- *   position = 46-180 DTE, 35%+ off peak
+ *   spikedown = 1-7   DTE, 20%+ off peak, recentBigDrop=true — today's flush snap-back
+ *   bounce    = 3-13  DTE, 25%+ off peak
+ *   swing     = 14-45 DTE, 30%+ off peak
+ *   position  = 46-180 DTE, 35%+ off peak
  */
-export function classifyTier(discountPct: number, dte: number, isIndexETF = false): DiscountTier | null {
+export function classifyTier(discountPct: number, dte: number, isIndexETF = false, recentBigDrop = false): DiscountTier | null {
   if (dte < 1)   return null;  // 0 DTE — same-day expiry, too noisy to scan reliably
   if (isIndexETF) {
+    // Spike Down — index ETF snap-back play specifically on a big gap-down day.
+    // Short-dated (1-7 DTE) near-ATM calls on SPY/QQQ/IWM that got crushed in the flush.
+    if (recentBigDrop && dte <= 7 && discountPct >= 20) return "spikedown";
     if (dte <= 13)  return discountPct >= 25 ? "bounce"   : null;
     if (dte <= 45)  return discountPct >= 30 ? "swing"    : null;
     if (dte <= 180) return discountPct >= 35 ? "position" : null;
@@ -817,7 +821,7 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       if (!hasRealPrice || !isLiquid) continue;
 
       const discountPct = ((history.peakPrice - currentPrice) / history.peakPrice) * 100;
-      const tier        = classifyTier(discountPct, contract.dte, INDEX_ETFS.has(symbol));
+      const tier        = classifyTier(discountPct, contract.dte, INDEX_ETFS.has(symbol), underlyingCtx?.recentBigDrop ?? false);
       if (!tier) continue;
 
       // ── Conviction Score ──────────────────────────────────────────────────
@@ -888,9 +892,9 @@ export async function runDiscountScan(): Promise<ScanSummary> {
 
     // ── Dedup: best-by-conviction per tier ────────────────────────────────
     // Keep up to 2 setups per tier — the highest-conviction contract per DTE band.
-    // bounce gets 3 slots so users can compare different expirations (e.g. 3d vs 10d).
+    // bounce/spikedown get 3 slots so users can compare different expirations.
     const tierBuckets = new Map<string, Array<typeof opportunities[number]>>();
-    const MAX_SLOTS: Record<string, number> = { bounce: 3, swing: 2, position: 2 };
+    const MAX_SLOTS: Record<string, number> = { bounce: 3, swing: 2, position: 2, spikedown: 3 };
     for (const opp of opportunities) {
       const key    = opp.tier as string;
       const bucket = tierBuckets.get(key) ?? [];

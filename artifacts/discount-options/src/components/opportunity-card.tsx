@@ -27,15 +27,17 @@ interface OpportunityCardProps {
 }
 
 const TIER_VARIANT: Record<string, string> = {
-  bounce:   "bounce",
-  swing:    "swing",
-  position: "position",
+  bounce:    "bounce",
+  swing:     "swing",
+  position:  "position",
+  spikedown: "spikedown",
 };
 
 const TIER_LABEL: Record<string, string> = {
-  bounce:   "BOUNCE",
-  swing:    "SWING",
-  position: "POSITION",
+  bounce:    "BOUNCE",
+  swing:     "SWING",
+  position:  "POSITION",
+  spikedown: "⚡ SPIKE DOWN",
 };
 
 export function OpportunityCard({ opportunity: opp, delay = 0, extraCount = 0 }: OpportunityCardProps) {
@@ -124,9 +126,16 @@ export function OpportunityCard({ opportunity: opp, delay = 0, extraCount = 0 }:
               </div>
             </div>
             <div className="text-right">
-              <div className="text-[9px] text-muted-foreground font-mono mb-0.5 uppercase tracking-wider">Vol/OI</div>
+              <div className="text-[9px] text-muted-foreground font-mono mb-0.5 uppercase tracking-wider">Vol/OI · Volume</div>
               <div className={`text-xs font-mono ${(volOi ?? 0) > 1.0 ? "text-emerald-400 font-bold" : (volOi ?? 0) > 0.4 ? "text-amber-400" : "text-muted-foreground"}`}>
                 {volOi != null ? `${volOi.toFixed(1)}×` : "—"}
+                {(opp as any).dayVolume > 0 && (
+                  <span className="text-muted-foreground font-normal ml-1">
+                    · {(opp as any).dayVolume >= 1_000
+                        ? `${((opp as any).dayVolume / 1_000).toFixed(1)}k`
+                        : (opp as any).dayVolume}
+                  </span>
+                )}
               </div>
             </div>
           </div>

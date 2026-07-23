@@ -27,15 +27,17 @@ interface OpportunityRowProps {
 }
 
 const TIER_VARIANT: Record<string, string> = {
-  bounce:   "bounce",
-  swing:    "swing",
-  position: "position",
+  bounce:    "bounce",
+  swing:     "swing",
+  position:  "position",
+  spikedown: "spikedown",
 };
 
 const TIER_LABEL: Record<string, string> = {
-  bounce:   "BOUNCE",
-  swing:    "SWING",
-  position: "POSITION",
+  bounce:    "BOUNCE",
+  swing:     "SWING",
+  position:  "POSITION",
+  spikedown: "⚡ SPIKE DOWN",
 };
 
 // ── Ticker Logo ───────────────────────────────────────────────────────────────
@@ -164,9 +166,9 @@ function formatFireTime(scannedAt: string | null | undefined, triggerDate: strin
 
 // ── Desktop column template ───────────────────────────────────────────────────
 // Symbol(8) Conv(3) Signal(10) Disc%(5) Price(5) Entry(5)
-// Contract(10) DTE(3) OTM(5) Vol/OI(5) T1(6) T2(6) T3(6) Fired(10)
+// Contract(10) DTE(3) OTM(5) Vol/OI(5) Volume(5) T1(6) T2(6) T3(6) Fired(10)
 export const LIST_COLS =
-  "8rem 3rem 10rem 5rem 5rem 5rem 10rem 3rem 5rem 5rem 6rem 6rem 6rem 10rem";
+  "8rem 3rem 10rem 5rem 5rem 5rem 10rem 3rem 5rem 5rem 5rem 6rem 6rem 6rem 10rem";
 
 // ── Shared derived values ────────────────────────────────────────────────────
 function useDerived(opp: Opp) {
@@ -269,6 +271,13 @@ export function MobileOpportunityCard({ opportunity: opp, extraCount = 0 }: Oppo
           )}
           {volOi != null && (
             <span className={`text-xs ${volOiCls}`}>{volOi.toFixed(1)}× vol/OI</span>
+          )}
+          {(opp as any).dayVolume > 0 && (
+            <span className="text-xs text-muted-foreground">
+              {(opp as any).dayVolume >= 1_000
+                ? `${((opp as any).dayVolume / 1_000).toFixed(1)}k vol`
+                : `${(opp as any).dayVolume} vol`}
+            </span>
           )}
         </div>
 
@@ -414,6 +423,17 @@ export function OpportunityRow({ opportunity: opp, extraCount = 0 }: Opportunity
           {volOi != null ? `${volOi.toFixed(1)}×` : "—"}
         </div>
 
+        {/* Day Volume */}
+        <div className="px-2 py-3.5 font-mono text-xs text-right text-muted-foreground">
+          {(opp as any).dayVolume != null && (opp as any).dayVolume > 0
+            ? (opp as any).dayVolume >= 1_000_000
+              ? `${((opp as any).dayVolume / 1_000_000).toFixed(1)}M`
+              : (opp as any).dayVolume >= 1_000
+              ? `${((opp as any).dayVolume / 1_000).toFixed(1)}k`
+              : String((opp as any).dayVolume)
+            : "—"}
+        </div>
+
         {/* T1 */}
         <div className="px-2 py-3.5">
           <TargetCell price={opp.target1} hit={opp.target1Hit} isRec={recTarget === "conservative"} />
@@ -455,6 +475,7 @@ export function OpportunityListHeader() {
     ["px-1 text-center",   "DTE"],
     ["px-1.5 text-right",  "OTM"],
     ["px-2 text-right",    "Vol/OI"],
+    ["px-2 text-right",    "Volume"],
     ["px-2",               "T1 +50%"],
     ["px-2",               "T2 +100%"],
     ["px-2",               "T3 +200%"],
