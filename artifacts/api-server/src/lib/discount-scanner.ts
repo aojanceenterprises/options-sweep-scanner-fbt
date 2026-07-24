@@ -21,7 +21,7 @@
 import { logger } from "./logger";
 import { randomUUID } from "crypto";
 import { db, optionDiscountsTable } from "@workspace/db";
-import { eq, and, not, inArray, isNull, or } from "drizzle-orm";
+import { eq, ne, and, not, inArray, isNull, or } from "drizzle-orm";
 import { loadLearnedWeights, BASE_WEIGHTS, type LearnedWeights } from "./pattern-miner";
 
 const POLYGON_BASE = "https://api.polygon.io";
@@ -1083,21 +1083,38 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       if (convictionScore < MIN_CONVICTION) continue;
 
       // ── Trigger Date ──────────────────────────────────────────────────────
-      const tierMultiplier =
-        tier === "position" ? 0.55   // 45% discount threshold
-        : tier === "swing"  ? 0.60   // 40% discount threshold
-        : 0.65;                       // bounce: 35% discount threshold
-      const triggerLevel = history.peakPrice * tierMultiplier;
+      // Spikedown fast path: history is null — use today's open as "peak" and
+      // today's date as trigger (the crush happened today, entry is today).
+      const today = new Date().toISOString().slice(0, 10);
+      let peakPrice: number;
+      let peakDate:  string;
       let triggerDate:  string | null = null;
       let triggerPrice: number | null = null;
-      let pastPeak = false;
-      for (const bar of history.bars) {
-        if (bar.date >= history.peakDate) pastPeak = true;
-        if (pastPeak && bar.close <= triggerLevel) {
-          triggerDate  = bar.date;
-          triggerPrice = bar.close;
-          break;
+
+      if (history) {
+        peakPrice = history.peakPrice;
+        peakDate  = history.peakDate;
+        const tierMultiplier =
+          tier === "position" ? 0.55
+          : tier === "swing"  ? 0.60
+          : 0.65;
+        const triggerLevel = history.peakPrice * tierMultiplier;
+        let pastPeak = false;
+        for (const bar of history.bars) {
+          if (bar.date >= history.peakDate) pastPeak = true;
+          if (pastPeak && bar.close <= triggerLevel) {
+            triggerDate  = bar.date;
+            triggerPrice = bar.close;
+            break;
+          }
         }
+      } else {
+        // Spikedown fast path: today's open is the meaningful "peak" — the option
+        // was priced normally at the open and got crushed during the session.
+        peakPrice    = contract.dayOpen;
+        peakDate     = today;
+        triggerDate  = today;
+        triggerPrice = currentPrice;
       }
 
       opportunities.push({
@@ -1108,8 +1125,8 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         strike: contract.strike,
         expiry: contract.expiry,
         optionType: "call",
-        peakPrice: history.peakPrice,
-        peakDate:  history.peakDate,
+        peakPrice,
+        peakDate,
         currentPrice,
         discountPct: Math.round(discountPct * 10) / 10,
         tier,
@@ -1164,6 +1181,9 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         logger.error({ err, symbol }, "Discount scan: DB insert failed");
       });
       const newIds = dedupedOpportunities.map((o) => o.id as string);
+      const hasNewSpikedowns = dedupedOpportunities.some((o) => o.tier === "spikedown");
+
+      // Supersede old non-spikedown rows replaced by this scan
       await db
         .update(optionDiscountsTable)
         .set({ isActive: false, archivedReason: "superseded", archivedAt: new Date() })
@@ -1171,10 +1191,29 @@ export async function runDiscountScan(): Promise<ScanSummary> {
           and(
             eq(optionDiscountsTable.symbol, symbol),
             eq(optionDiscountsTable.isActive, true),
-            not(inArray(optionDiscountsTable.id, newIds))
+            not(inArray(optionDiscountsTable.id, newIds)),
+            ne(optionDiscountsTable.tier, "spikedown")
           )
         )
         .catch(() => {});
+
+      // Only supersede spikedown rows if this scan found new spikedown setups to replace them.
+      // After market close, intraday crush signals fade and the scan finds 0 spikedowns —
+      // but that doesn't mean the setup is dead. Let archiveStaleWindows handle expiry.
+      if (hasNewSpikedowns) {
+        await db
+          .update(optionDiscountsTable)
+          .set({ isActive: false, archivedReason: "superseded", archivedAt: new Date() })
+          .where(
+            and(
+              eq(optionDiscountsTable.symbol, symbol),
+              eq(optionDiscountsTable.isActive, true),
+              not(inArray(optionDiscountsTable.id, newIds)),
+              eq(optionDiscountsTable.tier, "spikedown")
+            )
+          )
+          .catch(() => {});
+      }
       totalFound       += dedupedOpportunities.length;
       newOpportunities += dedupedOpportunities.length;
       logger.info(
@@ -1182,10 +1221,19 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         "Discount scan: inserted opportunities"
       );
     } else {
+      // Archive non-spikedown rows — the setup has faded for swing/bounce/position.
+      // Spikedown rows are intraday crush plays: after close the signal normalizes but
+      // the trade thesis is still live. Let archiveStaleWindows manage their 1-day window.
       await db
         .update(optionDiscountsTable)
         .set({ isActive: false, archivedReason: "no_signal", archivedAt: new Date() })
-        .where(and(eq(optionDiscountsTable.symbol, symbol), eq(optionDiscountsTable.isActive, true)))
+        .where(
+          and(
+            eq(optionDiscountsTable.symbol, symbol),
+            eq(optionDiscountsTable.isActive, true),
+            ne(optionDiscountsTable.tier, "spikedown")
+          )
+        )
         .catch(() => {});
     }
 
