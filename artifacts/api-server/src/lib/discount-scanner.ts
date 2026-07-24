@@ -967,26 +967,35 @@ export async function runDiscountScan(): Promise<ScanSummary> {
     for (const contract of contracts) {
       await sleep(200);
 
-      let history: HistoryResult | null = null;
-      try {
-        history = await fetchOptionHistory(contract.contractTicker);
-      } catch (err) {
-        logger.debug({ err, contract: contract.contractTicker }, "History fetch failed");
-        continue;
-      }
-
-      if (!history || history.peakPrice <= 0) continue;
-
-      // Recency gate (#2): peak must be within the last 30 days.
-      // A peak older than 30 days almost always means the discount is pure theta decay
-      // (time value burning off), not a genuine mean-reversion bounce setup.
-      if (history.peakDaysAgo > 30) continue;
-
-      const currentPrice = contract.currentPrice > 0
-        ? contract.currentPrice
-        : (history.bars.at(-1)?.close ?? 0);
-
+      const isETF = INDEX_ETFS.has(symbol);
+      const currentPrice = contract.currentPrice > 0 ? contract.currentPrice : 0;
       if (currentPrice <= 0) continue;
+
+      // ── Spikedown fast path ───────────────────────────────────────────────
+      // For short-dated index ETF calls (≤14 DTE), the relevant signal is intraday:
+      // how much did this call get crushed from this morning's open?
+      // We do NOT need 90-day history for this. We don't care what QQQ $716c was
+      // worth 3 months ago — we care that it opened at $2.90 and is now $1.12.
+      // Skipping history here also makes spikedown scans 3-4× faster.
+      const canUseSpikedownPath = isETF && contract.dte <= 14 && contract.dayOpen > 0;
+      const intradayDiscount = canUseSpikedownPath && currentPrice > 0
+        ? Math.max(0, ((contract.dayOpen - currentPrice) / contract.dayOpen) * 100)
+        : 0;
+
+      let history: HistoryResult | null = null;
+      if (!canUseSpikedownPath || intradayDiscount < 20) {
+        // Standard path: need 90-day peak history to compute discount
+        try {
+          history = await fetchOptionHistory(contract.contractTicker);
+        } catch (err) {
+          logger.debug({ err, contract: contract.contractTicker }, "History fetch failed");
+          continue;
+        }
+        if (!history || history.peakPrice <= 0) continue;
+        // Recency gate: peak >30 days old = pure theta decay, not a bounce setup.
+        // (Not applied to spikedown fast path — intraday crush IS the signal.)
+        if (history.peakDaysAgo > 30) continue;
+      }
 
       // ── Price & Liquidity Gates ──────────────────────────────────────────
       // Floors by DTE band — need some substance, not lottery dust
@@ -996,12 +1005,12 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       const isBounce   = contract.dte <= 13;
       const isSwing    = contract.dte >= 14 && contract.dte <= 45;
       const priceFloor = isBounce ? 0.10 : isSwing ? 0.40 : 1.50;
-      // Price ceiling — short-dated index ETF calls (≤7 DTE) are capped at $12.
-      // Near-ATM QQQ/SPY calls cost $25-35 and aren't the play; the goal is slightly
-      // OTM above the gap-fill level which comes in at $5-8 naturally. $12 gives room
-      // for that range plus a little cushion without letting expensive ATM calls back in.
+      // Spikedown ETF price ceiling: ≤$15 — we want cheap crushed lotto plays, not
+      // expensive ATM calls that are "discounted" but still cost $25+ per contract.
       const isShortDated  = contract.dte <= 7;
-      const priceCeiling  = INDEX_ETFS.has(symbol)
+      const priceCeiling  = isETF && canUseSpikedownPath
+        ? 15.00
+        : isETF
         ? (isShortDated ? 12.00 : 75.00)
         : 30.00;
       const hasRealPrice = currentPrice >= priceFloor && currentPrice <= priceCeiling;
@@ -1020,8 +1029,15 @@ export async function runDiscountScan(): Promise<ScanSummary> {
 
       if (!hasRealPrice || !isLiquid) continue;
 
-      const discountPct = ((history.peakPrice - currentPrice) / history.peakPrice) * 100;
-      const tier        = classifyTier(discountPct, contract.dte, INDEX_ETFS.has(symbol), underlyingCtx?.recentBigDrop ?? false);
+      // Discount: use intraday crush for spikedown fast path, 90-day peak otherwise
+      const discountPct = canUseSpikedownPath && intradayDiscount >= 20
+        ? intradayDiscount
+        : history
+        ? ((history.peakPrice - currentPrice) / history.peakPrice) * 100
+        : 0;
+      if (discountPct <= 0) continue;
+
+      const tier = classifyTier(discountPct, contract.dte, isETF, underlyingCtx?.recentBigDrop ?? false);
       if (!tier) continue;
 
       // ── Conviction Score ──────────────────────────────────────────────────
@@ -1032,8 +1048,8 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         ? Math.round((contract.dayVolume / contract.openInterest) * 100) / 100
         : 0;
 
-      // Volume spike vs this contract's own 5-day baseline (#3)
-      const volumeSpike = history.avgVolume5d > 0
+      // Volume spike vs this contract's own 5-day baseline (only available on standard path)
+      const volumeSpike = history?.avgVolume5d && history.avgVolume5d > 0
         ? contract.dayVolume / history.avgVolume5d
         : 1.0;
 
