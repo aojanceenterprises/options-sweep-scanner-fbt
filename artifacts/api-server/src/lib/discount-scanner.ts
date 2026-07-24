@@ -251,7 +251,8 @@ export type DiscountTier = "bounce" | "swing" | "position" | "spikedown";
  *   position = 46-180 DTE, 45%+ off peak — longer-runway thesis play
  *
  * Index ETF thresholds (lower — IV spikes on selloff days soften the option drop):
- *   spikedown = 1-7   DTE, 20%+ off peak, recentBigDrop=true — today's flush snap-back
+ *   spikedown = 1-14  DTE, 20%+ off peak, recentBigDrop=true — flush snap-back play
+ *              (1-7 DTE = pure gamma lottery; 8-14 DTE = same thesis with a week+ runway)
  *   bounce    = 3-13  DTE, 25%+ off peak
  *   swing     = 14-45 DTE, 30%+ off peak
  *   position  = 46-180 DTE, 35%+ off peak
@@ -259,9 +260,10 @@ export type DiscountTier = "bounce" | "swing" | "position" | "spikedown";
 export function classifyTier(discountPct: number, dte: number, isIndexETF = false, recentBigDrop = false): DiscountTier | null {
   if (dte < 1)   return null;  // 0 DTE — same-day expiry, too noisy to scan reliably
   if (isIndexETF) {
-    // Spike Down — index ETF snap-back play specifically on a big gap-down day.
-    // Short-dated (1-7 DTE) near-ATM calls on SPY/QQQ/IWM that got crushed in the flush.
-    if (recentBigDrop && dte <= 7 && discountPct >= 20) return "spikedown";
+    // Spike Down — crushed near-ATM calls on SPY/QQQ/IWM after an institutional flush.
+    // 1-7 DTE = pure gamma leverage; 8-14 DTE = same thesis, a week of runway to bounce.
+    // Both are priced as lotto plays ($0.50-$3) after the option gets intraday-crushed.
+    if (recentBigDrop && dte <= 14 && discountPct >= 20) return "spikedown";
     if (dte <= 13)  return discountPct >= 25 ? "bounce"   : null;
     if (dte <= 45)  return discountPct >= 30 ? "swing"    : null;
     if (dte <= 180) return discountPct >= 35 ? "position" : null;
@@ -292,6 +294,7 @@ export function computeConviction(
     volOiRatio: number;           // dayVolume / openInterest on the specific contract
     otmPct: number;               // % the strike is above current underlying price
     openInterest?: number;        // absolute OI — conviction anchor from holders who haven't bailed
+    intradayOptionCrush?: number; // % option fell from today's open (e.g. 61 = down 61% intraday)
     tier?: string;                // tier-specific weight adjustments
     gapDownPct?: number;          // overnight gap-down % (bonus for dislocating events)
     volumeSpike?: number;         // today's contract vol / 5d avg vol (normalized activity)
@@ -365,6 +368,17 @@ export function computeConviction(
     otmPct <= 10 ? 0.27 : 0;
   const strikeScore = wStrike * strikeFrac;
 
+  // Bonus: intraday option crush — how much did this specific option fall TODAY?
+  // A QQQ $716c dropping from $2.90 → $0.99 intraday (−66%) is the defining spikedown signal:
+  // the option was priced for normal conditions at the open, then the underlying flushed
+  // and crushed it to a lottery-ticket price. The further the intraday crush, the more
+  // "discounted" the option is relative to where it was priced just hours ago.
+  // Spikedown tier gets double weight here — this IS the setup for that tier.
+  const crushPct = params.intradayOptionCrush ?? 0;
+  const intradayCrushBonus = isSpikedown
+    ? (crushPct >= 65 ? 15 : crushPct >= 50 ? 11 : crushPct >= 35 ? 7 : crushPct >= 20 ? 4 : 0)
+    : (crushPct >= 65 ? 7  : crushPct >= 50 ? 5  : crushPct >= 35 ? 3 : 0);
+
   // Bonus: overnight gap-down is a single dislocating event — higher-conviction bounce
   const gapBonus =
     (params.gapDownPct ?? 0) >= 3.0 ? 10 :
@@ -394,7 +408,7 @@ export function computeConviction(
   const pressurePenalty = 0; // was: params.sellingPressure ? -5 : 0
 
   return Math.min(100, Math.max(0, Math.round(
-    dropScore + trendScore + volScore + strikeScore + gapBonus + oiBonus + pressurePenalty
+    dropScore + trendScore + volScore + strikeScore + gapBonus + oiBonus + intradayCrushBonus + pressurePenalty
   )));
 }
 
@@ -429,6 +443,7 @@ interface SnapshotResult {
   strike: number;
   expiry: string;
   currentPrice: number;
+  dayOpen: number;          // today's option open price — used to compute intraday crush %
   underlyingPrice: number;
   openInterest: number;
   dayVolume: number;
@@ -452,7 +467,7 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
 
   type RawContract = {
     details: { ticker: string; strike_price: number; expiration_date: string };
-    day?: { close?: number; volume?: number };
+    day?: { open?: number; close?: number; volume?: number };
     last_quote?: { midpoint?: number };
     last_trade?: { price?: number; sip_timestamp?: number };
     open_interest?: number;
@@ -546,9 +561,15 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
       // won't clear the discount threshold and get filtered out naturally.
       const otmCap = INDEX_ETFS.has(symbol) ? 1.18 : 1.10;
       if (strike < underlyingPrice * 0.95 || strike > underlyingPrice * otmCap) return false;
-      // Only standard $2.50-increment strikes — filters out $1-increment non-standard
-      // contracts that exist on exchanges but are hidden by retail brokers (Robinhood, etc.)
-      const isStandardStrike = Math.round(strike * 10) % 25 === 0;
+      // Strike increment filter:
+      //   Index ETFs (QQQ, SPY, IWM): Polygon and retail brokers (Robinhood, etc.) list
+      //   ALL integer-dollar strikes at popular weekly expirations — $715, $716, $717 are
+      //   real, liquid, and tradeable. Allow any whole-dollar strike.
+      //   Individual stocks: standard $2.50 increments only ($1 on sub-$25 stocks, but
+      //   $2.50 captures the meaningful range above $25 without noisy micro-strikes).
+      const isStandardStrike = INDEX_ETFS.has(symbol)
+        ? strike === Math.round(strike)           // any whole-dollar strike for ETFs
+        : Math.round(strike * 10) % 25 === 0;    // $2.50-increment for individual stocks
       return isStandardStrike;
     })
     .map((r) => {
@@ -569,6 +590,7 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
         strike: r.details.strike_price,
         expiry: r.details.expiration_date,
         currentPrice: resolvedPrice,
+        dayOpen: r.day?.open ?? 0,   // today's option open — baseline for intraday crush %
         underlyingPrice,
         openInterest: r.open_interest ?? 0,
         dayVolume: r.day?.volume ?? 0,
@@ -705,6 +727,14 @@ async function fetchUnderlyingContext(symbol: string): Promise<UnderlyingContext
     }
     if (!recentBigDrop && cumulative5d <= cumulativeThreshold) recentBigDrop = true;
 
+    // Supplemental check for index ETFs: if the underlying is ≥4% off its 20-day high,
+    // it's in a genuine multi-day institutional flush even if no single close crossed -1%.
+    // QQQ dropping from $726 → $690 over 10 sessions looks flat day-to-day but IS a flush.
+    if (!recentBigDrop && isIdx) {
+      const high20d = Math.max(...closes.slice(-20));
+      if (high20d > 0 && ((high20d - current) / high20d) * 100 >= 4.0) recentBigDrop = true;
+    }
+
     // Drop from 45-day high (full pullback magnitude)
     const localHigh = Math.max(...closes);
     const dropPct   = localHigh > 0 ? ((current - localHigh) / localHigh) * 100 : 0;
@@ -783,9 +813,10 @@ async function archiveStaleWindows(): Promise<void> {
     // Entry window
     if (row.triggerDate) {
       const days =
-        row.tier === "bounce"   ? Math.min(3,  Math.max(1, Math.round(row.dte * 0.35))) :
-        row.tier === "swing"    ? Math.min(10, Math.max(3, Math.round(row.dte * 0.25))) :
-        /* position */            Math.min(21, Math.max(7, Math.round(row.dte * 0.20)));
+        row.tier === "spikedown" ? 1                                                        :  // enter same day or next morning; thesis dies after that
+        row.tier === "bounce"    ? Math.min(3,  Math.max(1, Math.round(row.dte * 0.35))) :
+        row.tier === "swing"     ? Math.min(10, Math.max(3, Math.round(row.dte * 0.25))) :
+        /* position */             Math.min(21, Math.max(7, Math.round(row.dte * 0.20)));
       const windowEnd = new Date(new Date(row.triggerDate + "T12:00:00").getTime() + days * 86400000);
       if (now > windowEnd) windowClosedIds.push(row.id);
     }
@@ -1006,16 +1037,25 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         ? contract.dayVolume / history.avgVolume5d
         : 1.0;
 
+      // Intraday option crush: how much has this contract fallen from today's open?
+      // A QQQ $716c opening at $2.90 and trading at $0.99 = 66% crush — the defining
+      // spikedown signal. The option was priced for normalcy at open, then the underlying
+      // flushed it to a lottery-ticket price. Stronger crush = stronger snap-back potential.
+      const intradayOptionCrush = (contract.dayOpen > 0 && currentPrice > 0)
+        ? Math.max(0, ((contract.dayOpen - currentPrice) / contract.dayOpen) * 100)
+        : 0;
+
       const baseConviction = computeConviction({
-        dropPct:         underlyingCtx?.dropPct         ?? 0,
-        wasTrendingUp:   underlyingCtx?.wasTrendingUp   ?? false,
+        dropPct:              underlyingCtx?.dropPct         ?? 0,
+        wasTrendingUp:        underlyingCtx?.wasTrendingUp   ?? false,
         volOiRatio,
         otmPct,
-        openInterest:    contract.openInterest,
+        openInterest:         contract.openInterest,
+        intradayOptionCrush,
         tier,
-        gapDownPct:      underlyingCtx?.gapDownPct      ?? 0,
+        gapDownPct:           underlyingCtx?.gapDownPct      ?? 0,
         volumeSpike,
-        sellingPressure: underlyingCtx?.sellingPressure ?? false,
+        sellingPressure:      underlyingCtx?.sellingPressure ?? false,
       }, learnedWeights);
 
       // Sector/market-wide flush bonus (#4): when ≥2 broad ETFs are flushing,
