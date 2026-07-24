@@ -29,9 +29,9 @@ app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
 
-  // Auto-scan every 30 minutes during US market hours (9:30 AM – 4:00 PM ET, Mon–Fri).
-  // Runs at :00 and :30 of every hour; the market-hours guard skips off-hours ticks.
-  cron.schedule("0,30 * * * 1-5", async () => {
+  // Auto-scan every 15 minutes during US market hours (9:30 AM – 4:00 PM ET, Mon–Fri).
+  // Runs at :00, :15, :30, :45 of every hour; the market-hours guard skips off-hours ticks.
+  cron.schedule("0,15,30,45 * * * 1-5", async () => {
     const now = new Date();
     // Convert to ET offset: UTC-5 (EST) or UTC-4 (EDT)
     const etOffset = isDaylightSavingTime(now) ? -4 : -5;
@@ -58,7 +58,7 @@ app.listen(port, (err) => {
       logger.error({ err }, "Auto-scan failed");
     }
 
-    // Big-move alerts (watchlist + sector ETFs) — piggybacks on the same 30-min
+    // Big-move alerts (watchlist + sector ETFs) — piggybacks on the same 15-min
     // cadence as the scan rather than its own cron, so it never adds extra
     // Polygon/Gemini load beyond what already runs here.
     try {
@@ -67,7 +67,7 @@ app.listen(port, (err) => {
       logger.error({ err }, "Alert detection failed");
     }
 
-    // Discount options scan — runs every 30 min alongside the main scan.
+    // Discount options scan — runs every 15 min alongside the main scan.
     // With 15-min delayed Polygon data the first meaningful scan is the
     // 9:30 tick (bars through 9:15) — by 10:00 we have the full 9:30-open bar.
     try {
@@ -85,7 +85,7 @@ app.listen(port, (err) => {
     }
   }, { timezone: "UTC" });
 
-  logger.info("Auto-scan scheduler started — runs every 30 min during market hours (9:30–16:00 ET) plus a 16:30 ET post-close catch-up, Mon–Fri");
+  logger.info("Auto-scan scheduler started — runs every 15 min during market hours (9:30–16:00 ET) plus a 16:30 ET post-close catch-up, Mon–Fri");
 });
 
 // Rough DST check: second Sunday in March → first Sunday in November
