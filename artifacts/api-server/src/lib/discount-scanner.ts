@@ -513,12 +513,13 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   }
 
   // Step 2: Fetch the strike-bounded option chain.
-  // Lower bound = 94% (just below the 95% filter floor), NOT 88%.
-  // SPY/QQQ have 10+ expirations per strike — at $1 increments, a 250-contract page1
-  // starting at 88% covers only ~25 unique strikes ($649–$673 for SPY@$738), ALL below
-  // the 95% filter floor. They'd all get discarded and we'd return 0 results.
-  // Starting at 94% ensures page1 begins in the useful ATM/OTM zone.
-  const strikeMin = Math.floor(underlyingPrice * 0.94);
+  // Lower bound = 98% (just below ATM) for index ETFs, 94% for stocks.
+  // SPY/QQQ have huge chains. Starting at 94% fills the 60-contract cap with deep ITM
+  // calls ($702 when SPY is at $738) — they're expensive ($30-50+), rarely traded after
+  // hours (price = 0), and are NOT spikedown candidates. The spikedown zone is
+  // near-ATM / slightly OTM (98-115%). Starting at 98% targets that zone directly.
+  const isIndexEtf = INDEX_ETFS.has(symbol);
+  const strikeMin = Math.floor(underlyingPrice * (isIndexEtf ? 0.98 : 0.94));
   const strikeMax = Math.ceil(underlyingPrice  * 1.18);
   const path = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=250&order=asc&sort=strike_price&strike_price.gte=${strikeMin}&strike_price.lte=${strikeMax}`;
   logger.info({ symbol, strikeMin, strikeMax, fromStr, toStr }, "Discount scan: options chain query");
@@ -560,7 +561,11 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
       // without going to worthless penny strikes; non-spike days those contracts just
       // won't clear the discount threshold and get filtered out naturally.
       const otmCap = INDEX_ETFS.has(symbol) ? 1.18 : 1.10;
-      if (strike < underlyingPrice * 0.95 || strike > underlyingPrice * otmCap) return false;
+      // Index ETFs: lower bound = 98% (near-ATM/OTM zone). Deep ITM calls are expensive,
+      // rarely trade after hours (price = 0), and are not spikedown candidates.
+      // Stocks: 95% allows some ITM calls that can still bounce.
+      const lowerBound = INDEX_ETFS.has(symbol) ? 0.98 : 0.95;
+      if (strike < underlyingPrice * lowerBound || strike > underlyingPrice * otmCap) return false;
       // Strike increment filter:
       //   Index ETFs (QQQ, SPY, IWM): Polygon and retail brokers (Robinhood, etc.) list
       //   ALL integer-dollar strikes at popular weekly expirations — $715, $716, $717 are
