@@ -540,9 +540,18 @@ interface SymbolPulse {
 
 interface MarketHeadline {
   symbol: string;
-  changePct: number;
-  direction: "up" | "down";
   text: string;
+  source: string;
+  publishedUtc: string;
+  url: string;
+}
+
+function headlineAge(publishedUtc: string): string {
+  const mins = Math.max(0, Math.floor((Date.now() - new Date(publishedUtc).getTime()) / 60000));
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
 }
 
 interface MarketPulse {
@@ -772,7 +781,7 @@ function FlashWindowChart({
         />
       </div>
 
-      {/* ── MARKET MOVERS — live headlines strip ── */}
+      {/* ── LIVE HEADLINES — recent SPY/QQQ news wire ── */}
       {headlines.length > 0 && (
         <div className="mx-5 mb-3 border border-white/6 overflow-hidden relative"
           style={{ background: "linear-gradient(90deg, rgba(245,158,11,0.05) 0%, transparent 30%)" }}>
@@ -782,23 +791,26 @@ function FlashWindowChart({
                 <span className="dhf-pulse-ring absolute inline-flex w-full h-full rounded-full bg-red-500/50" />
                 <span className="relative inline-flex w-1.5 h-1.5 rounded-full bg-red-500" />
               </span>
-              <span className="text-[8px] font-mono font-black text-amber-400/80 tracking-widest whitespace-nowrap">MARKET MOVERS</span>
+              <span className="text-[8px] font-mono font-black text-amber-400/80 tracking-widest whitespace-nowrap">LIVE WIRE</span>
             </div>
             <div className="flex-1 overflow-hidden relative py-1.5">
-              <div className="dhf-marquee-track flex items-center gap-6 whitespace-nowrap will-change-transform">
-                {[...headlines, ...headlines, ...headlines, ...headlines].map((h, i) => (
-                  <span key={i} className="inline-flex items-center gap-1.5">
-                    <span className={`text-[10px] font-mono font-black ${h.direction === "down" ? "text-red-400" : "text-emerald-400"}`}>
-                      {h.direction === "down" ? "▼" : "▲"} {h.symbol}
+              <div className="dhf-marquee-track flex items-center gap-8 whitespace-nowrap will-change-transform">
+                {[...headlines, ...headlines].map((h, i) => (
+                  <a key={i} href={h.url || undefined} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 hover:opacity-100 opacity-90 transition-opacity">
+                    <span className={`text-[9px] font-mono font-black px-1 py-px border ${
+                      h.symbol === "SPY"
+                        ? "text-amber-400 border-amber-500/30 bg-amber-500/8"
+                        : "text-sky-400 border-sky-500/30 bg-sky-500/8"
+                    }`}>
+                      {h.symbol}
                     </span>
-                    <span className={`text-[10px] font-mono ${h.direction === "down" ? "text-red-400/60" : "text-emerald-400/60"}`}>
-                      {h.direction === "down" ? "" : "+"}{h.changePct}%
+                    <span className="text-[10px] font-mono text-foreground/70">{h.text}</span>
+                    <span className="text-[9px] font-mono text-muted-foreground/30">
+                      {h.source && `${h.source} · `}{headlineAge(h.publishedUtc)}
                     </span>
-                    <span className="text-[9px] font-mono text-muted-foreground/35">
-                      {h.direction === "down" ? "flushing · discount forming" : "ripping"}
-                    </span>
-                    <span className="text-white/10">·</span>
-                  </span>
+                    <span className="text-white/10">|</span>
+                  </a>
                 ))}
               </div>
             </div>

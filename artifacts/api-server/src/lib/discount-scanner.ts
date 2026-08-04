@@ -826,10 +826,11 @@ export interface MarketSymbolPulse {
 }
 
 export interface MarketHeadline {
-  symbol:    string;
-  changePct: number;
-  direction: "up" | "down";
-  text:      string;
+  symbol:       string;
+  text:         string;   // article title
+  source:       string;   // publisher name
+  publishedUtc: string;   // ISO timestamp
+  url:          string;
 }
 
 export interface MarketPulseData {
@@ -952,46 +953,37 @@ let _pulseCacheData: MarketPulseData | null = null;
 let _pulseCacheAt   = 0;
 const PULSE_TTL_MS  = 5 * 60 * 1000; // 5 min
 
-// Market-moving headlines — top gainers/losers from Polygon snapshot
+// Recent news headlines on SPY & QQQ — Polygon news API
 async function fetchMarketHeadlines(): Promise<MarketHeadline[]> {
-  type SnapTicker = { ticker?: string; todaysChangePerc?: number; day?: { v?: number; c?: number }; prevDay?: { c?: number } };
+  type NewsItem = {
+    title?: string;
+    published_utc?: string;
+    article_url?: string;
+    publisher?: { name?: string };
+    tickers?: string[];
+  };
+  const fetchNews = async (symbol: string): Promise<MarketHeadline[]> => {
+    const j = await polygonGet(
+      `/v2/reference/news?ticker=${symbol}&order=desc&sort=published_utc&limit=6`,
+    ).catch(() => null) as { results?: NewsItem[] } | null;
+    return (j?.results ?? [])
+      .filter((n) => n.title && n.published_utc)
+      .map((n): MarketHeadline => ({
+        symbol,
+        text:         n.title!.slice(0, 140),
+        source:       n.publisher?.name ?? "",
+        publishedUtc: n.published_utc!,
+        url:          n.article_url ?? "",
+      }));
+  };
   try {
-    const [gainers, losers] = await Promise.all([
-      polygonGet(`/v2/snapshot/locale/us/markets/stocks/gainers`).catch(() => null) as Promise<{ tickers?: SnapTicker[] } | null>,
-      polygonGet(`/v2/snapshot/locale/us/markets/stocks/losers`).catch(() => null) as Promise<{ tickers?: SnapTicker[] } | null>,
-    ]);
-    const clean = (list: SnapTicker[] | undefined, dir: "up" | "down") =>
-      (list ?? [])
-        .filter((t) => {
-          if (!t.ticker || !Number.isFinite(t.todaysChangePerc)) return false;
-          // skip illiquid junk: warrants (5-letter ending W), penny stocks, low volume, absurd swings
-          if (!/^[A-Z]{1,4}$/.test(t.ticker)) return false;
-          if (Math.abs(t.todaysChangePerc!) >= 30) return false;
-          const px  = t.day?.c ?? t.prevDay?.c ?? 0;
-          const vol = t.day?.v ?? 0;
-          return px >= 5 && vol >= 500_000;
-        })
-        .slice(0, 4)
-        .map((t): MarketHeadline => {
-          const pct = Math.round(t.todaysChangePerc! * 10) / 10;
-          return {
-            symbol: t.ticker!,
-            changePct: pct,
-            direction: dir,
-            text: dir === "down"
-              ? `${t.ticker} flushing ${pct}% — discount forming`
-              : `${t.ticker} ripping +${pct}%`,
-          };
-        });
-    // interleave losers first (that's what we hunt), then gainers
-    const l = clean(losers?.tickers, "down");
-    const g = clean(gainers?.tickers, "up");
-    const out: MarketHeadline[] = [];
-    for (let i = 0; i < Math.max(l.length, g.length); i++) {
-      if (l[i]) out.push(l[i]!);
-      if (g[i]) out.push(g[i]!);
-    }
-    return out.slice(0, 6);
+    const [spyNews, qqqNews] = await Promise.all([fetchNews("SPY"), fetchNews("QQQ")]);
+    // Merge, dedupe identical titles (index articles often tag both), newest first
+    const seen = new Set<string>();
+    return [...spyNews, ...qqqNews]
+      .sort((a, b) => b.publishedUtc.localeCompare(a.publishedUtc))
+      .filter((h) => !seen.has(h.text) && seen.add(h.text))
+      .slice(0, 8);
   } catch {
     return [];
   }
