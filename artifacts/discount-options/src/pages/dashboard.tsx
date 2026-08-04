@@ -54,7 +54,7 @@ function useAdminInsights(secret: string | null, forceRefresh = false) {
 }
 
 // ── AI Insights card ──────────────────────────────────────────────────────────
-function InsightsCard() {
+function InsightsCard({ topDeals = [] }: { topDeals?: any[] }) {
   const { secret, set: setSecret, clear: clearSecret } = useAdminSecret();
   const [expanded, setExpanded]       = useState(true);
   const [refreshing, setRefreshing]   = useState(false);
@@ -231,6 +231,52 @@ function InsightsCard() {
               ))}
             </div>
           </div>
+
+          {/* ── View Discounts CTA ── */}
+          <div className="flex justify-end px-5 py-2.5 border-t border-primary/10">
+            <Link href="/opportunities">
+              <button className="flex items-center gap-1.5 text-[10px] font-mono font-bold tracking-widest text-primary/80 hover:text-primary border border-primary/25 hover:border-primary/50 px-3 py-1.5 transition-colors bg-primary/5 hover:bg-primary/10">
+                VIEW DISCOUNT STOCKS <ArrowRight className="w-3 h-3" />
+              </button>
+            </Link>
+          </div>
+
+          {/* ── Live Radar Activity Strip ── */}
+          {(() => {
+            // Derive signal chips from live scan results
+            type Deal = { symbol: string; reason?: string; discountPct?: number; volOiRatio?: number; underlyingDropPct?: number; underlyingTrend?: string; underlyingRecentDrop?: boolean; tier?: string };
+            const chips: Array<{ text: string; type: "warn" | "fire" | "normal" }> = [];
+            for (const d of topDeals as Deal[]) {
+              const isWarn = (d.underlyingTrend === "down") || (d.reason?.includes("⚠") ?? false);
+              const isFire = (d.volOiRatio ?? 0) >= 1.5 || (d.reason?.includes("🔥") ?? false);
+              const type: "warn" | "fire" | "normal" = isWarn ? "warn" : isFire ? "fire" : "normal";
+              if (d.reason) chips.push({ text: `${d.symbol} · ${d.reason}`, type });
+            }
+            if (chips.length === 0) return null;
+            // Double for seamless infinite scroll
+            const all = [...chips, ...chips, ...chips, ...chips];
+            return (
+              <div
+                className="relative overflow-hidden border-t border-primary/8"
+                style={{ background: "hsl(0 0% 3.5%)" }}
+              >
+                <div className="dhf-marquee-track py-1" style={{ animationDuration: "50s" }}>
+                  {all.map((chip, i) => (
+                    <span key={i} className="inline-flex items-center gap-1.5 mx-5">
+                      <span className={`text-[10px] font-mono tracking-wide ${
+                        chip.type === "warn"  ? "text-red-400/65" :
+                        chip.type === "fire"  ? "text-amber-400/80" :
+                                                "text-primary/45"
+                      }`}>
+                        {chip.text}
+                      </span>
+                      <span className="text-primary/12 text-[10px]">|</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </>
     );
@@ -625,90 +671,94 @@ function FlashWindowChart({
       </div>
 
       {/* ── Chart — SPY relative to rolling 20d high ── */}
-      {/* dipPct = 0 at high, negative as it falls. -2% line = flash window entry */}
-      <div className="h-[120px]">
+      {/* dipPct = 0 at high, negative as it falls. -2% = flush entry. */}
+      {/* Red zone = price elevated (at highs). Green zone = sale territory (flush). */}
+      <div className="h-[140px]">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={rows} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
             <defs>
-              {/* Above the -2% line: neutral green fill */}
-              <linearGradient id="grad-above" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%"   stopColor="#10b981" stopOpacity={0.08} />
-                <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
-              </linearGradient>
-              {/* Below the -2% line (window zone): amber fill */}
-              <linearGradient id="grad-window" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%"   stopColor="#f59e0b" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#f59e0b" stopOpacity={0.08} />
+              {/* Neutral area under the line */}
+              <linearGradient id="grad-line" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%"   stopColor="#ffffff" stopOpacity={0.06} />
+                <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
               </linearGradient>
             </defs>
 
-            {/* ── Flash sale zone: the amber "discount window" region ── */}
-            {/* Shades everything below -2% threshold */}
+            {/* ── RED zone: at/near highs — price is elevated, not a discount ── */}
             <ReferenceArea
               y1={-2}
-              y2={-20}
-              fill="rgba(245,158,11,0.10)"
+              y2={1}
+              fill="rgba(239,68,68,0.10)"
               stroke="none"
               ifOverflow="hidden"
             />
 
-            {/* Historical window x-ranges: brighter amber + sale tag label */}
+            {/* ── GREEN zone: below -2% — sale territory ── */}
+            <ReferenceArea
+              y1={-20}
+              y2={-2}
+              fill="rgba(34,197,94,0.08)"
+              stroke="none"
+              ifOverflow="hidden"
+            />
+
+            {/* Historical flush periods: bright green — confirmed sale events */}
             {windowRanges.map((r, i) => (
               <ReferenceArea
                 key={i}
                 x1={r.x1}
                 x2={r.x2}
-                y1={-2}
-                y2={-20}
-                fill="rgba(245,158,11,0.25)"
-                stroke="rgba(245,158,11,0.35)"
+                y1={-20}
+                y2={-2}
+                fill="rgba(34,197,94,0.28)"
+                stroke="rgba(34,197,94,0.40)"
                 strokeWidth={0}
                 ifOverflow="hidden"
                 label={{
-                  value: "⚡ SALE",
+                  value: "⚡ FLUSH",
                   position: "insideBottom",
                   style: {
                     fontSize: 8,
                     fontFamily: "monospace",
                     fontWeight: "bold",
-                    fill: "rgba(245,158,11,0.8)",
+                    fill: "rgba(34,197,94,0.85)",
                     letterSpacing: "0.1em",
                   },
                 }}
               />
             ))}
 
-            {/* 0% line = "AT HIGHS" — no discounts above here */}
+            {/* 0% line = "AT HIGHS" */}
             <ReferenceLine
               y={0}
-              stroke="rgba(255,255,255,0.10)"
+              stroke="rgba(239,68,68,0.30)"
               strokeDasharray="3 3"
               label={{
                 value: "AT HIGHS",
                 position: "insideTopRight",
-                style: { fontSize: 8, fontFamily: "monospace", fill: "rgba(255,255,255,0.15)", letterSpacing: "0.08em" },
+                style: { fontSize: 8, fontFamily: "monospace", fill: "rgba(239,68,68,0.45)", letterSpacing: "0.08em" },
               }}
             />
 
-            {/* -2% line = "FLASH WINDOW" threshold */}
+            {/* -2% line = THE FLUSH threshold */}
             <ReferenceLine
               y={-2}
-              stroke="rgba(245,158,11,0.60)"
+              stroke="rgba(34,197,94,0.55)"
               strokeDasharray="5 3"
               label={{
                 value: "⚡ FLUSH",
                 position: "insideBottomRight",
-                style: { fontSize: 8, fontFamily: "monospace", fill: "rgba(245,158,11,0.75)", fontWeight: "bold", letterSpacing: "0.08em" },
+                style: { fontSize: 8, fontFamily: "monospace", fill: "rgba(34,197,94,0.75)", fontWeight: "bold", letterSpacing: "0.08em" },
               }}
             />
 
-            {/* SPY price line — dips into the sale zone show clearly */}
+            {/* SPY line — white so it reads against both red and green zones */}
             <Area
               type="monotone"
               dataKey="dipPct"
-              stroke={flashReady ? "#f59e0b" : "#10b981"}
-              strokeWidth={2.5}
-              fill={flashReady ? "url(#grad-window)" : "url(#grad-above)"}
+              stroke="rgba(255,255,255,0.75)"
+              strokeWidth={2}
+              fill="url(#grad-line)"
               dot={false}
               isAnimationActive={false}
             />
@@ -721,14 +771,14 @@ function FlashWindowChart({
                 const d = payload.find(p => p.dataKey === "dipPct")?.payload as
                   { date: string; dipPct: number; inWindow: boolean } | undefined;
                 if (!d) return null;
-                const pct = -d.dipPct; // convert back: positive = below high
+                const pct = -d.dipPct;
                 return (
                   <div className="bg-background/95 border border-border/50 px-2.5 py-1.5 text-[10px] font-mono shadow-lg">
                     <div className="text-muted-foreground/50 mb-0.5">{d.date}</div>
-                    <div className={pct < 2 ? "text-muted-foreground/60" : "text-amber-400"}>
-                      {pct.toFixed(1)}% below 20d high
+                    <div className={pct < 2 ? "text-red-400/60" : "text-emerald-400"}>
+                      {pct < 2 ? `${pct.toFixed(1)}% below high · elevated` : `${pct.toFixed(1)}% below high`}
                     </div>
-                    {d.inWindow && <div className="text-amber-400 font-bold mt-0.5">⚡ THE FLUSH</div>}
+                    {d.inWindow && <div className="text-emerald-400 font-bold mt-0.5">⚡ FLUSH ZONE</div>}
                   </div>
                 );
               }}
@@ -738,16 +788,27 @@ function FlashWindowChart({
       </div>
 
       {/* ── Footer ── */}
-      <div className="flex items-center gap-4 px-5 py-2 border-t border-border/10">
+      <div className="flex items-center gap-4 px-5 py-2.5 border-t border-border/10">
         <div className="flex items-center gap-1.5">
-          <div className="w-4 h-2 rounded-sm" style={{ background: "rgba(245,158,11,0.22)" }} />
-          <span className="text-[9px] font-mono text-muted-foreground/20 tracking-widest">FLASH SALE ZONE</span>
+          <div className="w-4 h-2 rounded-sm" style={{ background: "rgba(239,68,68,0.25)" }} />
+          <span className="text-[9px] font-mono text-muted-foreground/20 tracking-widest">AT HIGHS</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-4 h-2 rounded-sm" style={{ background: "rgba(34,197,94,0.30)" }} />
+          <span className="text-[9px] font-mono text-muted-foreground/20 tracking-widest">FLUSH ZONE</span>
         </div>
         <div className="flex items-center gap-1.5">
           <svg width="18" height="5" viewBox="0 0 18 5">
-            <line x1="0" y1="2.5" x2="18" y2="2.5" stroke="rgba(245,158,11,0.6)" strokeWidth="1.5" strokeDasharray="5 3" />
+            <line x1="0" y1="2.5" x2="18" y2="2.5" stroke="rgba(34,197,94,0.55)" strokeWidth="1.5" strokeDasharray="5 3" />
           </svg>
           <span className="text-[9px] font-mono text-muted-foreground/20 tracking-widest">THE FLUSH · 60D SPY</span>
+        </div>
+        <div className="ml-auto">
+          <Link href="/opportunities?symbols=SPY,QQQ">
+            <button className="flex items-center gap-1.5 text-[10px] font-mono font-bold tracking-widest text-amber-400/80 hover:text-amber-400 border border-amber-500/25 hover:border-amber-500/50 px-3 py-1.5 transition-colors bg-amber-500/5 hover:bg-amber-500/10">
+              VIEW FLUSH DISCOUNTS · SPY &amp; QQQ <ArrowRight className="w-3 h-3" />
+            </button>
+          </Link>
         </div>
       </div>
     </div>
@@ -953,36 +1014,8 @@ export default function Dashboard() {
       {/* Flash Pulse — market conditions header */}
       <FlashPulseHeader />
 
-      {/* Stats grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="bg-secondary/30 border-border">
-          <CardContent className="p-6">
-            <div className="text-xs font-mono text-muted-foreground mb-2">TOTAL OPPORTUNITIES</div>
-            <div className="text-4xl font-sans font-bold">{dashboard.totalOpportunities}</div>
-          </CardContent>
-        </Card>
-        <Card className="bg-weekend/5 border-weekend/20">
-          <CardContent className="p-6">
-            <div className="text-xs font-mono text-weekend mb-2">WEEKEND DEAL (40%+)</div>
-            <div className="text-4xl font-sans font-bold text-weekend">{dashboard.byTier.weekend}</div>
-          </CardContent>
-        </Card>
-        <Card className="bg-black-friday/5 border-black-friday/20">
-          <CardContent className="p-6">
-            <div className="text-xs font-mono text-black-friday mb-2">BLACK FRIDAY (60%+)</div>
-            <div className="text-4xl font-sans font-bold text-black-friday">{dashboard.byTier.blackFriday}</div>
-          </CardContent>
-        </Card>
-        <Card className="bg-black-friday-plus/5 border-black-friday-plus/20">
-          <CardContent className="p-6">
-            <div className="text-xs font-mono text-black-friday-plus mb-2">BF PLUS (75%+)</div>
-            <div className="text-4xl font-sans font-bold text-black-friday-plus">{dashboard.byTier.blackFridayPlus}</div>
-          </CardContent>
-        </Card>
-      </div>
-
       {/* AI Strategy Insights */}
-      <InsightsCard />
+      <InsightsCard topDeals={dashboard.topDeals} />
 
       {/* Top Deals */}
       <div>
