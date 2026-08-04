@@ -9,7 +9,7 @@ import { Loader2, Zap, ArrowRight, TrendingDown, Search, Brain, RefreshCw, Chevr
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO } from "date-fns";
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceArea } from "recharts";
 
 import { useTriggerDiscountScan, getListDiscountOpportunitiesQueryKey } from "@workspace/api-client-react";
 
@@ -525,6 +525,23 @@ function normalizeBars(bars: Array<{ date: string; close: number }>) {
 
 function SymbolCard({ data }: { data: SymbolPulse }) {
   const norm = normalizeBars(data.bars);
+  const base = data.bars[0]?.close ?? 1;
+
+  // Convert an absolute price to the normalized-% scale used by the chart
+  const toNorm = (price: number) =>
+    base > 0 ? Math.round(((price - base) / base) * 10000) / 100 : 0;
+
+  // Flash window thresholds (in chart's normalized-% space):
+  //   - entry: 2% below 20d high — anti-recovery gate lifts, window opens
+  //   - deep:  4% below 20d high — guaranteed flash trigger (recentBigDrop)
+  const windowEntryPct = toNorm(data.high20d * 0.98);
+  const windowDeepPct  = toNorm(data.high20d * 0.96);
+  const high20dPct     = toNorm(data.high20d);
+
+  // How many more % below current price to reach the window entry
+  const pctToWindow = Math.max(0, 2 - data.pctBelowHigh);
+  const windowEntryPrice = data.high20d * 0.98;
+
   const isDown = data.change1d < 0;
   const changeColor = isDown ? "text-red-400" : "text-emerald-400";
   const areaColor   = data.recentBigDrop ? "#f59e0b" : isDown ? "#ef4444" : "#10b981";
@@ -568,8 +585,8 @@ function SymbolCard({ data }: { data: SymbolPulse }) {
         </div>
       </div>
 
-      {/* Sparkline chart */}
-      <div className="h-[72px] -mx-1">
+      {/* Sparkline chart with Flash Window overlay */}
+      <div className="h-[88px] -mx-1 relative">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={norm} margin={{ top: 4, right: 2, left: 2, bottom: 0 }}>
             <defs>
@@ -578,7 +595,29 @@ function SymbolCard({ data }: { data: SymbolPulse }) {
                 <stop offset="95%" stopColor={areaColor} stopOpacity={0.02} />
               </linearGradient>
             </defs>
-            <ReferenceLine y={0} stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
+
+            {/* Flash window shaded zone: amber band between -2% and -4% from 20d high */}
+            <ReferenceArea
+              y1={windowDeepPct}
+              y2={windowEntryPct}
+              fill="rgba(245,158,11,0.10)"
+              stroke="rgba(245,158,11,0.30)"
+              strokeDasharray="4 3"
+              strokeWidth={1}
+              ifOverflow="visible"
+            />
+
+            {/* 20d high reference line */}
+            <ReferenceLine
+              y={high20dPct}
+              stroke="rgba(255,255,255,0.12)"
+              strokeDasharray="3 3"
+              strokeWidth={1}
+            />
+
+            {/* Baseline */}
+            <ReferenceLine y={0} stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
+
             <XAxis dataKey="date" hide />
             <YAxis domain={["auto", "auto"]} hide />
             <Tooltip
@@ -608,6 +647,25 @@ function SymbolCard({ data }: { data: SymbolPulse }) {
           </AreaChart>
         </ResponsiveContainer>
       </div>
+
+      {/* Flash window target strip */}
+      {data.recentBigDrop ? (
+        <div className="flex items-center gap-2 px-2 py-1.5 bg-amber-500/10 border border-amber-500/25 rounded-sm">
+          <span className="text-amber-400 text-[10px]">⚡</span>
+          <span className="text-[10px] font-mono font-bold text-amber-400 tracking-widest">FLASH WINDOW ACTIVE</span>
+          <span className="ml-auto text-[10px] font-mono text-amber-400/60">{data.pctBelowHigh.toFixed(1)}% off high</span>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 px-2 py-1.5 bg-card/40 border border-border/30 rounded-sm">
+          <span className="text-[10px] font-mono text-muted-foreground/40 tracking-widest">FLASH WINDOW</span>
+          <span className="text-[10px] font-mono text-muted-foreground/60 ml-auto">
+            ↓ ${windowEntryPrice.toFixed(2)}
+          </span>
+          <span className="text-[10px] font-mono text-amber-500/70 font-bold">
+            −{pctToWindow.toFixed(1)}% away
+          </span>
+        </div>
+      )}
     </div>
   );
 }
