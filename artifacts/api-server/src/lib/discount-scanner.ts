@@ -460,10 +460,17 @@ interface SnapshotResult {
  */
 async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   const now = new Date();
-  const minDate = new Date(now.getTime() + 1 * 86400000);   // 1-day minimum DTE (allows 1-2 DTE bounce plays)
-  const maxDate = new Date(now.getTime() + 180 * 86400000);
-  const fromStr = minDate.toISOString().slice(0, 10);
-  const toStr   = maxDate.toISOString().slice(0, 10);
+  // QQQ/SPY: narrow to 3–14 DTE (the lotto spikedown zone).
+  // WHY THIS MATTERS: Polygon sorts contracts by strike ASC. With a 6-month window there
+  // are 12+ expirations per unique strike. Page 1 (250 contracts) only covers ~20 unique
+  // strikes ($670–$689 for QQQ at $670). The $716 call (6.9% OTM) lands on page 3 which
+  // we never fetch. Narrowing to 14 days leaves only ~5 expirations per strike — page 1
+  // covers ~50 unique strikes ($670–$719) and QQQ $716 lands on page 1.
+  const isLottoPrimary = symbol === "QQQ" || symbol === "SPY";
+  const minDays = isLottoPrimary ? 3 : 1;
+  const maxDays = isLottoPrimary ? 14 : 180;
+  const fromStr = new Date(now.getTime() + minDays * 86400000).toISOString().slice(0, 10);
+  const toStr   = new Date(now.getTime() + maxDays * 86400000).toISOString().slice(0, 10);
 
   type RawContract = {
     details: { ticker: string; strike_price: number; expiration_date: string };
@@ -519,7 +526,10 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   // hours (price = 0), and are NOT spikedown candidates. The spikedown zone is
   // near-ATM / slightly OTM (98-115%). Starting at 98% targets that zone directly.
   const isIndexEtf = INDEX_ETFS.has(symbol);
-  const strikeMin = Math.floor(underlyingPrice * (isIndexEtf ? 0.98 : 0.94));
+  // Index ETFs: start at ATM (100%) so 40-per-expiry slots reach ~6% OTM (SPY $739→$780,
+  // QQQ $684→$724). Starting below ATM wastes slots on near-ITM calls — not spikedown plays.
+  // Stocks: 94% to catch some ITM bounce calls that have genuine 90-day historical discounts.
+  const strikeMin = Math.floor(underlyingPrice * (isIndexEtf ? 1.00 : 0.94));
   const strikeMax = Math.ceil(underlyingPrice  * 1.18);
   const path = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=250&order=asc&sort=strike_price&strike_price.gte=${strikeMin}&strike_price.lte=${strikeMax}`;
   logger.info({ symbol, strikeMin, strikeMax, fromStr, toStr }, "Discount scan: options chain query");
@@ -548,6 +558,13 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
   // Use it as the shared fallback for any contracts Polygon didn't populate individually.
   const sharedUnderlyingPrice = underlyingPrice;
 
+  // QQQ/SPY: 50 per expiry / 300 total — with the 14-day window giving ~5 expirations per
+  // strike, this covers $670–$719 when QQQ is at $670 (7.4% OTM reach). That's enough
+  // to surface the QQQ $716c at $0.28 which bounced 20x — the defining target trade.
+  // Other ETFs: 40/200. Stocks: 8/60 (every contract needs a history API call).
+  const perExpiryMax = isLottoPrimary ? 50 : INDEX_ETFS.has(symbol) ? 40 : 8;
+  const totalMax     = isLottoPrimary ? 300 : INDEX_ETFS.has(symbol) ? 200 : 60;
+
   return allRaw
     .filter((r) => {
       const underlyingPrice = (r.underlying_asset?.price ?? 0) > 0
@@ -564,7 +581,9 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
       // Index ETFs: lower bound = 98% (near-ATM/OTM zone). Deep ITM calls are expensive,
       // rarely trade after hours (price = 0), and are not spikedown candidates.
       // Stocks: 95% allows some ITM calls that can still bounce.
-      const lowerBound = INDEX_ETFS.has(symbol) ? 0.98 : 0.95;
+      // Index ETFs: start at ATM (100%) — only OTM calls are spikedown candidates.
+      // Stocks: 95% allows some ITM calls with genuine 90-day historical discounts.
+      const lowerBound = INDEX_ETFS.has(symbol) ? 1.00 : 0.95;
       if (strike < underlyingPrice * lowerBound || strike > underlyingPrice * otmCap) return false;
       // Strike increment filter:
       //   Index ETFs (QQQ, SPY, IWM): Polygon and retail brokers (Robinhood, etc.) list
@@ -602,13 +621,12 @@ async function fetchViableContracts(symbol: string): Promise<SnapshotResult[]> {
         dte,
       };
     })
-    // Up to 8 contracts per expiry (wider OTM range needs more slots), 60 total
     .reduce<SnapshotResult[]>((acc, c) => {
       const countForExpiry = acc.filter((x) => x.expiry === c.expiry).length;
-      if (countForExpiry < 8) acc.push(c);
+      if (countForExpiry < perExpiryMax) acc.push(c);
       return acc;
     }, [])
-    .slice(0, 60);
+    .slice(0, totalMax);
 }
 
 interface HistoryResult {
@@ -735,9 +753,20 @@ async function fetchUnderlyingContext(symbol: string): Promise<UnderlyingContext
     // Supplemental check for index ETFs: if the underlying is ≥4% off its 20-day high,
     // it's in a genuine multi-day institutional flush even if no single close crossed -1%.
     // QQQ dropping from $726 → $690 over 10 sessions looks flat day-to-day but IS a flush.
+    const high20d = Math.max(...closes.slice(-20));
     if (!recentBigDrop && isIdx) {
-      const high20d = Math.max(...closes.slice(-20));
       if (high20d > 0 && ((high20d - current) / high20d) * 100 >= 4.0) recentBigDrop = true;
+    }
+
+    // Anti-recovery gate: if the underlying has bounced back to within 2% of its 20-day
+    // high, the dip is over — suppress any spikedown flag even if the 5-day lookback
+    // caught a down day mid-recovery. SPY/QQQ at ATH means NO spikedown plays.
+    // Example: SPY dips -1.5% on Monday then rips to ATH by Tuesday. The 5-day scan
+    // sets recentBigDrop=true from Monday's move, but Tuesday's close at ATH should
+    // override it. A 2% buffer lets minor tops consolidate without triggering false signals.
+    if (recentBigDrop && high20d > 0) {
+      const pctBelowHigh = ((high20d - current) / high20d) * 100;
+      if (pctBelowHigh < 2.0) recentBigDrop = false;
     }
 
     // Drop from 45-day high (full pullback magnitude)
@@ -967,11 +996,24 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       ? (preCtxCache.get(symbol) ?? null)
       : await fetchUnderlyingContext(symbol).catch(() => null);
 
+    // QQQ/SPY are pure spikedown vehicles — they should surface NOTHING at or near ATH.
+    // Any "discounted" call when the index is at highs is theta decay, not a dip play.
+    // The only setup we want is the QQQ $716c at $0.28 during a flush — not a theta-
+    // killed $790c when QQQ is sitting at $715 after a full recovery.
+    const isLottoPrimary = symbol === "QQQ" || symbol === "SPY";
+    if (isLottoPrimary && !underlyingCtx?.recentBigDrop) {
+      await db
+        .update(optionDiscountsTable)
+        .set({ isActive: false, archivedReason: "underlying_recovered", archivedAt: new Date() })
+        .where(and(eq(optionDiscountsTable.symbol, symbol), eq(optionDiscountsTable.isActive, true)))
+        .catch(() => {});
+      logger.info({ symbol, underlyingPrice: underlyingCtx?.pctOffLow }, "Discount scan: QQQ/SPY at or near highs — no trades");
+      continue;
+    }
+
     const opportunities: Array<typeof optionDiscountsTable.$inferInsert> = [];
 
     for (const contract of contracts) {
-      await sleep(200);
-
       const isETF = INDEX_ETFS.has(symbol);
       const currentPrice = contract.currentPrice > 0 ? contract.currentPrice : 0;
       if (currentPrice <= 0) continue;
@@ -983,13 +1025,56 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       // worth 3 months ago — we care that it opened at $2.90 and is now $1.12.
       // Skipping history here also makes spikedown scans 3-4× faster.
       const canUseSpikedownPath = isETF && contract.dte <= 14 && contract.dayOpen > 0;
+
+      // Fast-path contracts make no Polygon API calls — use a short delay.
+      // Standard-path contracts fetch 90-day history per contract — pace at 200ms.
+      await sleep(canUseSpikedownPath ? 30 : 200);
       const intradayDiscount = canUseSpikedownPath && currentPrice > 0
         ? Math.max(0, ((contract.dayOpen - currentPrice) / contract.dayOpen) * 100)
         : 0;
 
+      // ── Price & Liquidity Gates (BEFORE history fetch) ───────────────────
+      // Run these FIRST to skip expensive 90-day history API calls for contracts that
+      // would fail anyway. With 300 QQQ/SPY contracts, failing here means no API call.
+      //
+      // Floors by DTE band:
+      //   bounce  (3-13 DTE):  $0.15 floor — allows the $0.28 lotto plays; $0.10 is dust
+      //   swing   (14-45 DTE): $0.40 floor — sub-$1 swings are real
+      //   position (46+ DTE):  $1.50 floor — longer DTE should carry real premium
+      const isBounce   = contract.dte <= 13;
+      const isSwing    = contract.dte >= 14 && contract.dte <= 45;
+      const priceFloor = isBounce ? 0.15 : isSwing ? 0.40 : 1.50;
+
+      // QQQ/SPY ceiling: $5 — the lotto zone. A $716c at $0.28 is the target; a $716c
+      // at $12 is an expensive ATM call that can't 10x. $5 keeps us in the cheap OTM tier.
+      // Other spikedown ETFs: $15. Non-spikedown ETFs/stocks: standard bands.
+      const isLottoPrimary = symbol === "QQQ" || symbol === "SPY";
+      const isShortDated   = contract.dte <= 7;
+      const priceCeiling =
+        isLottoPrimary                 ? 5.00  :
+        isETF && canUseSpikedownPath   ? 15.00 :
+        isETF                          ? (isShortDated ? 12.00 : 75.00) :
+                                         30.00;
+      const hasRealPrice = currentPrice >= priceFloor && currentPrice <= priceCeiling;
+
+      // Liquidity gates — scaled by DTE and price tier
+      const isCheap = currentPrice < 1.00;
+      const isLiquid = isBounce
+        ? (contract.dayVolume >= 5   || contract.openInterest >= 15)
+        : isSwing
+        ? isCheap
+          ? (contract.dayVolume >= 5  || contract.openInterest >= 30)
+          : (contract.dayVolume >= 15 || contract.openInterest >= 75)
+        : (contract.dayVolume >= 30  || contract.openInterest >= 150);
+
+      if (!hasRealPrice || !isLiquid) continue;
+
+      // ── History fetch (standard path only, after price/liquidity gates) ──
       let history: HistoryResult | null = null;
       if (!canUseSpikedownPath || intradayDiscount < 20) {
-        // Standard path: need 90-day peak history to compute discount
+        // Standard path: 90-day peak history to compute multi-day discount.
+        // QQQ $716c at $0.28 when QQQ is at $670: dayOpen=$0.30, intradayDiscount=6%.
+        // Falls here → fetches history → peakPrice=$2.73 (15 days ago) → 89.7% discount.
         try {
           history = await fetchOptionHistory(contract.contractTicker);
         } catch (err) {
@@ -997,42 +1082,11 @@ export async function runDiscountScan(): Promise<ScanSummary> {
           continue;
         }
         if (!history || history.peakPrice <= 0) continue;
-        // Recency gate: peak >30 days old = pure theta decay, not a bounce setup.
-        // (Not applied to spikedown fast path — intraday crush IS the signal.)
-        if (history.peakDaysAgo > 30) continue;
+        // Recency gate: QQQ/SPY selloffs can last 4-6 weeks — extend to 45 days.
+        // Other tickers: 30 days (stale peak = theta decay, not a real setup).
+        const maxPeakAge = isLottoPrimary ? 45 : 30;
+        if (history.peakDaysAgo > maxPeakAge) continue;
       }
-
-      // ── Price & Liquidity Gates ──────────────────────────────────────────
-      // Floors by DTE band — need some substance, not lottery dust
-      //   bounce  (3-13 DTE):  $0.10 floor — cheap by design; $0.20 can rip to $2+ on a flush reversal
-      //   swing   (14-45 DTE): $0.40 floor — sub-$1 swings are real; no reason to exclude $0.50-$0.99
-      //   position (46+ DTE):  $1.50 floor — longer DTE should carry real premium
-      const isBounce   = contract.dte <= 13;
-      const isSwing    = contract.dte >= 14 && contract.dte <= 45;
-      const priceFloor = isBounce ? 0.10 : isSwing ? 0.40 : 1.50;
-      // Spikedown ETF price ceiling: ≤$15 — we want cheap crushed lotto plays, not
-      // expensive ATM calls that are "discounted" but still cost $25+ per contract.
-      const isShortDated  = contract.dte <= 7;
-      const priceCeiling  = isETF && canUseSpikedownPath
-        ? 15.00
-        : isETF
-        ? (isShortDated ? 12.00 : 75.00)
-        : 30.00;
-      const hasRealPrice = currentPrice >= priceFloor && currentPrice <= priceCeiling;
-
-      // Liquidity gates — scaled by DTE and price tier
-      // Cheap sub-$1 contracts are genuinely liquid at lower OI than their expensive cousins.
-      // A $0.40 call with OI=30 is real and tradeable; the old swing gate (OI≥75) killed them.
-      const isCheap = currentPrice < 1.00;
-      const isLiquid = isBounce
-        ? (contract.dayVolume >= 5   || contract.openInterest >= 15)   // bounce: very permissive
-        : isSwing
-        ? isCheap
-          ? (contract.dayVolume >= 5  || contract.openInterest >= 30)  // cheap swing: lower bar
-          : (contract.dayVolume >= 15 || contract.openInterest >= 75)  // normal swing: unchanged
-        : (contract.dayVolume >= 30  || contract.openInterest >= 150); // position: unchanged
-
-      if (!hasRealPrice || !isLiquid) continue;
 
       // Discount: use intraday crush for spikedown fast path, 90-day peak otherwise
       const discountPct = canUseSpikedownPath && intradayDiscount >= 20
@@ -1202,13 +1256,19 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         )
         .catch(() => {});
 
-      // Only supersede spikedown rows if this scan found new spikedown setups to replace them.
-      // After market close, intraday crush signals fade and the scan finds 0 spikedowns —
-      // but that doesn't mean the setup is dead. Let archiveStaleWindows handle expiry.
-      if (hasNewSpikedowns) {
+      // Supersede old spikedown rows if:
+      //   (a) a better spikedown was found this scan, OR
+      //   (b) the underlying has recovered — SPY/QQQ back at highs means stale dip
+      //       plays are theta-killed calls, not real discounts. Clear them immediately.
+      const underlyingRecovered = !underlyingCtx?.recentBigDrop;
+      if (hasNewSpikedowns || underlyingRecovered) {
         await db
           .update(optionDiscountsTable)
-          .set({ isActive: false, archivedReason: "superseded", archivedAt: new Date() })
+          .set({
+            isActive: false,
+            archivedReason: underlyingRecovered ? "underlying_recovered" : "superseded",
+            archivedAt: new Date(),
+          })
           .where(
             and(
               eq(optionDiscountsTable.symbol, symbol),
@@ -1226,9 +1286,7 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         "Discount scan: inserted opportunities"
       );
     } else {
-      // Archive non-spikedown rows — the setup has faded for swing/bounce/position.
-      // Spikedown rows are intraday crush plays: after close the signal normalizes but
-      // the trade thesis is still live. Let archiveStaleWindows manage their 1-day window.
+      // Archive non-spikedown rows — setup faded for swing/bounce/position.
       await db
         .update(optionDiscountsTable)
         .set({ isActive: false, archivedReason: "no_signal", archivedAt: new Date() })
@@ -1240,6 +1298,24 @@ export async function runDiscountScan(): Promise<ScanSummary> {
           )
         )
         .catch(() => {});
+
+      // Spikedown rows: preserve through after-close on the SAME DIP DAY (so we don't
+      // wipe a valid setup just because options recovered $0.28→$0.35 after 4pm).
+      // BUT clear immediately when the underlying has recovered — SPY/QQQ at ATH with
+      // old dip-era rows is misleading: those options are theta-killed, not discounted.
+      if (!underlyingCtx?.recentBigDrop) {
+        await db
+          .update(optionDiscountsTable)
+          .set({ isActive: false, archivedReason: "underlying_recovered", archivedAt: new Date() })
+          .where(
+            and(
+              eq(optionDiscountsTable.symbol, symbol),
+              eq(optionDiscountsTable.isActive, true),
+              eq(optionDiscountsTable.tier, "spikedown")
+            )
+          )
+          .catch(() => {});
+      }
     }
 
     await sleep(500);
