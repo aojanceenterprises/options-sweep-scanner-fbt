@@ -616,8 +616,8 @@ function buildIntradayChart(bars: Array<{ t: number; close: number }>) {
 // ── Flash Window Chart ──────────────────────────────────────────────────────────
 // IndexFlushCard: independent gradient card per index showing its flush status
 function IndexFlushCard({
-  symbol, price, pctBelowHigh, inFlush, triggerFired,
-}: { symbol: string; price: number; pctBelowHigh: number; inFlush: boolean; triggerFired?: boolean }) {
+  symbol, pctBelowHigh, inFlush, triggerFired,
+}: { symbol: string; pctBelowHigh: number; inFlush: boolean; triggerFired?: boolean }) {
   const progress  = Math.min(100, (pctBelowHigh / 2.0) * 100); // 0=at high, 100=at flush entry
   const distToFlush = Math.max(0, 2.0 - pctBelowHigh);
   const isNear    = !inFlush && (triggerFired || progress >= 65);
@@ -663,13 +663,6 @@ function IndexFlushCard({
         </span>
       </div>
 
-      {/* Price */}
-      {price > 0 && (
-        <div className="text-[11px] font-mono text-muted-foreground/35 mb-2.5">
-          ${price.toFixed(2)}
-        </div>
-      )}
-
       {/* Gradient progress bar */}
       <div className="h-1.5 bg-white/5 relative overflow-hidden" style={{ borderRadius: 1 }}>
         <div
@@ -693,14 +686,16 @@ function IndexFlushCard({
 function FlashWindowChart({
   spy, qqq, flashReady, fetchedAt, headlines,
 }: { spy: SymbolPulse | null; qqq: SymbolPulse | null; flashReady: boolean; fetchedAt: string; headlines: MarketHeadline[] }) {
+  const [chartSym, setChartSym] = useState<"SPY" | "QQQ">("SPY");
   if (!spy?.bars.length) return null;
 
-  const hasIntraday = (spy.intradayBars?.length ?? 0) >= 10;
-  let intradaySource = hasIntraday ? spy.intradayBars : [];
+  const active = chartSym === "QQQ" && qqq ? qqq : spy;
+  const hasIntraday = (active.intradayBars?.length ?? 0) >= 10;
+  let intradaySource = hasIntraday ? active.intradayBars : [];
   // Append live price as final point so the channel reflects right now
-  if (hasIntraday && spy.currentPrice > 0 &&
-      spy.currentPrice !== spy.intradayBars.at(-1)!.close) {
-    intradaySource = [...intradaySource, { t: Date.now(), close: spy.currentPrice }];
+  if (hasIntraday && active.currentPrice > 0 &&
+      active.currentPrice !== active.intradayBars.at(-1)!.close) {
+    intradaySource = [...intradaySource, { t: Date.now(), close: active.currentPrice }];
   }
   const { rows, buySignals, sellSignals } = buildIntradayChart(intradaySource);
   const spyIn    = spy.recentBigDrop;
@@ -765,14 +760,12 @@ function FlashWindowChart({
       <div className="flex gap-px px-5 pb-4">
         <IndexFlushCard
           symbol="SPY"
-          price={spy.currentPrice}
           pctBelowHigh={spy.pctBelowHigh}
           inFlush={spyIn}
           triggerFired={spyTrig}
         />
         <IndexFlushCard
           symbol="QQQ"
-          price={qqq?.currentPrice ?? 0}
           pctBelowHigh={qqq?.pctBelowHigh ?? 0}
           inFlush={qqqIn}
           triggerFired={qqqTrig}
@@ -816,8 +809,33 @@ function FlashWindowChart({
       {/* ── FLUSH CHANNEL — 30-min SPY, rainbow heat band ── */}
       {/* dipPct = 0 at intraday high, negative as it falls. −1.25% = flush trigger. */}
       {/* The band burns hottest at the highs (expensive) and cools into the flush. */}
-      <div className="px-5 pb-1 flex items-center justify-between">
-        <span className="text-[9px] font-mono text-muted-foreground/25 tracking-widest">SPY · 30-MIN FLUSH CHANNEL · LAST ~10 SESSIONS</span>
+      <div className="px-5 pb-1.5 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          {/* SPY / QQQ toggle */}
+          <div className="flex border border-white/10">
+            {(["SPY", "QQQ"] as const).map((s) => {
+              const isActive = chartSym === s;
+              const sIn   = s === "SPY" ? spyIn : qqqIn;
+              const sTrig = s === "SPY" ? spyTrig : qqqTrig;
+              return (
+                <button
+                  key={s}
+                  onClick={() => setChartSym(s)}
+                  className={`px-3 py-1 text-[10px] font-mono font-black tracking-widest transition-colors ${
+                    isActive
+                      ? "bg-amber-500/15 text-amber-400 border-amber-500/40"
+                      : "text-muted-foreground/35 hover:text-muted-foreground/70"
+                  }`}
+                  style={isActive ? { boxShadow: "inset 0 -2px 0 rgba(245,158,11,0.8)" } : undefined}
+                >
+                  {s}
+                  {(sIn || sTrig) && <span className="ml-1 text-emerald-400">⚡</span>}
+                </button>
+              );
+            })}
+          </div>
+          <span className="text-[9px] font-mono text-muted-foreground/25 tracking-widest hidden sm:inline">30-MIN FLUSH CHANNEL · LAST ~10 SESSIONS</span>
+        </div>
         <span className="text-[9px] font-mono text-amber-500/40 tracking-widest">TRIGGER ↓{INTRADAY_FLUSH_PCT}%</span>
       </div>
       {!hasIntraday ? (
@@ -951,7 +969,7 @@ function FlashWindowChart({
           <svg width="18" height="5" viewBox="0 0 18 5">
             <line x1="0" y1="2.5" x2="18" y2="2.5" stroke="rgba(34,197,94,0.55)" strokeWidth="1.5" strokeDasharray="5 3" />
           </svg>
-          <span className="text-[9px] font-mono text-muted-foreground/20 tracking-widest">FLUSH TRIGGER · 30-MIN SPY</span>
+          <span className="text-[9px] font-mono text-muted-foreground/20 tracking-widest">FLUSH TRIGGER · 30-MIN {chartSym}</span>
         </div>
         <div className="ml-auto">
           <Link href="/opportunities?symbols=SPY,QQQ">
