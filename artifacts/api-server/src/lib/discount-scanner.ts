@@ -974,6 +974,152 @@ export async function fetchMarketPulse(): Promise<MarketPulseData> {
   return _pulseInflight;
 }
 
+// ─── Flush Discounts Board ────────────────────────────────────────────────────
+// Live SPY/QQQ call-chain board for the dedicated Flush Discounts page.
+// Rules: 7–35 DTE (no 0DTE lottos), premium $0.20–$8.00, liquid contracts only.
+// Grouped by price band on the frontend. Cached 2 min — the board is meant to
+// ALWAYS have contracts available, flush zone or not.
+
+export interface FlushContract {
+  symbol:          string;  // SPY | QQQ
+  contractTicker:  string;
+  strike:          number;
+  expiry:          string;  // YYYY-MM-DD
+  dte:             number;
+  price:           number;  // resolved option premium
+  underlyingPrice: number;
+  otmPct:          number;  // % above spot (0 = ATM)
+  openInterest:    number;
+  dayVolume:       number;
+}
+
+export interface FlushBoardData {
+  contracts: FlushContract[];
+  fetchedAt: string;
+}
+
+/** Today's date in America/New_York as YYYY-MM-DD — the market's calendar day. */
+function nyDateStr(offsetDays = 0): string {
+  const d = new Date(Date.now() + offsetDays * 86400000);
+  return d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+}
+
+/** Calendar days between a YYYY-MM-DD expiry and today's NY date. */
+function calendarDte(expiry: string): number {
+  return Math.round((Date.parse(expiry) - Date.parse(nyDateStr())) / 86400000);
+}
+
+async function fetchFlushChain(symbol: string): Promise<FlushContract[]> {
+  const fromStr = nyDateStr(7);
+  const toStr   = nyDateStr(35);
+
+  type RawContract = {
+    details: { ticker: string; strike_price: number; expiration_date: string };
+    day?: { close?: number; volume?: number };
+    last_quote?: { midpoint?: number };
+    last_trade?: { price?: number };
+    open_interest?: number;
+    underlying_asset?: { price?: number };
+  };
+  type SnapshotPage = { results?: RawContract[]; next_url?: string };
+
+  // Resolve underlying via stock snapshot (same approach as fetchViableContracts)
+  let underlying = 0;
+  try {
+    const snap = (await polygonGet(
+      `/v2/snapshot/locale/us/markets/stocks/tickers/${encodeURIComponent(symbol)}`
+    )) as { ticker?: { day?: { c?: number }; lastTrade?: { p?: number }; prevDay?: { c?: number } } };
+    const t = snap.ticker;
+    underlying =
+      (t?.day?.c ?? 0) > 0 ? t!.day!.c! :
+      (t?.lastTrade?.p ?? 0) > 0 ? t!.lastTrade!.p! :
+      (t?.prevDay?.c ?? 0) > 0 ? t!.prevDay!.c! : 0;
+  } catch { /* fall through */ }
+  if (underlying <= 0) return [];
+
+  // ATM → +12% OTM: with 7–35 DTE, $8-and-under premiums live slightly OTM and out.
+  const strikeMin = Math.floor(underlying);
+  const strikeMax = Math.ceil(underlying * 1.12);
+  const path = `/v3/snapshot/options/${encodeURIComponent(symbol)}?contract_type=call&expiration_date.gte=${fromStr}&expiration_date.lte=${toStr}&limit=250&order=asc&sort=strike_price&strike_price.gte=${strikeMin}&strike_price.lte=${strikeMax}`;
+
+  // Follow next_url until exhausted — SPY/QQQ have daily expirations in the
+  // 7–35 day window, so strike-sorted pages must ALL be fetched or the upper
+  // strike range (the cheap far-OTM contracts) silently disappears.
+  const allRaw: RawContract[] = [];
+  let nextPath: string | null = path;
+  for (let page = 0; nextPath && page < 25; page++) {
+    let json: SnapshotPage;
+    try {
+      json = (await polygonGet(nextPath)) as SnapshotPage;
+    } catch (err) {
+      logger.warn({ symbol, page, err }, "Flush board: chain page fetch failed — using pages so far");
+      break;
+    }
+    allRaw.push(...(json.results ?? []));
+    nextPath = json.next_url
+      ? json.next_url.replace("https://api.polygon.io", "").replace(/[?&]apiKey=[^&]+/, "")
+      : null;
+  }
+
+  return allRaw
+    .map((r): FlushContract | null => {
+      const strike = r.details.strike_price;
+      if (strike !== Math.round(strike)) return null; // whole-dollar strikes only
+      const dte = calendarDte(r.details.expiration_date);
+      if (dte < 7 || dte > 35) return null;
+      // Price freshness: live quote midpoint first, then last trade, then the
+      // session-close aggregate. day.close is stale after hours when a newer
+      // quote exists, so it is the LAST resort — not the first.
+      const dayClose  = r.day?.close ?? 0;
+      const midpoint  = r.last_quote?.midpoint ?? 0;
+      const lastTrade = r.last_trade?.price ?? 0;
+      const price = midpoint > 0 ? midpoint : lastTrade > 0 ? lastTrade : dayClose > 0 ? dayClose : 0;
+      if (price < 0.20 || price > 8.00) return null;
+      const oi  = r.open_interest ?? 0;
+      const vol = r.day?.volume ?? 0;
+      if (oi < 100 && vol < 50) return null; // liquidity floor — skip dead contracts
+      const und = (r.underlying_asset?.price ?? 0) > 0 ? r.underlying_asset!.price! : underlying;
+      return {
+        symbol,
+        contractTicker: r.details.ticker,
+        strike,
+        expiry: r.details.expiration_date,
+        dte,
+        price: Math.round(price * 100) / 100,
+        underlyingPrice: Math.round(und * 100) / 100,
+        otmPct: Math.round(((strike / und) - 1) * 1000) / 10,
+        openInterest: oi,
+        dayVolume: vol,
+      };
+    })
+    .filter((c): c is FlushContract => c !== null);
+}
+
+let _flushBoardCache: FlushBoardData | null = null;
+let _flushBoardAt = 0;
+let _flushBoardInflight: Promise<FlushBoardData> | null = null;
+const FLUSH_BOARD_TTL_MS = 2 * 60 * 1000;
+
+export async function fetchFlushBoard(): Promise<FlushBoardData> {
+  if (_flushBoardCache && Date.now() - _flushBoardAt < FLUSH_BOARD_TTL_MS) return _flushBoardCache;
+  if (_flushBoardInflight) return _flushBoardInflight;
+  _flushBoardInflight = (async () => {
+    try {
+      const [spy, qqq] = await Promise.all([fetchFlushChain("SPY"), fetchFlushChain("QQQ")]);
+      const result: FlushBoardData = {
+        contracts: [...spy, ...qqq].sort((a, b) => a.price - b.price),
+        fetchedAt: new Date().toISOString(),
+      };
+      _flushBoardCache = result;
+      _flushBoardAt = Date.now();
+      return result;
+    } finally {
+      _flushBoardInflight = null;
+    }
+  })();
+  return _flushBoardInflight;
+}
+
 // ─── Main Scanner ─────────────────────────────────────────────────────────────
 
 interface ScanSummary {

@@ -930,7 +930,7 @@ function FlashWindowChart({
           <span className="text-[9px] font-mono text-muted-foreground/20 tracking-widest">FLUSH TRIGGER · 30-MIN {chartSym}</span>
         </div>
         <div className="ml-auto">
-          <Link href="/opportunities?symbols=SPY,QQQ">
+          <Link href="/flush">
             <button className="flex items-center gap-1.5 text-[10px] font-mono font-bold tracking-widest text-amber-400/80 hover:text-amber-400 border border-amber-500/25 hover:border-amber-500/50 px-3 py-1.5 transition-colors bg-amber-500/5 hover:bg-amber-500/10">
               VIEW FLUSH DISCOUNTS · SPY &amp; QQQ <ArrowRight className="w-3 h-3" />
             </button>

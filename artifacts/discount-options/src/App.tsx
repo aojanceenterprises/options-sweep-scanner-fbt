@@ -6,6 +6,7 @@ import { Route, Switch, Router as WouterRouter } from 'wouter';
 import { Layout } from '@/components/layout';
 import Dashboard from '@/pages/dashboard';
 import Opportunities from '@/pages/opportunities';
+import FlushDiscounts from '@/pages/flush-discounts';
 import OpportunityDetail from '@/pages/opportunity-detail';
 
 const queryClient = new QueryClient();
@@ -16,6 +17,7 @@ function Router() {
       <Switch>
         <Route path="/" component={Dashboard} />
         <Route path="/opportunities" component={Opportunities} />
+        <Route path="/flush" component={FlushDiscounts} />
         <Route path="/opportunities/:id" component={OpportunityDetail} />
         <Route component={NotFound} />
       </Switch>

@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { desc, eq, and, sql } from "drizzle-orm";
 import { db, optionDiscountsTable } from "@workspace/db";
 import { z } from "zod";
-import { runDiscountScan, fetchOptionHistory, DISCOUNT_WATCHLIST, fetchMarketPulse } from "../../lib/discount-scanner";
+import { runDiscountScan, fetchOptionHistory, DISCOUNT_WATCHLIST, fetchMarketPulse, fetchFlushBoard } from "../../lib/discount-scanner";
 import { getInsights, scheduleInsightsRefresh } from "../../lib/insights-generator";
 import { runLearningCycle } from "../../lib/pattern-miner";
 
@@ -393,6 +393,19 @@ router.get("/discount-options/market-pulse", async (_req, res) => {
   } catch (err) {
     console.error("[market-pulse]", err);
     res.status(500).json({ error: "Failed to fetch market pulse" });
+  }
+});
+
+// ─── Flush Discounts Board ────────────────────────────────────────────────────
+// Live SPY/QQQ call chain: 7–35 DTE, $0.20–$8.00 premiums, liquid only.
+// Cached 2 min server-side.
+router.get("/discount-options/flush-board", async (_req, res) => {
+  try {
+    const data = await fetchFlushBoard();
+    res.json(data);
+  } catch (err) {
+    console.error("[flush-board]", err);
+    res.status(500).json({ error: "Failed to fetch flush board" });
   }
 });
 
