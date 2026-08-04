@@ -583,29 +583,6 @@ function FlashWindowChart({
 
   return (
     <div>
-      {/* ── Top bar ── */}
-      <div className={`flex items-center justify-between px-5 py-2.5 border-b ${flashReady ? "border-amber-500/30 bg-amber-500/8" : "border-border/15"}`}>
-        <div className="flex items-center gap-2">
-          {flashReady ? (
-            <>
-              <div className="relative w-2 h-2 shrink-0">
-                <div className="absolute inset-0 rounded-full bg-amber-400/60 animate-ping" />
-                <div className="relative w-2 h-2 rounded-full bg-amber-400" />
-              </div>
-              <span className="text-[10px] font-mono font-bold tracking-[0.2em] text-amber-400">⚡ FLASH SALE ON</span>
-            </>
-          ) : (
-            <>
-              <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/20 shrink-0" />
-              <span className="text-[10px] font-mono tracking-[0.2em] text-muted-foreground/30">DISCOUNT RADAR</span>
-            </>
-          )}
-        </div>
-        <span className="text-[9px] font-mono text-muted-foreground/20">
-          {fetchedAt ? format(parseISO(fetchedAt), "h:mma") : ""}
-        </span>
-      </div>
-
       {/* ── Headline + meters ── */}
       <div className="px-5 pt-4 pb-3">
         {flashReady ? (
@@ -782,8 +759,9 @@ function FlashPulseHeader() {
 
   if (isLoading || !pulse) {
     return (
-      <div className="border border-border/30 bg-card/20 px-5 py-6 flex items-center gap-3">
-        <Loader2 className="w-4 h-4 animate-spin text-muted-foreground/30" />
+      <div className="border border-amber-500/15 bg-card px-5 py-6 flex items-center gap-3"
+           style={{ borderLeft: "4px solid rgba(245,158,11,0.25)" }}>
+        <Loader2 className="w-4 h-4 animate-spin text-amber-500/30" />
         <span className="text-[11px] font-mono text-muted-foreground/30 tracking-widest">CHECKING MARKET CONDITIONS...</span>
       </div>
     );
@@ -791,8 +769,113 @@ function FlashPulseHeader() {
 
   const { flashReady, spy, qqq, fetchedAt } = pulse;
 
+  // Build marquee items — SPY + QQQ, repeated for seamless infinite scroll
+  type MarqueeItem = { symbol: string; price: number; pctBelowHigh: number; inFlush: boolean };
+  const baseItems: MarqueeItem[] = [
+    { symbol: "SPY", price: spy?.currentPrice ?? 0, pctBelowHigh: spy?.pctBelowHigh ?? 0, inFlush: spy?.recentBigDrop ?? false },
+    { symbol: "QQQ", price: qqq?.currentPrice ?? 0, pctBelowHigh: qqq?.pctBelowHigh ?? 0, inFlush: qqq?.recentBigDrop ?? false },
+  ];
+  // Repeat 8x then double for the 50%-translate seamless loop
+  const marqueeItems = [...Array(8).fill(baseItems).flat(), ...Array(8).fill(baseItems).flat()];
+
   return (
-    <div className={`border overflow-hidden ${flashReady ? "border-amber-500/25 bg-amber-950/5" : "border-border/25 bg-card/15"}`}>
+    <div
+      className={`border bg-card overflow-hidden ${flashReady ? "border-amber-500/40" : "border-amber-500/15"}`}
+      style={{ borderLeft: `4px solid ${flashReady ? "rgba(245,158,11,0.8)" : "rgba(245,158,11,0.3)"}` }}
+    >
+      {/* Scan line decoration */}
+      <div
+        className="dhf-scan-line pointer-events-none absolute left-0 w-full h-px"
+        style={{ background: "linear-gradient(90deg, transparent, rgba(245,158,11,0.25), transparent)" }}
+      />
+
+      {/* ── Header ── */}
+      <div className="relative px-5 pt-5 pb-3">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <div className="flex items-baseline gap-2 flex-wrap">
+              <span className="font-black tracking-tight leading-none text-amber-400"
+                    style={{ fontSize: "1.45rem" }}>
+                FLUSH DISCOUNT HUNTER
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground/50 font-mono mt-1.5 tracking-wide">
+              MACRO FLUSH DETECTION ENGINE · ACTIVE
+            </p>
+          </div>
+
+          {/* Status badge */}
+          <div className="flex items-center gap-2.5 shrink-0 mt-0.5">
+            {flashReady ? (
+              <>
+                <div className="relative flex items-center justify-center w-3 h-3">
+                  <div className="dhf-pulse-ring absolute w-3 h-3 rounded-full bg-amber-400/40" />
+                  <div className="relative w-2 h-2 rounded-full bg-amber-400" />
+                </div>
+                <span className="text-xs font-mono font-bold text-amber-400 tracking-widest">⚡ FLUSH OPEN</span>
+              </>
+            ) : (
+              <>
+                <div className="relative flex items-center justify-center w-3 h-3">
+                  <div className="dhf-pulse-ring absolute w-3 h-3 rounded-full bg-emerald-500/40" />
+                  <div className="relative w-2 h-2 rounded-full bg-emerald-400" />
+                </div>
+                <span className="text-xs font-mono font-bold text-emerald-400 tracking-widest">LIVE</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Stat pills */}
+        <div className="flex items-center gap-3 mt-3 flex-wrap">
+          <div className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1">
+            <span className="text-[10px] font-mono text-muted-foreground/60 tracking-widest">WATCHING</span>
+            <span className="text-xs font-black font-mono text-amber-400">2</span>
+            <span className="text-[10px] font-mono text-muted-foreground/60 tracking-widest">INDICES</span>
+          </div>
+          <div className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1">
+            <span className="text-[10px] font-mono text-muted-foreground/60 tracking-widest">HUNTING</span>
+            <span className="text-xs font-black font-mono text-amber-400">2%</span>
+            <span className="text-[10px] font-mono text-muted-foreground/60 tracking-widest">FLUSH</span>
+          </div>
+          <div className="flex items-center gap-1.5 bg-secondary/80 border border-border/50 px-2.5 py-1">
+            <span className="text-[10px] font-mono text-muted-foreground/60 tracking-widest">REFRESH</span>
+            <span className="text-xs font-black font-mono text-foreground/80">5MIN</span>
+          </div>
+          {fetchedAt && (
+            <span className="text-[10px] font-mono text-muted-foreground/25 tracking-widest ml-auto">
+              {format(parseISO(fetchedAt), "h:mma")}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* ── SPY / QQQ live marquee ── */}
+      <div
+        className="relative overflow-hidden border-t border-amber-500/10"
+        style={{ background: "hsl(0 0% 5%)" }}
+      >
+        <div className="dhf-marquee-track py-1.5">
+          {marqueeItems.map((item, i) => (
+            <span key={i} className="inline-flex items-center gap-1.5 mx-4">
+              <span className={`text-[10px] font-black font-mono tracking-widest ${item.inFlush ? "text-amber-400" : "text-amber-400/50"}`}>
+                {item.symbol}
+              </span>
+              {item.price > 0 && (
+                <span className="text-[10px] font-mono text-white/35">
+                  ${item.price.toFixed(2)}
+                </span>
+              )}
+              <span className={`text-[10px] font-mono ${item.inFlush ? "text-amber-400 font-bold" : "text-muted-foreground/30"}`}>
+                {item.inFlush ? "⚡ IN THE FLUSH" : `↓${Math.max(0, 2.0 - item.pctBelowHigh).toFixed(1)}% TO FLUSH`}
+              </span>
+              <span className="text-amber-500/15 text-[10px] font-mono">·</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Chart section ── */}
       <FlashWindowChart spy={spy} qqq={qqq} flashReady={flashReady} fetchedAt={fetchedAt} />
     </div>
   );
