@@ -623,7 +623,11 @@ function FlashWindowChart({
               Hunting the dip.
             </div>
             <div className="text-[11px] font-mono text-muted-foreground/35 mt-1 tracking-wide">
-              watching for SPY &amp; QQQ to enter THE FLUSH
+              watching for{" "}
+              <span className="text-amber-400/70 font-bold">SPY</span>
+              {" "}&amp;{" "}
+              <span className="text-amber-400/70 font-bold">QQQ</span>
+              {" "}to enter THE FLUSH
             </div>
           </div>
         )}
