@@ -589,30 +589,78 @@ function buildWindowChart(bars: Array<{ date: string; close: number }>) {
 }
 
 // ── Flash Window Chart ──────────────────────────────────────────────────────────
-// DipMeter: visual progress bar showing how close a symbol is to the flash window
-function DipMeter({ symbol, pctBelowHigh, inWindow }: { symbol: string; pctBelowHigh: number; inWindow: boolean }) {
-  // fill = pctBelowHigh / 2.0 → 0% at high, 100% at window edge, capped at 100%
-  const fill = Math.min(100, (pctBelowHigh / 2.0) * 100);
-  const nearEdge = !inWindow && fill >= 70;
+// IndexFlushCard: independent gradient card per index showing its flush status
+function IndexFlushCard({
+  symbol, price, pctBelowHigh, inFlush,
+}: { symbol: string; price: number; pctBelowHigh: number; inFlush: boolean }) {
+  const progress  = Math.min(100, (pctBelowHigh / 2.0) * 100); // 0=at high, 100=at flush entry
+  const distToFlush = Math.max(0, 2.0 - pctBelowHigh);
+  const isNear    = !inFlush && progress >= 65;
+
+  // Card gradient: dims to nothing at top-left, brightens toward flush color at bottom-right
+  const cardBg = inFlush
+    ? "linear-gradient(135deg, rgba(245,158,11,0.22) 0%, rgba(245,158,11,0.08) 45%, rgba(245,158,11,0.02) 100%)"
+    : isNear
+      ? "linear-gradient(135deg, rgba(245,158,11,0.08) 0%, rgba(245,158,11,0.02) 50%, transparent 100%)"
+      : "linear-gradient(135deg, rgba(255,255,255,0.04) 0%, transparent 70%)";
+
+  // Bar gradient: transparent on left → bright on right
+  const barGradient = inFlush
+    ? "linear-gradient(90deg, rgba(245,158,11,0.25) 0%, rgba(245,158,11,0.9) 100%)"
+    : isNear
+      ? "linear-gradient(90deg, rgba(245,158,11,0.08) 0%, rgba(245,158,11,0.55) 100%)"
+      : "linear-gradient(90deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.22) 100%)";
 
   return (
-    <div className="flex items-center gap-3">
-      <span className={`text-[11px] font-black font-mono tracking-widest w-8 shrink-0 ${inWindow ? "text-amber-400" : nearEdge ? "text-amber-500/80" : "text-muted-foreground/40"}`}>
-        {symbol}
-      </span>
-      <div className="flex-1 h-2 bg-white/5 relative overflow-hidden" style={{ borderRadius: 1 }}>
-        {inWindow ? (
-          <div className="absolute inset-0 bg-amber-400 animate-pulse" style={{ borderRadius: 1 }} />
-        ) : (
-          <div
-            className={`absolute inset-y-0 left-0 transition-all ${nearEdge ? "bg-amber-500" : "bg-white/20"}`}
-            style={{ width: `${fill}%`, borderRadius: 1 }}
-          />
+    <div
+      className={`relative flex-1 px-4 py-3 border overflow-hidden transition-all ${
+        inFlush ? "border-amber-500/45" : isNear ? "border-amber-500/20" : "border-white/7"
+      }`}
+      style={{ background: cardBg }}
+    >
+      {/* Ambient corner glow when in flush */}
+      {inFlush && (
+        <div className="pointer-events-none absolute inset-0"
+          style={{ background: "radial-gradient(ellipse at 0% 100%, rgba(245,158,11,0.18) 0%, transparent 70%)" }} />
+      )}
+
+      {/* Symbol + badge */}
+      <div className="flex items-center justify-between mb-2.5">
+        <span className={`text-sm font-black font-mono tracking-widest ${inFlush ? "text-amber-400" : isNear ? "text-amber-500/80" : "text-muted-foreground/50"}`}>
+          {symbol}
+        </span>
+        <span className={`text-[8px] font-mono font-bold tracking-widest px-1.5 py-0.5 border ${
+          inFlush  ? "text-amber-400 border-amber-500/40 bg-amber-500/12" :
+          isNear   ? "text-amber-500/70 border-amber-500/20 bg-amber-500/5" :
+                     "text-muted-foreground/25 border-white/8"
+        }`}>
+          {inFlush ? "⚡ IN FLUSH" : isNear ? "APPROACHING" : "WATCHING"}
+        </span>
+      </div>
+
+      {/* Price */}
+      {price > 0 && (
+        <div className="text-[11px] font-mono text-muted-foreground/35 mb-2.5">
+          ${price.toFixed(2)}
+        </div>
+      )}
+
+      {/* Gradient progress bar */}
+      <div className="h-1.5 bg-white/5 relative overflow-hidden" style={{ borderRadius: 1 }}>
+        <div
+          className="absolute inset-y-0 left-0 transition-all duration-700"
+          style={{ width: `${inFlush ? 100 : progress}%`, background: barGradient, borderRadius: 1 }}
+        />
+        {inFlush && (
+          <div className="absolute inset-0 animate-pulse opacity-40"
+            style={{ background: "linear-gradient(90deg, transparent 60%, rgba(245,158,11,0.6) 100%)" }} />
         )}
       </div>
-      <span className={`text-[11px] font-mono font-bold w-14 text-right shrink-0 ${inWindow ? "text-amber-400" : nearEdge ? "text-amber-500/80" : "text-muted-foreground/30"}`}>
-        {inWindow ? "OPEN ⚡" : `↓${Math.max(0, 2.0 - pctBelowHigh).toFixed(1)}%`}
-      </span>
+
+      {/* Distance label */}
+      <div className={`text-[9px] font-mono mt-1.5 tracking-wide ${inFlush ? "text-amber-400/60" : "text-muted-foreground/20"}`}>
+        {inFlush ? `${pctBelowHigh.toFixed(1)}% below 20d high` : `↓${distToFlush.toFixed(1)}% to flush`}
+      </div>
     </div>
   );
 }
@@ -629,45 +677,61 @@ function FlashWindowChart({
 
   return (
     <div>
-      {/* ── Headline + meters ── */}
+      {/* ── Headline ── */}
       <div className="px-5 pt-4 pb-3">
-        {flashReady ? (
-          <div className="mb-4">
-            <div className={`text-[32px] font-black leading-none tracking-tight text-amber-400`}>
-              Discounts are live.
+        {spyIn && qqqIn ? (
+          <div>
+            <div className="text-[30px] font-black leading-none tracking-tight text-amber-400">
+              ⚡ Both in the flush.
             </div>
-            <div className="text-[12px] font-mono text-amber-400/50 mt-1.5 tracking-wide">
-              SPY &amp; QQQ flushed into the zone — flash setups active now
+            <div className="text-[11px] font-mono text-amber-400/50 mt-1 tracking-wide">
+              SPY &amp; QQQ flushed — flash setups active now
+            </div>
+          </div>
+        ) : spyIn ? (
+          <div>
+            <div className="text-[30px] font-black leading-none tracking-tight text-amber-400">
+              ⚡ SPY in the flush.
+            </div>
+            <div className="text-[11px] font-mono text-amber-400/40 mt-1 tracking-wide">
+              <span className="text-muted-foreground/35">QQQ still watching —</span> SPY setups active
+            </div>
+          </div>
+        ) : qqqIn ? (
+          <div>
+            <div className="text-[30px] font-black leading-none tracking-tight text-amber-400">
+              ⚡ QQQ in the flush.
+            </div>
+            <div className="text-[11px] font-mono text-amber-400/40 mt-1 tracking-wide">
+              <span className="text-muted-foreground/35">SPY still watching —</span> QQQ setups active
             </div>
           </div>
         ) : (
-          <div className="mb-4">
+          <div>
             <div className="text-[30px] font-black leading-none tracking-tight">
               Hunting the dip.
             </div>
             <div className="text-[11px] font-mono text-muted-foreground/35 mt-1 tracking-wide">
-              watching for{" "}
-              <span className="text-amber-400/70 font-bold">SPY</span>
-              {" "}&amp;{" "}
-              <span className="text-amber-400/70 font-bold">QQQ</span>
-              {" "}to enter THE FLUSH
+              watching <span className="text-amber-400/70 font-bold">SPY</span> &amp; <span className="text-amber-400/70 font-bold">QQQ</span> independently
             </div>
           </div>
         )}
+      </div>
 
-        {/* Dip meters */}
-        <div className="flex flex-col gap-2">
-          <DipMeter symbol="SPY" pctBelowHigh={spy.pctBelowHigh} inWindow={spyIn} />
-          <DipMeter symbol="QQQ" pctBelowHigh={qqq?.pctBelowHigh ?? 0} inWindow={qqqIn} />
-        </div>
-        {!flashReady && (
-          <div className="text-[9px] font-mono text-muted-foreground/20 mt-2 tracking-widest">
-            BARS FILL AS EACH INDEX APPROACHES THE FLUSH
-          </div>
-        )}
-        <div className="text-[9px] font-mono text-muted-foreground/20 mt-1.5 tracking-widest">
-          INDIVIDUAL DEEP DISCOUNTS ↓ SEE DASHBOARD BELOW
-        </div>
+      {/* ── Index cards — side by side, each independent ── */}
+      <div className="flex gap-px px-5 pb-4">
+        <IndexFlushCard
+          symbol="SPY"
+          price={spy.currentPrice}
+          pctBelowHigh={spy.pctBelowHigh}
+          inFlush={spyIn}
+        />
+        <IndexFlushCard
+          symbol="QQQ"
+          price={qqq?.currentPrice ?? 0}
+          pctBelowHigh={qqq?.pctBelowHigh ?? 0}
+          inFlush={qqqIn}
+        />
       </div>
 
       {/* ── Chart — SPY relative to rolling 20d high ── */}
