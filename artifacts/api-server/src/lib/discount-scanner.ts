@@ -233,7 +233,7 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
 
 // ─── Tier Classification ──────────────────────────────────────────────────────
 
-export type DiscountTier = "bounce" | "swing" | "position" | "spikedown";
+export type DiscountTier = "bounce" | "swing" | "position" | "flash";
 
 /**
  * Classify by DTE (the "how long do I have" dimension).
@@ -245,7 +245,7 @@ export type DiscountTier = "bounce" | "swing" | "position" | "spikedown";
  *   position = 46-180 DTE, 45%+ off peak — longer-runway thesis play
  *
  * Index ETF thresholds (lower — IV spikes on selloff days soften the option drop):
- *   spikedown = 1-14  DTE, 20%+ off peak, recentBigDrop=true — flush snap-back play
+ *   flash     = 1-14  DTE, 20%+ off peak, recentBigDrop=true — Flash Discount play
  *              (1-7 DTE = pure gamma lottery; 8-14 DTE = same thesis with a week+ runway)
  *   bounce    = 3-13  DTE, 25%+ off peak
  *   swing     = 14-45 DTE, 30%+ off peak
@@ -257,7 +257,7 @@ export function classifyTier(discountPct: number, dte: number, isIndexETF = fals
     // Spike Down — crushed near-ATM calls on SPY/QQQ/IWM after an institutional flush.
     // 1-7 DTE = pure gamma leverage; 8-14 DTE = same thesis, a week of runway to bounce.
     // Both are priced as lotto plays ($0.50-$3) after the option gets intraday-crushed.
-    if (recentBigDrop && dte <= 14 && discountPct >= 20) return "spikedown";
+    if (recentBigDrop && dte <= 14 && discountPct >= 20) return "flash";
     if (dte <= 13)  return discountPct >= 25 ? "bounce"   : null;
     if (dte <= 45)  return discountPct >= 30 ? "swing"    : null;
     if (dte <= 180) return discountPct >= 35 ? "position" : null;
@@ -807,6 +807,106 @@ async function fetchUnderlyingContext(symbol: string): Promise<UnderlyingContext
   } catch {
     return null;
   }
+}
+
+// ─── Market Pulse ─────────────────────────────────────────────────────────────
+
+export interface MarketSymbolPulse {
+  symbol:        string;
+  currentPrice:  number;
+  change1d:      number;   // % change from prev close
+  high20d:       number;
+  pctBelowHigh:  number;   // % below 20d high (positive = below)
+  recentBigDrop: boolean;
+  trend:         "up" | "flat" | "down";
+  bars:          Array<{ date: string; close: number }>;
+}
+
+export interface MarketPulseData {
+  flashReady: boolean;
+  spy:        MarketSymbolPulse | null;
+  qqq:        MarketSymbolPulse | null;
+  fetchedAt:  string;
+}
+
+async function fetchSymbolPulse(symbol: string): Promise<MarketSymbolPulse | null> {
+  const to   = new Date();
+  const from = new Date(to.getTime() - 60 * 86400000);
+  const path = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/1/day/` +
+    `${from.toISOString().slice(0, 10)}/${to.toISOString().slice(0, 10)}` +
+    `?adjusted=true&sort=asc&limit=65`;
+  try {
+    const json = (await polygonGet(path)) as {
+      results?: Array<{ t: number; o: number; c: number; v: number }>;
+    };
+    if (!json.results || json.results.length < 8) return null;
+
+    const closes  = json.results.map((b) => b.c);
+    const current = closes.at(-1)!;
+    const prev    = closes.at(-2)!;
+    const change1d = prev > 0 ? ((current - prev) / prev) * 100 : 0;
+    const high20d  = Math.max(...closes.slice(-20));
+    const pctBelowHigh = high20d > 0 ? ((high20d - current) / high20d) * 100 : 0;
+
+    // recentBigDrop — same logic as fetchUnderlyingContext (index ETF thresholds)
+    let recentBigDrop = false;
+    let cumulative5d  = 0;
+    for (let i = Math.max(1, closes.length - 5); i < closes.length; i++) {
+      const p = closes[i - 1]!, c = closes[i]!;
+      if (p > 0) {
+        const dayChg = ((c - p) / p) * 100;
+        if (dayChg <= -1.0) { recentBigDrop = true; break; }
+        cumulative5d += dayChg;
+      }
+    }
+    if (!recentBigDrop && cumulative5d <= -2.0) recentBigDrop = true;
+    if (!recentBigDrop && high20d > 0 && pctBelowHigh >= 4.0) recentBigDrop = true;
+    if (recentBigDrop && high20d > 0 && pctBelowHigh < 2.0)  recentBigDrop = false; // anti-recovery gate
+
+    const ref5d    = closes.at(-6) ?? closes[0]!;
+    const change5d = ref5d > 0 ? ((current - ref5d) / ref5d) * 100 : 0;
+    const trend: "up" | "flat" | "down" =
+      change5d > 1.5 ? "up" : change5d < -1.5 ? "down" : "flat";
+
+    return {
+      symbol,
+      currentPrice:  Math.round(current    * 100) / 100,
+      change1d:      Math.round(change1d   * 100) / 100,
+      high20d:       Math.round(high20d    * 100) / 100,
+      pctBelowHigh:  Math.round(pctBelowHigh * 100) / 100,
+      recentBigDrop,
+      trend,
+      bars: json.results.map((b) => ({
+        date:  new Date(b.t).toISOString().slice(0, 10),
+        close: Math.round(b.c * 100) / 100,
+      })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+let _pulseCacheData: MarketPulseData | null = null;
+let _pulseCacheAt   = 0;
+const PULSE_TTL_MS  = 5 * 60 * 1000; // 5 min
+
+export async function fetchMarketPulse(): Promise<MarketPulseData> {
+  if (_pulseCacheData && Date.now() - _pulseCacheAt < PULSE_TTL_MS) {
+    return _pulseCacheData;
+  }
+  const [spy, qqq] = await Promise.all([
+    fetchSymbolPulse("SPY"),
+    fetchSymbolPulse("QQQ"),
+  ]);
+  const result: MarketPulseData = {
+    flashReady: (spy?.recentBigDrop ?? false) || (qqq?.recentBigDrop ?? false),
+    spy,
+    qqq,
+    fetchedAt: new Date().toISOString(),
+  };
+  _pulseCacheData = result;
+  _pulseCacheAt   = Date.now();
+  return result;
 }
 
 // ─── Main Scanner ─────────────────────────────────────────────────────────────

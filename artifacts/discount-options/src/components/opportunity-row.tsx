@@ -27,17 +27,17 @@ interface OpportunityRowProps {
 }
 
 const TIER_VARIANT: Record<string, string> = {
-  bounce:    "bounce",
-  swing:     "swing",
-  position:  "position",
-  spikedown: "spikedown",
+  bounce:   "bounce",
+  swing:    "swing",
+  position: "position",
+  flash:    "spikedown", // reuses spikedown badge styling
 };
 
 const TIER_LABEL: Record<string, string> = {
-  bounce:    "BOUNCE",
-  swing:     "SWING",
-  position:  "POSITION",
-  spikedown: "⚡ SPIKE DOWN",
+  bounce:   "BOUNCE",
+  swing:    "SWING",
+  position: "POSITION",
+  flash:    "⚡ FLASH",
 };
 
 // ── Ticker Logo ───────────────────────────────────────────────────────────────
@@ -131,16 +131,16 @@ export function computePeriodStatus(
     const expiryMs = new Date(expiry + "T16:00:00").getTime();
     const remainingDte = Math.round((expiryMs - now.getTime()) / 86400000);
     const minRemaining =
-      tier === 'spikedown' ? 1 :
-      tier === 'bounce'    ? 1 :
+      tier === 'flash'  ? 1 :
+      tier === 'bounce' ? 1 :
       tier === 'swing'     ? 3 : 7; // position
     if (remainingDte <= minRemaining) return 'expired';
   }
 
   // Entry window from trigger date (based on original DTE to preserve original intent)
   const days =
-    tier === 'spikedown' ? Math.min(2,  Math.max(1, Math.round(dte * 0.50))) :
-    tier === 'bounce'    ? Math.min(3,  Math.max(1, Math.round(dte * 0.35))) :
+    tier === 'flash'  ? Math.min(2, Math.max(1, Math.round(dte * 0.50))) :
+    tier === 'bounce' ? Math.min(3, Math.max(1, Math.round(dte * 0.35))) :
     tier === 'swing'     ? Math.min(10, Math.max(3, Math.round(dte * 0.25))) :
     /* position */         Math.min(21, Math.max(7, Math.round(dte * 0.20)));
   const start = new Date(triggerDate + "T12:00:00");

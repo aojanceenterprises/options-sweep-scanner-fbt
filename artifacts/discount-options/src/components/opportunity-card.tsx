@@ -27,17 +27,17 @@ interface OpportunityCardProps {
 }
 
 const TIER_VARIANT: Record<string, string> = {
-  bounce:    "bounce",
-  swing:     "swing",
-  position:  "position",
-  spikedown: "spikedown",
+  bounce:   "bounce",
+  swing:    "swing",
+  position: "position",
+  flash:    "spikedown", // reuses spikedown badge styling
 };
 
 const TIER_LABEL: Record<string, string> = {
-  bounce:    "BOUNCE",
-  swing:     "SWING",
-  position:  "POSITION",
-  spikedown: "⚡ SPIKE DOWN",
+  bounce:   "BOUNCE",
+  swing:    "SWING",
+  position: "POSITION",
+  flash:    "⚡ FLASH",
 };
 
 export function OpportunityCard({ opportunity: opp, delay = 0, extraCount = 0 }: OpportunityCardProps) {

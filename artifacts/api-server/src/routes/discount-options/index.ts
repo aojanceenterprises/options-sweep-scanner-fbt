@@ -2,13 +2,13 @@ import { Router, type IRouter } from "express";
 import { desc, eq, and, sql } from "drizzle-orm";
 import { db, optionDiscountsTable } from "@workspace/db";
 import { z } from "zod";
-import { runDiscountScan, fetchOptionHistory, DISCOUNT_WATCHLIST } from "../../lib/discount-scanner";
+import { runDiscountScan, fetchOptionHistory, DISCOUNT_WATCHLIST, fetchMarketPulse } from "../../lib/discount-scanner";
 import { getInsights, scheduleInsightsRefresh } from "../../lib/insights-generator";
 import { runLearningCycle } from "../../lib/pattern-miner";
 
 const router: IRouter = Router();
 
-const TierEnum = z.enum(["bounce", "swing", "position", "spikedown"]);
+const TierEnum = z.enum(["bounce", "swing", "position", "flash"]);
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -18,7 +18,7 @@ const TierEnum = z.enum(["bounce", "swing", "position", "spikedown"]);
  * Short-dated bounce plays need smaller, faster targets — a 5-DTE option physically
  * cannot hold for a +100% swing-style move. Longer positions get wider targets.
  *
- *   spikedown : T1 +30%  T2 +75%   T3 +150%   (1-7 DTE snap-back)
+ *   flash     : T1 +30%  T2 +75%   T3 +150%   (1-14 DTE Flash Discount play)
  *   bounce    : T1 +40%  T2 +90%   T3 +175%   (3-13 DTE)
  *   swing     : T1 +50%  T2 +100%  T3 +200%   (14-45 DTE — unchanged)
  *   position  : T1 +60%  T2 +120%  T3 +250%   (46+ DTE)
@@ -31,7 +31,7 @@ function computeTargets(
 ) {
   if (!triggerPrice || triggerPrice <= 0) return { t1: null, t2: null, t3: null };
   const [m1, m2, m3] =
-    tier === "spikedown" ? [1.30, 1.75, 2.50] :
+    tier === "flash"     ? [1.30, 1.75, 2.50] :
     tier === "bounce"    ? [1.40, 1.90, 2.75] :
     tier === "position"  ? [1.60, 2.20, 3.50] :
                            [1.50, 2.00, 3.00]; // swing default
@@ -156,7 +156,7 @@ router.get("/discount-options/opportunities", async (req, res): Promise<void> =>
 
   const tier = tierRaw ? TierEnum.safeParse(tierRaw) : null;
   if (tier && !tier.success) {
-    res.status(400).json({ error: "Invalid tier. Must be bounce, swing, position, or spikedown." });
+    res.status(400).json({ error: "Invalid tier. Must be bounce, swing, position, or flash." });
     return;
   }
 
@@ -358,7 +358,7 @@ router.get("/discount-options/dashboard", async (req, res): Promise<void> => {
     if (r.tier === "bounce")        counts.bounce++;
     else if (r.tier === "swing")    counts.swing++;
     else if (r.tier === "position") counts.position++;
-    else if (r.tier === "spikedown") counts.bounce++; // spikedown counts toward bounce in dashboard stats
+    else if (r.tier === "flash") counts.bounce++; // flash counts toward bounce in dashboard stats
   }
 
   const lastScanned =
@@ -381,6 +381,19 @@ router.get("/discount-options/dashboard", async (req, res): Promise<void> => {
     watchlistSize: Object.keys(DISCOUNT_WATCHLIST).length,
     topDeals,
   });
+});
+
+// ─── Market Pulse ─────────────────────────────────────────────────────────────
+// Returns SPY + QQQ daily context + bars for the FlashPulseHeader chart.
+// Cached 5 min server-side; safe to poll every minute from the frontend.
+router.get("/discount-options/market-pulse", async (_req, res) => {
+  try {
+    const data = await fetchMarketPulse();
+    res.json(data);
+  } catch (err) {
+    console.error("[market-pulse]", err);
+    res.status(500).json({ error: "Failed to fetch market pulse" });
+  }
 });
 
 export default router;

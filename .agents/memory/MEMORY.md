@@ -1,3 +1,5 @@
+- [Flash Discount tier rename](flash-discount-tier.md) — "spikedown" renamed to "flash" everywhere (DB migrated 887 rows); never use "spikedown" in new code.
+- [Market Pulse / FlashPulseHeader](market-pulse-header.md) — SPY+QQQ dip-readiness widget at top of Discount Options dashboard; GET /discount-options/market-pulse, 5-min server cache.
 - [Pro tier architecture](pro-tier.md) — free/pro split uses localStorage-backed context; isPro gates Lab page and non-free watchlist tickers.
 - [Ticker cleanup rules](ticker-cleanup.md) — tickers with negative EV after tuning (NVDA exception) were removed; NVDA kept at oversold=52 TP=3 intentionally.
 - [Backtest seeding](backtest-seeding.md) — use tsx scripts (optimize.ts + seed-from-cache.ts), NOT the API route; dashboard WR uses backtest when live completed < 200.

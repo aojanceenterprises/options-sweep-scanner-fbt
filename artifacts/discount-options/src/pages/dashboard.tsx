@@ -5,10 +5,11 @@ import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { OpportunityCard } from "@/components/opportunity-card";
-import { Loader2, Zap, ArrowRight, TrendingDown, Search, Brain, RefreshCw, ChevronDown, ChevronUp, CheckCircle2 } from "lucide-react";
+import { Loader2, Zap, ArrowRight, TrendingDown, Search, Brain, RefreshCw, ChevronDown, ChevronUp, CheckCircle2, TrendingUp, Minus } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO } from "date-fns";
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
 
 import { useTriggerDiscountScan, getListDiscountOpportunitiesQueryKey } from "@workspace/api-client-react";
 
@@ -475,6 +476,197 @@ function StatPill({ label, value, color }: { label: string; value: string | numb
   );
 }
 
+// ── Flash Pulse Header ────────────────────────────────────────────────────────
+
+interface SymbolPulse {
+  symbol: string;
+  currentPrice: number;
+  change1d: number;
+  high20d: number;
+  pctBelowHigh: number;
+  recentBigDrop: boolean;
+  trend: "up" | "flat" | "down";
+  bars: Array<{ date: string; close: number }>;
+}
+
+interface MarketPulse {
+  flashReady: boolean;
+  spy: SymbolPulse | null;
+  qqq: SymbolPulse | null;
+  fetchedAt: string;
+}
+
+function useMarketPulse() {
+  return useQuery<MarketPulse>({
+    queryKey: ["market-pulse"],
+    queryFn: async () => {
+      const res = await fetch(`${BASE_URL}/api/discount-options/market-pulse`);
+      if (!res.ok) throw new Error("Failed to fetch market pulse");
+      return res.json();
+    },
+    refetchInterval: 3 * 60 * 1000, // every 3 min
+    staleTime:       3 * 60 * 1000,
+    retry: 2,
+    retryDelay: 3000,
+  });
+}
+
+// Normalize bars so the first close = 100 for a relative % chart
+function normalizeBars(bars: Array<{ date: string; close: number }>) {
+  if (!bars.length) return [];
+  const base = bars[0]!.close;
+  if (base === 0) return bars.map(b => ({ ...b, pct: 0 }));
+  return bars.map(b => ({
+    date:  b.date.slice(5), // "MM-DD"
+    close: b.close,
+    pct:   Math.round(((b.close - base) / base) * 10000) / 100,
+  }));
+}
+
+function SymbolCard({ data }: { data: SymbolPulse }) {
+  const norm = normalizeBars(data.bars);
+  const isDown = data.change1d < 0;
+  const changeColor = isDown ? "text-red-400" : "text-emerald-400";
+  const areaColor   = data.recentBigDrop ? "#f59e0b" : isDown ? "#ef4444" : "#10b981";
+  const TrendIcon   = data.trend === "up" ? TrendingUp : data.trend === "down" ? TrendingDown : Minus;
+  const trendColor  = data.trend === "up" ? "text-emerald-400" : data.trend === "down" ? "text-red-400" : "text-amber-400";
+
+  return (
+    <div className={`border p-3 flex flex-col gap-2 ${data.recentBigDrop ? "border-amber-500/40 bg-amber-500/5" : "border-border/50 bg-card/60"}`}>
+      {/* Symbol + status */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="font-black text-lg font-mono tracking-tight">{data.symbol}</span>
+          {data.recentBigDrop && (
+            <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 bg-amber-500/20 border border-amber-500/40 text-amber-400 tracking-widest">
+              IN DIP
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <TrendIcon className={`w-3.5 h-3.5 ${trendColor}`} />
+          <span className={`text-[10px] font-mono font-bold ${trendColor}`}>
+            {data.trend}
+          </span>
+        </div>
+      </div>
+
+      {/* Price row */}
+      <div className="flex items-end justify-between">
+        <div>
+          <div className="text-2xl font-bold font-mono">${data.currentPrice.toFixed(2)}</div>
+          <div className={`text-xs font-mono font-bold ${changeColor}`}>
+            {data.change1d >= 0 ? "+" : ""}{data.change1d.toFixed(2)}% today
+          </div>
+        </div>
+        <div className="text-right">
+          <div className="text-[10px] font-mono text-muted-foreground/60 tracking-widest">FROM 20D HIGH</div>
+          <div className={`text-sm font-bold font-mono ${data.pctBelowHigh > 3 ? "text-red-400" : data.pctBelowHigh > 1 ? "text-amber-400" : "text-emerald-400"}`}>
+            {data.pctBelowHigh > 0 ? "−" : "+"}{Math.abs(data.pctBelowHigh).toFixed(1)}%
+          </div>
+          <div className="text-[10px] font-mono text-muted-foreground/40">High: ${data.high20d.toFixed(2)}</div>
+        </div>
+      </div>
+
+      {/* Sparkline chart */}
+      <div className="h-[72px] -mx-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={norm} margin={{ top: 4, right: 2, left: 2, bottom: 0 }}>
+            <defs>
+              <linearGradient id={`grad-${data.symbol}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%"  stopColor={areaColor} stopOpacity={0.35} />
+                <stop offset="95%" stopColor={areaColor} stopOpacity={0.02} />
+              </linearGradient>
+            </defs>
+            <ReferenceLine y={0} stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
+            <XAxis dataKey="date" hide />
+            <YAxis domain={["auto", "auto"]} hide />
+            <Tooltip
+              content={({ active, payload }) => {
+                if (!active || !payload?.length) return null;
+                const p = payload[0]?.payload as { date: string; close: number; pct: number };
+                return (
+                  <div className="bg-background border border-border/60 px-2 py-1 text-[10px] font-mono">
+                    <div className="text-muted-foreground">{p.date}</div>
+                    <div className="font-bold">${p.close.toFixed(2)}</div>
+                    <div className={p.pct >= 0 ? "text-emerald-400" : "text-red-400"}>
+                      {p.pct >= 0 ? "+" : ""}{p.pct.toFixed(2)}%
+                    </div>
+                  </div>
+                );
+              }}
+            />
+            <Area
+              type="monotone"
+              dataKey="pct"
+              stroke={areaColor}
+              strokeWidth={1.5}
+              fill={`url(#grad-${data.symbol})`}
+              dot={false}
+              isAnimationActive={false}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+function FlashPulseHeader() {
+  const { data: pulse, isLoading } = useMarketPulse();
+
+  if (isLoading || !pulse) {
+    return (
+      <div className="border border-border/40 bg-card/40 p-4 flex items-center gap-3">
+        <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+        <span className="text-xs font-mono text-muted-foreground/60 tracking-widest">READING MARKET CONDITIONS...</span>
+      </div>
+    );
+  }
+
+  const { flashReady, spy, qqq, fetchedAt } = pulse;
+
+  return (
+    <div className={`border overflow-hidden ${flashReady ? "border-amber-500/50 bg-amber-950/10" : "border-border/40 bg-card/30"}`}>
+      {/* Status banner */}
+      <div className={`flex items-center justify-between px-4 py-3 border-b ${flashReady ? "border-amber-500/30 bg-amber-500/10" : "border-border/30"}`}>
+        <div className="flex items-center gap-3">
+          {/* Indicator dot */}
+          <div className="relative flex items-center justify-center w-3 h-3 shrink-0">
+            {flashReady ? (
+              <>
+                <div className="absolute w-3 h-3 rounded-full bg-amber-500/40 animate-ping" />
+                <div className="relative w-2 h-2 rounded-full bg-amber-400" />
+              </>
+            ) : (
+              <div className="w-2 h-2 rounded-full bg-muted-foreground/30" />
+            )}
+          </div>
+          <div>
+            <span className={`font-black tracking-wider text-sm font-mono ${flashReady ? "text-amber-400" : "text-muted-foreground/50"}`}>
+              {flashReady ? "⚡ FLASH DISCOUNT READY" : "— NO FLASH DISCOUNT"}
+            </span>
+            <p className={`text-[10px] font-mono mt-0.5 ${flashReady ? "text-amber-400/60" : "text-muted-foreground/30"}`}>
+              {flashReady
+                ? "SPY/QQQ IN DIP ZONE · FLASH SETUPS ACTIVE · BUY THE FLUSH"
+                : "MARKET AT OR NEAR HIGHS · STANDARD DISCOUNT SETUPS ONLY"}
+            </p>
+          </div>
+        </div>
+        <div className="text-[10px] font-mono text-muted-foreground/40 shrink-0">
+          {fetchedAt ? format(parseISO(fetchedAt), "h:mma") : ""}
+        </div>
+      </div>
+
+      {/* Symbol cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3">
+        {spy && <SymbolCard data={spy} />}
+        {qqq && <SymbolCard data={qqq} />}
+      </div>
+    </div>
+  );
+}
+
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 export default function Dashboard() {
   const queryClient = useQueryClient();
@@ -543,6 +735,9 @@ export default function Dashboard() {
           </Button>
         </div>
       </div>
+
+      {/* Flash Pulse — market conditions header */}
+      <FlashPulseHeader />
 
       {/* Stats grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
