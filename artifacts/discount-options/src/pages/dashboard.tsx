@@ -642,6 +642,9 @@ function FlashWindowChart({
             BARS FILL AS EACH INDEX APPROACHES THE FLUSH
           </div>
         )}
+        <div className="text-[9px] font-mono text-muted-foreground/20 mt-1.5 tracking-widest">
+          INDIVIDUAL DEEP DISCOUNTS ↓ SEE DASHBOARD BELOW
+        </div>
       </div>
 
       {/* ── Chart — SPY relative to rolling 20d high ── */}
