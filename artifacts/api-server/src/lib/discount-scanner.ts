@@ -78,7 +78,7 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   SPY:  "S&P 500 ETF",
   QQQ:  "Nasdaq-100 ETF",
   IWM:  "Russell 2000 ETF",
-  DIA:  "Dow Jones Industrial Average ETF",
+  // DIA removed per user request
   // ── Leveraged ETFs ──────────────────────────────────────────────────────────
   TQQQ: "ProShares UltraPro QQQ (3x Bull)",
   SOXL: "Direxion Daily Semis Bull 3X",
@@ -105,12 +105,11 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   TSLA: "Tesla",
   // ── Semiconductors ──────────────────────────────────────────────────────────
   AMD:  "AMD",
-  AVGO: "Broadcom",
-  QCOM: "Qualcomm",
+  // AVGO, QCOM removed per user request
   MU:   "Micron Technology",
   INTC: "Intel",
   ASML: "ASML Holding",
-  LRCX: "Lam Research",
+  // LRCX removed per user request
   AMAT: "Applied Materials",
   ARM:  "Arm Holdings",
   SMCI: "Super Micro Computer",
@@ -144,12 +143,12 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   GS:   "Goldman Sachs",
   MS:   "Morgan Stanley",
   BAC:  "Bank of America",
-  AXP:  "American Express",
+  // AXP removed per user request
   // ── Healthcare ──────────────────────────────────────────────────────────────
   UNH:  "UnitedHealth Group",
   LLY:  "Eli Lilly",
   JNJ:  "Johnson & Johnson",
-  ABBV: "AbbVie",
+  // ABBV removed per user request
   MRK:  "Merck",
   MRNA: "Moderna",
   // ── Consumer discretionary ──────────────────────────────────────────────────
@@ -179,7 +178,7 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   // ── Autos / EV ──────────────────────────────────────────────────────────────
   F:    "Ford Motor",
   GM:   "General Motors",
-  RIVN: "Rivian Automotive",
+  // RIVN removed per user request
   // ── Leveraged single-stock ETFs ─────────────────────────────────────────────
   TSLL: "Direxion Daily TSLA Bull 2X",
   MSFU: "Direxion Daily MSFT Bull 2X",
@@ -193,7 +192,7 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   ETHA: "iShares Ethereum Trust ETF",
   // ── Mega-cap / Blue chip additions ──────────────────────────────────────────
   ADBE: "Adobe",
-  APP:  "AppLovin",
+  // APP removed per user request (user said "APPV", closest match)
   CVNA: "Carvana",
   DIS:  "Disney",
   TSM:  "Taiwan Semiconductor",
@@ -873,10 +872,30 @@ async function archiveStaleWindows(): Promise<void> {
   }
 }
 
+// ─── Single-contract price fetch (milestone fallback) ────────────────────────
+// When an active row's contract drops out of the viable scan snapshot (because the
+// underlying moved up, pushing the strike ITM / out of the strikeMin range), fetch
+// the price directly from Polygon so milestone detection doesn't go blind.
+async function fetchContractCurrentPrice(contractTicker: string, underlyingSymbol: string): Promise<number> {
+  try {
+    const url = `${POLYGON_BASE}/v3/snapshot/options/${underlyingSymbol}/${encodeURIComponent(contractTicker)}?apiKey=${API_KEY}`;
+    const res = await fetch(url);
+    if (!res.ok) return 0;
+    const data = await res.json() as { results?: { day?: { close?: number; vwap?: number }; last_trade?: { price?: number } } };
+    const r = data.results;
+    return r?.day?.close ?? r?.day?.vwap ?? r?.last_trade?.price ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
 // ─── Milestone tracker ────────────────────────────────────────────────────────
-// For each active row whose contract appears in the fresh snapshot, check whether
-// the current option price has crossed T1 (+50%), T2 (+100%), or T3 (+200%)
-// relative to triggerPrice. Stamps hit timestamps once and tracks peakReturnPct.
+// For each active row:
+//   1. Look up current price in the fresh snapshot (fast path).
+//   2. If the contract isn't in the snapshot (underlying moved, strike out of range),
+//      fetch the price directly from Polygon — prevents stale rows that never close.
+// Stamps T1/T2/T3 hit timestamps once, tracks peakReturnPct, and updates currentPrice
+// in the DB so the UI always shows the latest value, not the entry-day snapshot.
 async function updateMilestones(
   symbol: string,
   contractPrices: Map<string, number>, // contractTicker → currentPrice
@@ -891,8 +910,16 @@ async function updateMilestones(
   const now = new Date();
 
   for (const row of activeRows) {
-    const currentPrice = contractPrices.get(row.contractTicker);
-    if (currentPrice == null || currentPrice <= 0) continue;
+    let currentPrice = contractPrices.get(row.contractTicker) ?? 0;
+
+    // Fallback: contract not in the scan snapshot (strike moved out of range because
+    // the underlying rallied). Fetch the live price directly so we don't go blind.
+    if (currentPrice <= 0) {
+      currentPrice = await fetchContractCurrentPrice(row.contractTicker, symbol);
+      await sleep(100); // gentle rate-limit for fallback fetches
+    }
+
+    if (currentPrice <= 0) continue;
 
     const entry = row.triggerPrice;
     if (!entry || entry <= 0) continue;
@@ -920,6 +947,13 @@ async function updateMilestones(
     if (!row.t2HitAt && currentPrice >= entry * m2) updates.t2HitAt = now;
     const t3Target = Math.min(entry * m3, row.peakPrice * 0.90);
     if (!row.t3HitAt && currentPrice >= t3Target) updates.t3HitAt = now;
+
+    // Always keep the stored currentPrice fresh so the UI doesn't show the
+    // stale entry-day price. This is especially important for fallback-fetched
+    // contracts (e.g. SLV $50c going from $2.43 → $4.15 after underlying rallied).
+    if (Math.abs(currentPrice - (row.currentPrice ?? 0)) >= 0.01) {
+      updates.currentPrice = currentPrice;
+    }
 
     if (Object.keys(updates).length > 0) {
       await db
