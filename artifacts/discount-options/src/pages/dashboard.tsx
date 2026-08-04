@@ -500,7 +500,7 @@ function useMarketPulse() {
   return useQuery<MarketPulse>({
     queryKey: ["market-pulse"],
     queryFn: async () => {
-      const res = await fetch(`${BASE_URL}/api/discount-options/market-pulse`);
+      const res = await fetch(`/api/discount-options/market-pulse`);
       if (!res.ok) throw new Error("Failed to fetch market pulse");
       return res.json();
     },
