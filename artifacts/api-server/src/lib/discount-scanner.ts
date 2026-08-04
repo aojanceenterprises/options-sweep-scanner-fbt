@@ -962,28 +962,37 @@ async function fetchMarketHeadlines(): Promise<MarketHeadline[]> {
     publisher?: { name?: string };
     tickers?: string[];
   };
-  const fetchNews = async (symbol: string): Promise<MarketHeadline[]> => {
-    const j = await polygonGet(
-      `/v2/reference/news?ticker=${symbol}&order=desc&sort=published_utc&limit=6`,
-    ).catch(() => null) as { results?: NewsItem[] } | null;
-    return (j?.results ?? [])
-      .filter((n) => n.title && n.published_utc)
-      .map((n): MarketHeadline => ({
-        symbol,
-        text:         n.title!.slice(0, 140),
-        source:       n.publisher?.name ?? "",
-        publishedUtc: n.published_utc!,
-        url:          n.article_url ?? "",
-      }));
-  };
   try {
-    const [spyNews, qqqNews] = await Promise.all([fetchNews("SPY"), fetchNews("QQQ")]);
-    // Merge, dedupe identical titles (index articles often tag both), newest first
+    // Whole-market wire: newest stories across all tickers — arrives minutes
+    // apart, unlike SPY/QQQ-tagged articles which can be days old.
+    const j = await polygonGet(
+      `/v2/reference/news?order=desc&sort=published_utc&limit=40`,
+    ).catch(() => null) as { results?: NewsItem[] } | null;
+    const cutoff = Date.now() - 12 * 3600_000; // last 12 hours
     const seen = new Set<string>();
-    return [...spyNews, ...qqqNews]
-      .sort((a, b) => b.publishedUtc.localeCompare(a.publishedUtc))
-      .filter((h) => !seen.has(h.text) && seen.add(h.text))
-      .slice(0, 8);
+    // Junk filter: legal-fishing PR, press-release wires, crypto spam
+    const SPAM_TITLE = /deadline alert|class action|shareholder(s)? (who|alert|rights)|law firm|investigat(es|ion) on behalf|reminds investors|lawsuit/i;
+    const SPAM_PUBLISHER = /globenewswire|accesswire|newsfile|prnewswire|business ?wire/i;
+    const all = (j?.results ?? [])
+      .filter((n) => n.title && n.published_utc
+        && !SPAM_TITLE.test(n.title)
+        && !SPAM_PUBLISHER.test(n.publisher?.name ?? ""))
+      .map((n): MarketHeadline => {
+        const tickers = (n.tickers ?? []).filter((t) => /^[A-Z]{1,5}$/.test(t));
+        // Prefer index tags, else the story's primary ticker
+        const idx = tickers.find((t) => t === "SPY" || t === "QQQ");
+        return {
+          symbol:       idx ?? tickers[0] ?? "MKT",
+          text:         n.title!.slice(0, 140),
+          source:       n.publisher?.name ?? "",
+          publishedUtc: n.published_utc!,
+          url:          n.article_url ?? "",
+        };
+      })
+      .filter((h) => !seen.has(h.text) && seen.add(h.text));
+    const fresh = all.filter((h) => new Date(h.publishedUtc).getTime() >= cutoff);
+    // Prefer fresh stories; fall back to newest available so the wire is never empty
+    return (fresh.length >= 3 ? fresh : all).slice(0, 10);
   } catch {
     return [];
   }

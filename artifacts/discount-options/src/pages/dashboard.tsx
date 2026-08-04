@@ -801,7 +801,9 @@ function FlashWindowChart({
                     <span className={`text-[9px] font-mono font-black px-1 py-px border ${
                       h.symbol === "SPY"
                         ? "text-amber-400 border-amber-500/30 bg-amber-500/8"
-                        : "text-sky-400 border-sky-500/30 bg-sky-500/8"
+                        : h.symbol === "QQQ"
+                          ? "text-sky-400 border-sky-500/30 bg-sky-500/8"
+                          : "text-muted-foreground/60 border-white/12 bg-white/4"
                     }`}>
                       {h.symbol}
                     </span>
