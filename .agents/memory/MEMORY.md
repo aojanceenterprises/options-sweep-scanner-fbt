@@ -26,5 +26,6 @@
 - [Persisted move alerts](persisted-move-alerts.md) — separate DB-backed feed (distinct from the ephemeral toast); piggybacks detection on the existing scan cron, not its own poll loop; AI "why it moved" reasons are best-effort and never block recording.
 - [/bdtinterest sales page](bdtinterest-sales-page.md) — public read-based sales-letter funnel in snapback (alt to the webinar); the /big link IS shown directly here (webinar guardrail is scoped to /freeaccess only).
 - [One-trial-per-email](one-trial-per-email.md) — usersTable.freeTrialUsedAt blocks a second free-tier grant after refund; paid repurchases unaffected; admin RESET TRIAL clears it; expired free-trial login shows a 2yr-upgrade CTA.
+- [Flush Discounts page gating](flush-discounts-page.md) — /flush shows curated SPY/QQQ scanner setups only; user rejected an always-on raw option-chain board ("no flush, no deals").
 - [Flush channel intraday pulse](flush-channel-intraday.md) — two-tier signal (confirmed 2% daily vs 1.25% intraday trigger); server & chart MUST share the 39-bar rolling-high window; Polygon 30m aggs need next_url pagination.
 - [Dynamic ticker watchlist sync](dynamic-ticker-watchlist-sync.md) — every "all tickers" read path must use getFullWatchlist()/getFullTickerConfig(), not the raw hardcoded WATCHLIST constant, or admin-added tickers silently vanish/get orphan-deleted.

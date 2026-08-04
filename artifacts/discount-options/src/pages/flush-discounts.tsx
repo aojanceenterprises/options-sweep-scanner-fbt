@@ -1,25 +1,13 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "wouter";
-import { Loader2, Zap, ArrowLeft, RefreshCw } from "lucide-react";
-import { format, parseISO } from "date-fns";
+import { Loader2, Zap, ArrowLeft } from "lucide-react";
+import { useListDiscountOpportunities } from "@workspace/api-client-react";
+import { OpportunityCard } from "@/components/opportunity-card";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
-interface FlushContract {
-  symbol: string;
-  contractTicker: string;
-  strike: number;
-  expiry: string;
-  dte: number;
-  price: number;
-  underlyingPrice: number;
-  otmPct: number;
-  openInterest: number;
-  dayVolume: number;
-}
-interface FlushBoard { contracts: FlushContract[]; fetchedAt: string }
-
 interface SymbolPulse {
   symbol: string;
+  currentPrice: number;
   recentBigDrop: boolean;
   intradayFlush: boolean;
   pctBelowHigh: number;
@@ -27,18 +15,8 @@ interface SymbolPulse {
 }
 interface MarketPulse { flashReady: boolean; spy: SymbolPulse | null; qqq: SymbolPulse | null; fetchedAt: string }
 
-// ── Price bands — cheap first, that's the point ────────────────────────────────
-const BANDS = [
-  { id: "bargain", label: "BARGAIN BIN",  sub: "$0.20 – $1.00 · max leverage lottos", min: 0.20, max: 1.00, accent: "emerald" },
-  { id: "cheap",   label: "CHEAP SEATS",  sub: "$1.00 – $3.00 · sweet spot",          min: 1.00, max: 3.00, accent: "amber"  },
-  { id: "prime",   label: "PRIME CUTS",   sub: "$3.00 – $8.00 · closer to the money", min: 3.00, max: 8.01, accent: "sky"    },
-] as const;
-
-const ACCENT: Record<string, { text: string; border: string; bg: string; bar: string }> = {
-  emerald: { text: "text-emerald-400", border: "border-emerald-500/25", bg: "bg-emerald-500/6",  bar: "from-emerald-500/60" },
-  amber:   { text: "text-amber-400",   border: "border-amber-500/25",   bg: "bg-amber-500/6",    bar: "from-amber-500/60"   },
-  sky:     { text: "text-sky-400",     border: "border-sky-500/25",     bg: "bg-sky-500/6",      bar: "from-sky-500/60"     },
-};
+const FLUSH_PCT = 2.0;           // confirmed flush zone (daily)
+const TRIGGER_PCT = 1.25;        // intraday trigger
 
 function symBadge(sym: string) {
   return sym === "SPY"
@@ -82,65 +60,72 @@ function DipStatusStrip({ pulse }: { pulse: MarketPulse | null }) {
           );
         })}
         <span className="ml-auto text-[9px] font-mono text-muted-foreground/30 hidden sm:block">
-          {anyIn ? "DISCOUNT ZONE ACTIVE — DEALS BELOW ARE LIVE" : "BOARD STAYS STOCKED · FLUSH OR NOT"}
+          {anyIn ? "DISCOUNT ZONE ACTIVE — DEALS ARE LIVE" : "DEALS UNLOCK WHEN THE FLUSH HITS"}
         </span>
       </div>
     </div>
   );
 }
 
-// ── Contract row ───────────────────────────────────────────────────────────────
-function ContractRow({ c }: { c: FlushContract }) {
+// ── Standby gauge — how far each index is from the flush zone ──────────────────
+function StandbyGauge({ c }: { c: SymbolPulse }) {
+  const dist = Math.abs(c.pctBelowHigh);              // how far off high we are
+  const progress = Math.min(1, dist / FLUSH_PCT);     // toward the 2% flush zone
+  const trig = c.intradayFlush;
   return (
-    <div className="grid grid-cols-[auto_1fr_auto_auto_auto_auto] sm:grid-cols-[auto_1fr_auto_auto_auto_auto_auto] items-center gap-x-3 px-3 py-2 border-b border-white/4 hover:bg-white/3 transition-colors">
-      <span className={`text-[10px] font-mono font-black px-1 py-px border ${symBadge(c.symbol)}`}>{c.symbol}</span>
-      <span className="text-[12px] font-mono text-foreground/85 font-bold whitespace-nowrap">
-        ${c.strike}c
-        <span className="ml-2 text-[10px] font-normal text-muted-foreground/45">
-          {format(parseISO(c.expiry), "MMM d")} · {c.dte}d
+    <div className="border border-white/8 p-5 relative overflow-hidden"
+      style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.02) 0%, transparent 60%)" }}>
+      <div className="flex items-center justify-between mb-3">
+        <span className={`text-[11px] font-mono font-black px-1.5 py-0.5 border ${symBadge(c.symbol)}`}>{c.symbol}</span>
+        <span className="text-[10px] font-mono text-muted-foreground/40">${c.currentPrice.toFixed(2)}</span>
+      </div>
+      <div className="h-1.5 bg-white/5 mb-2 relative overflow-hidden">
+        <div className={`h-full transition-all duration-700 ${trig ? "bg-emerald-500/70" : "bg-gradient-to-r from-white/15 to-amber-500/50"}`}
+          style={{ width: `${progress * 100}%` }} />
+        {/* trigger marker at 1.25 / 2.0 of the bar */}
+        <div className="absolute top-0 bottom-0 w-px bg-emerald-500/40" style={{ left: `${(TRIGGER_PCT / FLUSH_PCT) * 100}%` }} />
+      </div>
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] font-mono text-muted-foreground/45">
+          {dist.toFixed(1)}% off high · needs {FLUSH_PCT.toFixed(0)}%
         </span>
-      </span>
-      <span className="text-[13px] font-mono font-black text-foreground text-right tabular-nums">${c.price.toFixed(2)}</span>
-      <span className="text-[10px] font-mono text-muted-foreground/50 text-right tabular-nums whitespace-nowrap">+{c.otmPct.toFixed(1)}%</span>
-      <span className="hidden sm:block text-[10px] font-mono text-muted-foreground/40 text-right tabular-nums">OI {c.openInterest.toLocaleString()}</span>
-      <span className="text-[10px] font-mono text-muted-foreground/40 text-right tabular-nums">VOL {c.dayVolume.toLocaleString()}</span>
-      <span className="hidden sm:block text-[9px] font-mono text-muted-foreground/25 text-right">100x = ${(c.price * 100).toFixed(0)}</span>
+        <span className={`text-[10px] font-mono font-bold ${trig ? "text-emerald-400" : "text-muted-foreground/30"}`}>
+          {trig ? "⚡ TRIGGER FIRED" : `${Math.max(0, FLUSH_PCT - dist).toFixed(1)}% TO FLUSH`}
+        </span>
+      </div>
     </div>
   );
 }
 
 // ── Page ───────────────────────────────────────────────────────────────────────
 export default function FlushDiscounts() {
-  const [board, setBoard]   = useState<FlushBoard | null>(null);
-  const [pulse, setPulse]   = useState<MarketPulse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [symFilter, setSymFilter] = useState<"ALL" | "SPY" | "QQQ">("ALL");
+  const [pulse, setPulse] = useState<MarketPulse | null>(null);
+  const [pulseLoading, setPulseLoading] = useState(true);
 
   const load = useCallback(async () => {
     try {
-      const [bRes, pRes] = await Promise.all([
-        fetch(`/api/discount-options/flush-board`),
-        fetch(`/api/discount-options/market-pulse`),
-      ]);
-      if (bRes.ok) {
-        const b = await bRes.json();
-        if (Array.isArray(b?.contracts)) setBoard(b);
-      }
-      if (pRes.ok) {
-        const p = await pRes.json();
+      const res = await fetch(`/api/discount-options/market-pulse`);
+      if (res.ok) {
+        const p = await res.json();
         if (p && (p.spy || p.qqq)) setPulse(p);
       }
     } catch { /* keep last data */ }
-    setLoading(false);
+    setPulseLoading(false);
   }, []);
 
   useEffect(() => {
     load();
-    const id = setInterval(load, 120_000); // matches 2-min server cache
+    const id = setInterval(load, 60_000);
     return () => clearInterval(id);
   }, [load]);
 
-  const contracts = (board?.contracts ?? []).filter((c) => symFilter === "ALL" || c.symbol === symFilter);
+  // Curated SPY/QQQ setups from the real scanner (same cards + charts as Opportunities)
+  const { data: opps, isLoading: oppsLoading } = useListDiscountOpportunities({});
+  const indexDeals = (opps ?? []).filter((o) => o.symbol === "SPY" || o.symbol === "QQQ");
+
+  const cells  = [pulse?.spy, pulse?.qqq].filter(Boolean) as SymbolPulse[];
+  const anyHot = cells.some((c) => c.recentBigDrop || c.intradayFlush);
+  const loading = pulseLoading && oppsLoading;
 
   return (
     <div className="min-h-screen">
@@ -148,70 +133,62 @@ export default function FlushDiscounts() {
 
       <div className="max-w-6xl mx-auto px-5 py-8">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 flex-wrap mb-6">
-          <div>
-            <Link href="/" className="inline-flex items-center gap-1 text-[10px] font-mono text-muted-foreground/40 hover:text-muted-foreground/70 mb-2 transition-colors">
-              <ArrowLeft className="w-3 h-3" /> WAR ROOM
-            </Link>
-            <h1 className="text-3xl font-black tracking-tight flex items-center gap-2">
-              <Zap className="w-6 h-6 text-amber-400" /> Flush Discounts
-            </h1>
-            <p className="text-[11px] font-mono text-muted-foreground/50 mt-1">
-              Live SPY & QQQ calls · $0.20 – $8.00 · 7–35 days out · no 0DTEs · liquid contracts only
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {(["ALL", "SPY", "QQQ"] as const).map((s) => (
-              <button key={s} onClick={() => setSymFilter(s)}
-                className={`px-2.5 py-1 text-[10px] font-mono font-black tracking-wider border transition-colors ${
-                  symFilter === s
-                    ? "text-amber-400 border-amber-500/40 bg-amber-500/10"
-                    : "text-muted-foreground/40 border-white/8 hover:text-muted-foreground/70"
-                }`}>
-                {s}
-              </button>
-            ))}
-            <button onClick={() => { setLoading(true); load(); }}
-              className="p-1.5 border border-white/8 text-muted-foreground/40 hover:text-muted-foreground/80 transition-colors" title="Refresh">
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            </button>
-          </div>
+        <div className="mb-6">
+          <Link href="/" className="inline-flex items-center gap-1 text-[10px] font-mono text-muted-foreground/40 hover:text-muted-foreground/70 mb-2 transition-colors">
+            <ArrowLeft className="w-3 h-3" /> WAR ROOM
+          </Link>
+          <h1 className="text-3xl font-black tracking-tight flex items-center gap-2">
+            <Zap className="w-6 h-6 text-amber-400" /> Flush Discounts
+          </h1>
+          <p className="text-[11px] font-mono text-muted-foreground/50 mt-1">
+            SPY & QQQ discount plays · only when the flush actually hits · no junk in between
+          </p>
         </div>
 
-        {loading && !board ? (
+        {loading ? (
           <div className="flex items-center justify-center py-24 text-muted-foreground/40">
             <Loader2 className="w-5 h-5 animate-spin mr-2" />
-            <span className="text-[11px] font-mono">PULLING THE CHAIN…</span>
+            <span className="text-[11px] font-mono">READING THE MARKET…</span>
           </div>
-        ) : contracts.length === 0 ? (
-          <div className="border border-white/8 py-16 text-center">
-            <p className="text-[11px] font-mono text-muted-foreground/40">NO CONTRACTS IN RANGE RIGHT NOW — CHECK BACK AT THE OPEN</p>
-          </div>
+        ) : indexDeals.length > 0 ? (
+          <>
+            <div className="flex items-center gap-2 mb-4">
+              <span className="relative flex w-2 h-2">
+                <span className="dhf-pulse-ring absolute inline-flex w-full h-full rounded-full bg-emerald-500/50" />
+                <span className="relative inline-flex w-2 h-2 rounded-full bg-emerald-500" />
+              </span>
+              <span className="text-[11px] font-mono font-black tracking-widest text-emerald-400">
+                {indexDeals.length} LIVE FLUSH DISCOUNT{indexDeals.length === 1 ? "" : "S"}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {indexDeals.map((opp, i) => (
+                <OpportunityCard key={opp.id} opportunity={opp} delay={Math.min(i * 50, 400)} />
+              ))}
+            </div>
+          </>
         ) : (
-          <div className="space-y-6">
-            {BANDS.map((band) => {
-              const rows = contracts.filter((c) => c.price >= band.min && c.price < band.max);
-              if (!rows.length) return null;
-              const a = ACCENT[band.accent];
-              return (
-                <div key={band.id} className={`border ${a.border} overflow-hidden`}>
-                  <div className={`px-3 py-2 ${a.bg} border-b ${a.border} flex items-center gap-3 relative overflow-hidden`}>
-                    <div className={`absolute inset-y-0 left-0 w-24 bg-gradient-to-r ${a.bar} to-transparent opacity-15`} />
-                    <span className={`text-[11px] font-mono font-black tracking-widest ${a.text} relative`}>{band.label}</span>
-                    <span className="text-[9px] font-mono text-muted-foreground/40 relative">{band.sub}</span>
-                    <span className="ml-auto text-[9px] font-mono text-muted-foreground/30 relative">{rows.length} contracts</span>
-                  </div>
-                  <div className="max-h-[340px] overflow-y-auto">
-                    {rows.map((c) => <ContractRow key={c.contractTicker} c={c} />)}
-                  </div>
-                </div>
-              );
-            })}
-            {board && (
-              <p className="text-[9px] font-mono text-muted-foreground/25 text-right">
-                CHAIN SNAPSHOT · {format(parseISO(board.fetchedAt), "h:mm:ss a")} · REFRESHES EVERY 2 MIN
+          <div className="space-y-5">
+            {/* Standby — the honest state. No deals until the flush hits. */}
+            <div className="border border-white/8 px-6 py-8 text-center relative overflow-hidden"
+              style={{ background: "radial-gradient(ellipse at 50% 0%, rgba(245,158,11,0.05) 0%, transparent 60%)" }}>
+              <p className="text-lg font-black tracking-tight mb-1">
+                {anyHot ? "Trigger fired — scanning for deals…" : "No flush, no deals."}
               </p>
+              <p className="text-[11px] font-mono text-muted-foreground/45 max-w-lg mx-auto">
+                {anyHot
+                  ? "The intraday trigger fired. The scanner is hunting the chain — discount setups land here the moment they qualify."
+                  : "SPY and QQQ aren't in the discount zone yet. When they flush, real setups appear here automatically — with charts, targets, and entry windows. That's the whole point: we only buy when it's actually on sale."}
+              </p>
+            </div>
+            {cells.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {cells.map((c) => <StandbyGauge key={c.symbol} c={c} />)}
+              </div>
             )}
+            <p className="text-[9px] font-mono text-muted-foreground/25 text-center">
+              CHECKS EVERY MINUTE · SCANNER RUNS EVERY 15 MIN DURING MARKET HOURS
+            </p>
           </div>
         )}
       </div>
