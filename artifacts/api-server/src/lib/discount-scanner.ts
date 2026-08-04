@@ -825,19 +825,10 @@ export interface MarketSymbolPulse {
   intradayBars:  Array<{ t: number; close: number }>; // 30-min bars, ~10 trading days
 }
 
-export interface MarketHeadline {
-  symbol:       string;
-  text:         string;   // article title
-  source:       string;   // publisher name
-  publishedUtc: string;   // ISO timestamp
-  url:          string;
-}
-
 export interface MarketPulseData {
   flashReady: boolean;
   spy:        MarketSymbolPulse | null;
   qqq:        MarketSymbolPulse | null;
-  headlines:  MarketHeadline[];
   fetchedAt:  string;
 }
 
@@ -953,51 +944,6 @@ let _pulseCacheData: MarketPulseData | null = null;
 let _pulseCacheAt   = 0;
 const PULSE_TTL_MS  = 5 * 60 * 1000; // 5 min
 
-// Recent news headlines on SPY & QQQ — Polygon news API
-async function fetchMarketHeadlines(): Promise<MarketHeadline[]> {
-  type NewsItem = {
-    title?: string;
-    published_utc?: string;
-    article_url?: string;
-    publisher?: { name?: string };
-    tickers?: string[];
-  };
-  try {
-    // Whole-market wire: newest stories across all tickers — arrives minutes
-    // apart, unlike SPY/QQQ-tagged articles which can be days old.
-    const j = await polygonGet(
-      `/v2/reference/news?order=desc&sort=published_utc&limit=40`,
-    ).catch(() => null) as { results?: NewsItem[] } | null;
-    const cutoff = Date.now() - 12 * 3600_000; // last 12 hours
-    const seen = new Set<string>();
-    // Junk filter: legal-fishing PR, press-release wires, crypto spam
-    const SPAM_TITLE = /deadline alert|class action|shareholder(s)? (who|alert|rights)|law firm|investigat(es|ion) on behalf|reminds investors|lawsuit/i;
-    const SPAM_PUBLISHER = /globenewswire|accesswire|newsfile|prnewswire|business ?wire/i;
-    const all = (j?.results ?? [])
-      .filter((n) => n.title && n.published_utc
-        && !SPAM_TITLE.test(n.title)
-        && !SPAM_PUBLISHER.test(n.publisher?.name ?? ""))
-      .map((n): MarketHeadline => {
-        const tickers = (n.tickers ?? []).filter((t) => /^[A-Z]{1,5}$/.test(t));
-        // Prefer index tags, else the story's primary ticker
-        const idx = tickers.find((t) => t === "SPY" || t === "QQQ");
-        return {
-          symbol:       idx ?? tickers[0] ?? "MKT",
-          text:         n.title!.slice(0, 140),
-          source:       n.publisher?.name ?? "",
-          publishedUtc: n.published_utc!,
-          url:          n.article_url ?? "",
-        };
-      })
-      .filter((h) => !seen.has(h.text) && seen.add(h.text));
-    const fresh = all.filter((h) => new Date(h.publishedUtc).getTime() >= cutoff);
-    // Prefer fresh stories; fall back to newest available so the wire is never empty
-    return (fresh.length >= 3 ? fresh : all).slice(0, 10);
-  } catch {
-    return [];
-  }
-}
-
 let _pulseInflight: Promise<MarketPulseData> | null = null;
 
 export async function fetchMarketPulse(): Promise<MarketPulseData> {
@@ -1008,16 +954,14 @@ export async function fetchMarketPulse(): Promise<MarketPulseData> {
   if (_pulseInflight) return _pulseInflight;
   _pulseInflight = (async () => {
     try {
-      const [spy, qqq, headlines] = await Promise.all([
+      const [spy, qqq] = await Promise.all([
         fetchSymbolPulse("SPY"),
         fetchSymbolPulse("QQQ"),
-        fetchMarketHeadlines(),
       ]);
       const result: MarketPulseData = {
         flashReady: (spy?.recentBigDrop ?? false) || (qqq?.recentBigDrop ?? false),
         spy,
         qqq,
-        headlines,
         fetchedAt: new Date().toISOString(),
       };
       _pulseCacheData = result;
