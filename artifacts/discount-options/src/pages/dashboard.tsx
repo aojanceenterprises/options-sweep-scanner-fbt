@@ -794,7 +794,7 @@ function FlashWindowChart({
               <span className="text-[8px] font-mono font-black text-amber-400/80 tracking-widest whitespace-nowrap">LIVE WIRE</span>
             </div>
             <div className="flex-1 overflow-hidden relative py-1.5">
-              <div className="dhf-marquee-track flex items-center gap-8 whitespace-nowrap will-change-transform">
+              <div className="dhf-wire-track flex items-center gap-8 whitespace-nowrap will-change-transform">
                 {[...headlines, ...headlines].map((h, i) => (
                   <a key={i} href={h.url || undefined} target="_blank" rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 hover:opacity-100 opacity-90 transition-opacity">

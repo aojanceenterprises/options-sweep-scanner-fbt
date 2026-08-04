@@ -164,6 +164,17 @@
   animation: dhf-marquee 28s linear infinite;
 }
 
+/* News wire: content is much wider than the ticker strip, so it needs a far
+   longer duration to scroll at a readable pace */
+.dhf-wire-track {
+  display: flex;
+  width: max-content;
+  animation: dhf-marquee 180s linear infinite;
+}
+.dhf-wire-track:hover {
+  animation-play-state: paused;
+}
+
 .dhf-pulse-ring {
   animation: dhf-pulse-ring 2s ease-out infinite;
 }
