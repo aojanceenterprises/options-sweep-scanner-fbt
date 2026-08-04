@@ -9,7 +9,7 @@ import { Loader2, Zap, ArrowRight, TrendingDown, Search, Brain, RefreshCw, Chevr
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO } from "date-fns";
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceArea } from "recharts";
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceArea, ReferenceDot } from "recharts";
 
 import { useTriggerDiscountScan, getListDiscountOpportunitiesQueryKey } from "@workspace/api-client-react";
 
@@ -531,14 +531,25 @@ interface SymbolPulse {
   high20d: number;
   pctBelowHigh: number;
   recentBigDrop: boolean;
+  intradayFlush: boolean;
+  pctBelowIntradayHigh: number;
   trend: "up" | "flat" | "down";
   bars: Array<{ date: string; close: number }>;
+  intradayBars: Array<{ t: number; close: number }>;
+}
+
+interface MarketHeadline {
+  symbol: string;
+  changePct: number;
+  direction: "up" | "down";
+  text: string;
 }
 
 interface MarketPulse {
   flashReady: boolean;
   spy: SymbolPulse | null;
   qqq: SymbolPulse | null;
+  headlines: MarketHeadline[];
   fetchedAt: string;
 }
 
@@ -557,45 +568,59 @@ function useMarketPulse() {
   });
 }
 
-// Compute rolling 20d-high per bar and express each bar as % below that high.
+// Intraday flush channel — 30m bars, rolling intraday high.
 // dipPct = 0 when AT the high, goes negative as price falls.
-// −2% crosses the flash window threshold — that's the "sale event" zone.
-function buildWindowChart(bars: Array<{ date: string; close: number }>) {
-  type ChartRow = { date: string; dipPct: number; inWindow: boolean };
-  const rows: ChartRow[] = bars.map((bar, i) => {
-    const lookback = bars.slice(Math.max(0, i - 19), i + 1);
-    const high20d      = Math.max(...lookback.map(b => b.close));
-    const pctBelowHigh = high20d > 0 ? ((high20d - bar.close) / high20d) * 100 : 0;
-    return {
-      date:     bar.date.slice(5),
-      dipPct:   -Math.round(pctBelowHigh * 100) / 100, // 0=at high, negative=below
-      inWindow: pctBelowHigh >= 2.0,
-    };
-  });
+// −1.25% crosses the intraday flush threshold (trigger-happy early signal).
+const INTRADAY_FLUSH_PCT = 1.25;
 
-  // Group consecutive in-window bars into x-ranges for ReferenceArea
-  const windowRanges: Array<{ x1: string; x2: string }> = [];
-  let start: string | null = null;
-  for (let i = 0; i < rows.length; i++) {
-    if (rows[i]!.inWindow && !start) { start = rows[i]!.date; }
-    else if (!rows[i]!.inWindow && start) {
-      windowRanges.push({ x1: start, x2: rows[i - 1]!.date });
-      start = null;
-    }
+function buildIntradayChart(bars: Array<{ t: number; close: number }>) {
+  type ChartRow = { idx: number; label: string; dipPct: number; inWindow: boolean };
+  const rows: ChartRow[] = [];
+  let runningHigh = 0;
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i]!;
+    // rolling high over trailing ~3 trading days of 30m bars (≈39 bars)
+    const lookback = bars.slice(Math.max(0, i - 38), i + 1);
+    runningHigh = Math.max(...lookback.map(x => x.close));
+    const pctBelow = runningHigh > 0 ? ((runningHigh - b.close) / runningHigh) * 100 : 0;
+    // Market times shown in ET regardless of viewer timezone
+    const label = new Date(b.t).toLocaleString("en-US", {
+      timeZone: "America/New_York", month: "numeric", day: "numeric",
+      hour: "numeric", minute: "2-digit",
+    });
+    rows.push({
+      idx: i,
+      label: `${label} ET`,
+      dipPct: -Math.round(pctBelow * 100) / 100,
+      inWindow: pctBelow >= INTRADAY_FLUSH_PCT,
+    });
   }
-  if (start) windowRanges.push({ x1: start, x2: rows.at(-1)!.date });
 
-  return { rows, windowRanges };
+  // Signal bubbles: green = flush entry (discount trigger), red = back at highs
+  const buySignals:  Array<{ idx: number; dipPct: number }> = [];
+  const sellSignals: Array<{ idx: number; dipPct: number }> = [];
+  let wasIn = false, wasDeep = false;
+  for (const r of rows) {
+    if (r.inWindow && !wasIn) buySignals.push({ idx: r.idx, dipPct: r.dipPct });
+    if (r.inWindow) wasDeep = true;
+    if (!r.inWindow && r.dipPct >= -0.2 && wasDeep) {
+      sellSignals.push({ idx: r.idx, dipPct: r.dipPct });
+      wasDeep = false;
+    }
+    wasIn = r.inWindow;
+  }
+
+  return { rows, buySignals, sellSignals };
 }
 
 // ── Flash Window Chart ──────────────────────────────────────────────────────────
 // IndexFlushCard: independent gradient card per index showing its flush status
 function IndexFlushCard({
-  symbol, price, pctBelowHigh, inFlush,
-}: { symbol: string; price: number; pctBelowHigh: number; inFlush: boolean }) {
+  symbol, price, pctBelowHigh, inFlush, triggerFired,
+}: { symbol: string; price: number; pctBelowHigh: number; inFlush: boolean; triggerFired?: boolean }) {
   const progress  = Math.min(100, (pctBelowHigh / 2.0) * 100); // 0=at high, 100=at flush entry
   const distToFlush = Math.max(0, 2.0 - pctBelowHigh);
-  const isNear    = !inFlush && progress >= 65;
+  const isNear    = !inFlush && (triggerFired || progress >= 65);
 
   // Card gradient: dims to nothing at top-left, brightens toward flush color at bottom-right
   const cardBg = inFlush
@@ -634,7 +659,7 @@ function IndexFlushCard({
           isNear   ? "text-amber-500/70 border-amber-500/20 bg-amber-500/5" :
                      "text-muted-foreground/25 border-white/8"
         }`}>
-          {inFlush ? "⚡ IN FLUSH" : isNear ? "APPROACHING" : "WATCHING"}
+          {inFlush ? "⚡ IN FLUSH" : triggerFired ? "⚡ TRIGGER FIRED" : isNear ? "APPROACHING" : "WATCHING"}
         </span>
       </div>
 
@@ -666,14 +691,23 @@ function IndexFlushCard({
 }
 
 function FlashWindowChart({
-  spy, qqq, flashReady, fetchedAt,
-}: { spy: SymbolPulse | null; qqq: SymbolPulse | null; flashReady: boolean; fetchedAt: string }) {
+  spy, qqq, flashReady, fetchedAt, headlines,
+}: { spy: SymbolPulse | null; qqq: SymbolPulse | null; flashReady: boolean; fetchedAt: string; headlines: MarketHeadline[] }) {
   if (!spy?.bars.length) return null;
 
-  const { rows, windowRanges } = buildWindowChart(spy.bars);
-  const lineColor = flashReady ? "#f59e0b" : "#10b981";
-  const spyIn     = spy.recentBigDrop;
-  const qqqIn     = qqq?.recentBigDrop ?? false;
+  const hasIntraday = (spy.intradayBars?.length ?? 0) >= 10;
+  let intradaySource = hasIntraday ? spy.intradayBars : [];
+  // Append live price as final point so the channel reflects right now
+  if (hasIntraday && spy.currentPrice > 0 &&
+      spy.currentPrice !== spy.intradayBars.at(-1)!.close) {
+    intradaySource = [...intradaySource, { t: Date.now(), close: spy.currentPrice }];
+  }
+  const { rows, buySignals, sellSignals } = buildIntradayChart(intradaySource);
+  const spyIn    = spy.recentBigDrop;
+  const qqqIn    = qqq?.recentBigDrop ?? false;
+  const spyTrig  = spy.intradayFlush ?? false;
+  const qqqTrig  = qqq?.intradayFlush ?? false;
+  const anyTrig  = !spyIn && !qqqIn && (spyTrig || qqqTrig);
 
   return (
     <div>
@@ -706,6 +740,15 @@ function FlashWindowChart({
               <span className="text-muted-foreground/35">SPY still watching —</span> QQQ setups active
             </div>
           </div>
+        ) : anyTrig ? (
+          <div>
+            <div className="text-[30px] font-black leading-none tracking-tight text-emerald-400">
+              ⚡ Flush trigger fired.
+            </div>
+            <div className="text-[11px] font-mono text-emerald-400/50 mt-1 tracking-wide">
+              {spyTrig && qqqTrig ? "SPY & QQQ" : spyTrig ? "SPY" : "QQQ"} dipped ≥{INTRADAY_FLUSH_PCT}% intraday — smart system confirming it's a real discount zone
+            </div>
+          </div>
         ) : (
           <div>
             <div className="text-[30px] font-black leading-none tracking-tight">
@@ -725,122 +768,164 @@ function FlashWindowChart({
           price={spy.currentPrice}
           pctBelowHigh={spy.pctBelowHigh}
           inFlush={spyIn}
+          triggerFired={spyTrig}
         />
         <IndexFlushCard
           symbol="QQQ"
           price={qqq?.currentPrice ?? 0}
           pctBelowHigh={qqq?.pctBelowHigh ?? 0}
           inFlush={qqqIn}
+          triggerFired={qqqTrig}
         />
       </div>
 
-      {/* ── Chart — SPY relative to rolling 20d high ── */}
-      {/* dipPct = 0 at high, negative as it falls. -2% = flush entry. */}
-      {/* Red zone = price elevated (at highs). Green zone = sale territory (flush). */}
-      <div className="h-[140px]">
+      {/* ── MARKET MOVERS — live headlines strip ── */}
+      {headlines.length > 0 && (
+        <div className="mx-5 mb-3 border border-white/6 overflow-hidden relative"
+          style={{ background: "linear-gradient(90deg, rgba(245,158,11,0.05) 0%, transparent 30%)" }}>
+          <div className="flex items-stretch">
+            <div className="shrink-0 flex items-center gap-1.5 px-2.5 border-r border-amber-500/20 bg-amber-500/8">
+              <span className="relative flex w-1.5 h-1.5">
+                <span className="dhf-pulse-ring absolute inline-flex w-full h-full rounded-full bg-red-500/50" />
+                <span className="relative inline-flex w-1.5 h-1.5 rounded-full bg-red-500" />
+              </span>
+              <span className="text-[8px] font-mono font-black text-amber-400/80 tracking-widest whitespace-nowrap">MARKET MOVERS</span>
+            </div>
+            <div className="flex-1 overflow-hidden relative py-1.5">
+              <div className="dhf-marquee-track flex items-center gap-6 whitespace-nowrap will-change-transform">
+                {[...headlines, ...headlines, ...headlines, ...headlines].map((h, i) => (
+                  <span key={i} className="inline-flex items-center gap-1.5">
+                    <span className={`text-[10px] font-mono font-black ${h.direction === "down" ? "text-red-400" : "text-emerald-400"}`}>
+                      {h.direction === "down" ? "▼" : "▲"} {h.symbol}
+                    </span>
+                    <span className={`text-[10px] font-mono ${h.direction === "down" ? "text-red-400/60" : "text-emerald-400/60"}`}>
+                      {h.direction === "down" ? "" : "+"}{h.changePct}%
+                    </span>
+                    <span className="text-[9px] font-mono text-muted-foreground/35">
+                      {h.direction === "down" ? "flushing · discount forming" : "ripping"}
+                    </span>
+                    <span className="text-white/10">·</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── FLUSH CHANNEL — 30-min SPY, rainbow heat band ── */}
+      {/* dipPct = 0 at intraday high, negative as it falls. −1.25% = flush trigger. */}
+      {/* The band burns hottest at the highs (expensive) and cools into the flush. */}
+      <div className="px-5 pb-1 flex items-center justify-between">
+        <span className="text-[9px] font-mono text-muted-foreground/25 tracking-widest">SPY · 30-MIN FLUSH CHANNEL · LAST ~10 SESSIONS</span>
+        <span className="text-[9px] font-mono text-amber-500/40 tracking-widest">TRIGGER ↓{INTRADAY_FLUSH_PCT}%</span>
+      </div>
+      {!hasIntraday ? (
+        <div className="h-[100px] mx-5 mb-3 border border-white/6 flex items-center justify-center">
+          <span className="text-[10px] font-mono text-muted-foreground/30 tracking-widest">INTRADAY DATA UNAVAILABLE — RETRYING ON NEXT REFRESH</span>
+        </div>
+      ) : (
+      <div className="h-[190px] relative">
+        {/* Ambient edge vignette so the band melts into the card */}
+        <div className="pointer-events-none absolute inset-0 z-10"
+          style={{ background: "linear-gradient(90deg, rgba(0,0,0,0.55) 0%, transparent 6%, transparent 94%, rgba(0,0,0,0.55) 100%)" }} />
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={rows} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
+          <AreaChart data={rows} margin={{ top: 6, right: 0, left: 0, bottom: 2 }}>
             <defs>
-              {/* Neutral area under the line */}
+              {/* Rainbow heat channel: crimson at highs → orange → amber → fade */}
+              <linearGradient id="grad-channel" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%"   stopColor="#7f1d1d" stopOpacity={0.85} />
+                <stop offset="14%"  stopColor="#dc2626" stopOpacity={0.75} />
+                <stop offset="32%"  stopColor="#ea580c" stopOpacity={0.62} />
+                <stop offset="52%"  stopColor="#f59e0b" stopOpacity={0.48} />
+                <stop offset="74%"  stopColor="#eab308" stopOpacity={0.30} />
+                <stop offset="100%" stopColor="#eab308" stopOpacity={0.06} />
+              </linearGradient>
+              {/* Flush zone: emerald glow that dims with depth */}
+              <linearGradient id="grad-flushzone" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%"   stopColor="#10b981" stopOpacity={0.30} />
+                <stop offset="45%"  stopColor="#059669" stopOpacity={0.14} />
+                <stop offset="100%" stopColor="#022c22" stopOpacity={0.02} />
+              </linearGradient>
+              {/* Soft white under-line fill */}
               <linearGradient id="grad-line" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%"   stopColor="#ffffff" stopOpacity={0.06} />
+                <stop offset="0%"   stopColor="#ffffff" stopOpacity={0.05} />
                 <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
               </linearGradient>
+              {/* Glow filter for signal bubbles */}
+              <filter id="bubble-glow" x="-80%" y="-80%" width="260%" height="260%">
+                <feGaussianBlur stdDeviation="2.2" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" /><feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
             </defs>
 
-            {/* ── RED zone: at/near highs — price is elevated, not a discount ── */}
-            <ReferenceArea
-              y1={-2}
-              y2={1}
-              fill="rgba(239,68,68,0.10)"
-              stroke="none"
-              ifOverflow="hidden"
+            {/* Heat band: at-highs zone burns red→amber down to the trigger */}
+            <ReferenceArea y1={-INTRADAY_FLUSH_PCT} y2={0.6} fill="url(#grad-channel)" stroke="none" ifOverflow="hidden" />
+            {/* Flush zone: emerald glow below the trigger */}
+            <ReferenceArea y1={-8} y2={-INTRADAY_FLUSH_PCT} fill="url(#grad-flushzone)" stroke="none" ifOverflow="hidden" />
+
+            {/* Trigger line */}
+            <ReferenceLine
+              y={-INTRADAY_FLUSH_PCT}
+              stroke="rgba(16,185,129,0.6)"
+              strokeDasharray="6 4"
+              label={{
+                value: "⚡ FLUSH TRIGGER",
+                position: "insideBottomRight",
+                style: { fontSize: 8, fontFamily: "monospace", fill: "rgba(16,185,129,0.8)", fontWeight: "bold", letterSpacing: "0.1em" },
+              }}
             />
-
-            {/* ── GREEN zone: below -2% — sale territory ── */}
-            <ReferenceArea
-              y1={-20}
-              y2={-2}
-              fill="rgba(34,197,94,0.08)"
-              stroke="none"
-              ifOverflow="hidden"
-            />
-
-            {/* Historical flush periods: bright green — confirmed sale events */}
-            {windowRanges.map((r, i) => (
-              <ReferenceArea
-                key={i}
-                x1={r.x1}
-                x2={r.x2}
-                y1={-20}
-                y2={-2}
-                fill="rgba(34,197,94,0.28)"
-                stroke="rgba(34,197,94,0.40)"
-                strokeWidth={0}
-                ifOverflow="hidden"
-                label={{
-                  value: "⚡ FLUSH",
-                  position: "insideBottom",
-                  style: {
-                    fontSize: 8,
-                    fontFamily: "monospace",
-                    fontWeight: "bold",
-                    fill: "rgba(34,197,94,0.85)",
-                    letterSpacing: "0.1em",
-                  },
-                }}
-              />
-            ))}
-
-            {/* 0% line = "AT HIGHS" */}
             <ReferenceLine
               y={0}
-              stroke="rgba(239,68,68,0.30)"
-              strokeDasharray="3 3"
+              stroke="rgba(220,38,38,0.35)"
+              strokeDasharray="2 4"
               label={{
-                value: "AT HIGHS",
+                value: "AT HIGHS · EXPENSIVE",
                 position: "insideTopRight",
-                style: { fontSize: 8, fontFamily: "monospace", fill: "rgba(239,68,68,0.45)", letterSpacing: "0.08em" },
+                style: { fontSize: 8, fontFamily: "monospace", fill: "rgba(248,113,113,0.55)", letterSpacing: "0.1em" },
               }}
             />
 
-            {/* -2% line = THE FLUSH threshold */}
-            <ReferenceLine
-              y={-2}
-              stroke="rgba(34,197,94,0.55)"
-              strokeDasharray="5 3"
-              label={{
-                value: "⚡ FLUSH",
-                position: "insideBottomRight",
-                style: { fontSize: 8, fontFamily: "monospace", fill: "rgba(34,197,94,0.75)", fontWeight: "bold", letterSpacing: "0.08em" },
-              }}
-            />
-
-            {/* SPY line — white so it reads against both red and green zones */}
+            {/* Price line — white, cuts through the heat band */}
             <Area
               type="monotone"
               dataKey="dipPct"
-              stroke="rgba(255,255,255,0.75)"
-              strokeWidth={2}
+              stroke="rgba(255,255,255,0.85)"
+              strokeWidth={1.6}
               fill="url(#grad-line)"
               dot={false}
               isAnimationActive={false}
             />
 
-            <XAxis dataKey="date" hide />
-            <YAxis hide domain={["dataMin", 1]} />
+            {/* Signal bubbles: green = flush trigger fired, red = back at highs */}
+            {buySignals.map((s, i) => (
+              <ReferenceDot key={`b${i}`} x={s.idx} y={s.dipPct} r={6}
+                fill="#10b981" fillOpacity={0.9} stroke="#022c22" strokeWidth={1.5}
+                ifOverflow="hidden" style={{ filter: "url(#bubble-glow)" }}
+                label={{ value: "⚡", position: "center", style: { fontSize: 7 } }} />
+            ))}
+            {sellSignals.map((s, i) => (
+              <ReferenceDot key={`s${i}`} x={s.idx} y={s.dipPct} r={5}
+                fill="#ef4444" fillOpacity={0.85} stroke="#450a0a" strokeWidth={1.5}
+                ifOverflow="hidden" style={{ filter: "url(#bubble-glow)" }} />
+            ))}
+
+            <XAxis dataKey="idx" type="number" domain={["dataMin", "dataMax"]} hide />
+            <YAxis hide domain={["dataMin", 0.6]} />
             <Tooltip
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const d = payload.find(p => p.dataKey === "dipPct")?.payload as
-                  { date: string; dipPct: number; inWindow: boolean } | undefined;
+                  { label: string; dipPct: number; inWindow: boolean } | undefined;
                 if (!d) return null;
                 const pct = -d.dipPct;
                 return (
                   <div className="bg-background/95 border border-border/50 px-2.5 py-1.5 text-[10px] font-mono shadow-lg">
-                    <div className="text-muted-foreground/50 mb-0.5">{d.date}</div>
-                    <div className={pct < 2 ? "text-red-400/60" : "text-emerald-400"}>
-                      {pct < 2 ? `${pct.toFixed(1)}% below high · elevated` : `${pct.toFixed(1)}% below high`}
+                    <div className="text-muted-foreground/50 mb-0.5">{d.label}</div>
+                    <div className={d.inWindow ? "text-emerald-400" : "text-red-400/60"}>
+                      {pct.toFixed(2)}% below intraday high{d.inWindow ? "" : " · elevated"}
                     </div>
                     {d.inWindow && <div className="text-emerald-400 font-bold mt-0.5">⚡ FLUSH ZONE</div>}
                   </div>
@@ -850,6 +935,7 @@ function FlashWindowChart({
           </AreaChart>
         </ResponsiveContainer>
       </div>
+      )}
 
       {/* ── Footer ── */}
       <div className="flex items-center gap-4 px-5 py-2.5 border-t border-border/10">
@@ -865,7 +951,7 @@ function FlashWindowChart({
           <svg width="18" height="5" viewBox="0 0 18 5">
             <line x1="0" y1="2.5" x2="18" y2="2.5" stroke="rgba(34,197,94,0.55)" strokeWidth="1.5" strokeDasharray="5 3" />
           </svg>
-          <span className="text-[9px] font-mono text-muted-foreground/20 tracking-widest">THE FLUSH · 60D SPY</span>
+          <span className="text-[9px] font-mono text-muted-foreground/20 tracking-widest">FLUSH TRIGGER · 30-MIN SPY</span>
         </div>
         <div className="ml-auto">
           <Link href="/opportunities?symbols=SPY,QQQ">
@@ -1001,7 +1087,7 @@ function FlashPulseHeader() {
       </div>
 
       {/* ── Chart section ── */}
-      <FlashWindowChart spy={spy} qqq={qqq} flashReady={flashReady} fetchedAt={fetchedAt} />
+      <FlashWindowChart spy={spy} qqq={qqq} flashReady={flashReady} fetchedAt={fetchedAt} headlines={pulse?.headlines ?? []} />
     </div>
   );
 }

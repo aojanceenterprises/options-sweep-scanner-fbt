@@ -818,27 +818,56 @@ export interface MarketSymbolPulse {
   high20d:       number;
   pctBelowHigh:  number;   // % below 20d high (positive = below)
   recentBigDrop: boolean;
+  intradayFlush: boolean;  // trigger-happy: ≥1.25% below recent intraday high on 30m bars
+  pctBelowIntradayHigh: number; // % below rolling intraday high (30m bars, last 10d)
   trend:         "up" | "flat" | "down";
   bars:          Array<{ date: string; close: number }>;
+  intradayBars:  Array<{ t: number; close: number }>; // 30-min bars, ~10 trading days
+}
+
+export interface MarketHeadline {
+  symbol:    string;
+  changePct: number;
+  direction: "up" | "down";
+  text:      string;
 }
 
 export interface MarketPulseData {
   flashReady: boolean;
   spy:        MarketSymbolPulse | null;
   qqq:        MarketSymbolPulse | null;
+  headlines:  MarketHeadline[];
   fetchedAt:  string;
 }
 
 async function fetchSymbolPulse(symbol: string): Promise<MarketSymbolPulse | null> {
   const to   = new Date();
   const from = new Date(to.getTime() - 60 * 86400000);
+  const from30m = new Date(to.getTime() - 14 * 86400000); // ~10 trading days of 30m bars
   const path = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/1/day/` +
     `${from.toISOString().slice(0, 10)}/${to.toISOString().slice(0, 10)}` +
     `?adjusted=true&sort=asc&limit=65`;
+  const path30m = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/30/minute/` +
+    `${from30m.toISOString().slice(0, 10)}/${to.toISOString().slice(0, 10)}` +
+    `?adjusted=true&sort=asc&limit=5000`;
   const snapPath = `/v2/snapshot/locale/us/markets/stocks/tickers/${encodeURIComponent(symbol)}`;
+
+  // Polygon paginates 30m aggs aggressively (sometimes 1 day/page) — follow next_url
+  const fetch30mPaged = async (): Promise<Array<{ t: number; c: number }>> => {
+    const out: Array<{ t: number; c: number }> = [];
+    let next: string | null = path30m;
+    for (let page = 0; next && page < 15; page++) {
+      const j = await polygonGet(next) as { results?: Array<{ t: number; c: number }>; next_url?: string };
+      out.push(...(j.results ?? []));
+      next = j.next_url ? j.next_url.replace(POLYGON_BASE, "") : null;
+    }
+    return out;
+  };
+
   try {
-    const [json, snapJson] = await Promise.all([
+    const [json, bars30m, snapJson] = await Promise.all([
       polygonGet(path) as Promise<{ results?: Array<{ t: number; o: number; c: number; v: number }> }>,
+      fetch30mPaged().catch(() => [] as Array<{ t: number; c: number }>),
       polygonGet(snapPath).catch(() => null) as Promise<{ ticker?: { day?: { c?: number }; lastTrade?: { p?: number } } } | null>,
     ]);
     if (!json.results || json.results.length < 8) return null;
@@ -878,6 +907,26 @@ async function fetchSymbolPulse(symbol: string): Promise<MarketSymbolPulse | nul
     const trend: "up" | "flat" | "down" =
       change5d > 1.5 ? "up" : change5d < -1.5 ? "down" : "flat";
 
+    // ── Trigger-happy intraday flush — 30m bars, rolling intraday high ──
+    // More sensitive than recentBigDrop: fires at ≥1.25% below the recent
+    // intraday high. The smart gate (recentBigDrop) stays the "confirmed"
+    // signal; intradayFlush is the early heads-up.
+    const intradayBars = bars30m
+      .filter((b) => b.c > 0)
+      .map((b) => ({ t: b.t, close: Math.round(b.c * 100) / 100 }));
+    let intradayFlush = false;
+    let pctBelowIntradayHigh = 0;
+    if (intradayBars.length >= 10) {
+      // Canonical rolling window: trailing 39 bars (~3 sessions of 30m bars),
+      // INCLUDING the live price — must match the frontend chart's window.
+      const ref = current > 0 ? current : intradayBars.at(-1)!.close;
+      const windowCloses = [...intradayBars.slice(-38).map((b) => b.close), ref];
+      const intradayHigh = Math.max(...windowCloses);
+      // Live price can exceed delayed 30m bars — clamp at 0 (at/above high = no dip)
+      pctBelowIntradayHigh = intradayHigh > 0 ? Math.max(0, ((intradayHigh - ref) / intradayHigh) * 100) : 0;
+      intradayFlush = pctBelowIntradayHigh >= 1.25;
+    }
+
     return {
       symbol,
       currentPrice:  Math.round(current    * 100) / 100,
@@ -885,11 +934,14 @@ async function fetchSymbolPulse(symbol: string): Promise<MarketSymbolPulse | nul
       high20d:       Math.round(high20d    * 100) / 100,
       pctBelowHigh:  Math.round(pctBelowHigh * 100) / 100,
       recentBigDrop,
+      intradayFlush,
+      pctBelowIntradayHigh: Math.round(pctBelowIntradayHigh * 100) / 100,
       trend,
       bars: json.results.map((b) => ({
         date:  new Date(b.t).toISOString().slice(0, 10),
         close: Math.round(b.c * 100) / 100,
       })),
+      intradayBars,
     };
   } catch {
     return null;
@@ -900,23 +952,81 @@ let _pulseCacheData: MarketPulseData | null = null;
 let _pulseCacheAt   = 0;
 const PULSE_TTL_MS  = 5 * 60 * 1000; // 5 min
 
+// Market-moving headlines — top gainers/losers from Polygon snapshot
+async function fetchMarketHeadlines(): Promise<MarketHeadline[]> {
+  type SnapTicker = { ticker?: string; todaysChangePerc?: number; day?: { v?: number; c?: number }; prevDay?: { c?: number } };
+  try {
+    const [gainers, losers] = await Promise.all([
+      polygonGet(`/v2/snapshot/locale/us/markets/stocks/gainers`).catch(() => null) as Promise<{ tickers?: SnapTicker[] } | null>,
+      polygonGet(`/v2/snapshot/locale/us/markets/stocks/losers`).catch(() => null) as Promise<{ tickers?: SnapTicker[] } | null>,
+    ]);
+    const clean = (list: SnapTicker[] | undefined, dir: "up" | "down") =>
+      (list ?? [])
+        .filter((t) => {
+          if (!t.ticker || !Number.isFinite(t.todaysChangePerc)) return false;
+          // skip illiquid junk: warrants (5-letter ending W), penny stocks, low volume, absurd swings
+          if (!/^[A-Z]{1,4}$/.test(t.ticker)) return false;
+          if (Math.abs(t.todaysChangePerc!) >= 30) return false;
+          const px  = t.day?.c ?? t.prevDay?.c ?? 0;
+          const vol = t.day?.v ?? 0;
+          return px >= 5 && vol >= 500_000;
+        })
+        .slice(0, 4)
+        .map((t): MarketHeadline => {
+          const pct = Math.round(t.todaysChangePerc! * 10) / 10;
+          return {
+            symbol: t.ticker!,
+            changePct: pct,
+            direction: dir,
+            text: dir === "down"
+              ? `${t.ticker} flushing ${pct}% — discount forming`
+              : `${t.ticker} ripping +${pct}%`,
+          };
+        });
+    // interleave losers first (that's what we hunt), then gainers
+    const l = clean(losers?.tickers, "down");
+    const g = clean(gainers?.tickers, "up");
+    const out: MarketHeadline[] = [];
+    for (let i = 0; i < Math.max(l.length, g.length); i++) {
+      if (l[i]) out.push(l[i]!);
+      if (g[i]) out.push(g[i]!);
+    }
+    return out.slice(0, 6);
+  } catch {
+    return [];
+  }
+}
+
+let _pulseInflight: Promise<MarketPulseData> | null = null;
+
 export async function fetchMarketPulse(): Promise<MarketPulseData> {
   if (_pulseCacheData && Date.now() - _pulseCacheAt < PULSE_TTL_MS) {
     return _pulseCacheData;
   }
-  const [spy, qqq] = await Promise.all([
-    fetchSymbolPulse("SPY"),
-    fetchSymbolPulse("QQQ"),
-  ]);
-  const result: MarketPulseData = {
-    flashReady: (spy?.recentBigDrop ?? false) || (qqq?.recentBigDrop ?? false),
-    spy,
-    qqq,
-    fetchedAt: new Date().toISOString(),
-  };
-  _pulseCacheData = result;
-  _pulseCacheAt   = Date.now();
-  return result;
+  // Coalesce concurrent cache misses into one upstream fetch
+  if (_pulseInflight) return _pulseInflight;
+  _pulseInflight = (async () => {
+    try {
+      const [spy, qqq, headlines] = await Promise.all([
+        fetchSymbolPulse("SPY"),
+        fetchSymbolPulse("QQQ"),
+        fetchMarketHeadlines(),
+      ]);
+      const result: MarketPulseData = {
+        flashReady: (spy?.recentBigDrop ?? false) || (qqq?.recentBigDrop ?? false),
+        spy,
+        qqq,
+        headlines,
+        fetchedAt: new Date().toISOString(),
+      };
+      _pulseCacheData = result;
+      _pulseCacheAt   = Date.now();
+      return result;
+    } finally {
+      _pulseInflight = null;
+    }
+  })();
+  return _pulseInflight;
 }
 
 // ─── Main Scanner ─────────────────────────────────────────────────────────────
