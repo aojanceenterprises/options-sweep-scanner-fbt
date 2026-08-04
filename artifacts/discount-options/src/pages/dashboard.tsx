@@ -623,7 +623,7 @@ function FlashWindowChart({
               Hunting the dip.
             </div>
             <div className="text-[11px] font-mono text-muted-foreground/35 mt-1 tracking-wide">
-              watching for SPY &amp; QQQ to flush into the discount window
+              watching for SPY &amp; QQQ to enter THE FLUSH
             </div>
           </div>
         )}
@@ -635,7 +635,7 @@ function FlashWindowChart({
         </div>
         {!flashReady && (
           <div className="text-[9px] font-mono text-muted-foreground/20 mt-2 tracking-widest">
-            BARS FILL AS EACH INDEX APPROACHES THE −2% FLASH WINDOW
+            BARS FILL AS EACH INDEX APPROACHES THE FLUSH
           </div>
         )}
       </div>
@@ -712,7 +712,7 @@ function FlashWindowChart({
               stroke="rgba(245,158,11,0.60)"
               strokeDasharray="5 3"
               label={{
-                value: "⚡ WINDOW",
+                value: "⚡ FLUSH",
                 position: "insideBottomRight",
                 style: { fontSize: 8, fontFamily: "monospace", fill: "rgba(245,158,11,0.75)", fontWeight: "bold", letterSpacing: "0.08em" },
               }}
@@ -744,7 +744,7 @@ function FlashWindowChart({
                     <div className={pct < 2 ? "text-muted-foreground/60" : "text-amber-400"}>
                       {pct.toFixed(1)}% below 20d high
                     </div>
-                    {d.inWindow && <div className="text-amber-400 font-bold mt-0.5">⚡ discount window open</div>}
+                    {d.inWindow && <div className="text-amber-400 font-bold mt-0.5">⚡ THE FLUSH</div>}
                   </div>
                 );
               }}
@@ -763,7 +763,7 @@ function FlashWindowChart({
           <svg width="18" height="5" viewBox="0 0 18 5">
             <line x1="0" y1="2.5" x2="18" y2="2.5" stroke="rgba(245,158,11,0.6)" strokeWidth="1.5" strokeDasharray="5 3" />
           </svg>
-          <span className="text-[9px] font-mono text-muted-foreground/20 tracking-widest">WINDOW ENTRY · 60D SPY</span>
+          <span className="text-[9px] font-mono text-muted-foreground/20 tracking-widest">THE FLUSH · 60D SPY</span>
         </div>
       </div>
     </div>

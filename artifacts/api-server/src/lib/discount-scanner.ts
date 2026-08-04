@@ -835,15 +835,25 @@ async function fetchSymbolPulse(symbol: string): Promise<MarketSymbolPulse | nul
   const path = `/v2/aggs/ticker/${encodeURIComponent(symbol)}/range/1/day/` +
     `${from.toISOString().slice(0, 10)}/${to.toISOString().slice(0, 10)}` +
     `?adjusted=true&sort=asc&limit=65`;
+  const snapPath = `/v2/snapshot/locale/us/markets/stocks/tickers/${encodeURIComponent(symbol)}`;
   try {
-    const json = (await polygonGet(path)) as {
-      results?: Array<{ t: number; o: number; c: number; v: number }>;
-    };
+    const [json, snapJson] = await Promise.all([
+      polygonGet(path) as Promise<{ results?: Array<{ t: number; o: number; c: number; v: number }> }>,
+      polygonGet(snapPath).catch(() => null) as Promise<{ ticker?: { day?: { c?: number }; lastTrade?: { p?: number } } } | null>,
+    ]);
     if (!json.results || json.results.length < 8) return null;
 
-    const closes  = json.results.map((b) => b.c);
-    const current = closes.at(-1)!;
-    const prev    = closes.at(-2)!;
+    const closes    = json.results.map((b) => b.c);
+    const lastClose = closes.at(-1)!;
+    // Use live intraday price if available — catches intraday dips before daily close
+    const snap     = (snapJson as any)?.ticker;
+    const livePrice = (snap?.lastTrade?.p ?? 0) > 0
+      ? snap!.lastTrade!.p as number
+      : (snap?.day?.c ?? 0) > 0
+        ? snap!.day!.c as number
+        : 0;
+    const current  = livePrice > 0 ? livePrice : lastClose;
+    const prev     = closes.at(-2)!;
     const change1d = prev > 0 ? ((current - prev) / prev) * 100 : 0;
     const high20d  = Math.max(...closes.slice(-20));
     const pctBelowHigh = high20d > 0 ? ((high20d - current) / high20d) * 100 : 0;
