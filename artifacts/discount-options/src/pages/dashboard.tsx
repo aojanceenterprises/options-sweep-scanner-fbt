@@ -511,21 +511,19 @@ function useMarketPulse() {
   });
 }
 
-// Compute rolling 20d-high per bar and detect which bars fall inside the flash window
-// (≥2% below rolling 20d high = anti-recovery gate lifts, window is open)
+// Compute rolling 20d-high per bar and express each bar as % below that high.
+// dipPct = 0 when AT the high, goes negative as price falls.
+// −2% crosses the flash window threshold — that's the "sale event" zone.
 function buildWindowChart(bars: Array<{ date: string; close: number }>) {
-  const base = bars[0]?.close ?? 1;
-  type ChartRow = { date: string; pct: number; threshold: number; inWindow: boolean };
+  type ChartRow = { date: string; dipPct: number; inWindow: boolean };
   const rows: ChartRow[] = bars.map((bar, i) => {
     const lookback = bars.slice(Math.max(0, i - 19), i + 1);
-    const high20d   = Math.max(...lookback.map(b => b.close));
-    const pctBelow  = high20d > 0 ? ((high20d - bar.close) / high20d) * 100 : 0;
-    const thresholdPrice = high20d * 0.98; // -2% → window opens
+    const high20d      = Math.max(...lookback.map(b => b.close));
+    const pctBelowHigh = high20d > 0 ? ((high20d - bar.close) / high20d) * 100 : 0;
     return {
-      date:      bar.date.slice(5),
-      pct:       base > 0 ? Math.round(((bar.close       - base) / base) * 10000) / 100 : 0,
-      threshold: base > 0 ? Math.round(((thresholdPrice  - base) / base) * 10000) / 100 : 0,
-      inWindow:  pctBelow >= 2.0,
+      date:     bar.date.slice(5),
+      dipPct:   -Math.round(pctBelowHigh * 100) / 100, // 0=at high, negative=below
+      inWindow: pctBelowHigh >= 2.0,
     };
   });
 
@@ -545,141 +543,208 @@ function buildWindowChart(bars: Array<{ date: string; close: number }>) {
 }
 
 // ── Flash Window Chart ──────────────────────────────────────────────────────────
+// DipMeter: visual progress bar showing how close a symbol is to the flash window
+function DipMeter({ symbol, pctBelowHigh, inWindow }: { symbol: string; pctBelowHigh: number; inWindow: boolean }) {
+  // fill = pctBelowHigh / 2.0 → 0% at high, 100% at window edge, capped at 100%
+  const fill = Math.min(100, (pctBelowHigh / 2.0) * 100);
+  const nearEdge = !inWindow && fill >= 70;
+
+  return (
+    <div className="flex items-center gap-3">
+      <span className={`text-[11px] font-black font-mono tracking-widest w-8 shrink-0 ${inWindow ? "text-amber-400" : nearEdge ? "text-amber-500/80" : "text-muted-foreground/40"}`}>
+        {symbol}
+      </span>
+      <div className="flex-1 h-2 bg-white/5 relative overflow-hidden" style={{ borderRadius: 1 }}>
+        {inWindow ? (
+          <div className="absolute inset-0 bg-amber-400 animate-pulse" style={{ borderRadius: 1 }} />
+        ) : (
+          <div
+            className={`absolute inset-y-0 left-0 transition-all ${nearEdge ? "bg-amber-500" : "bg-white/20"}`}
+            style={{ width: `${fill}%`, borderRadius: 1 }}
+          />
+        )}
+      </div>
+      <span className={`text-[11px] font-mono font-bold w-14 text-right shrink-0 ${inWindow ? "text-amber-400" : nearEdge ? "text-amber-500/80" : "text-muted-foreground/30"}`}>
+        {inWindow ? "OPEN ⚡" : `↓${Math.max(0, 2.0 - pctBelowHigh).toFixed(1)}%`}
+      </span>
+    </div>
+  );
+}
+
 function FlashWindowChart({
   spy, qqq, flashReady, fetchedAt,
 }: { spy: SymbolPulse | null; qqq: SymbolPulse | null; flashReady: boolean; fetchedAt: string }) {
   if (!spy?.bars.length) return null;
 
   const { rows, windowRanges } = buildWindowChart(spy.bars);
-  const lineColor   = flashReady ? "#f59e0b" : "#10b981";
-  const spyToWin    = Math.max(0, 2.0 - (spy.pctBelowHigh ?? 0));
-  const qqqToWin    = Math.max(0, 2.0 - (qqq?.pctBelowHigh ?? 0));
+  const lineColor = flashReady ? "#f59e0b" : "#10b981";
+  const spyIn     = spy.recentBigDrop;
+  const qqqIn     = qqq?.recentBigDrop ?? false;
 
   return (
     <div>
-      {/* ── Status header ── */}
-      <div className="flex items-start justify-between px-5 pt-5 pb-3">
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            {flashReady ? (
-              <>
-                <div className="relative w-2 h-2 shrink-0">
-                  <div className="absolute inset-0 rounded-full bg-amber-500/50 animate-ping" />
-                  <div className="relative w-2 h-2 rounded-full bg-amber-400" />
-                </div>
-                <span className="text-[10px] font-mono tracking-[0.18em] text-amber-500/70 uppercase">Flash Window Open</span>
-              </>
-            ) : (
-              <>
-                <div className="w-2 h-2 rounded-full bg-muted-foreground/20 shrink-0" />
-                <span className="text-[10px] font-mono tracking-[0.18em] text-muted-foreground/30 uppercase">Next Flash Window</span>
-              </>
-            )}
-          </div>
-
+      {/* ── Top bar ── */}
+      <div className={`flex items-center justify-between px-5 py-2.5 border-b ${flashReady ? "border-amber-500/30 bg-amber-500/8" : "border-border/15"}`}>
+        <div className="flex items-center gap-2">
           {flashReady ? (
             <>
-              <div className="text-[28px] font-black leading-none tracking-tight text-amber-400">
-                Buy the dip.
+              <div className="relative w-2 h-2 shrink-0">
+                <div className="absolute inset-0 rounded-full bg-amber-400/60 animate-ping" />
+                <div className="relative w-2 h-2 rounded-full bg-amber-400" />
               </div>
-              <div className="text-[13px] font-mono text-amber-400/50 mt-2">
-                SPY &amp; QQQ are in the zone — flash setups active
-              </div>
+              <span className="text-[10px] font-mono font-bold tracking-[0.2em] text-amber-400">⚡ FLASH SALE ON</span>
             </>
           ) : (
             <>
-              <div className="text-[28px] font-black leading-none tracking-tight">
-                Waiting for the flush.
-              </div>
-              <div className="flex items-center gap-4 mt-2">
-                <div>
-                  <div className="text-[9px] font-mono text-muted-foreground/30 tracking-widest mb-0.5">SPY</div>
-                  <div className="text-[15px] font-black font-mono text-amber-500/80">↓{spyToWin.toFixed(1)}%</div>
-                </div>
-                <div className="w-px h-8 bg-border/30" />
-                <div>
-                  <div className="text-[9px] font-mono text-muted-foreground/30 tracking-widest mb-0.5">QQQ</div>
-                  <div className="text-[15px] font-black font-mono text-amber-500/80">↓{qqqToWin.toFixed(1)}%</div>
-                </div>
-                <div className="text-[11px] font-mono text-muted-foreground/25 self-end pb-0.5 ml-1">
-                  to enter window
-                </div>
-              </div>
+              <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/20 shrink-0" />
+              <span className="text-[10px] font-mono tracking-[0.2em] text-muted-foreground/30">DISCOUNT RADAR</span>
             </>
           )}
         </div>
-
-        <div className="text-right shrink-0 pt-0.5">
-          <div className="text-[9px] font-mono text-muted-foreground/20 tracking-widest">60D · SPY</div>
-          <div className="text-[9px] font-mono text-muted-foreground/20 mt-0.5">
-            {fetchedAt ? format(parseISO(fetchedAt), "h:mma") : ""}
-          </div>
-        </div>
+        <span className="text-[9px] font-mono text-muted-foreground/20">
+          {fetchedAt ? format(parseISO(fetchedAt), "h:mma") : ""}
+        </span>
       </div>
 
-      {/* ── Chart ── */}
-      <div className="h-[110px]">
+      {/* ── Headline + meters ── */}
+      <div className="px-5 pt-4 pb-3">
+        {flashReady ? (
+          <div className="mb-4">
+            <div className={`text-[32px] font-black leading-none tracking-tight text-amber-400`}>
+              Discounts are live.
+            </div>
+            <div className="text-[12px] font-mono text-amber-400/50 mt-1.5 tracking-wide">
+              SPY &amp; QQQ flushed into the zone — flash setups active now
+            </div>
+          </div>
+        ) : (
+          <div className="mb-4">
+            <div className="text-[30px] font-black leading-none tracking-tight">
+              Hunting the dip.
+            </div>
+            <div className="text-[11px] font-mono text-muted-foreground/35 mt-1 tracking-wide">
+              watching for SPY &amp; QQQ to flush into the discount window
+            </div>
+          </div>
+        )}
+
+        {/* Dip meters */}
+        <div className="flex flex-col gap-2">
+          <DipMeter symbol="SPY" pctBelowHigh={spy.pctBelowHigh} inWindow={spyIn} />
+          <DipMeter symbol="QQQ" pctBelowHigh={qqq?.pctBelowHigh ?? 0} inWindow={qqqIn} />
+        </div>
+        {!flashReady && (
+          <div className="text-[9px] font-mono text-muted-foreground/20 mt-2 tracking-widest">
+            BARS FILL AS EACH INDEX APPROACHES THE −2% FLASH WINDOW
+          </div>
+        )}
+      </div>
+
+      {/* ── Chart — SPY relative to rolling 20d high ── */}
+      {/* dipPct = 0 at high, negative as it falls. -2% line = flash window entry */}
+      <div className="h-[120px]">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={rows} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
+          <AreaChart data={rows} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
             <defs>
-              <linearGradient id="grad-flash-spy" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%"  stopColor={lineColor} stopOpacity={0.18} />
-                <stop offset="100%" stopColor={lineColor} stopOpacity={0} />
+              {/* Above the -2% line: neutral green fill */}
+              <linearGradient id="grad-above" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%"   stopColor="#10b981" stopOpacity={0.08} />
+                <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
+              </linearGradient>
+              {/* Below the -2% line (window zone): amber fill */}
+              <linearGradient id="grad-window" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%"   stopColor="#f59e0b" stopOpacity={0.35} />
+                <stop offset="100%" stopColor="#f59e0b" stopOpacity={0.08} />
               </linearGradient>
             </defs>
 
-            {/* Amber shaded bands = historical flash window periods */}
+            {/* ── Flash sale zone: the amber "discount window" region ── */}
+            {/* Shades everything below -2% threshold */}
+            <ReferenceArea
+              y1={-2}
+              y2={-20}
+              fill="rgba(245,158,11,0.10)"
+              stroke="none"
+              ifOverflow="hidden"
+            />
+
+            {/* Historical window x-ranges: brighter amber + sale tag label */}
             {windowRanges.map((r, i) => (
               <ReferenceArea
                 key={i}
                 x1={r.x1}
                 x2={r.x2}
-                fill="rgba(245,158,11,0.13)"
-                stroke="rgba(245,158,11,0.18)"
+                y1={-2}
+                y2={-20}
+                fill="rgba(245,158,11,0.25)"
+                stroke="rgba(245,158,11,0.35)"
                 strokeWidth={0}
                 ifOverflow="hidden"
+                label={{
+                  value: "⚡ SALE",
+                  position: "insideBottom",
+                  style: {
+                    fontSize: 8,
+                    fontFamily: "monospace",
+                    fontWeight: "bold",
+                    fill: "rgba(245,158,11,0.8)",
+                    letterSpacing: "0.1em",
+                  },
+                }}
               />
             ))}
 
-            {/* Rolling window threshold — dashed line = -2% from rolling 20d high */}
-            <Area
-              type="monotone"
-              dataKey="threshold"
-              stroke="rgba(245,158,11,0.40)"
-              strokeWidth={1}
-              strokeDasharray="5 4"
-              fill="transparent"
-              dot={false}
-              isAnimationActive={false}
-              legendType="none"
+            {/* 0% line = "AT HIGHS" — no discounts above here */}
+            <ReferenceLine
+              y={0}
+              stroke="rgba(255,255,255,0.10)"
+              strokeDasharray="3 3"
+              label={{
+                value: "AT HIGHS",
+                position: "insideTopRight",
+                style: { fontSize: 8, fontFamily: "monospace", fill: "rgba(255,255,255,0.15)", letterSpacing: "0.08em" },
+              }}
             />
 
-            {/* SPY price line */}
+            {/* -2% line = "FLASH WINDOW" threshold */}
+            <ReferenceLine
+              y={-2}
+              stroke="rgba(245,158,11,0.60)"
+              strokeDasharray="5 3"
+              label={{
+                value: "⚡ WINDOW",
+                position: "insideBottomRight",
+                style: { fontSize: 8, fontFamily: "monospace", fill: "rgba(245,158,11,0.75)", fontWeight: "bold", letterSpacing: "0.08em" },
+              }}
+            />
+
+            {/* SPY price line — dips into the sale zone show clearly */}
             <Area
               type="monotone"
-              dataKey="pct"
-              stroke={lineColor}
-              strokeWidth={2}
-              fill="url(#grad-flash-spy)"
+              dataKey="dipPct"
+              stroke={flashReady ? "#f59e0b" : "#10b981"}
+              strokeWidth={2.5}
+              fill={flashReady ? "url(#grad-window)" : "url(#grad-above)"}
               dot={false}
               isAnimationActive={false}
             />
 
             <XAxis dataKey="date" hide />
-            <YAxis hide domain={["auto", "auto"]} />
+            <YAxis hide domain={["dataMin", 1]} />
             <Tooltip
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
-                const d = payload.find(p => p.dataKey === "pct")?.payload as
-                  { date: string; pct: number; inWindow: boolean } | undefined;
+                const d = payload.find(p => p.dataKey === "dipPct")?.payload as
+                  { date: string; dipPct: number; inWindow: boolean } | undefined;
                 if (!d) return null;
+                const pct = -d.dipPct; // convert back: positive = below high
                 return (
-                  <div className="bg-background/95 border border-border/60 px-2 py-1.5 text-[10px] font-mono shadow">
-                    <div className="text-muted-foreground/60">{d.date}</div>
-                    <div className={d.pct >= 0 ? "text-emerald-400" : "text-red-400"}>
-                      SPY {d.pct >= 0 ? "+" : ""}{d.pct.toFixed(2)}%
+                  <div className="bg-background/95 border border-border/50 px-2.5 py-1.5 text-[10px] font-mono shadow-lg">
+                    <div className="text-muted-foreground/50 mb-0.5">{d.date}</div>
+                    <div className={pct < 2 ? "text-muted-foreground/60" : "text-amber-400"}>
+                      {pct.toFixed(1)}% below 20d high
                     </div>
-                    {d.inWindow && <div className="text-amber-400 mt-0.5">⚡ in flash window</div>}
+                    {d.inWindow && <div className="text-amber-400 font-bold mt-0.5">⚡ discount window open</div>}
                   </div>
                 );
               }}
@@ -688,15 +753,17 @@ function FlashWindowChart({
         </ResponsiveContainer>
       </div>
 
-      {/* ── Footer legend ── */}
-      <div className="flex items-center gap-4 px-5 py-2.5 border-t border-border/15">
+      {/* ── Footer ── */}
+      <div className="flex items-center gap-4 px-5 py-2 border-t border-border/10">
         <div className="flex items-center gap-1.5">
-          <div className="w-5 h-2 bg-amber-500/12 border border-amber-500/20" />
-          <span className="text-[9px] font-mono text-muted-foreground/25 tracking-widest">PAST WINDOWS</span>
+          <div className="w-4 h-2 rounded-sm" style={{ background: "rgba(245,158,11,0.22)" }} />
+          <span className="text-[9px] font-mono text-muted-foreground/20 tracking-widest">FLASH SALE ZONE</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <svg width="20" height="6" viewBox="0 0 20 6"><line x1="0" y1="3" x2="20" y2="3" stroke="rgba(245,158,11,0.4)" strokeWidth="1.5" strokeDasharray="5 4" /></svg>
-          <span className="text-[9px] font-mono text-muted-foreground/25 tracking-widest">WINDOW ENTRY LEVEL</span>
+          <svg width="18" height="5" viewBox="0 0 18 5">
+            <line x1="0" y1="2.5" x2="18" y2="2.5" stroke="rgba(245,158,11,0.6)" strokeWidth="1.5" strokeDasharray="5 3" />
+          </svg>
+          <span className="text-[9px] font-mono text-muted-foreground/20 tracking-widest">WINDOW ENTRY · 60D SPY</span>
         </div>
       </div>
     </div>
