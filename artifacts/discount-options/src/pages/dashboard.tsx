@@ -511,161 +511,194 @@ function useMarketPulse() {
   });
 }
 
-// Normalize bars so the first close = 100 for a relative % chart
-function normalizeBars(bars: Array<{ date: string; close: number }>) {
-  if (!bars.length) return [];
-  const base = bars[0]!.close;
-  if (base === 0) return bars.map(b => ({ ...b, pct: 0 }));
-  return bars.map(b => ({
-    date:  b.date.slice(5), // "MM-DD"
-    close: b.close,
-    pct:   Math.round(((b.close - base) / base) * 10000) / 100,
-  }));
+// Compute rolling 20d-high per bar and detect which bars fall inside the flash window
+// (≥2% below rolling 20d high = anti-recovery gate lifts, window is open)
+function buildWindowChart(bars: Array<{ date: string; close: number }>) {
+  const base = bars[0]?.close ?? 1;
+  type ChartRow = { date: string; pct: number; threshold: number; inWindow: boolean };
+  const rows: ChartRow[] = bars.map((bar, i) => {
+    const lookback = bars.slice(Math.max(0, i - 19), i + 1);
+    const high20d   = Math.max(...lookback.map(b => b.close));
+    const pctBelow  = high20d > 0 ? ((high20d - bar.close) / high20d) * 100 : 0;
+    const thresholdPrice = high20d * 0.98; // -2% → window opens
+    return {
+      date:      bar.date.slice(5),
+      pct:       base > 0 ? Math.round(((bar.close       - base) / base) * 10000) / 100 : 0,
+      threshold: base > 0 ? Math.round(((thresholdPrice  - base) / base) * 10000) / 100 : 0,
+      inWindow:  pctBelow >= 2.0,
+    };
+  });
+
+  // Group consecutive in-window bars into x-ranges for ReferenceArea
+  const windowRanges: Array<{ x1: string; x2: string }> = [];
+  let start: string | null = null;
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i]!.inWindow && !start) { start = rows[i]!.date; }
+    else if (!rows[i]!.inWindow && start) {
+      windowRanges.push({ x1: start, x2: rows[i - 1]!.date });
+      start = null;
+    }
+  }
+  if (start) windowRanges.push({ x1: start, x2: rows.at(-1)!.date });
+
+  return { rows, windowRanges };
 }
 
-function SymbolCard({ data }: { data: SymbolPulse }) {
-  const norm = normalizeBars(data.bars);
-  const base = data.bars[0]?.close ?? 1;
+// ── Flash Window Chart ──────────────────────────────────────────────────────────
+function FlashWindowChart({
+  spy, qqq, flashReady, fetchedAt,
+}: { spy: SymbolPulse | null; qqq: SymbolPulse | null; flashReady: boolean; fetchedAt: string }) {
+  if (!spy?.bars.length) return null;
 
-  // Convert an absolute price to the normalized-% scale used by the chart
-  const toNorm = (price: number) =>
-    base > 0 ? Math.round(((price - base) / base) * 10000) / 100 : 0;
-
-  // Flash window thresholds (in chart's normalized-% space):
-  //   - entry: 2% below 20d high — anti-recovery gate lifts, window opens
-  //   - deep:  4% below 20d high — guaranteed flash trigger (recentBigDrop)
-  const windowEntryPct = toNorm(data.high20d * 0.98);
-  const windowDeepPct  = toNorm(data.high20d * 0.96);
-  const high20dPct     = toNorm(data.high20d);
-
-  // How many more % below current price to reach the window entry
-  const pctToWindow = Math.max(0, 2 - data.pctBelowHigh);
-  const windowEntryPrice = data.high20d * 0.98;
-
-  const isDown = data.change1d < 0;
-  const changeColor = isDown ? "text-red-400" : "text-emerald-400";
-  const areaColor   = data.recentBigDrop ? "#f59e0b" : isDown ? "#ef4444" : "#10b981";
-  const TrendIcon   = data.trend === "up" ? TrendingUp : data.trend === "down" ? TrendingDown : Minus;
-  const trendColor  = data.trend === "up" ? "text-emerald-400" : data.trend === "down" ? "text-red-400" : "text-amber-400";
+  const { rows, windowRanges } = buildWindowChart(spy.bars);
+  const lineColor   = flashReady ? "#f59e0b" : "#10b981";
+  const spyToWin    = Math.max(0, 2.0 - (spy.pctBelowHigh ?? 0));
+  const qqqToWin    = Math.max(0, 2.0 - (qqq?.pctBelowHigh ?? 0));
 
   return (
-    <div className={`border p-3 flex flex-col gap-2 ${data.recentBigDrop ? "border-amber-500/40 bg-amber-500/5" : "border-border/50 bg-card/60"}`}>
-      {/* Symbol + status */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="font-black text-lg font-mono tracking-tight">{data.symbol}</span>
-          {data.recentBigDrop && (
-            <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 bg-amber-500/20 border border-amber-500/40 text-amber-400 tracking-widest">
-              IN DIP
-            </span>
+    <div>
+      {/* ── Status header ── */}
+      <div className="flex items-start justify-between px-5 pt-5 pb-3">
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            {flashReady ? (
+              <>
+                <div className="relative w-2 h-2 shrink-0">
+                  <div className="absolute inset-0 rounded-full bg-amber-500/50 animate-ping" />
+                  <div className="relative w-2 h-2 rounded-full bg-amber-400" />
+                </div>
+                <span className="text-[10px] font-mono tracking-[0.18em] text-amber-500/70 uppercase">Flash Window Open</span>
+              </>
+            ) : (
+              <>
+                <div className="w-2 h-2 rounded-full bg-muted-foreground/20 shrink-0" />
+                <span className="text-[10px] font-mono tracking-[0.18em] text-muted-foreground/30 uppercase">Next Flash Window</span>
+              </>
+            )}
+          </div>
+
+          {flashReady ? (
+            <>
+              <div className="text-[28px] font-black leading-none tracking-tight text-amber-400">
+                Buy the dip.
+              </div>
+              <div className="text-[13px] font-mono text-amber-400/50 mt-2">
+                SPY &amp; QQQ are in the zone — flash setups active
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-[28px] font-black leading-none tracking-tight">
+                Waiting for the flush.
+              </div>
+              <div className="flex items-center gap-4 mt-2">
+                <div>
+                  <div className="text-[9px] font-mono text-muted-foreground/30 tracking-widest mb-0.5">SPY</div>
+                  <div className="text-[15px] font-black font-mono text-amber-500/80">↓{spyToWin.toFixed(1)}%</div>
+                </div>
+                <div className="w-px h-8 bg-border/30" />
+                <div>
+                  <div className="text-[9px] font-mono text-muted-foreground/30 tracking-widest mb-0.5">QQQ</div>
+                  <div className="text-[15px] font-black font-mono text-amber-500/80">↓{qqqToWin.toFixed(1)}%</div>
+                </div>
+                <div className="text-[11px] font-mono text-muted-foreground/25 self-end pb-0.5 ml-1">
+                  to enter window
+                </div>
+              </div>
+            </>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
-          <TrendIcon className={`w-3.5 h-3.5 ${trendColor}`} />
-          <span className={`text-[10px] font-mono font-bold ${trendColor}`}>
-            {data.trend}
-          </span>
+
+        <div className="text-right shrink-0 pt-0.5">
+          <div className="text-[9px] font-mono text-muted-foreground/20 tracking-widest">60D · SPY</div>
+          <div className="text-[9px] font-mono text-muted-foreground/20 mt-0.5">
+            {fetchedAt ? format(parseISO(fetchedAt), "h:mma") : ""}
+          </div>
         </div>
       </div>
 
-      {/* Price row */}
-      <div className="flex items-end justify-between">
-        <div>
-          <div className="text-2xl font-bold font-mono">${data.currentPrice.toFixed(2)}</div>
-          <div className={`text-xs font-mono font-bold ${changeColor}`}>
-            {data.change1d >= 0 ? "+" : ""}{data.change1d.toFixed(2)}% today
-          </div>
-        </div>
-        <div className="text-right">
-          <div className="text-[10px] font-mono text-muted-foreground/60 tracking-widest">FROM 20D HIGH</div>
-          <div className={`text-sm font-bold font-mono ${data.pctBelowHigh > 3 ? "text-red-400" : data.pctBelowHigh > 1 ? "text-amber-400" : "text-emerald-400"}`}>
-            {data.pctBelowHigh > 0 ? "−" : "+"}{Math.abs(data.pctBelowHigh).toFixed(1)}%
-          </div>
-          <div className="text-[10px] font-mono text-muted-foreground/40">High: ${data.high20d.toFixed(2)}</div>
-        </div>
-      </div>
-
-      {/* Sparkline chart with Flash Window overlay */}
-      <div className="h-[88px] -mx-1 relative">
+      {/* ── Chart ── */}
+      <div className="h-[110px]">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={norm} margin={{ top: 4, right: 2, left: 2, bottom: 0 }}>
+          <AreaChart data={rows} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
             <defs>
-              <linearGradient id={`grad-${data.symbol}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%"  stopColor={areaColor} stopOpacity={0.35} />
-                <stop offset="95%" stopColor={areaColor} stopOpacity={0.02} />
+              <linearGradient id="grad-flash-spy" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%"  stopColor={lineColor} stopOpacity={0.18} />
+                <stop offset="100%" stopColor={lineColor} stopOpacity={0} />
               </linearGradient>
             </defs>
 
-            {/* Flash window shaded zone: amber band between -2% and -4% from 20d high */}
-            <ReferenceArea
-              y1={windowDeepPct}
-              y2={windowEntryPct}
-              fill="rgba(245,158,11,0.10)"
-              stroke="rgba(245,158,11,0.30)"
-              strokeDasharray="4 3"
+            {/* Amber shaded bands = historical flash window periods */}
+            {windowRanges.map((r, i) => (
+              <ReferenceArea
+                key={i}
+                x1={r.x1}
+                x2={r.x2}
+                fill="rgba(245,158,11,0.13)"
+                stroke="rgba(245,158,11,0.18)"
+                strokeWidth={0}
+                ifOverflow="hidden"
+              />
+            ))}
+
+            {/* Rolling window threshold — dashed line = -2% from rolling 20d high */}
+            <Area
+              type="monotone"
+              dataKey="threshold"
+              stroke="rgba(245,158,11,0.40)"
               strokeWidth={1}
-              ifOverflow="visible"
+              strokeDasharray="5 4"
+              fill="transparent"
+              dot={false}
+              isAnimationActive={false}
+              legendType="none"
             />
 
-            {/* 20d high reference line */}
-            <ReferenceLine
-              y={high20dPct}
-              stroke="rgba(255,255,255,0.12)"
-              strokeDasharray="3 3"
-              strokeWidth={1}
-            />
-
-            {/* Baseline */}
-            <ReferenceLine y={0} stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
-
-            <XAxis dataKey="date" hide />
-            <YAxis domain={["auto", "auto"]} hide />
-            <Tooltip
-              content={({ active, payload }) => {
-                if (!active || !payload?.length) return null;
-                const p = payload[0]?.payload as { date: string; close: number; pct: number };
-                return (
-                  <div className="bg-background border border-border/60 px-2 py-1 text-[10px] font-mono">
-                    <div className="text-muted-foreground">{p.date}</div>
-                    <div className="font-bold">${p.close.toFixed(2)}</div>
-                    <div className={p.pct >= 0 ? "text-emerald-400" : "text-red-400"}>
-                      {p.pct >= 0 ? "+" : ""}{p.pct.toFixed(2)}%
-                    </div>
-                  </div>
-                );
-              }}
-            />
+            {/* SPY price line */}
             <Area
               type="monotone"
               dataKey="pct"
-              stroke={areaColor}
-              strokeWidth={1.5}
-              fill={`url(#grad-${data.symbol})`}
+              stroke={lineColor}
+              strokeWidth={2}
+              fill="url(#grad-flash-spy)"
               dot={false}
               isAnimationActive={false}
+            />
+
+            <XAxis dataKey="date" hide />
+            <YAxis hide domain={["auto", "auto"]} />
+            <Tooltip
+              content={({ active, payload }) => {
+                if (!active || !payload?.length) return null;
+                const d = payload.find(p => p.dataKey === "pct")?.payload as
+                  { date: string; pct: number; inWindow: boolean } | undefined;
+                if (!d) return null;
+                return (
+                  <div className="bg-background/95 border border-border/60 px-2 py-1.5 text-[10px] font-mono shadow">
+                    <div className="text-muted-foreground/60">{d.date}</div>
+                    <div className={d.pct >= 0 ? "text-emerald-400" : "text-red-400"}>
+                      SPY {d.pct >= 0 ? "+" : ""}{d.pct.toFixed(2)}%
+                    </div>
+                    {d.inWindow && <div className="text-amber-400 mt-0.5">⚡ in flash window</div>}
+                  </div>
+                );
+              }}
             />
           </AreaChart>
         </ResponsiveContainer>
       </div>
 
-      {/* Flash window target strip */}
-      {data.recentBigDrop ? (
-        <div className="flex items-center gap-2 px-2 py-1.5 bg-amber-500/10 border border-amber-500/25 rounded-sm">
-          <span className="text-amber-400 text-[10px]">⚡</span>
-          <span className="text-[10px] font-mono font-bold text-amber-400 tracking-widest">FLASH WINDOW ACTIVE</span>
-          <span className="ml-auto text-[10px] font-mono text-amber-400/60">{data.pctBelowHigh.toFixed(1)}% off high</span>
+      {/* ── Footer legend ── */}
+      <div className="flex items-center gap-4 px-5 py-2.5 border-t border-border/15">
+        <div className="flex items-center gap-1.5">
+          <div className="w-5 h-2 bg-amber-500/12 border border-amber-500/20" />
+          <span className="text-[9px] font-mono text-muted-foreground/25 tracking-widest">PAST WINDOWS</span>
         </div>
-      ) : (
-        <div className="flex items-center gap-2 px-2 py-1.5 bg-card/40 border border-border/30 rounded-sm">
-          <span className="text-[10px] font-mono text-muted-foreground/40 tracking-widest">FLASH WINDOW</span>
-          <span className="text-[10px] font-mono text-muted-foreground/60 ml-auto">
-            ↓ ${windowEntryPrice.toFixed(2)}
-          </span>
-          <span className="text-[10px] font-mono text-amber-500/70 font-bold">
-            −{pctToWindow.toFixed(1)}% away
-          </span>
+        <div className="flex items-center gap-1.5">
+          <svg width="20" height="6" viewBox="0 0 20 6"><line x1="0" y1="3" x2="20" y2="3" stroke="rgba(245,158,11,0.4)" strokeWidth="1.5" strokeDasharray="5 4" /></svg>
+          <span className="text-[9px] font-mono text-muted-foreground/25 tracking-widest">WINDOW ENTRY LEVEL</span>
         </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -675,9 +708,9 @@ function FlashPulseHeader() {
 
   if (isLoading || !pulse) {
     return (
-      <div className="border border-border/40 bg-card/40 p-4 flex items-center gap-3">
-        <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-        <span className="text-xs font-mono text-muted-foreground/60 tracking-widest">READING MARKET CONDITIONS...</span>
+      <div className="border border-border/30 bg-card/20 px-5 py-6 flex items-center gap-3">
+        <Loader2 className="w-4 h-4 animate-spin text-muted-foreground/30" />
+        <span className="text-[11px] font-mono text-muted-foreground/30 tracking-widest">CHECKING MARKET CONDITIONS...</span>
       </div>
     );
   }
@@ -685,42 +718,8 @@ function FlashPulseHeader() {
   const { flashReady, spy, qqq, fetchedAt } = pulse;
 
   return (
-    <div className={`border overflow-hidden ${flashReady ? "border-amber-500/50 bg-amber-950/10" : "border-border/40 bg-card/30"}`}>
-      {/* Status banner */}
-      <div className={`flex items-center justify-between px-4 py-3 border-b ${flashReady ? "border-amber-500/30 bg-amber-500/10" : "border-border/30"}`}>
-        <div className="flex items-center gap-3">
-          {/* Indicator dot */}
-          <div className="relative flex items-center justify-center w-3 h-3 shrink-0">
-            {flashReady ? (
-              <>
-                <div className="absolute w-3 h-3 rounded-full bg-amber-500/40 animate-ping" />
-                <div className="relative w-2 h-2 rounded-full bg-amber-400" />
-              </>
-            ) : (
-              <div className="w-2 h-2 rounded-full bg-muted-foreground/30" />
-            )}
-          </div>
-          <div>
-            <span className={`font-black tracking-wider text-sm font-mono ${flashReady ? "text-amber-400" : "text-muted-foreground/50"}`}>
-              {flashReady ? "⚡ FLASH DISCOUNT READY" : "— NO FLASH DISCOUNT"}
-            </span>
-            <p className={`text-[10px] font-mono mt-0.5 ${flashReady ? "text-amber-400/60" : "text-muted-foreground/30"}`}>
-              {flashReady
-                ? "SPY/QQQ IN DIP ZONE · FLASH SETUPS ACTIVE · BUY THE FLUSH"
-                : "MARKET AT OR NEAR HIGHS · STANDARD DISCOUNT SETUPS ONLY"}
-            </p>
-          </div>
-        </div>
-        <div className="text-[10px] font-mono text-muted-foreground/40 shrink-0">
-          {fetchedAt ? format(parseISO(fetchedAt), "h:mma") : ""}
-        </div>
-      </div>
-
-      {/* Symbol cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3">
-        {spy && <SymbolCard data={spy} />}
-        {qqq && <SymbolCard data={qqq} />}
-      </div>
+    <div className={`border overflow-hidden ${flashReady ? "border-amber-500/25 bg-amber-950/5" : "border-border/25 bg-card/15"}`}>
+      <FlashWindowChart spy={spy} qqq={qqq} flashReady={flashReady} fetchedAt={fetchedAt} />
     </div>
   );
 }
