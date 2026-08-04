@@ -3,20 +3,7 @@ import { Link } from "wouter";
 import { Loader2, Zap, ArrowLeft } from "lucide-react";
 import { useListDiscountOpportunities } from "@workspace/api-client-react";
 import { OpportunityCard } from "@/components/opportunity-card";
-
-// ── Types ──────────────────────────────────────────────────────────────────────
-interface SymbolPulse {
-  symbol: string;
-  currentPrice: number;
-  recentBigDrop: boolean;
-  intradayFlush: boolean;
-  pctBelowHigh: number;
-  pctBelowIntradayHigh: number;
-}
-interface MarketPulse { flashReady: boolean; spy: SymbolPulse | null; qqq: SymbolPulse | null; fetchedAt: string }
-
-const FLUSH_PCT = 2.0;           // confirmed flush zone (daily)
-const TRIGGER_PCT = 1.25;        // intraday trigger
+import { FlashWindowChart, type MarketPulse, type SymbolPulse } from "@/components/flush-channel-chart";
 
 function symBadge(sym: string) {
   return sym === "SPY"
@@ -61,36 +48,6 @@ function DipStatusStrip({ pulse }: { pulse: MarketPulse | null }) {
         })}
         <span className="ml-auto text-[9px] font-mono text-muted-foreground/30 hidden sm:block">
           {anyIn ? "DISCOUNT ZONE ACTIVE — DEALS ARE LIVE" : "DEALS UNLOCK WHEN THE FLUSH HITS"}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-// ── Standby gauge — how far each index is from the flush zone ──────────────────
-function StandbyGauge({ c }: { c: SymbolPulse }) {
-  const dist = Math.abs(c.pctBelowHigh);              // how far off high we are
-  const progress = Math.min(1, dist / FLUSH_PCT);     // toward the 2% flush zone
-  const trig = c.intradayFlush;
-  return (
-    <div className="border border-white/8 p-5 relative overflow-hidden"
-      style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.02) 0%, transparent 60%)" }}>
-      <div className="flex items-center justify-between mb-3">
-        <span className={`text-[11px] font-mono font-black px-1.5 py-0.5 border ${symBadge(c.symbol)}`}>{c.symbol}</span>
-        <span className="text-[10px] font-mono text-muted-foreground/40">${c.currentPrice.toFixed(2)}</span>
-      </div>
-      <div className="h-1.5 bg-white/5 mb-2 relative overflow-hidden">
-        <div className={`h-full transition-all duration-700 ${trig ? "bg-emerald-500/70" : "bg-gradient-to-r from-white/15 to-amber-500/50"}`}
-          style={{ width: `${progress * 100}%` }} />
-        {/* trigger marker at 1.25 / 2.0 of the bar */}
-        <div className="absolute top-0 bottom-0 w-px bg-emerald-500/40" style={{ left: `${(TRIGGER_PCT / FLUSH_PCT) * 100}%` }} />
-      </div>
-      <div className="flex items-center justify-between">
-        <span className="text-[10px] font-mono text-muted-foreground/45">
-          {dist.toFixed(1)}% off high · needs {FLUSH_PCT.toFixed(0)}%
-        </span>
-        <span className={`text-[10px] font-mono font-bold ${trig ? "text-emerald-400" : "text-muted-foreground/30"}`}>
-          {trig ? "⚡ TRIGGER FIRED" : `${Math.max(0, FLUSH_PCT - dist).toFixed(1)}% TO FLUSH`}
         </span>
       </div>
     </div>
@@ -145,6 +102,20 @@ export default function FlushDiscounts() {
           </p>
         </div>
 
+        {/* Same rainbow flush channel as the dashboard — see exactly where we are */}
+        {pulse?.spy && (
+          <div className="border border-white/8 mb-6 relative overflow-hidden"
+            style={{ background: "linear-gradient(180deg, rgba(255,255,255,0.015) 0%, transparent 40%)" }}>
+            <FlashWindowChart
+              spy={pulse.spy}
+              qqq={pulse.qqq}
+              flashReady={pulse.flashReady}
+              fetchedAt={pulse.fetchedAt}
+              showViewDiscountsButton={false}
+            />
+          </div>
+        )}
+
         {loading ? (
           <div className="flex items-center justify-center py-24 text-muted-foreground/40">
             <Loader2 className="w-5 h-5 animate-spin mr-2" />
@@ -181,12 +152,7 @@ export default function FlushDiscounts() {
                   : "SPY and QQQ aren't in the discount zone yet. When they flush, real setups appear here automatically — with charts, targets, and entry windows. That's the whole point: we only buy when it's actually on sale."}
               </p>
             </div>
-            {cells.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {cells.map((c) => <StandbyGauge key={c.symbol} c={c} />)}
-              </div>
-            )}
-            <p className="text-[9px] font-mono text-muted-foreground/25 text-center">
+                        <p className="text-[9px] font-mono text-muted-foreground/25 text-center">
               CHECKS EVERY MINUTE · SCANNER RUNS EVERY 15 MIN DURING MARKET HOURS
             </p>
           </div>

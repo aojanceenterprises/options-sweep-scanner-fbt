@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Link, useLocation } from "wouter"
-import { BarChart3, List, Search } from "lucide-react"
+import { BarChart3, List, Search, Zap } from "lucide-react"
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation()
@@ -27,6 +27,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <div className={`px-3 py-2 flex items-center gap-2 transition-colors hover:text-primary ${location.startsWith('/opportunities') ? 'text-primary' : 'text-muted-foreground'}`}>
                   <List className="w-4 h-4" />
                   <span>OPPORTUNITIES</span>
+                </div>
+              </Link>
+              <Link href="/flush">
+                <div className={`px-3 py-2 flex items-center gap-2 transition-colors hover:text-primary ${location.startsWith('/flush') ? 'text-primary' : 'text-muted-foreground'}`}>
+                  <Zap className="w-4 h-4" />
+                  <span>FLUSH</span>
                 </div>
               </Link>
             </nav>
