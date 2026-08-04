@@ -92,9 +92,7 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   XLC:  "Communication Services Select Sector SPDR",
   // ── Thematic ETFs ───────────────────────────────────────────────────────────
   SMH:  "VanEck Semiconductor ETF",
-  SOXX: "iShares Semiconductor ETF",
-  XBI:  "SPDR S&P Biotech ETF",
-  ARKK: "ARK Innovation ETF",
+  // SOXX, XBI, ARKK removed per user request
   // ── Mega-cap tech ───────────────────────────────────────────────────────────
   AAPL: "Apple",
   MSFT: "Microsoft",
@@ -105,12 +103,10 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   TSLA: "Tesla",
   // ── Semiconductors ──────────────────────────────────────────────────────────
   AMD:  "AMD",
-  // AVGO, QCOM removed per user request
+  // AVGO, QCOM, ASML, AMAT removed per user request
   MU:   "Micron Technology",
   INTC: "Intel",
-  ASML: "ASML Holding",
   // LRCX removed per user request
-  AMAT: "Applied Materials",
   ARM:  "Arm Holdings",
   SMCI: "Super Micro Computer",
   // ── Cloud / SaaS ────────────────────────────────────────────────────────────
@@ -128,10 +124,8 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   RDDT: "Reddit",
   // ── Cybersecurity ───────────────────────────────────────────────────────────
   CRWD: "CrowdStrike",
-  PANW: "Palo Alto Networks",
   NET:  "Cloudflare",
-  DDOG: "Datadog",
-  ZS:   "Zscaler",
+  // PANW, DDOG, ZS removed per user request
   // ── Payments / Fintech ──────────────────────────────────────────────────────
   SQ:   "Block (Square)",
   PYPL: "PayPal",
@@ -140,7 +134,7 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   COIN: "Coinbase",
   // ── Financials ──────────────────────────────────────────────────────────────
   JPM:  "JPMorgan Chase",
-  GS:   "Goldman Sachs",
+  // GS removed per user request
   MS:   "Morgan Stanley",
   BAC:  "Bank of America",
   // AXP removed per user request
@@ -148,8 +142,7 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   UNH:  "UnitedHealth Group",
   LLY:  "Eli Lilly",
   JNJ:  "Johnson & Johnson",
-  // ABBV removed per user request
-  MRK:  "Merck",
+  // ABBV, MRK removed per user request
   MRNA: "Moderna",
   // ── Consumer discretionary ──────────────────────────────────────────────────
   WMT:  "Walmart",
@@ -159,7 +152,7 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   MCD:  "McDonald's",
   NKE:  "Nike",
   SBUX: "Starbucks",
-  LULU: "Lululemon Athletica",
+  // LULU removed per user request
   // ── Energy ──────────────────────────────────────────────────────────────────
   XOM:  "ExxonMobil",
   CVX:  "Chevron",
@@ -195,7 +188,7 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   // APP removed per user request (user said "APPV", closest match)
   CVNA: "Carvana",
   DIS:  "Disney",
-  TSM:  "Taiwan Semiconductor",
+  // TSM removed per user request
   IBM:  "IBM",
   GE:   "GE Aerospace",
   CAT:  "Caterpillar",
@@ -228,12 +221,14 @@ export const DISCOUNT_WATCHLIST: Record<string, string> = {
   DKNG: "DraftKings",
   HIMS: "Hims & Hers Health",
   TWLO: "Twilio",
-  ASTS: "AST SpaceMobile",
+  // ASTS removed per user request
   ZETA: "Zeta Global",
   NBIS: "Nebius Group",
   SNAP: "Snap",
   JD:   "JD.com",
   T:    "AT&T",
+  // ── Special / user-requested ────────────────────────────────────────────────
+  SPCX: "Defiance S&P 500 Enhanced Options Income ETF",
 };
 
 // ─── Tier Classification ──────────────────────────────────────────────────────
