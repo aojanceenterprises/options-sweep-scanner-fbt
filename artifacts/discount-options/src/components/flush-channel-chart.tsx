@@ -3,7 +3,7 @@
 // Rainbow heat channel over 30-min bars: crimson at the highs (expensive),
 // cooling into the emerald flush zone below the −1.25% intraday trigger.
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import { Link } from "wouter";
 import { ArrowRight } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceArea, ReferenceDot } from "recharts";
@@ -147,6 +147,11 @@ export function FlashWindowChart({
   spy, qqq, flashReady, fetchedAt, showViewDiscountsButton = true,
 }: { spy: SymbolPulse | null; qqq: SymbolPulse | null; flashReady: boolean; fetchedAt: string; showViewDiscountsButton?: boolean }) {
   const [chartSym, setChartSym] = useState<"SPY" | "QQQ">("SPY");
+  // Per-instance SVG ids — this chart renders on both the dashboard and /flush,
+  // so document-global gradient/filter ids would collide.
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const idChannel = `grad-channel-${uid}`, idFlushzone = `grad-flushzone-${uid}`,
+        idLine = `grad-line-${uid}`, idGlow = `bubble-glow-${uid}`;
   if (!spy?.bars.length) return null;
 
   const active = chartSym === "QQQ" && qqq ? qqq : spy;
@@ -277,7 +282,7 @@ export function FlashWindowChart({
           <AreaChart data={rows} margin={{ top: 6, right: 0, left: 0, bottom: 2 }}>
             <defs>
               {/* Rainbow heat channel: crimson at highs → orange → amber → fade */}
-              <linearGradient id="grad-channel" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id={idChannel} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%"   stopColor="#7f1d1d" stopOpacity={0.85} />
                 <stop offset="14%"  stopColor="#dc2626" stopOpacity={0.75} />
                 <stop offset="32%"  stopColor="#ea580c" stopOpacity={0.62} />
@@ -286,18 +291,18 @@ export function FlashWindowChart({
                 <stop offset="100%" stopColor="#eab308" stopOpacity={0.06} />
               </linearGradient>
               {/* Flush zone: emerald glow that dims with depth */}
-              <linearGradient id="grad-flushzone" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id={idFlushzone} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%"   stopColor="#10b981" stopOpacity={0.30} />
                 <stop offset="45%"  stopColor="#059669" stopOpacity={0.14} />
                 <stop offset="100%" stopColor="#022c22" stopOpacity={0.02} />
               </linearGradient>
               {/* Soft white under-line fill */}
-              <linearGradient id="grad-line" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id={idLine} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%"   stopColor="#ffffff" stopOpacity={0.05} />
                 <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
               </linearGradient>
               {/* Glow filter for signal bubbles */}
-              <filter id="bubble-glow" x="-80%" y="-80%" width="260%" height="260%">
+              <filter id={idGlow} x="-80%" y="-80%" width="260%" height="260%">
                 <feGaussianBlur stdDeviation="2.2" result="blur" />
                 <feMerge>
                   <feMergeNode in="blur" /><feMergeNode in="SourceGraphic" />
@@ -306,9 +311,9 @@ export function FlashWindowChart({
             </defs>
 
             {/* Heat band: at-highs zone burns red→amber down to the trigger */}
-            <ReferenceArea y1={-INTRADAY_FLUSH_PCT} y2={0.6} fill="url(#grad-channel)" stroke="none" ifOverflow="hidden" />
+            <ReferenceArea y1={-INTRADAY_FLUSH_PCT} y2={0.6} fill={`url(#${idChannel})`} stroke="none" ifOverflow="hidden" />
             {/* Flush zone: emerald glow below the trigger */}
-            <ReferenceArea y1={-8} y2={-INTRADAY_FLUSH_PCT} fill="url(#grad-flushzone)" stroke="none" ifOverflow="hidden" />
+            <ReferenceArea y1={-8} y2={-INTRADAY_FLUSH_PCT} fill={`url(#${idFlushzone})`} stroke="none" ifOverflow="hidden" />
 
             {/* Trigger line */}
             <ReferenceLine
@@ -338,7 +343,7 @@ export function FlashWindowChart({
               dataKey="dipPct"
               stroke="rgba(255,255,255,0.85)"
               strokeWidth={1.6}
-              fill="url(#grad-line)"
+              fill={`url(#${idLine})`}
               dot={false}
               isAnimationActive={false}
             />
@@ -347,13 +352,13 @@ export function FlashWindowChart({
             {buySignals.map((s, i) => (
               <ReferenceDot key={`b${i}`} x={s.idx} y={s.dipPct} r={6}
                 fill="#10b981" fillOpacity={0.9} stroke="#022c22" strokeWidth={1.5}
-                ifOverflow="hidden" style={{ filter: "url(#bubble-glow)" }}
+                ifOverflow="hidden" style={{ filter: `url(#${idGlow})` }}
                 label={{ value: "⚡", position: "center", style: { fontSize: 7 } }} />
             ))}
             {sellSignals.map((s, i) => (
               <ReferenceDot key={`s${i}`} x={s.idx} y={s.dipPct} r={5}
                 fill="#ef4444" fillOpacity={0.85} stroke="#450a0a" strokeWidth={1.5}
-                ifOverflow="hidden" style={{ filter: "url(#bubble-glow)" }} />
+                ifOverflow="hidden" style={{ filter: `url(#${idGlow})` }} />
             ))}
 
             <XAxis dataKey="idx" type="number" domain={["dataMin", "dataMax"]} hide />

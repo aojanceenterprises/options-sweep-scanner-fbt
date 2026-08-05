@@ -1244,11 +1244,16 @@ export async function runDiscountScan(): Promise<ScanSummary> {
       // Other spikedown ETFs: $15. Non-spikedown ETFs/stocks: standard bands.
       const isLottoPrimary = symbol === "QQQ" || symbol === "SPY";
       const isShortDated   = contract.dte <= 7;
+      // Stocks: ceiling scales with the underlying. A flat $30 cap silently killed every
+      // swing/position setup on big-dollar names (AMD @ $486: a 5% OTM 30-45 DTE call
+      // costs $30-50 even at a 60%+ discount). $30 floor keeps cheap names unchanged;
+      // ~8.5% of underlying unlocks the large ones (AMD $486 → ~$41 cap).
+      const stockCeiling = Math.max(30.00, (contract.underlyingPrice ?? 0) * 0.085);
       const priceCeiling =
         isLottoPrimary                 ? 5.00  :
         isETF && canUseSpikedownPath   ? 15.00 :
         isETF                          ? (isShortDated ? 12.00 : 75.00) :
-                                         30.00;
+                                         stockCeiling;
       const hasRealPrice = currentPrice >= priceFloor && currentPrice <= priceCeiling;
 
       // Liquidity gates — scaled by DTE and price tier
