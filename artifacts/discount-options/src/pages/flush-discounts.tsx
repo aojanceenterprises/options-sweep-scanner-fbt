@@ -77,12 +77,13 @@ export default function FlushDiscounts() {
   }, [load]);
 
   // Curated SPY/QQQ setups from the real scanner (same cards + charts as Opportunities).
-  // Hard gate: only show deals for an index that is CURRENTLY in the flush
-  // (recentBigDrop — the same condition the scanner requires to produce them),
-  // so stale rows never appear while the market is back at highs.
+  // Hard gate: only show deals for an index that is CURRENTLY flushing —
+  // confirmed flush (recentBigDrop) OR intraday trigger (intradayFlush), the
+  // same conditions the scanner requires to produce them. Stale rows never
+  // appear while the market is back at highs.
   const { data: opps, isLoading: oppsLoading } = useListDiscountOpportunities({});
   const cells  = [pulse?.spy, pulse?.qqq].filter(Boolean) as SymbolPulse[];
-  const flushingSyms = new Set(cells.filter((c) => c.recentBigDrop).map((c) => c.symbol));
+  const flushingSyms = new Set(cells.filter((c) => c.recentBigDrop || c.intradayFlush).map((c) => c.symbol));
   const indexDeals = (opps ?? []).filter((o) => flushingSyms.has(o.symbol));
   const anyHot = cells.some((c) => c.recentBigDrop || c.intradayFlush);
   const loading = pulseLoading && oppsLoading;

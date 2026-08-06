@@ -12,3 +12,5 @@ description: How the Flush Discount Hunter's intraday trigger, chart, and headli
 - Chart timestamps rendered in America/New_York regardless of viewer TZ.
 - Headlines = Polygon gainers/losers snapshot, filtered: ticker ≤4 letters (kills warrants), |chg|<30%, price ≥$5, day vol ≥500k.
 - Pulse cache (5 min) has in-flight coalescing to avoid concurrent Polygon fan-out.
+
+**Trigger must unlock deals (Aug 2026):** the SPY/QQQ scan gate and flash-tier classification accept the intraday trigger (`intradayFlush`) as sufficient — not just the confirmed close-based `recentBigDrop`. If the UI shows "TRIGGER FIRED", the scanner must be able to produce flash setups, or the flush page promises deals it can never deliver (user hit exactly this). The ≥20% intraday option-crush requirement still does the real filtering.

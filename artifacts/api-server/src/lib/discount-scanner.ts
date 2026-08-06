@@ -1149,6 +1149,23 @@ export async function runDiscountScan(): Promise<ScanSummary> {
   const marketWideFlush =
     broadEtfSymbols.filter((s) => preCtxCache.get(s)?.recentBigDrop).length >= 2;
 
+  // ── Intraday trigger unlock for SPY/QQQ ──────────────────────────────────────
+  // recentBigDrop is close-based (daily bars) and requires ≥2% off the 20d high —
+  // the "confirmed" flush. The intraday trigger (≥1.25% below the rolling 30m
+  // intraday high) is the early signal shown to users as "TRIGGER FIRED". If the
+  // UI says the trigger fired, the scanner must be willing to produce flash
+  // setups — otherwise the flush page promises deals it can never deliver.
+  // The intraday option-crush requirement (≥20% off the day's open) still does
+  // the real filtering; this only opens the gate.
+  const intradayTriggerSyms = new Set<string>();
+  try {
+    const pulse = await fetchMarketPulse();
+    if (pulse.spy?.intradayFlush) intradayTriggerSyms.add("SPY");
+    if (pulse.qqq?.intradayFlush) intradayTriggerSyms.add("QQQ");
+  } catch (err) {
+    logger.warn({ err }, "Discount scan: market pulse unavailable — trigger unlock skipped");
+  }
+
   const scannedAt = new Date();
   const tickers   = Object.keys(DISCOUNT_WATCHLIST);
   let totalFound  = 0;
@@ -1195,7 +1212,8 @@ export async function runDiscountScan(): Promise<ScanSummary> {
     // The only setup we want is the QQQ $716c at $0.28 during a flush — not a theta-
     // killed $790c when QQQ is sitting at $715 after a full recovery.
     const isLottoPrimary = symbol === "QQQ" || symbol === "SPY";
-    if (isLottoPrimary && !underlyingCtx?.recentBigDrop) {
+    const triggerUnlocked = intradayTriggerSyms.has(symbol);
+    if (isLottoPrimary && !underlyingCtx?.recentBigDrop && !triggerUnlocked) {
       await db
         .update(optionDiscountsTable)
         .set({ isActive: false, archivedReason: "underlying_recovered", archivedAt: new Date() })
@@ -1295,7 +1313,7 @@ export async function runDiscountScan(): Promise<ScanSummary> {
         : 0;
       if (discountPct <= 0) continue;
 
-      const tier = classifyTier(discountPct, contract.dte, isETF, underlyingCtx?.recentBigDrop ?? false);
+      const tier = classifyTier(discountPct, contract.dte, isETF, (underlyingCtx?.recentBigDrop ?? false) || triggerUnlocked);
       if (!tier) continue;
 
       // ── Conviction Score ──────────────────────────────────────────────────
