@@ -141,6 +141,72 @@ interface FlowSignal {
   underlyingPrice: number;
   contracts: FlowEntry[];       // dominant-direction contracts, sorted by premium desc
   avgIv: number | null;
+  convictionScore: number;      // 0–100
+  convictionLabel: string;      // Low | Moderate | Strong | Extreme
+}
+
+// ─── Conviction Score ─────────────────────────────────────────────────────
+//
+// Ranks how much genuine directional conviction a signal carries, 0–100.
+//
+// Components:
+//   optionality  weighted-avg(timeValue / lastPrice) across dominant contracts.
+//                Fraction of the option price that is pure directional premium.
+//                OTM call = 1.0; slightly ITM = ~0.75; near-intrinsic = ~0.
+//                Acts as a 0.5–1.0× multiplier on the base score so a tiny,
+//                fully-OTM signal can't score 70+ on OTM-ness alone.
+//
+//   skew         min(premiumRatio / 10, 1) — how lopsided the C/P split is.
+//                2:1 → 0.20 | 5:1 → 0.50 | 10:1+ → 1.00
+//
+//   breadth      min(sweepCount / 20, 1) — how many distinct strikes were swept.
+//                2 sweeps → 0.10 | 10 → 0.50 | 20+ → 1.00
+//
+//   scale        log10-normalised total premium.
+//                ~$20K → 0 | $1M → ~0.49 | $10M → ~0.76 | $100M → 1.00
+//
+//   urgency      max(0, 1 − dte/15) — short-DTE OTM bets must move NOW.
+//                ≥15 DTE → 0 | 7 DTE → 0.53 | 3 DTE → 0.80
+//
+// baseScore = skew×0.35 + breadth×0.30 + scale×0.25 + urgency×0.10
+// score     = round(clamp(baseScore × (0.50 + optionality×0.50)) × 100)
+
+function computeConvictionScore(
+  dominantPremium: number,
+  premiumRatio: number,
+  sweepCount: number,
+  dte: number,
+  contracts: FlowEntry[],
+): { score: number; label: string } {
+  // Weighted-average optionality across dominant contracts
+  let totalPrem = 0;
+  let tvPrem    = 0;
+  for (const c of contracts) {
+    const tvFrac = c.lastPrice > 0 ? Math.min(c.timeValue / c.lastPrice, 1) : 0;
+    totalPrem += c.approxPremium;
+    tvPrem    += c.approxPremium * tvFrac;
+  }
+  const optionality = totalPrem > 0 ? tvPrem / totalPrem : 0;
+
+  const skew    = Math.min(premiumRatio / 10, 1);
+  const breadth = Math.min(sweepCount / 20, 1);
+  const scale   = Math.max(0, Math.min(
+    (Math.log10(Math.max(dominantPremium, 1)) - 4.3) / 3.7,
+    1,
+  ));
+  const urgency = Math.max(0, 1 - dte / 15);
+
+  const baseScore  = skew * 0.35 + breadth * 0.30 + scale * 0.25 + urgency * 0.10;
+  const multiplier = 0.50 + optionality * 0.50;
+  const score      = Math.round(Math.max(0, Math.min(baseScore * multiplier, 1)) * 100);
+
+  const label =
+    score >= 80 ? "Extreme"  :
+    score >= 60 ? "Strong"   :
+    score >= 40 ? "Moderate" :
+                  "Low";
+
+  return { score, label };
 }
 
 function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
@@ -251,6 +317,21 @@ function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
         ? ivValues.reduce((s, v) => s + v, 0) / ivValues.length
         : null;
 
+    const sortedContracts = [...dominantContracts].sort(
+      (a, b) => b.approxPremium - a.approxPremium
+    );
+    const premiumRatio =
+      opposingPremium > 0
+        ? Math.min(dominantPremium / opposingPremium, 99)
+        : 99;
+    const { score, label } = computeConvictionScore(
+      dominantPremium,
+      premiumRatio,
+      dominantContracts.length,
+      dte,
+      sortedContracts,
+    );
+
     signals.push({
       symbol,
       expiry,
@@ -259,19 +340,17 @@ function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
       sweepCount: dominantContracts.length,
       dominantPremium,
       opposingPremium,
-      premiumRatio:
-        opposingPremium > 0
-          ? Math.min(dominantPremium / opposingPremium, 99)
-          : 99,
+      premiumRatio,
       underlyingPrice,
-      contracts: [...dominantContracts].sort(
-        (a, b) => b.approxPremium - a.approxPremium
-      ),
+      contracts: sortedContracts,
       avgIv,
+      convictionScore: score,
+      convictionLabel: label,
     });
   }
 
-  return signals.sort((a, b) => b.dominantPremium - a.dominantPremium);
+  // Sort by conviction score descending — higher conviction first.
+  return signals.sort((a, b) => b.convictionScore - a.convictionScore);
 }
 
 // ─── GET /discount-options/signals ────────────────────────────────────────

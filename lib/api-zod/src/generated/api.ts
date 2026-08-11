@@ -757,6 +757,11 @@ export const GetOptionsFlowResponse = zod.object({
 
  * @summary High-conviction directional signals from the current options flow scan
  */
+export const getFlowSignalsResponseSignalsItemConvictionScoreMin = 0;
+export const getFlowSignalsResponseSignalsItemConvictionScoreMax = 100;
+
+
+
 export const GetFlowSignalsResponse = zod.object({
   "signals": zod.array(zod.object({
   "symbol": zod.string().describe('Underlying ticker (e.g. ORCL)'),
@@ -788,7 +793,9 @@ export const GetFlowSignalsResponse = zod.object({
   "gamma": zod.number().nullish(),
   "theta": zod.number().nullish()
 })).describe('Individual sweep contracts for the dominant direction, sorted by premium desc'),
-  "avgIv": zod.number().nullish().describe('Average implied volatility across dominant-direction contracts')
+  "avgIv": zod.number().nullish().describe('Average implied volatility across dominant-direction contracts'),
+  "convictionScore": zod.number().min(getFlowSignalsResponseSignalsItemConvictionScoreMin).max(getFlowSignalsResponseSignalsItemConvictionScoreMax).optional().describe('0–100 score ranking genuine directional conviction. Combines: optionality (time-value fraction of premium, as a 0.5–1.0× multiplier), skew (call\/put premium ratio, capped at 10:1), breadth (sweep count, capped at 20), scale (log-normalised total premium), and urgency (short-DTE boost). Weights: skew×35% + breadth×30% + scale×25% + urgency×10%, multiplied by optionality.\n'),
+  "convictionLabel": zod.enum(['Low', 'Moderate', 'Strong', 'Extreme']).optional().describe('Human-readable tier corresponding to convictionScore.')
 })),
   "scannedAt": zod.coerce.date(),
   "count": zod.number().describe('Total number of signals found')

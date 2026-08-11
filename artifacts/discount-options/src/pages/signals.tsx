@@ -35,6 +35,8 @@ interface SignalCardProps {
         premiumRatio: number;
         underlyingPrice: number;
         avgIv?: number | null;
+        convictionScore?: number | null;
+        convictionLabel?: string | null;
         contracts: Array<{
             contractTicker: string;
             strike: number;
@@ -64,6 +66,15 @@ function SignalCard({ signal }: SignalCardProps) {
     const ratioLabel = signal.opposingPremium > 0
         ? `${signal.premiumRatio.toFixed(1)}:1`
         : `${signal.sweepCount}× | no opposing`;
+
+    // Conviction badge styling
+    const score = signal.convictionScore ?? 0;
+    const label = signal.convictionLabel ?? 'Low';
+    const convictionStyle =
+        score >= 80 ? { bg: 'bg-orange-500/15 border-orange-400/30', text: 'text-orange-300', dot: 'bg-orange-400' } :
+        score >= 60 ? { bg: 'bg-amber-500/15 border-amber-400/30',   text: 'text-amber-300',  dot: 'bg-amber-400'  } :
+        score >= 40 ? { bg: 'bg-sky-500/15 border-sky-400/30',        text: 'text-sky-300',    dot: 'bg-sky-400'    } :
+                      { bg: 'bg-zinc-700/40 border-zinc-600/30',      text: 'text-zinc-400',   dot: 'bg-zinc-500'   };
 
     return (
         <div className={`rounded-lg border ${accentClass} border-l-[3px] bg-card/30 overflow-hidden`}>
@@ -96,8 +107,16 @@ function SignalCard({ signal }: SignalCardProps) {
                     </span>
                 </div>
 
-                {/* Premium + ratio */}
+                {/* Conviction + premium + ratio */}
                 <div className="flex items-center gap-5">
+                    {/* Conviction badge */}
+                    <div className={`flex flex-col items-center px-3 py-1.5 rounded-md border ${convictionStyle.bg}`}>
+                        <div className="flex items-center gap-1.5">
+                            <span className={`w-1.5 h-1.5 rounded-full ${convictionStyle.dot}`} />
+                            <span className={`font-mono text-xs uppercase tracking-widest ${convictionStyle.text}`}>{label}</span>
+                        </div>
+                        <span className={`font-mono text-xl font-bold leading-tight ${convictionStyle.text}`}>{score}</span>
+                    </div>
                     <div className="text-right">
                         <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-0.5">Premium</div>
                         <div className={`text-xl font-bold font-mono ${dirColor}`}>

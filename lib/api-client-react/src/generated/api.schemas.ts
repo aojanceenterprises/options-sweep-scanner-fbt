@@ -667,6 +667,19 @@ export const FlowSignalDirection = {
   put: 'put',
 } as const;
 
+/**
+ * Human-readable tier corresponding to convictionScore.
+ */
+export type FlowSignalConvictionLabel = typeof FlowSignalConvictionLabel[keyof typeof FlowSignalConvictionLabel];
+
+
+export const FlowSignalConvictionLabel = {
+  Low: 'Low',
+  Moderate: 'Moderate',
+  Strong: 'Strong',
+  Extreme: 'Extreme',
+} as const;
+
 export interface FlowSignal {
   /** Underlying ticker (e.g. ORCL) */
   symbol: string;
@@ -692,6 +705,15 @@ export interface FlowSignal {
      * @nullable
      */
   avgIv?: number | null;
+  /**
+     * 0–100 score ranking genuine directional conviction. Combines: optionality (time-value fraction of premium, as a 0.5–1.0× multiplier), skew (call/put premium ratio, capped at 10:1), breadth (sweep count, capped at 20), scale (log-normalised total premium), and urgency (short-DTE boost). Weights: skew×35% + breadth×30% + scale×25% + urgency×10%, multiplied by optionality.
+
+     * @minimum 0
+     * @maximum 100
+     */
+  convictionScore?: number;
+  /** Human-readable tier corresponding to convictionScore. */
+  convictionLabel?: FlowSignalConvictionLabel;
 }
 
 export interface FlowSignalsResult {

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { FlowEntry } from './flowEntry';
+import type { FlowSignalConvictionLabel } from './flowSignalConvictionLabel';
 import type { FlowSignalDirection } from './flowSignalDirection';
 
 export interface FlowSignal {
@@ -33,4 +34,13 @@ export interface FlowSignal {
      * @nullable
      */
   avgIv?: number | null;
+  /**
+     * 0–100 score ranking genuine directional conviction. Combines: optionality (time-value fraction of premium, as a 0.5–1.0× multiplier), skew (call/put premium ratio, capped at 10:1), breadth (sweep count, capped at 20), scale (log-normalised total premium), and urgency (short-DTE boost). Weights: skew×35% + breadth×30% + scale×25% + urgency×10%, multiplied by optionality.
+
+     * @minimum 0
+     * @maximum 100
+     */
+  convictionScore?: number;
+  /** Human-readable tier corresponding to convictionScore. */
+  convictionLabel?: FlowSignalConvictionLabel;
 }

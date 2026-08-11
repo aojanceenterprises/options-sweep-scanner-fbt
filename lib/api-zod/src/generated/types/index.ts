@@ -25,6 +25,7 @@ export * from './flowEntry';
 export * from './flowEntryContractType';
 export * from './flowScanResult';
 export * from './flowSignal';
+export * from './flowSignalConvictionLabel';
 export * from './flowSignalDirection';
 export * from './flowSignalsResult';
 export * from './flowSummary';
