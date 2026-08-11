@@ -144,85 +144,103 @@ interface FlowSignal {
 }
 
 function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
-  // Step 1 — quality filter
+  // ── Quality filter ────────────────────────────────────────────────────────
+  //
+  // SIGNALS use a tighter ITM gate than the raw scanner (10% vs 35%).
+  //
+  // WHY: Deep ITM options near expiry trade at ≈ intrinsic value (underlying
+  // price minus strike for calls). Example: NVDA $190 call when NVDA = $217
+  // has intrinsic $27.89 and option price $27.46 — the time value is actually
+  // *negative*, meaning this is an existing position being closed/exercised,
+  // not a new directional bet. Counting vol × price × 100 as "premium" on
+  // these contracts would make exercise and roll transactions look like fresh
+  // bullish conviction and would massively undercount the opposing direction
+  // (OTM puts are cheap, so a 35% ITM call stack looks like a 99:1 ratio even
+  // when the real near-ATM activity is 50/50).
+  //
+  // Real institutional directional bets are placed in OTM and near-ATM options
+  // where the entire option price IS the directional premium.
+  const MAX_ITM_PCT = 10;
+
   const candidates = allFlows.filter(
     (f) =>
       f.dte > 0 &&
       f.dte <= 30 &&
       f.openInterest >= 10 &&
-      (f.otmPct === null || f.otmPct >= -35)
+      (f.otmPct === null || f.otmPct >= -MAX_ITM_PCT)
   );
 
-  // Step 2 — group by (symbol, expiry, contractType)
-  const groups = new Map<string, FlowEntry[]>();
+  // ── Step 1: Bucket ALL candidates by (symbol, expiry, contractType) ───────
+  //
+  // IMPORTANT: We bucket ALL contracts before applying the "≥ 2 sweeps"
+  // requirement. This means the OPPOSING direction is always counted fully —
+  // a single large put doesn't get zero-weighted just because there's no
+  // second put contract in the same expiry. Only the DOMINANT direction
+  // requires ≥ 2 entries (that's the "multiple sweeps" criterion).
+  interface Bucket { contracts: FlowEntry[]; premium: number }
+  const buckets = new Map<string, Bucket>();
   for (const f of candidates) {
     const key = `${f.symbol}|${f.expiry}|${f.contractType}`;
-    const g = groups.get(key) ?? [];
-    g.push(f);
-    groups.set(key, g);
+    const b = buckets.get(key) ?? { contracts: [], premium: 0 };
+    b.contracts.push(f);
+    b.premium += f.approxPremium;
+    buckets.set(key, b);
   }
 
-  // Step 3 — aggregate by (symbol, expiry), keeping only groups with ≥ 2 sweeps
+  // ── Step 2: Merge into (symbol, expiry) pairs ──────────────────────────────
   interface ExpiryAgg {
-    calls: FlowEntry[];
-    puts: FlowEntry[];
-    callPremium: number;
-    putPremium: number;
+    calls: Bucket;
+    puts: Bucket;
     underlyingPrice: number;
     dte: number;
   }
   const byExpiry = new Map<string, ExpiryAgg>();
-
-  for (const [key, entries] of groups) {
-    if (entries.length < 2) continue;   // must be multiple sweeps
+  for (const [key, bucket] of buckets) {
     const parts = key.split("|");
     const symbol = parts[0];
-    const expiry  = parts[1];
+    const expiry = parts[1];
     const contractType = parts[2] as "call" | "put";
     const expiryKey = `${symbol}|${expiry}`;
-
     const existing = byExpiry.get(expiryKey) ?? {
-      calls: [], puts: [], callPremium: 0, putPremium: 0,
-      underlyingPrice: entries[0]?.underlyingPrice ?? 0,
-      dte: entries[0]?.dte ?? 0,
+      calls: { contracts: [], premium: 0 },
+      puts:  { contracts: [], premium: 0 },
+      underlyingPrice: bucket.contracts[0]?.underlyingPrice ?? 0,
+      dte: bucket.contracts[0]?.dte ?? 0,
     };
-    const premium = entries.reduce((s, f) => s + f.approxPremium, 0);
-    if (contractType === "call") {
-      existing.calls.push(...entries);
-      existing.callPremium += premium;
-    } else {
-      existing.puts.push(...entries);
-      existing.putPremium += premium;
-    }
+    if (contractType === "call") existing.calls = bucket;
+    else existing.puts = bucket;
     byExpiry.set(expiryKey, existing);
   }
 
-  // Step 4 — emit signals where dominant side is ≥ 2:1 premium
+  // ── Step 3: Emit signals ───────────────────────────────────────────────────
+  //
+  // Signal criteria (all must hold):
+  //   1. Dominant direction has ≥ 2 distinct contracts (multiple sweeps)
+  //   2. Dominant side premium ≥ 2× opposing side premium
+  //      Opposing side is ALL contracts in its bucket, not just ≥2-sweep ones.
   const signals: FlowSignal[] = [];
-
   for (const [expiryKey, data] of byExpiry) {
-    const parts   = expiryKey.split("|");
-    const symbol  = parts[0];
-    const expiry  = parts[1];
-    const { calls, puts, callPremium, putPremium, underlyingPrice, dte } = data;
+    const parts  = expiryKey.split("|");
+    const symbol = parts[0];
+    const expiry = parts[1];
+    const { calls, puts, underlyingPrice, dte } = data;
 
     let direction: "call" | "put" | null = null;
     let dominantPremium = 0;
     let opposingPremium = 0;
     let dominantContracts: FlowEntry[] = [];
 
-    if (calls.length >= 2 && callPremium >= putPremium * 2) {
-      direction = "call";
-      dominantPremium = callPremium;
-      opposingPremium = putPremium;
-      dominantContracts = calls;
-    } else if (puts.length >= 2 && putPremium >= callPremium * 2) {
-      direction = "put";
-      dominantPremium = putPremium;
-      opposingPremium = callPremium;
-      dominantContracts = puts;
+    if (calls.contracts.length >= 2 && calls.premium >= puts.premium * 2) {
+      direction       = "call";
+      dominantPremium = calls.premium;
+      opposingPremium = puts.premium;
+      dominantContracts = calls.contracts;
+    } else if (puts.contracts.length >= 2 && puts.premium >= calls.premium * 2) {
+      direction       = "put";
+      dominantPremium = puts.premium;
+      opposingPremium = calls.premium;
+      dominantContracts = puts.contracts;
     }
-
     if (!direction) continue;
 
     const ivValues = dominantContracts
@@ -253,7 +271,6 @@ function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
     });
   }
 
-  // Sort by total dominant premium descending (highest conviction first)
   return signals.sort((a, b) => b.dominantPremium - a.dominantPremium);
 }
 
