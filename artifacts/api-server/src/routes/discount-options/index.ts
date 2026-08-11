@@ -149,27 +149,43 @@ interface FlowSignal {
 //
 // Ranks how much genuine directional conviction a signal carries, 0–100.
 //
-// Components:
-//   optionality  weighted-avg(timeValue / lastPrice) across dominant contracts.
-//                Fraction of the option price that is pure directional premium.
-//                OTM call = 1.0; slightly ITM = ~0.75; near-intrinsic = ~0.
-//                Acts as a 0.5–1.0× multiplier on the base score so a tiny,
-//                fully-OTM signal can't score 70+ on OTM-ness alone.
+// MULTIPLIER — ATR-DTE aggression
+// ─────────────────────────────────────────────────────────────────────────
+// Measures how unlikely the required move is given the time remaining.
+// Uses each contract's own IV as a per-contract volatility estimate.
 //
-//   skew         min(premiumRatio / 10, 1) — how lopsided the C/P split is.
-//                2:1 → 0.20 | 5:1 → 0.50 | 10:1+ → 1.00
+//   dailyMove    = iv / √252            (1-sigma daily move as % of underlying)
+//   otmATR       = (otmPct/100) / dailyMove
+//                = otmPct × √252 / (iv × 100)
 //
-//   breadth      min(sweepCount / 20, 1) — how many distinct strikes were swept.
-//                2 sweeps → 0.10 | 10 → 0.50 | 20+ → 1.00
+//   effectiveOtmATR = otmATR / √DTE    (normalises for time: 1 ATR needs √DTE days)
+//                   = otmPct × √(252/DTE) / (iv × 100)
 //
-//   scale        log10-normalised total premium.
-//                ~$20K → 0 | $1M → ~0.49 | $10M → ~0.76 | $100M → 1.00
+// Examples:
+//   1 ATR OTM, 1 DTE  → effectiveOtmATR ≈ 1.0
+//   1 ATR OTM, 4 DTE  → effectiveOtmATR ≈ 0.5
+//   2 ATR OTM, 45 DTE → effectiveOtmATR ≈ 0.30
 //
-//   urgency      max(0, 1 − dte/15) — short-DTE OTM bets must move NOW.
-//                ≥15 DTE → 0 | 7 DTE → 0.53 | 3 DTE → 0.80
+// Multiplier shape (Option A — continuous, 1.0 at ATM):
+//   OTM (otmPct ≥ 0): min(1 + effectiveOtmATR, 6.0)   [cap at 6×]
+//   ITM (otmPct < 0): max(0.2, 1 − |effectiveOtmATR| × 0.1)
 //
-// baseScore = skew×0.35 + breadth×0.30 + scale×0.25 + urgency×0.10
-// score     = round(clamp(baseScore × (0.50 + optionality×0.50)) × 100)
+// BASE SCORE components
+// ─────────────────────────────────────────────────────────────────────────
+//   skew     min(premiumRatio / 10, 1)   2:1→0.20 | 5:1→0.50 | 10:1+→1.00
+//   breadth  min(sweepCount / 20, 1)     2→0.10   | 10→0.50  | 20+→1.00
+//
+// SCALE GATE (second multiplier — prevents tiny-premium signals from scoring high)
+// ─────────────────────────────────────────────────────────────────────────
+//   scale    (log10(premium) − 4.3) / 3.7    $20K→0 | $1M→0.46 | $100M→1.00
+//   scaleMult clamp(scale × 2.5, 0, 1)        $20K→0 | $1M→1.0  | $10M+→1.0
+//
+//   Scale is intentionally a separate multiplier (not additive in baseScore)
+//   so that a $90 signal with 99:1 skew and 6× OTM boost still scores 0 —
+//   dollar conviction is a hard gate, not just a tie-breaker.
+//
+// baseScore = (skew + breadth) / 2
+// score     = round(clamp(baseScore × otmMult × scaleMult, 0, 1) × 100)
 
 function computeConvictionScore(
   dominantPremium: number,
@@ -178,27 +194,42 @@ function computeConvictionScore(
   dte: number,
   contracts: FlowEntry[],
 ): { score: number; label: string } {
-  // Weighted-average optionality across dominant contracts
-  let totalPrem = 0;
-  let tvPrem    = 0;
-  for (const c of contracts) {
-    const tvFrac = c.lastPrice > 0 ? Math.min(c.timeValue / c.lastPrice, 1) : 0;
-    totalPrem += c.approxPremium;
-    tvPrem    += c.approxPremium * tvFrac;
-  }
-  const optionality = totalPrem > 0 ? tvPrem / totalPrem : 0;
+  // ── ATR-DTE multiplier ─────────────────────────────────────────────────
+  const safeDte   = Math.max(dte, 1);
+  const dteFactor = Math.sqrt(252 / safeDte); // collapses otmATR × (1/√DTE)
 
+  let totalPrem    = 0;
+  let wtdEffOtmATR = 0;
+
+  for (const c of contracts) {
+    const w  = c.approxPremium;
+    const iv = (c.iv !== null && c.iv > 0) ? c.iv : 0.30; // fallback 30% IV
+    if (c.otmPct !== null) {
+      // effectiveOtmATR = (otmPct/100) × √(252/DTE) / iv
+      const effOtm = (c.otmPct / 100) * dteFactor / iv;
+      wtdEffOtmATR += w * effOtm;
+    }
+    totalPrem += w;
+  }
+
+  const effectiveOtmATR = totalPrem > 0 ? wtdEffOtmATR / totalPrem : 0;
+
+  const multiplier =
+    effectiveOtmATR >= 0
+      ? Math.min(1 + effectiveOtmATR, 6.0)                          // OTM: cap at 6×
+      : Math.max(0.2, 1 - Math.abs(effectiveOtmATR) * 0.1);         // ITM: floor at 0.2×
+
+  // ── Base score: pure signal quality (no premium size — that's scaleMult) ─
   const skew    = Math.min(premiumRatio / 10, 1);
   const breadth = Math.min(sweepCount / 20, 1);
-  const scale   = Math.max(0, Math.min(
-    (Math.log10(Math.max(dominantPremium, 1)) - 4.3) / 3.7,
-    1,
-  ));
-  const urgency = Math.max(0, 1 - dte / 15);
+  const baseScore = (skew + breadth) / 2;
 
-  const baseScore  = skew * 0.35 + breadth * 0.30 + scale * 0.25 + urgency * 0.10;
-  const multiplier = 0.50 + optionality * 0.50;
-  const score      = Math.round(Math.max(0, Math.min(baseScore * multiplier, 1)) * 100);
+  // ── Scale gate: dollar-conviction multiplier ───────────────────────────
+  // Reaches 1.0 at ~$1M so tiny-premium signals can't score Extreme.
+  const rawScale  = (Math.log10(Math.max(dominantPremium, 1)) - 4.3) / 3.7;
+  const scaleMult = Math.max(0, Math.min(rawScale * 2.5, 1));
+
+  const score = Math.round(Math.max(0, Math.min(baseScore * multiplier * scaleMult, 1)) * 100);
 
   const label =
     score >= 80 ? "Extreme"  :
