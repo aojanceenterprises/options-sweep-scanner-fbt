@@ -33,6 +33,9 @@ export interface FlowEntry {
   spikeRatio: number;
   /** Last traded option price (day.close, ~15-min delayed). Real Polygon price, never an estimate. */
   lastPrice: number;
+  /** Option time value per share = lastPrice − intrinsic value. Intrinsic for calls = max(0, underlying − strike); for puts = max(0, strike − underlying). This is the actual directional premium paid — ITM options with near-zero time value are exercise/roll activity, not new directional bets.
+   */
+  timeValue: number;
   /** Approximate total premium in dollars (dayVolume × lastPrice × 100) */
   approxPremium: number;
   /**

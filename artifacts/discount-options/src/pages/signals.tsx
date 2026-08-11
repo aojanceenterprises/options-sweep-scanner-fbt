@@ -44,6 +44,7 @@ interface SignalCardProps {
             spikeRatio: number;
             approxPremium: number;
             lastPrice: number;
+            timeValue?: number | null;
             otmPct?: number | null;
         }>;
     };
@@ -137,9 +138,9 @@ function SignalCard({ signal }: SignalCardProps) {
             {/* Expanded contract rows */}
             {expanded && (
                 <div className="px-5 py-3 border-t border-border/30">
-                    <div className="grid grid-cols-[1fr_80px_80px_80px_80px_100px] gap-x-4 mb-2 px-1">
-                        {['Contract', 'Vol', 'OI', 'Spike', 'Last', 'Premium'].map(h => (
-                            <span key={h} className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">{h}</span>
+                    <div className="grid grid-cols-[1fr_80px_80px_80px_80px_72px_100px] gap-x-4 mb-2 px-1">
+                        {['Contract', 'Vol', 'OI', 'Spike', 'Last', 'Time Val', 'Premium'].map(h => (
+                            <span key={h} className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground text-right first:text-left">{h}</span>
                         ))}
                     </div>
                     {signal.contracts.map(c => {
@@ -148,8 +149,14 @@ function SignalCard({ signal }: SignalCardProps) {
                             : c.otmPct < -0.5 ? `${c.otmPct.toFixed(1)}% ITM`
                             : 'ATM'
                             : '';
+                        const tv = c.timeValue ?? null;
+                        // Time value health: green = substantial, amber = thin, red = near-zero
+                        const tvColor = tv === null ? 'text-muted-foreground'
+                            : tv >= 0.50 ? 'text-emerald-400'
+                            : tv >= 0.15 ? 'text-amber-400'
+                            : 'text-rose-400';
                         return (
-                            <div key={c.contractTicker} className="grid grid-cols-[1fr_80px_80px_80px_80px_100px] gap-x-4 items-center py-1.5 border-t border-border/20 px-1">
+                            <div key={c.contractTicker} className="grid grid-cols-[1fr_80px_80px_80px_80px_72px_100px] gap-x-4 items-center py-1.5 border-t border-border/20 px-1">
                                 <div className="font-mono text-xs text-foreground/80 flex gap-2 items-baseline">
                                     <span className="font-semibold">${c.strike}</span>
                                     {otm && <span className="text-muted-foreground text-[10px]">{otm}</span>}
@@ -168,6 +175,9 @@ function SignalCard({ signal }: SignalCardProps) {
                                     </span>
                                 </span>
                                 <span className="font-mono text-xs text-right">${c.lastPrice.toFixed(2)}</span>
+                                <span className={`font-mono text-xs text-right ${tvColor}`}>
+                                    {tv !== null ? `$${tv.toFixed(2)}` : '—'}
+                                </span>
                                 <span className={`font-mono text-xs text-right font-medium ${dirColor}`}>
                                     {formatCurrencyShort(c.approxPremium)}
                                 </span>

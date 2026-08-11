@@ -94,6 +94,7 @@ export interface FlowEntry {
   openInterest: number;
   spikeRatio: number;         // dayVolume / openInterest
   lastPrice: number;          // day.close (~15-min delayed)
+  timeValue: number;          // lastPrice − intrinsic value (per share). The actual directional bet.
   approxPremium: number;      // dayVolume × lastPrice × 100
   iv: number | null;
   delta: number | null;
@@ -260,6 +261,24 @@ async function scanOneTicker(
         }
       }
 
+      // Time value = option price − intrinsic value.
+      // Intrinsic: for calls = max(0, underlying − strike); for puts = max(0, strike − underlying).
+      // Time value is the actual directional premium the buyer paid.
+      // A contract trading at or near intrinsic has near-zero time value — it is
+      // exercise/roll activity, not a new directional bet, so we skip it entirely.
+      const intrinsic =
+        contractType === "call"
+          ? Math.max(0, underlying - strike)
+          : Math.max(0, strike - underlying);
+      const timeValue = parseFloat(Math.max(0, lastPrice - intrinsic).toFixed(2));
+
+      // Skip contracts where the entire option price is intrinsic value.
+      // These are deep ITM positions being closed, rolled, or exercised —
+      // they carry no directional signal and inflate premium totals with
+      // stock-equivalent notional. $0.05 floor gives a small buffer for
+      // bid/ask spread noise at intrinsic.
+      if (timeValue < 0.05) continue;
+
       // approxPremium uses VWAP (session average) so a single end-of-day print at
       // an extreme price doesn't distort the total. vol × vwap × 100 = notional.
       const approxPremium = Math.round(dayVol * refPrice * 100);
@@ -280,6 +299,7 @@ async function scanOneTicker(
         // The frontend renders these as "NEW" rather than a spike ratio.
         spikeRatio: oi > 0 ? parseFloat((dayVol / oi).toFixed(2)) : 999,
         lastPrice: parseFloat(lastPrice.toFixed(2)),
+        timeValue,
         approxPremium,
         iv: r.implied_volatility != null && r.implied_volatility > 0 ? parseFloat(r.implied_volatility.toFixed(4)) : null,
         delta: r.greeks?.delta != null ? parseFloat(r.greeks.delta.toFixed(4)) : null,
