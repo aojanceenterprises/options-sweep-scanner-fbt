@@ -63,10 +63,6 @@ function SignalCard({ signal }: SignalCardProps) {
     const ratioBg        = isCall ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20' : 'bg-rose-500/10 text-rose-300 border-rose-500/20';
     const strikethroughClass = isCall ? 'text-rose-400/50' : 'text-emerald-400/50';
 
-    const ratioLabel = signal.opposingPremium > 0
-        ? `${signal.premiumRatio.toFixed(1)}:1`
-        : `${signal.sweepCount}× | no opposing`;
-
     // Conviction badge styling
     const score = signal.convictionScore ?? 0;
     const label = signal.convictionLabel ?? 'Low';
@@ -76,80 +72,84 @@ function SignalCard({ signal }: SignalCardProps) {
         score >= 40 ? { bg: 'bg-sky-500/15 border-sky-400/30',        text: 'text-sky-300',    dot: 'bg-sky-400'    } :
                       { bg: 'bg-zinc-700/40 border-zinc-600/30',      text: 'text-zinc-400',   dot: 'bg-zinc-500'   };
 
+    const hasOpposing = signal.opposingPremium > 0;
+
     return (
         <div className={`rounded-lg border ${accentClass} border-l-[3px] bg-card/30 overflow-hidden`}>
-            {/* Header row */}
-            <div className={`flex items-center justify-between px-5 py-4 ${headerBg} border-b border-border/50`}>
-                <div className="flex items-center gap-3">
-                    {/* Ticker */}
-                    <span className="inline-flex items-center justify-center px-3 py-1 rounded border border-purple-500/30 bg-purple-500/10 text-purple-300 font-bold font-mono text-base shadow-sm">
+            {/* ── Card row — fixed columns on the right so every card aligns ── */}
+            <div className={`flex items-center px-5 py-3.5 gap-4 ${headerBg}`}>
+
+                {/* LEFT: identity — grows to fill remaining space */}
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <span className="inline-flex items-center justify-center w-16 px-1 py-1 rounded border border-purple-500/30 bg-purple-500/10 text-purple-300 font-bold font-mono text-sm shrink-0 text-center">
                         {signal.symbol}
                     </span>
-                    {/* Direction badge */}
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-bold tracking-widest uppercase border ${dirBg} ${dirColor}`}>
-                        {isCall
-                            ? <TrendingUp className="w-3 h-3" />
-                            : <TrendingDown className="w-3 h-3" />
-                        }
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[11px] font-bold tracking-widest uppercase border shrink-0 ${dirBg} ${dirColor}`}>
+                        {isCall ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
                         {isCall ? 'CALLS' : 'PUTS'}
                     </span>
-                    {/* Expiry */}
-                    <span className="font-mono text-sm text-foreground font-medium">
+                    <span className="font-mono text-sm text-foreground font-medium shrink-0">
                         {formatDate(signal.expiry)}
-                        <span className={`ml-1.5 text-xs ${signal.dte <= 7 ? 'text-amber-400' : 'text-muted-foreground'}`}>
-                            {signal.dte}d
-                        </span>
+                        <span className={`ml-1.5 text-xs ${signal.dte <= 7 ? 'text-amber-400' : 'text-muted-foreground'}`}>{signal.dte}d</span>
                     </span>
-                    {/* Sweep count */}
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 font-mono text-[11px] font-semibold">
-                        <Zap className="w-2.5 h-2.5" />
-                        {signal.sweepCount} sweeps
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 font-mono text-[10px] font-semibold shrink-0">
+                        <Zap className="w-2.5 h-2.5" />{signal.sweepCount} sweeps
                     </span>
                 </div>
 
-                {/* Conviction + premium + ratio */}
-                <div className="flex items-center gap-5">
-                    {/* Conviction badge */}
-                    <div className={`flex flex-col items-center px-3 py-1.5 rounded-md border ${convictionStyle.bg}`}>
-                        <div className="flex items-center gap-1.5">
-                            <span className={`w-1.5 h-1.5 rounded-full ${convictionStyle.dot}`} />
-                            <span className={`font-mono text-xs uppercase tracking-widest ${convictionStyle.text}`}>{label}</span>
-                        </div>
+                {/* RIGHT: fixed-width stat columns — always the same layout */}
+                <div className="flex items-center gap-0 shrink-0">
+
+                    {/* CONVICTION — 96px */}
+                    <div className={`flex flex-col items-center justify-center w-24 px-2 py-1 rounded-md border mr-4 ${convictionStyle.bg}`}>
+                        <span className={`font-mono text-[10px] uppercase tracking-widest ${convictionStyle.text} opacity-80`}>{label}</span>
                         <span className={`font-mono text-xl font-bold leading-tight ${convictionStyle.text}`}>{score}</span>
                     </div>
-                    <div className="text-right">
-                        <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-0.5">Premium</div>
-                        <div className={`text-xl font-bold font-mono ${dirColor}`}>
-                            {formatCurrencyShort(signal.dominantPremium)}
-                        </div>
+
+                    {/* PREMIUM — 88px */}
+                    <div className="flex flex-col items-end justify-center w-22 mr-5">
+                        <span className="text-[9px] font-mono uppercase tracking-widest text-muted-foreground">Premium</span>
+                        <span className={`text-lg font-bold font-mono ${dirColor}`}>{formatCurrencyShort(signal.dominantPremium)}</span>
                     </div>
-                    <div className={`px-3 py-1.5 rounded-md border font-mono text-sm font-bold ${ratioBg}`}>
-                        {ratioLabel}
+
+                    {/* RATIO — 72px */}
+                    <div className="flex flex-col items-end justify-center w-18 mr-5">
+                        <span className="text-[9px] font-mono uppercase tracking-widest text-muted-foreground">C/P Ratio</span>
+                        <span className={`font-mono text-sm font-bold ${dirColor}`}>
+                            {signal.premiumRatio >= 99 ? '—' : `${signal.premiumRatio.toFixed(1)}:1`}
+                        </span>
                     </div>
-                    {signal.opposingPremium > 0 && (
-                        <div className="text-right">
-                            <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-0.5">vs {isCall ? 'Puts' : 'Calls'}</div>
-                            <div className={`text-sm font-mono font-medium ${strikethroughClass}`}>
-                                {formatCurrencyShort(signal.opposingPremium)}
-                            </div>
-                        </div>
-                    )}
-                    <div className="text-right">
-                        <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-0.5">Underlying</div>
-                        <div className="text-sm font-mono text-foreground">${signal.underlyingPrice.toFixed(2)}</div>
+
+                    {/* VS OPPOSING — 72px, always present, empty when no opposing */}
+                    <div className="flex flex-col items-end justify-center w-18 mr-5">
+                        <span className="text-[9px] font-mono uppercase tracking-widest text-muted-foreground">
+                            vs {isCall ? 'Puts' : 'Calls'}
+                        </span>
+                        <span className={`font-mono text-sm font-medium ${hasOpposing ? strikethroughClass : 'text-muted-foreground/40'}`}>
+                            {hasOpposing ? formatCurrencyShort(signal.opposingPremium) : 'none'}
+                        </span>
                     </div>
-                    {signal.avgIv != null && (
-                        <div className="text-right">
-                            <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-0.5">Avg IV</div>
-                            <div className="text-sm font-mono text-foreground">{(signal.avgIv * 100).toFixed(1)}%</div>
-                        </div>
-                    )}
-                    {/* Expand toggle */}
+
+                    {/* STOCK — 72px */}
+                    <div className="flex flex-col items-end justify-center w-18 mr-5">
+                        <span className="text-[9px] font-mono uppercase tracking-widest text-muted-foreground">Stock</span>
+                        <span className="font-mono text-sm text-foreground">${signal.underlyingPrice.toFixed(2)}</span>
+                    </div>
+
+                    {/* IV — 56px */}
+                    <div className="flex flex-col items-end justify-center w-14 mr-4">
+                        <span className="text-[9px] font-mono uppercase tracking-widest text-muted-foreground">Avg IV</span>
+                        <span className="font-mono text-sm text-foreground">
+                            {signal.avgIv != null ? `${(signal.avgIv * 100).toFixed(1)}%` : '—'}
+                        </span>
+                    </div>
+
+                    {/* DETAILS — 40px */}
                     <button
                         onClick={() => setExpanded(!expanded)}
-                        className="text-[10px] font-mono text-muted-foreground hover:text-foreground transition-colors ml-2 underline underline-offset-2"
+                        className="w-10 text-[10px] font-mono text-muted-foreground hover:text-foreground transition-colors underline underline-offset-2 text-right"
                     >
-                        {expanded ? 'hide' : 'details'}
+                        {expanded ? 'hide' : 'more'}
                     </button>
                 </div>
             </div>
@@ -254,8 +254,8 @@ export default function Signals() {
                         <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center gap-3">
                             Signals
                         </h1>
-                        <p className="text-sm text-muted-foreground font-mono mt-2">
-                            Multi-sweep directional conviction · ≤ 30 DTE · ≥ 2:1 premium ratio
+                        <p className="text-sm text-muted-foreground mt-1">
+                            Unusual options flow clusters sorted by conviction
                         </p>
                     </div>
                     <Button
