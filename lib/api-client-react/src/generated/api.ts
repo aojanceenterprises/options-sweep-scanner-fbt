@@ -22,7 +22,6 @@ import type {
 import type {
   AiInsight,
   AlertPage,
-  ArchivedOpportunity,
   BacktestRunResult,
   BacktestSimulateRequest,
   BacktestSimulateResult,
@@ -30,19 +29,14 @@ import type {
   Candle,
   ContentFeed,
   DashboardSummary,
-  DiscountDashboard,
-  DiscountInsights,
-  DiscountOpportunity,
-  DiscountScanResult,
+  FlowScanResult,
+  FlowSummary,
   GetBacktestTradesParams,
-  GetDiscountInsightsParams,
+  GetOptionsFlowParams,
   HealthStatus,
   ListAlertsParams,
-  ListDiscountHistoryParams,
-  ListDiscountOpportunitiesParams,
   ListSignalsParams,
   MarketRegime,
-  OpportunityHistory,
   PerformanceStats,
   ScanResult,
   Signal,
@@ -1374,7 +1368,7 @@ export function useGetBacktestTrades<TData = Awaited<ReturnType<typeof getBackte
 
 
 
-export const getListDiscountOpportunitiesUrl = (params?: ListDiscountOpportunitiesParams,) => {
+export const getGetOptionsFlowUrl = (params?: GetOptionsFlowParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -1386,15 +1380,17 @@ export const getListDiscountOpportunitiesUrl = (params?: ListDiscountOpportuniti
 
   const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/discount-options/opportunities?${stringifiedParams}` : `/api/discount-options/opportunities`
+  return stringifiedParams.length > 0 ? `/api/discount-options/flow?${stringifiedParams}` : `/api/discount-options/flow`
 }
 
 /**
- * @summary List current discount option opportunities
- */
-export const listDiscountOpportunities = async (params?: ListDiscountOpportunitiesParams, options?: RequestInit): Promise<DiscountOpportunity[]> => {
+ * Scans 180+ liquid US tickers via Polygon and returns option contracts where day.volume / open_interest exceeds minSpike. Results are cached server-side for 5 minutes (data is ~15-min delayed on Polygon Starter). Pass refresh=true to force a fresh scan.
 
-  return customFetch<DiscountOpportunity[]>(getListDiscountOpportunitiesUrl(params),
+ * @summary Get unusual options flow — contracts with abnormal day volume vs open interest
+ */
+export const getOptionsFlow = async (params?: GetOptionsFlowParams, options?: RequestInit): Promise<FlowScanResult> => {
+
+  return customFetch<FlowScanResult>(getGetOptionsFlowUrl(params),
   {
     ...options,
     method: 'GET'
@@ -1407,45 +1403,45 @@ export const listDiscountOpportunities = async (params?: ListDiscountOpportuniti
 
 
 
-export const getListDiscountOpportunitiesQueryKey = (params?: ListDiscountOpportunitiesParams,) => {
+export const getGetOptionsFlowQueryKey = (params?: GetOptionsFlowParams,) => {
     return [
-    `/api/discount-options/opportunities`, ...(params ? [params] : [])
+    `/api/discount-options/flow`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListDiscountOpportunitiesQueryOptions = <TData = Awaited<ReturnType<typeof listDiscountOpportunities>>, TError = ErrorType<unknown>>(params?: ListDiscountOpportunitiesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDiscountOpportunities>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetOptionsFlowQueryOptions = <TData = Awaited<ReturnType<typeof getOptionsFlow>>, TError = ErrorType<unknown>>(params?: GetOptionsFlowParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOptionsFlow>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListDiscountOpportunitiesQueryKey(params);
+  const queryKey =  queryOptions?.queryKey ?? getGetOptionsFlowQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDiscountOpportunities>>> = ({ signal }) => listDiscountOpportunities(params, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOptionsFlow>>> = ({ signal }) => getOptionsFlow(params, { signal, ...requestOptions });
 
 
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDiscountOpportunities>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOptionsFlow>>, TError, TData> & { queryKey: QueryKey }
 }
 
-export type ListDiscountOpportunitiesQueryResult = NonNullable<Awaited<ReturnType<typeof listDiscountOpportunities>>>
-export type ListDiscountOpportunitiesQueryError = ErrorType<unknown>
+export type GetOptionsFlowQueryResult = NonNullable<Awaited<ReturnType<typeof getOptionsFlow>>>
+export type GetOptionsFlowQueryError = ErrorType<unknown>
 
 
 /**
- * @summary List current discount option opportunities
+ * @summary Get unusual options flow — contracts with abnormal day volume vs open interest
  */
 
-export function useListDiscountOpportunities<TData = Awaited<ReturnType<typeof listDiscountOpportunities>>, TError = ErrorType<unknown>>(
- params?: ListDiscountOpportunitiesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDiscountOpportunities>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export function useGetOptionsFlow<TData = Awaited<ReturnType<typeof getOptionsFlow>>, TError = ErrorType<unknown>>(
+ params?: GetOptionsFlowParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOptionsFlow>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getListDiscountOpportunitiesQueryOptions(params,options)
+  const queryOptions = getGetOptionsFlowQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -1458,20 +1454,20 @@ export function useListDiscountOpportunities<TData = Awaited<ReturnType<typeof l
 
 
 
-export const getGetOpportunityHistoryUrl = (id: string,) => {
+export const getGetFlowSummaryUrl = () => {
 
 
 
 
-  return `/api/discount-options/opportunities/${id}/history`
+  return `/api/discount-options/flow/summary`
 }
 
 /**
- * @summary Get 90-day daily price history for a specific option contract
+ * @summary Get summary statistics from the latest options flow scan (cached, no re-scan)
  */
-export const getOpportunityHistory = async (id: string, options?: RequestInit): Promise<OpportunityHistory> => {
+export const getFlowSummary = async ( options?: RequestInit): Promise<FlowSummary> => {
 
-  return customFetch<OpportunityHistory>(getGetOpportunityHistoryUrl(id),
+  return customFetch<FlowSummary>(getGetFlowSummaryUrl(),
   {
     ...options,
     method: 'GET'
@@ -1484,360 +1480,45 @@ export const getOpportunityHistory = async (id: string, options?: RequestInit): 
 
 
 
-export const getGetOpportunityHistoryQueryKey = (id: string,) => {
+export const getGetFlowSummaryQueryKey = () => {
     return [
-    `/api/discount-options/opportunities/${id}/history`
+    `/api/discount-options/flow/summary`
     ] as const;
     }
 
 
-export const getGetOpportunityHistoryQueryOptions = <TData = Awaited<ReturnType<typeof getOpportunityHistory>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOpportunityHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetFlowSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getFlowSummary>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFlowSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetOpportunityHistoryQueryKey(id);
+  const queryKey =  queryOptions?.queryKey ?? getGetFlowSummaryQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOpportunityHistory>>> = ({ signal }) => getOpportunityHistory(id, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlowSummary>>> = ({ signal }) => getFlowSummary({ signal, ...requestOptions });
 
 
 
 
 
-   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOpportunityHistory>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFlowSummary>>, TError, TData> & { queryKey: QueryKey }
 }
 
-export type GetOpportunityHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getOpportunityHistory>>>
-export type GetOpportunityHistoryQueryError = ErrorType<void>
+export type GetFlowSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getFlowSummary>>>
+export type GetFlowSummaryQueryError = ErrorType<unknown>
 
 
 /**
- * @summary Get 90-day daily price history for a specific option contract
+ * @summary Get summary statistics from the latest options flow scan (cached, no re-scan)
  */
 
-export function useGetOpportunityHistory<TData = Awaited<ReturnType<typeof getOpportunityHistory>>, TError = ErrorType<void>>(
- id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOpportunityHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export function useGetFlowSummary<TData = Awaited<ReturnType<typeof getFlowSummary>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFlowSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getGetOpportunityHistoryQueryOptions(id,options)
-
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-
-
-
-
-
-
-export const getListDiscountHistoryUrl = (params?: ListDiscountHistoryParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString())
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/api/discount-options/history?${stringifiedParams}` : `/api/discount-options/history`
-}
-
-/**
- * @summary List past (archived) discount option setups
- */
-export const listDiscountHistory = async (params?: ListDiscountHistoryParams, options?: RequestInit): Promise<ArchivedOpportunity[]> => {
-
-  return customFetch<ArchivedOpportunity[]>(getListDiscountHistoryUrl(params),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getListDiscountHistoryQueryKey = (params?: ListDiscountHistoryParams,) => {
-    return [
-    `/api/discount-options/history`, ...(params ? [params] : [])
-    ] as const;
-    }
-
-
-export const getListDiscountHistoryQueryOptions = <TData = Awaited<ReturnType<typeof listDiscountHistory>>, TError = ErrorType<unknown>>(params?: ListDiscountHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDiscountHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getListDiscountHistoryQueryKey(params);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDiscountHistory>>> = ({ signal }) => listDiscountHistory(params, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDiscountHistory>>, TError, TData> & { queryKey: QueryKey }
-}
-
-export type ListDiscountHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof listDiscountHistory>>>
-export type ListDiscountHistoryQueryError = ErrorType<unknown>
-
-
-/**
- * @summary List past (archived) discount option setups
- */
-
-export function useListDiscountHistory<TData = Awaited<ReturnType<typeof listDiscountHistory>>, TError = ErrorType<unknown>>(
- params?: ListDiscountHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDiscountHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-
-  const queryOptions = getListDiscountHistoryQueryOptions(params,options)
-
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-
-
-
-
-
-
-export const getGetDiscountInsightsUrl = (params?: GetDiscountInsightsParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString())
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/api/discount-options/ai-insights?${stringifiedParams}` : `/api/discount-options/ai-insights`
-}
-
-/**
- * @summary Get AI-generated strategy insights from historical setup performance
- */
-export const getDiscountInsights = async (params?: GetDiscountInsightsParams, options?: RequestInit): Promise<DiscountInsights> => {
-
-  return customFetch<DiscountInsights>(getGetDiscountInsightsUrl(params),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetDiscountInsightsQueryKey = (params?: GetDiscountInsightsParams,) => {
-    return [
-    `/api/discount-options/ai-insights`, ...(params ? [params] : [])
-    ] as const;
-    }
-
-
-export const getGetDiscountInsightsQueryOptions = <TData = Awaited<ReturnType<typeof getDiscountInsights>>, TError = ErrorType<unknown>>(params?: GetDiscountInsightsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDiscountInsights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetDiscountInsightsQueryKey(params);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDiscountInsights>>> = ({ signal }) => getDiscountInsights(params, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDiscountInsights>>, TError, TData> & { queryKey: QueryKey }
-}
-
-export type GetDiscountInsightsQueryResult = NonNullable<Awaited<ReturnType<typeof getDiscountInsights>>>
-export type GetDiscountInsightsQueryError = ErrorType<unknown>
-
-
-/**
- * @summary Get AI-generated strategy insights from historical setup performance
- */
-
-export function useGetDiscountInsights<TData = Awaited<ReturnType<typeof getDiscountInsights>>, TError = ErrorType<unknown>>(
- params?: GetDiscountInsightsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDiscountInsights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-
-  const queryOptions = getGetDiscountInsightsQueryOptions(params,options)
-
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-
-
-
-
-
-
-export const getTriggerDiscountScanUrl = () => {
-
-
-
-
-  return `/api/discount-options/scan`
-}
-
-/**
- * @summary Trigger a fresh scan of all watchlist tickers for discounted option opportunities
- */
-export const triggerDiscountScan = async ( options?: RequestInit): Promise<DiscountScanResult> => {
-
-  return customFetch<DiscountScanResult>(getTriggerDiscountScanUrl(),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-export const getTriggerDiscountScanMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerDiscountScan>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof triggerDiscountScan>>, TError,void, TContext> => {
-
-const mutationKey = ['triggerDiscountScan'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof triggerDiscountScan>>, void> = () => {
-
-
-          return  triggerDiscountScan(requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type TriggerDiscountScanMutationResult = NonNullable<Awaited<ReturnType<typeof triggerDiscountScan>>>
-
-    export type TriggerDiscountScanMutationError = ErrorType<unknown>
-
-    /**
- * @summary Trigger a fresh scan of all watchlist tickers for discounted option opportunities
- */
-export const useTriggerDiscountScan = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerDiscountScan>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof triggerDiscountScan>>,
-        TError,
-        void,
-        TContext
-      > => {
-      return useMutation(getTriggerDiscountScanMutationOptions(options));
-    }
-
-export const getGetDiscountDashboardUrl = () => {
-
-
-
-
-  return `/api/discount-options/dashboard`
-}
-
-/**
- * @summary Get dashboard summary stats for the Discount Options strategy
- */
-export const getDiscountDashboard = async ( options?: RequestInit): Promise<DiscountDashboard> => {
-
-  return customFetch<DiscountDashboard>(getGetDiscountDashboardUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetDiscountDashboardQueryKey = () => {
-    return [
-    `/api/discount-options/dashboard`
-    ] as const;
-    }
-
-
-export const getGetDiscountDashboardQueryOptions = <TData = Awaited<ReturnType<typeof getDiscountDashboard>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDiscountDashboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetDiscountDashboardQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDiscountDashboard>>> = ({ signal }) => getDiscountDashboard({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDiscountDashboard>>, TError, TData> & { queryKey: QueryKey }
-}
-
-export type GetDiscountDashboardQueryResult = NonNullable<Awaited<ReturnType<typeof getDiscountDashboard>>>
-export type GetDiscountDashboardQueryError = ErrorType<unknown>
-
-
-/**
- * @summary Get dashboard summary stats for the Discount Options strategy
- */
-
-export function useGetDiscountDashboard<TData = Awaited<ReturnType<typeof getDiscountDashboard>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDiscountDashboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-
-  const queryOptions = getGetDiscountDashboardQueryOptions(options)
+  const queryOptions = getGetFlowSummaryQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

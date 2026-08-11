@@ -604,186 +604,78 @@ export interface BacktestRunResult {
   tickers: BacktestTickerSummary[];
 }
 
-export type DiscountOpportunityOptionType = typeof DiscountOpportunityOptionType[keyof typeof DiscountOpportunityOptionType];
+export type FlowEntryContractType = typeof FlowEntryContractType[keyof typeof FlowEntryContractType];
 
 
-export const DiscountOpportunityOptionType = {
+export const FlowEntryContractType = {
   call: 'call',
   put: 'put',
 } as const;
 
-/**
- * weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off
- */
-export type DiscountOpportunityTier = typeof DiscountOpportunityTier[keyof typeof DiscountOpportunityTier];
-
-
-export const DiscountOpportunityTier = {
-  weekend: 'weekend',
-  'black-friday': 'black-friday',
-  'black-friday-plus': 'black-friday-plus',
-} as const;
-
-export interface DiscountOpportunity {
-  id: string;
+export interface FlowEntry {
+  /** Underlying ticker (e.g. AAPL) */
   symbol: string;
-  companyName: string;
-  /** OCC option ticker e.g. O:SLV251016C00050000 */
+  /** OCC option ticker (e.g. O:AAPL260117C00200000) */
   contractTicker: string;
+  contractType: FlowEntryContractType;
   strike: number;
   expiry: string;
-  optionType: DiscountOpportunityOptionType;
-  /** Highest closing price in the 90-day lookback window (the full price) */
-  peakPrice: number;
-  /** Date when the option hit its 90-day peak price */
-  peakDate: string;
-  /** Current option price (day close) */
-  currentPrice: number;
-  /** Percentage off from peak price (0-100). 75 means 75% cheaper than peak. */
-  discountPct: number;
-  /** weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off */
-  tier: DiscountOpportunityTier;
-  /** Current price of the underlying stock */
-  underlyingPrice: number;
-  /** @nullable */
-  openInterest?: number | null;
-  /** @nullable */
-  dayVolume?: number | null;
-  /** Days to expiration */
+  /** Days to expiration from scan time */
   dte: number;
   /**
-     * First date the option crossed the current tier's discount threshold — when it would have fired on the scanner
+     * Distance from the money as a percentage of underlying price. Positive = OTM, negative = ITM, ~0 = ATM. For calls: (strike − underlying) / underlying × 100. For puts: (underlying − strike) / underlying × 100.
+
      * @nullable
      */
-  triggerDate?: string | null;
+  otmPct?: number | null;
+  /** Underlying stock price from Polygon snapshot (~15-min delayed) */
+  underlyingPrice: number;
+  /** Contracts traded today (day.volume from Polygon) */
+  dayVolume: number;
+  /** Prior-session open interest */
+  openInterest: number;
+  /** dayVolume / openInterest — the core unusual-flow signal */
+  spikeRatio: number;
+  /** Last traded option price (day.close, ~15-min delayed). Real Polygon price, never an estimate. */
+  lastPrice: number;
+  /** Approximate total premium in dollars (dayVolume × lastPrice × 100) */
+  approxPremium: number;
   /**
-     * Option price at triggerDate
+     * Implied volatility from Polygon snapshot
      * @nullable
      */
-  triggerPrice?: number | null;
-  /**
-     * Timestamp when option price first crossed triggerPrice × 1.5 (+50%)
-     * @nullable
-     */
-  t1HitAt?: string | null;
-  /**
-     * Timestamp when option price first crossed triggerPrice × 2.0 (+100%)
-     * @nullable
-     */
-  t2HitAt?: string | null;
-  /**
-     * Timestamp when option price first crossed triggerPrice × 3.0 (+200%)
-     * @nullable
-     */
-  t3HitAt?: string | null;
-  /**
-     * Highest return % achieved vs triggerPrice while this row was being scanned
-     * @nullable
-     */
-  peakReturnPct?: number | null;
-  scannedAt: string;
-}
-
-export interface DiscountHistoryBar {
-  date: string;
-  close: number;
-}
-
-export type OpportunityHistoryTier = typeof OpportunityHistoryTier[keyof typeof OpportunityHistoryTier];
-
-
-export const OpportunityHistoryTier = {
-  weekend: 'weekend',
-  'black-friday': 'black-friday',
-  'black-friday-plus': 'black-friday-plus',
-} as const;
-
-export interface OpportunityHistory {
-  id: string;
-  symbol: string;
-  contractTicker: string;
-  strike: number;
-  expiry: string;
-  peakPrice: number;
-  peakDate: string;
-  currentPrice: number;
-  discountPct: number;
-  tier: OpportunityHistoryTier;
-  /**
-     * First date the option crossed the current tier's discount threshold
-     * @nullable
-     */
-  triggerDate?: string | null;
-  /**
-     * Option price at triggerDate
-     * @nullable
-     */
-  triggerPrice?: number | null;
-  bars: DiscountHistoryBar[];
-}
-
-/**
- * Why this setup left the active list
- * @nullable
- */
-export type ArchivedOpportunityArchivedReason = typeof ArchivedOpportunityArchivedReason[keyof typeof ArchivedOpportunityArchivedReason] | null;
-
-
-export const ArchivedOpportunityArchivedReason = {
-  superseded: 'superseded',
-  no_signal: 'no_signal',
-  no_contracts: 'no_contracts',
-  window_closed: 'window_closed',
-  expired_contract: 'expired_contract',
-} as const;
-
-export type ArchivedOpportunity = DiscountOpportunity & ({
-  /**
-     * Why this setup left the active list
-     * @nullable
-     */
-  archivedReason?: ArchivedOpportunityArchivedReason;
-  /**
-     * When this setup was archived
-     * @nullable
-     */
-  archivedAt?: string | null;
-});
-
-/**
- * Raw performance stats used to generate the insights
- */
-export type DiscountInsightsStats = { [key: string]: unknown };
-
-export interface DiscountInsights {
-  /** AI-generated insight bullets about strategy performance */
-  insights: string[];
-  /** Raw performance stats used to generate the insights */
-  stats: DiscountInsightsStats;
-  generatedAt: string;
-  cached: boolean;
-}
-
-export interface DiscountScanResult {
-  scannedAt: string;
-  totalFound: number;
-  newOpportunities: number;
-  tickers: string[];
-}
-
-export interface DiscountTierCounts {
-  weekend: number;
-  blackFriday: number;
-  blackFridayPlus: number;
-}
-
-export interface DiscountDashboard {
-  totalOpportunities: number;
-  byTier: DiscountTierCounts;
+  iv?: number | null;
   /** @nullable */
-  lastScanned?: string | null;
-  watchlistSize: number;
-  topDeals: DiscountOpportunity[];
+  delta?: number | null;
+  /** @nullable */
+  gamma?: number | null;
+  /** @nullable */
+  theta?: number | null;
+}
+
+export interface FlowSummary {
+  /** Total unusual-flow contracts found (before limit/filter) */
+  totalFlows: number;
+  /** Mean vol/OI spike across all flows found */
+  avgSpikeRatio: number;
+  /**
+     * callCount / putCount — >1 bullish lean, <1 bearish lean
+     * @nullable
+     */
+  callPutRatio?: number | null;
+  callCount: number;
+  putCount: number;
+  /** Number of tickers successfully scanned */
+  scannedTickers: number;
+  scannedAt: string;
+  /** Sum of all approxPremium values across all flows found */
+  totalPremium: number;
+}
+
+export interface FlowScanResult {
+  flows: FlowEntry[];
+  summary: FlowSummary;
+  scannedAt: string;
 }
 
 export type ListSignalsParams = {
@@ -811,48 +703,44 @@ symbol?: string;
 limit?: number;
 };
 
-export type ListDiscountOpportunitiesParams = {
-tier?: ListDiscountOpportunitiesTier;
-symbol?: string;
-};
-
-export type ListDiscountOpportunitiesTier = typeof ListDiscountOpportunitiesTier[keyof typeof ListDiscountOpportunitiesTier];
-
-
-export const ListDiscountOpportunitiesTier = {
-  weekend: 'weekend',
-  'black-friday': 'black-friday',
-  'black-friday-plus': 'black-friday-plus',
-} as const;
-
-export type ListDiscountHistoryParams = {
-tier?: ListDiscountHistoryTier;
-symbol?: string;
-limit?: number;
-offset?: number;
-};
-
-export type ListDiscountHistoryTier = typeof ListDiscountHistoryTier[keyof typeof ListDiscountHistoryTier];
-
-
-export const ListDiscountHistoryTier = {
-  bounce: 'bounce',
-  swing: 'swing',
-  position: 'position',
-} as const;
-
-export type GetDiscountInsightsParams = {
+export type GetOptionsFlowParams = {
 /**
- * Pass true to force-refresh the 6-hour cache
+ * Minimum vol/OI ratio to qualify as unusual (e.g. 1.5 = volume is 1.5× open interest)
  */
-refresh?: GetDiscountInsightsRefresh;
+minSpike?: number;
+/**
+ * Minimum approximate premium in dollars (volume × lastPrice × 100)
+ */
+minPremium?: number;
+contractType?: GetOptionsFlowContractType;
+sortBy?: GetOptionsFlowSortBy;
+/**
+ * Maximum days to expiration
+ */
+maxDte?: number;
+limit?: number;
+/**
+ * Force a fresh scan, bypassing the 5-minute cache
+ */
+refresh?: boolean;
 };
 
-export type GetDiscountInsightsRefresh = typeof GetDiscountInsightsRefresh[keyof typeof GetDiscountInsightsRefresh];
+export type GetOptionsFlowContractType = typeof GetOptionsFlowContractType[keyof typeof GetOptionsFlowContractType];
 
 
-export const GetDiscountInsightsRefresh = {
-  true: 'true',
-  false: 'false',
+export const GetOptionsFlowContractType = {
+  all: 'all',
+  call: 'call',
+  put: 'put',
+} as const;
+
+export type GetOptionsFlowSortBy = typeof GetOptionsFlowSortBy[keyof typeof GetOptionsFlowSortBy];
+
+
+export const GetOptionsFlowSortBy = {
+  spike: 'spike',
+  premium: 'premium',
+  dte: 'dte',
+  volume: 'volume',
 } as const;
 

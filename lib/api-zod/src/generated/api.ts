@@ -692,177 +692,73 @@ export const GetBacktestTradesResponse = zod.array(GetBacktestTradesResponseItem
 
 
 /**
- * @summary List current discount option opportunities
+ * Scans 180+ liquid US tickers via Polygon and returns option contracts where day.volume / open_interest exceeds minSpike. Results are cached server-side for 5 minutes (data is ~15-min delayed on Polygon Starter). Pass refresh=true to force a fresh scan.
+
+ * @summary Get unusual options flow — contracts with abnormal day volume vs open interest
  */
-export const ListDiscountOpportunitiesQueryParams = zod.object({
-  "tier": zod.enum(['weekend', 'black-friday', 'black-friday-plus']).optional(),
-  "symbol": zod.coerce.string().optional()
+export const getOptionsFlowQueryMinSpikeDefault = 1.5;
+export const getOptionsFlowQueryMinPremiumDefault = 10000;
+export const getOptionsFlowQueryContractTypeDefault = `all`;
+export const getOptionsFlowQuerySortByDefault = `spike`;
+export const getOptionsFlowQueryMaxDteDefault = 90;
+export const getOptionsFlowQueryLimitDefault = 200;
+
+export const GetOptionsFlowQueryParams = zod.object({
+  "minSpike": zod.coerce.number().default(getOptionsFlowQueryMinSpikeDefault).describe('Minimum vol\/OI ratio to qualify as unusual (e.g. 1.5 = volume is 1.5× open interest)'),
+  "minPremium": zod.coerce.number().default(getOptionsFlowQueryMinPremiumDefault).describe('Minimum approximate premium in dollars (volume × lastPrice × 100)'),
+  "contractType": zod.enum(['all', 'call', 'put']).default(getOptionsFlowQueryContractTypeDefault),
+  "sortBy": zod.enum(['spike', 'premium', 'dte', 'volume']).default(getOptionsFlowQuerySortByDefault),
+  "maxDte": zod.coerce.number().default(getOptionsFlowQueryMaxDteDefault).describe('Maximum days to expiration'),
+  "limit": zod.coerce.number().default(getOptionsFlowQueryLimitDefault),
+  "refresh": zod.coerce.boolean().optional().describe('Force a fresh scan, bypassing the 5-minute cache')
 })
 
-export const ListDiscountOpportunitiesResponseItem = zod.object({
-  "id": zod.string(),
-  "symbol": zod.string(),
-  "companyName": zod.string(),
-  "contractTicker": zod.string().describe('OCC option ticker e.g. O:SLV251016C00050000'),
+export const GetOptionsFlowResponse = zod.object({
+  "flows": zod.array(zod.object({
+  "symbol": zod.string().describe('Underlying ticker (e.g. AAPL)'),
+  "contractTicker": zod.string().describe('OCC option ticker (e.g. O:AAPL260117C00200000)'),
+  "contractType": zod.enum(['call', 'put']),
   "strike": zod.number(),
   "expiry": zod.coerce.date(),
-  "optionType": zod.enum(['call', 'put']),
-  "peakPrice": zod.number().describe('Highest closing price in the 90-day lookback window (the full price)'),
-  "peakDate": zod.coerce.date().describe('Date when the option hit its 90-day peak price'),
-  "currentPrice": zod.number().describe('Current option price (day close)'),
-  "discountPct": zod.number().describe('Percentage off from peak price (0-100). 75 means 75% cheaper than peak.'),
-  "tier": zod.enum(['weekend', 'black-friday', 'black-friday-plus']).describe('weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off'),
-  "underlyingPrice": zod.number().describe('Current price of the underlying stock'),
-  "openInterest": zod.number().nullish(),
-  "dayVolume": zod.number().nullish(),
-  "dte": zod.number().describe('Days to expiration'),
-  "triggerDate": zod.coerce.date().nullish().describe('First date the option crossed the current tier\'s discount threshold — when it would have fired on the scanner'),
-  "triggerPrice": zod.number().nullish().describe('Option price at triggerDate'),
-  "t1HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 1.5 (+50%)'),
-  "t2HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 2.0 (+100%)'),
-  "t3HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 3.0 (+200%)'),
-  "peakReturnPct": zod.number().nullish().describe('Highest return % achieved vs triggerPrice while this row was being scanned'),
-  "scannedAt": zod.coerce.date()
-})
-export const ListDiscountOpportunitiesResponse = zod.array(ListDiscountOpportunitiesResponseItem)
-
-
-/**
- * @summary Get 90-day daily price history for a specific option contract
- */
-export const GetOpportunityHistoryParams = zod.object({
-  "id": zod.coerce.string()
-})
-
-export const GetOpportunityHistoryResponse = zod.object({
-  "id": zod.string(),
-  "symbol": zod.string(),
-  "contractTicker": zod.string(),
-  "strike": zod.number(),
-  "expiry": zod.coerce.date(),
-  "peakPrice": zod.number(),
-  "peakDate": zod.coerce.date(),
-  "currentPrice": zod.number(),
-  "discountPct": zod.number(),
-  "tier": zod.enum(['weekend', 'black-friday', 'black-friday-plus']),
-  "triggerDate": zod.coerce.date().nullish().describe('First date the option crossed the current tier\'s discount threshold'),
-  "triggerPrice": zod.number().nullish().describe('Option price at triggerDate'),
-  "bars": zod.array(zod.object({
-  "date": zod.coerce.date(),
-  "close": zod.number()
-}))
-})
-
-
-/**
- * @summary List past (archived) discount option setups
- */
-export const listDiscountHistoryQueryLimitDefault = 60;
-export const listDiscountHistoryQueryOffsetDefault = 0;
-
-export const ListDiscountHistoryQueryParams = zod.object({
-  "tier": zod.enum(['bounce', 'swing', 'position']).optional(),
-  "symbol": zod.coerce.string().optional(),
-  "limit": zod.coerce.number().default(listDiscountHistoryQueryLimitDefault),
-  "offset": zod.coerce.number().default(listDiscountHistoryQueryOffsetDefault)
-})
-
-export const ListDiscountHistoryResponseItem = zod.object({
-  "id": zod.string(),
-  "symbol": zod.string(),
-  "companyName": zod.string(),
-  "contractTicker": zod.string().describe('OCC option ticker e.g. O:SLV251016C00050000'),
-  "strike": zod.number(),
-  "expiry": zod.coerce.date(),
-  "optionType": zod.enum(['call', 'put']),
-  "peakPrice": zod.number().describe('Highest closing price in the 90-day lookback window (the full price)'),
-  "peakDate": zod.coerce.date().describe('Date when the option hit its 90-day peak price'),
-  "currentPrice": zod.number().describe('Current option price (day close)'),
-  "discountPct": zod.number().describe('Percentage off from peak price (0-100). 75 means 75% cheaper than peak.'),
-  "tier": zod.enum(['weekend', 'black-friday', 'black-friday-plus']).describe('weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off'),
-  "underlyingPrice": zod.number().describe('Current price of the underlying stock'),
-  "openInterest": zod.number().nullish(),
-  "dayVolume": zod.number().nullish(),
-  "dte": zod.number().describe('Days to expiration'),
-  "triggerDate": zod.coerce.date().nullish().describe('First date the option crossed the current tier\'s discount threshold — when it would have fired on the scanner'),
-  "triggerPrice": zod.number().nullish().describe('Option price at triggerDate'),
-  "t1HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 1.5 (+50%)'),
-  "t2HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 2.0 (+100%)'),
-  "t3HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 3.0 (+200%)'),
-  "peakReturnPct": zod.number().nullish().describe('Highest return % achieved vs triggerPrice while this row was being scanned'),
-  "scannedAt": zod.coerce.date()
-}).and(zod.object({
-  "archivedReason": zod.union([zod.literal('superseded'),zod.literal('no_signal'),zod.literal('no_contracts'),zod.literal('window_closed'),zod.literal('expired_contract'),zod.literal(null)]).nullish().describe('Why this setup left the active list'),
-  "archivedAt": zod.coerce.date().nullish().describe('When this setup was archived')
-}))
-export const ListDiscountHistoryResponse = zod.array(ListDiscountHistoryResponseItem)
-
-
-/**
- * @summary Get AI-generated strategy insights from historical setup performance
- */
-export const GetDiscountInsightsQueryParams = zod.object({
-  "refresh": zod.enum(['true', 'false']).optional().describe('Pass true to force-refresh the 6-hour cache')
-})
-
-export const GetDiscountInsightsResponse = zod.object({
-  "insights": zod.array(zod.string()).describe('AI-generated insight bullets about strategy performance'),
-  "stats": zod.object({
-
-}).passthrough().describe('Raw performance stats used to generate the insights'),
-  "generatedAt": zod.coerce.date(),
-  "cached": zod.boolean()
-})
-
-
-/**
- * @summary Trigger a fresh scan of all watchlist tickers for discounted option opportunities
- */
-export const TriggerDiscountScanResponse = zod.object({
+  "dte": zod.number().describe('Days to expiration from scan time'),
+  "otmPct": zod.number().nullish().describe('Distance from the money as a percentage of underlying price. Positive = OTM, negative = ITM, ~0 = ATM. For calls: (strike − underlying) \/ underlying × 100. For puts: (underlying − strike) \/ underlying × 100.\n'),
+  "underlyingPrice": zod.number().describe('Underlying stock price from Polygon snapshot (~15-min delayed)'),
+  "dayVolume": zod.number().describe('Contracts traded today (day.volume from Polygon)'),
+  "openInterest": zod.number().describe('Prior-session open interest'),
+  "spikeRatio": zod.number().describe('dayVolume \/ openInterest — the core unusual-flow signal'),
+  "lastPrice": zod.number().describe('Last traded option price (day.close, ~15-min delayed). Real Polygon price, never an estimate.'),
+  "approxPremium": zod.number().describe('Approximate total premium in dollars (dayVolume × lastPrice × 100)'),
+  "iv": zod.number().nullish().describe('Implied volatility from Polygon snapshot'),
+  "delta": zod.number().nullish(),
+  "gamma": zod.number().nullish(),
+  "theta": zod.number().nullish()
+})),
+  "summary": zod.object({
+  "totalFlows": zod.number().describe('Total unusual-flow contracts found (before limit\/filter)'),
+  "avgSpikeRatio": zod.number().describe('Mean vol\/OI spike across all flows found'),
+  "callPutRatio": zod.number().nullish().describe('callCount \/ putCount — >1 bullish lean, <1 bearish lean'),
+  "callCount": zod.number(),
+  "putCount": zod.number(),
+  "scannedTickers": zod.number().describe('Number of tickers successfully scanned'),
   "scannedAt": zod.coerce.date(),
-  "totalFound": zod.number(),
-  "newOpportunities": zod.number(),
-  "tickers": zod.array(zod.string())
+  "totalPremium": zod.number().describe('Sum of all approxPremium values across all flows found')
+}),
+  "scannedAt": zod.coerce.date()
 })
 
 
 /**
- * @summary Get dashboard summary stats for the Discount Options strategy
+ * @summary Get summary statistics from the latest options flow scan (cached, no re-scan)
  */
-export const GetDiscountDashboardResponse = zod.object({
-  "totalOpportunities": zod.number(),
-  "byTier": zod.object({
-  "weekend": zod.number(),
-  "blackFriday": zod.number(),
-  "blackFridayPlus": zod.number()
-}),
-  "lastScanned": zod.coerce.date().nullish(),
-  "watchlistSize": zod.number(),
-  "topDeals": zod.array(zod.object({
-  "id": zod.string(),
-  "symbol": zod.string(),
-  "companyName": zod.string(),
-  "contractTicker": zod.string().describe('OCC option ticker e.g. O:SLV251016C00050000'),
-  "strike": zod.number(),
-  "expiry": zod.coerce.date(),
-  "optionType": zod.enum(['call', 'put']),
-  "peakPrice": zod.number().describe('Highest closing price in the 90-day lookback window (the full price)'),
-  "peakDate": zod.coerce.date().describe('Date when the option hit its 90-day peak price'),
-  "currentPrice": zod.number().describe('Current option price (day close)'),
-  "discountPct": zod.number().describe('Percentage off from peak price (0-100). 75 means 75% cheaper than peak.'),
-  "tier": zod.enum(['weekend', 'black-friday', 'black-friday-plus']).describe('weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off'),
-  "underlyingPrice": zod.number().describe('Current price of the underlying stock'),
-  "openInterest": zod.number().nullish(),
-  "dayVolume": zod.number().nullish(),
-  "dte": zod.number().describe('Days to expiration'),
-  "triggerDate": zod.coerce.date().nullish().describe('First date the option crossed the current tier\'s discount threshold — when it would have fired on the scanner'),
-  "triggerPrice": zod.number().nullish().describe('Option price at triggerDate'),
-  "t1HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 1.5 (+50%)'),
-  "t2HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 2.0 (+100%)'),
-  "t3HitAt": zod.coerce.date().nullish().describe('Timestamp when option price first crossed triggerPrice × 3.0 (+200%)'),
-  "peakReturnPct": zod.number().nullish().describe('Highest return % achieved vs triggerPrice while this row was being scanned'),
-  "scannedAt": zod.coerce.date()
-}))
+export const GetFlowSummaryResponse = zod.object({
+  "totalFlows": zod.number().describe('Total unusual-flow contracts found (before limit\/filter)'),
+  "avgSpikeRatio": zod.number().describe('Mean vol\/OI spike across all flows found'),
+  "callPutRatio": zod.number().nullish().describe('callCount \/ putCount — >1 bullish lean, <1 bearish lean'),
+  "callCount": zod.number(),
+  "putCount": zod.number(),
+  "scannedTickers": zod.number().describe('Number of tickers successfully scanned'),
+  "scannedAt": zod.coerce.date(),
+  "totalPremium": zod.number().describe('Sum of all approxPremium values across all flows found')
 })
 
 

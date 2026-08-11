@@ -12,7 +12,7 @@ tags:
   - name: snapback
     description: Snapback System trading signals and analytics
   - name: discount-options
-    description: Discount Options strategy — deeply discounted call options on quality stocks
+    description: Unusual options flow scanner — abnormal volume vs open interest across 180+ liquid US tickers
 paths:
   /healthz:
     get:
@@ -309,139 +309,84 @@ paths:
                 items:
                   $ref: "#/components/schemas/Signal"
 
-  /discount-options/opportunities:
+  /discount-options/flow:
     get:
-      operationId: listDiscountOpportunities
+      operationId: getOptionsFlow
       tags: [discount-options]
-      summary: List current discount option opportunities
+      summary: Get unusual options flow — contracts with abnormal day volume vs open interest
+      description: >
+        Scans 180+ liquid US tickers via Polygon and returns option contracts where
+        day.volume / open_interest exceeds minSpike. Results are cached server-side
+        for 5 minutes (data is ~15-min delayed on Polygon Starter). Pass refresh=true
+        to force a fresh scan.
       parameters:
-        - name: tier
+        - name: minSpike
+          in: query
+          required: false
+          schema:
+            type: number
+            default: 1.5
+          description: Minimum vol/OI ratio to qualify as unusual (e.g. 1.5 = volume is 1.5× open interest)
+        - name: minPremium
+          in: query
+          required: false
+          schema:
+            type: number
+            default: 10000
+          description: Minimum approximate premium in dollars (volume × lastPrice × 100)
+        - name: contractType
           in: query
           required: false
           schema:
             type: string
-            enum: [weekend, black-friday, black-friday-plus]
-        - name: symbol
+            enum: [all, call, put]
+            default: all
+        - name: sortBy
           in: query
           required: false
           schema:
             type: string
-      responses:
-        "200":
-          description: List of discount opportunities, sorted by discountPct descending
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/DiscountOpportunity"
-
-  /discount-options/opportunities/{id}/history:
-    get:
-      operationId: getOpportunityHistory
-      tags: [discount-options]
-      summary: Get 90-day daily price history for a specific option contract
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Daily price history for the chart
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OpportunityHistory"
-        "404":
-          description: Opportunity not found
-
-  /discount-options/history:
-    get:
-      operationId: listDiscountHistory
-      tags: [discount-options]
-      summary: List past (archived) discount option setups
-      parameters:
-        - name: tier
+            enum: [spike, premium, dte, volume]
+            default: spike
+        - name: maxDte
           in: query
           required: false
           schema:
-            type: string
-            enum: [bounce, swing, position]
-        - name: symbol
-          in: query
-          required: false
-          schema:
-            type: string
+            type: integer
+            default: 90
+          description: Maximum days to expiration
         - name: limit
           in: query
           required: false
           schema:
             type: integer
-            default: 60
-        - name: offset
-          in: query
-          required: false
-          schema:
-            type: integer
-            default: 0
-      responses:
-        "200":
-          description: Archived setups, newest first
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ArchivedOpportunity"
-
-  /discount-options/ai-insights:
-    get:
-      operationId: getDiscountInsights
-      tags: [discount-options]
-      summary: Get AI-generated strategy insights from historical setup performance
-      parameters:
+            default: 200
         - name: refresh
           in: query
           required: false
           schema:
-            type: string
-            enum: ["true", "false"]
-          description: "Pass true to force-refresh the 6-hour cache"
+            type: boolean
+          description: Force a fresh scan, bypassing the 5-minute cache
       responses:
         "200":
-          description: AI insights and performance stats
+          description: Unusual options flow results with summary statistics
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DiscountInsights"
+                $ref: "#/components/schemas/FlowScanResult"
 
-  /discount-options/scan:
-    post:
-      operationId: triggerDiscountScan
-      tags: [discount-options]
-      summary: Trigger a fresh scan of all watchlist tickers for discounted option opportunities
-      responses:
-        "200":
-          description: Scan summary
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DiscountScanResult"
-
-  /discount-options/dashboard:
+  /discount-options/flow/summary:
     get:
-      operationId: getDiscountDashboard
+      operationId: getFlowSummary
       tags: [discount-options]
-      summary: Get dashboard summary stats for the Discount Options strategy
+      summary: Get summary statistics from the latest options flow scan (cached, no re-scan)
       responses:
         "200":
-          description: Dashboard summary
+          description: Flow scan summary stats
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DiscountDashboard"
+                $ref: "#/components/schemas/FlowSummary"
 
   /webinar/chat:
     post:
@@ -1253,241 +1198,121 @@ components:
           items:
             $ref: "#/components/schemas/BacktestTickerSummary"
 
-    DiscountOpportunity:
+    FlowEntry:
       type: object
       required:
-        - id
         - symbol
-        - companyName
         - contractTicker
+        - contractType
         - strike
         - expiry
-        - optionType
-        - peakPrice
-        - peakDate
-        - currentPrice
-        - discountPct
-        - tier
-        - underlyingPrice
         - dte
-        - scannedAt
+        - underlyingPrice
+        - dayVolume
+        - openInterest
+        - spikeRatio
+        - lastPrice
+        - approxPremium
       properties:
-        id:
-          type: string
         symbol:
           type: string
-        companyName:
-          type: string
+          description: Underlying ticker (e.g. AAPL)
         contractTicker:
           type: string
-          description: "OCC option ticker e.g. O:SLV251016C00050000"
-        strike:
-          type: number
-        expiry:
-          type: string
-          format: date
-        optionType:
+          description: OCC option ticker (e.g. O:AAPL260117C00200000)
+        contractType:
           type: string
           enum: [call, put]
-        peakPrice:
-          type: number
-          description: "Highest closing price in the 90-day lookback window (the full price)"
-        peakDate:
-          type: string
-          format: date
-          description: "Date when the option hit its 90-day peak price"
-        currentPrice:
-          type: number
-          description: "Current option price (day close)"
-        discountPct:
-          type: number
-          description: "Percentage off from peak price (0-100). 75 means 75% cheaper than peak."
-        tier:
-          type: string
-          enum: [weekend, black-friday, black-friday-plus]
-          description: "weekend=40-59% off, black-friday=60-74% off, black-friday-plus=75%+ off"
-        underlyingPrice:
-          type: number
-          description: "Current price of the underlying stock"
-        openInterest:
-          type: ["number", "null"]
-        dayVolume:
-          type: ["number", "null"]
-        dte:
-          type: integer
-          description: "Days to expiration"
-        triggerDate:
-          type: ["string", "null"]
-          format: date
-          description: "First date the option crossed the current tier's discount threshold — when it would have fired on the scanner"
-        triggerPrice:
-          type: ["number", "null"]
-          description: "Option price at triggerDate"
-        t1HitAt:
-          type: ["string", "null"]
-          format: date-time
-          description: "Timestamp when option price first crossed triggerPrice × 1.5 (+50%)"
-        t2HitAt:
-          type: ["string", "null"]
-          format: date-time
-          description: "Timestamp when option price first crossed triggerPrice × 2.0 (+100%)"
-        t3HitAt:
-          type: ["string", "null"]
-          format: date-time
-          description: "Timestamp when option price first crossed triggerPrice × 3.0 (+200%)"
-        peakReturnPct:
-          type: ["number", "null"]
-          description: "Highest return % achieved vs triggerPrice while this row was being scanned"
-        scannedAt:
-          type: string
-          format: date-time
-
-    DiscountHistoryBar:
-      type: object
-      required:
-        - date
-        - close
-      properties:
-        date:
-          type: string
-          format: date
-        close:
-          type: number
-
-    OpportunityHistory:
-      type: object
-      required:
-        - id
-        - symbol
-        - contractTicker
-        - strike
-        - expiry
-        - peakPrice
-        - peakDate
-        - currentPrice
-        - discountPct
-        - tier
-        - bars
-      properties:
-        id:
-          type: string
-        symbol:
-          type: string
-        contractTicker:
-          type: string
         strike:
           type: number
         expiry:
           type: string
           format: date
-        peakPrice:
-          type: number
-        peakDate:
-          type: string
-          format: date
-        currentPrice:
-          type: number
-        discountPct:
-          type: number
-        tier:
-          type: string
-          enum: [weekend, black-friday, black-friday-plus]
-        triggerDate:
-          type: ["string", "null"]
-          format: date
-          description: "First date the option crossed the current tier's discount threshold"
-        triggerPrice:
+        dte:
+          type: integer
+          description: Days to expiration from scan time
+        otmPct:
           type: ["number", "null"]
-          description: "Option price at triggerDate"
-        bars:
-          type: array
-          items:
-            $ref: "#/components/schemas/DiscountHistoryBar"
+          description: >
+            Distance from the money as a percentage of underlying price.
+            Positive = OTM, negative = ITM, ~0 = ATM.
+            For calls: (strike − underlying) / underlying × 100.
+            For puts: (underlying − strike) / underlying × 100.
+        underlyingPrice:
+          type: number
+          description: Underlying stock price from Polygon snapshot (~15-min delayed)
+        dayVolume:
+          type: integer
+          description: Contracts traded today (day.volume from Polygon)
+        openInterest:
+          type: integer
+          description: Prior-session open interest
+        spikeRatio:
+          type: number
+          description: dayVolume / openInterest — the core unusual-flow signal
+        lastPrice:
+          type: number
+          description: Last traded option price (day.close, ~15-min delayed). Real Polygon price, never an estimate.
+        approxPremium:
+          type: number
+          description: Approximate total premium in dollars (dayVolume × lastPrice × 100)
+        iv:
+          type: ["number", "null"]
+          description: Implied volatility from Polygon snapshot
+        delta:
+          type: ["number", "null"]
+        gamma:
+          type: ["number", "null"]
+        theta:
+          type: ["number", "null"]
 
-    ArchivedOpportunity:
-      allOf:
-        - $ref: "#/components/schemas/DiscountOpportunity"
-        - type: object
-          properties:
-            archivedReason:
-              type: ["string", "null"]
-              enum: [superseded, no_signal, no_contracts, window_closed, expired_contract, null]
-              description: "Why this setup left the active list"
-            archivedAt:
-              type: ["string", "null"]
-              format: date-time
-              description: "When this setup was archived"
-
-    DiscountInsights:
-      type: object
-      required: [insights, stats, generatedAt, cached]
-      properties:
-        insights:
-          type: array
-          items:
-            type: string
-          description: "AI-generated insight bullets about strategy performance"
-        stats:
-          type: object
-          description: "Raw performance stats used to generate the insights"
-        generatedAt:
-          type: string
-          format: date-time
-        cached:
-          type: boolean
-
-    DiscountScanResult:
+    FlowScanResult:
       type: object
       required:
+        - flows
+        - summary
         - scannedAt
-        - totalFound
-        - newOpportunities
-        - tickers
       properties:
+        flows:
+          type: array
+          items:
+            $ref: "#/components/schemas/FlowEntry"
+        summary:
+          $ref: "#/components/schemas/FlowSummary"
         scannedAt:
           type: string
           format: date-time
-        totalFound:
-          type: integer
-        newOpportunities:
-          type: integer
-        tickers:
-          type: array
-          items:
-            type: string
 
-    DiscountTierCounts:
+    FlowSummary:
       type: object
       required:
-        - weekend
-        - blackFriday
-        - blackFridayPlus
+        - totalFlows
+        - avgSpikeRatio
+        - callCount
+        - putCount
+        - scannedTickers
+        - scannedAt
+        - totalPremium
       properties:
-        weekend:
+        totalFlows:
           type: integer
-        blackFriday:
+          description: Total unusual-flow contracts found (before limit/filter)
+        avgSpikeRatio:
+          type: number
+          description: Mean vol/OI spike across all flows found
+        callPutRatio:
+          type: ["number", "null"]
+          description: callCount / putCount — >1 bullish lean, <1 bearish lean
+        callCount:
           type: integer
-        blackFridayPlus:
+        putCount:
           type: integer
-
-    DiscountDashboard:
-      type: object
-      required:
-        - totalOpportunities
-        - byTier
-        - watchlistSize
-        - topDeals
-      properties:
-        totalOpportunities:
+        scannedTickers:
           type: integer
-        byTier:
-          $ref: "#/components/schemas/DiscountTierCounts"
-        lastScanned:
-          type: ["string", "null"]
+          description: Number of tickers successfully scanned
+        scannedAt:
+          type: string
           format: date-time
-        watchlistSize:
-          type: integer
-        topDeals:
-          type: array
-          items:
-            $ref: "#/components/schemas/DiscountOpportunity"
+        totalPremium:
+          type: number
+          description: Sum of all approxPremium values across all flows found

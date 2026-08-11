@@ -1,3 +1,4 @@
+- [Polygon options snapshot quirks](polygon-options-snapshot.md) — limit=250 max; only sort=strike_price/expiration_date valid; bad sort = silent empty results (status:ERROR, HTTP 200).
 - [Flash Discount tier rename](flash-discount-tier.md) — "spikedown" renamed to "flash" everywhere (DB migrated 887 rows); never use "spikedown" in new code.
 - [Market Pulse / FlashPulseHeader](market-pulse-header.md) — SPY+QQQ dip-readiness widget at top of Discount Options dashboard; GET /discount-options/market-pulse, 5-min server cache.
 - [Pro tier architecture](pro-tier.md) — free/pro split uses localStorage-backed context; isPro gates Lab page and non-free watchlist tickers.

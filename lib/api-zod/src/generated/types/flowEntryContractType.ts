@@ -6,10 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type DiscountOpportunityOptionType = typeof DiscountOpportunityOptionType[keyof typeof DiscountOpportunityOptionType];
+export type FlowEntryContractType = typeof FlowEntryContractType[keyof typeof FlowEntryContractType];
 
 
-export const DiscountOpportunityOptionType = {
+export const FlowEntryContractType = {
   call: 'call',
   put: 'put',
 } as const;
