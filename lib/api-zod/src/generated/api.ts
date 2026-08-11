@@ -752,6 +752,48 @@ export const GetOptionsFlowResponse = zod.object({
 
 
 /**
+ * Applies signal criteria to the current cached flow scan: a ticker+expiry pair must have ≥2 distinct sweep entries in the same direction, expiration within 30 days, and the dominant direction's total premium must be ≥2× the opposing direction's total premium. Results are sorted by dominant premium descending. Uses the same 5-minute server cache as the flow endpoint — no extra Polygon calls are made.
+
+ * @summary High-conviction directional signals from the current options flow scan
+ */
+export const GetFlowSignalsResponse = zod.object({
+  "signals": zod.array(zod.object({
+  "symbol": zod.string().describe('Underlying ticker (e.g. ORCL)'),
+  "expiry": zod.coerce.date().describe('Expiration date shared by all sweeps in this signal'),
+  "dte": zod.number().describe('Days to expiration at scan time'),
+  "direction": zod.enum(['call', 'put']).describe('The dominant sweep direction'),
+  "sweepCount": zod.number().describe('Number of distinct contracts (sweeps) in the dominant direction'),
+  "dominantPremium": zod.number().describe('Total approximate premium for the dominant direction'),
+  "opposingPremium": zod.number().describe('Total approximate premium for the opposing direction (0 if none)'),
+  "premiumRatio": zod.number().describe('dominantPremium \/ opposingPremium, capped at 99 when opposing is 0'),
+  "underlyingPrice": zod.number(),
+  "contracts": zod.array(zod.object({
+  "symbol": zod.string().describe('Underlying ticker (e.g. AAPL)'),
+  "contractTicker": zod.string().describe('OCC option ticker (e.g. O:AAPL260117C00200000)'),
+  "contractType": zod.enum(['call', 'put']),
+  "strike": zod.number(),
+  "expiry": zod.coerce.date(),
+  "dte": zod.number().describe('Days to expiration from scan time'),
+  "otmPct": zod.number().nullish().describe('Distance from the money as a percentage of underlying price. Positive = OTM, negative = ITM, ~0 = ATM. For calls: (strike − underlying) \/ underlying × 100. For puts: (underlying − strike) \/ underlying × 100.\n'),
+  "underlyingPrice": zod.number().describe('Underlying stock price from Polygon snapshot (~15-min delayed)'),
+  "dayVolume": zod.number().describe('Contracts traded today (day.volume from Polygon)'),
+  "openInterest": zod.number().describe('Prior-session open interest'),
+  "spikeRatio": zod.number().describe('dayVolume \/ openInterest — the core unusual-flow signal'),
+  "lastPrice": zod.number().describe('Last traded option price (day.close, ~15-min delayed). Real Polygon price, never an estimate.'),
+  "approxPremium": zod.number().describe('Approximate total premium in dollars (dayVolume × lastPrice × 100)'),
+  "iv": zod.number().nullish().describe('Implied volatility from Polygon snapshot'),
+  "delta": zod.number().nullish(),
+  "gamma": zod.number().nullish(),
+  "theta": zod.number().nullish()
+})).describe('Individual sweep contracts for the dominant direction, sorted by premium desc'),
+  "avgIv": zod.number().nullish().describe('Average implied volatility across dominant-direction contracts')
+})),
+  "scannedAt": zod.coerce.date(),
+  "count": zod.number().describe('Total number of signals found')
+})
+
+
+/**
  * @summary Get summary statistics from the latest options flow scan (cached, no re-scan)
  */
 export const GetFlowSummaryResponse = zod.object({

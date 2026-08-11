@@ -395,6 +395,26 @@ paths:
               schema:
                 $ref: "#/components/schemas/FlowScanResult"
 
+  /discount-options/signals:
+    get:
+      operationId: getFlowSignals
+      tags: [discount-options]
+      summary: High-conviction directional signals from the current options flow scan
+      description: >
+        Applies signal criteria to the current cached flow scan: a ticker+expiry pair
+        must have ≥2 distinct sweep entries in the same direction, expiration within
+        30 days, and the dominant direction's total premium must be ≥2× the opposing
+        direction's total premium. Results are sorted by dominant premium descending.
+        Uses the same 5-minute server cache as the flow endpoint — no extra Polygon
+        calls are made.
+      responses:
+        "200":
+          description: Signal list sorted by dominant premium descending
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FlowSignalsResult"
+
   /discount-options/flow/summary:
     get:
       operationId: getFlowSummary
@@ -1285,6 +1305,75 @@ components:
           type: ["number", "null"]
         theta:
           type: ["number", "null"]
+
+    FlowSignal:
+      type: object
+      required:
+        - symbol
+        - expiry
+        - dte
+        - direction
+        - sweepCount
+        - dominantPremium
+        - opposingPremium
+        - premiumRatio
+        - underlyingPrice
+        - contracts
+      properties:
+        symbol:
+          type: string
+          description: Underlying ticker (e.g. ORCL)
+        expiry:
+          type: string
+          format: date
+          description: Expiration date shared by all sweeps in this signal
+        dte:
+          type: integer
+          description: Days to expiration at scan time
+        direction:
+          type: string
+          enum: [call, put]
+          description: The dominant sweep direction
+        sweepCount:
+          type: integer
+          description: Number of distinct contracts (sweeps) in the dominant direction
+        dominantPremium:
+          type: number
+          description: Total approximate premium for the dominant direction
+        opposingPremium:
+          type: number
+          description: Total approximate premium for the opposing direction (0 if none)
+        premiumRatio:
+          type: number
+          description: dominantPremium / opposingPremium, capped at 99 when opposing is 0
+        underlyingPrice:
+          type: number
+        contracts:
+          type: array
+          description: Individual sweep contracts for the dominant direction, sorted by premium desc
+          items:
+            $ref: "#/components/schemas/FlowEntry"
+        avgIv:
+          type: ["number", "null"]
+          description: Average implied volatility across dominant-direction contracts
+
+    FlowSignalsResult:
+      type: object
+      required:
+        - signals
+        - scannedAt
+        - count
+      properties:
+        signals:
+          type: array
+          items:
+            $ref: "#/components/schemas/FlowSignal"
+        scannedAt:
+          type: string
+          format: date-time
+        count:
+          type: integer
+          description: Total number of signals found
 
     FlowScanResult:
       type: object

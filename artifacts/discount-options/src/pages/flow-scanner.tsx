@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'wouter';
 import { 
   useGetOptionsFlow, 
   getOptionsFlow,
@@ -186,8 +187,28 @@ export default function FlowScanner() {
     const callPutRatio = summary?.callPutRatio;
     const cpColor = callPutRatio && callPutRatio > 1.2 ? 'text-emerald-400' : callPutRatio && callPutRatio < 0.8 ? 'text-rose-400' : 'text-foreground';
 
+    const [, navigate] = useLocation();
+
     return (
         <div className="min-h-[100dvh] bg-background text-foreground flex flex-col font-sans">
+            {/* Tab nav */}
+            <div className="border-b border-border bg-card/20">
+                <div className="max-w-[1800px] mx-auto px-4 md:px-6 lg:px-8 flex items-center gap-1 h-12">
+                    <button
+                        onClick={() => navigate('/')}
+                        className="px-4 h-full text-sm font-mono font-semibold border-b-2 border-primary text-foreground transition-colors"
+                    >
+                        Scanner
+                    </button>
+                    <button
+                        onClick={() => navigate('/signals')}
+                        className="px-4 h-full text-sm font-mono font-medium border-b-2 border-transparent text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                        Signals
+                    </button>
+                </div>
+            </div>
+
             <div className="flex-1 w-full p-4 md:p-6 lg:p-8 max-w-[1800px] mx-auto">
                 
                 {/* Header */}
@@ -197,7 +218,7 @@ export default function FlowScanner() {
                             Options Flow Scanner
                             <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-mono tracking-wider font-semibold">LIVE</span>
                         </h1>
-                        <p className="text-sm text-muted-foreground font-mono mt-2">Unusual volume vs open interest — ~15-min delayed</p>
+                        <p className="text-sm text-muted-foreground font-mono mt-2">Unusual volume vs open interest</p>
                     </div>
                     
                     <div className="flex items-center gap-4">

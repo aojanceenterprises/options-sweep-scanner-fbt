@@ -653,6 +653,51 @@ export interface FlowEntry {
   theta?: number | null;
 }
 
+/**
+ * The dominant sweep direction
+ */
+export type FlowSignalDirection = typeof FlowSignalDirection[keyof typeof FlowSignalDirection];
+
+
+export const FlowSignalDirection = {
+  call: 'call',
+  put: 'put',
+} as const;
+
+export interface FlowSignal {
+  /** Underlying ticker (e.g. ORCL) */
+  symbol: string;
+  /** Expiration date shared by all sweeps in this signal */
+  expiry: string;
+  /** Days to expiration at scan time */
+  dte: number;
+  /** The dominant sweep direction */
+  direction: FlowSignalDirection;
+  /** Number of distinct contracts (sweeps) in the dominant direction */
+  sweepCount: number;
+  /** Total approximate premium for the dominant direction */
+  dominantPremium: number;
+  /** Total approximate premium for the opposing direction (0 if none) */
+  opposingPremium: number;
+  /** dominantPremium / opposingPremium, capped at 99 when opposing is 0 */
+  premiumRatio: number;
+  underlyingPrice: number;
+  /** Individual sweep contracts for the dominant direction, sorted by premium desc */
+  contracts: FlowEntry[];
+  /**
+     * Average implied volatility across dominant-direction contracts
+     * @nullable
+     */
+  avgIv?: number | null;
+}
+
+export interface FlowSignalsResult {
+  signals: FlowSignal[];
+  scannedAt: string;
+  /** Total number of signals found */
+  count: number;
+}
+
 export interface FlowSummary {
   /** Total unusual-flow contracts found (before limit/filter) */
   totalFlows: number;

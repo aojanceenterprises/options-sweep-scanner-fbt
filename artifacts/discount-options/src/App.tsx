@@ -3,6 +3,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
 import FlowScanner from '@/pages/flow-scanner';
+import Signals from '@/pages/signals';
 import { Route, Switch, Router as WouterRouter } from 'wouter';
 
 const queryClient = new QueryClient({
@@ -18,6 +19,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={FlowScanner} />
+      <Route path="/signals" component={Signals} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -30,6 +30,7 @@ import type {
   ContentFeed,
   DashboardSummary,
   FlowScanResult,
+  FlowSignalsResult,
   FlowSummary,
   GetBacktestTradesParams,
   GetOptionsFlowParams,
@@ -1442,6 +1443,85 @@ export function useGetOptionsFlow<TData = Awaited<ReturnType<typeof getOptionsFl
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetOptionsFlowQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetFlowSignalsUrl = () => {
+
+
+
+
+  return `/api/discount-options/signals`
+}
+
+/**
+ * Applies signal criteria to the current cached flow scan: a ticker+expiry pair must have ≥2 distinct sweep entries in the same direction, expiration within 30 days, and the dominant direction's total premium must be ≥2× the opposing direction's total premium. Results are sorted by dominant premium descending. Uses the same 5-minute server cache as the flow endpoint — no extra Polygon calls are made.
+
+ * @summary High-conviction directional signals from the current options flow scan
+ */
+export const getFlowSignals = async ( options?: RequestInit): Promise<FlowSignalsResult> => {
+
+  return customFetch<FlowSignalsResult>(getGetFlowSignalsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFlowSignalsQueryKey = () => {
+    return [
+    `/api/discount-options/signals`
+    ] as const;
+    }
+
+
+export const getGetFlowSignalsQueryOptions = <TData = Awaited<ReturnType<typeof getFlowSignals>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFlowSignals>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFlowSignalsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlowSignals>>> = ({ signal }) => getFlowSignals({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFlowSignals>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetFlowSignalsQueryResult = NonNullable<Awaited<ReturnType<typeof getFlowSignals>>>
+export type GetFlowSignalsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary High-conviction directional signals from the current options flow scan
+ */
+
+export function useGetFlowSignals<TData = Awaited<ReturnType<typeof getFlowSignals>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFlowSignals>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetFlowSignalsQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

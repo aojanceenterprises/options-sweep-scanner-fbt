@@ -3,6 +3,7 @@
  *
  * GET /discount-options/flow         — filtered/sorted unusual flow results
  * GET /discount-options/flow/summary — summary stats from latest cached scan
+ * GET /discount-options/signals      — high-conviction directional signals
  */
 
 import { Router, type IRouter } from "express";
@@ -113,6 +114,159 @@ router.get("/discount-options/flow", async (req, res): Promise<void> => {
   } catch (err) {
     req.log?.error({ err }, "options flow scan failed");
     res.status(500).json({ error: "Scan failed. Check Polygon API key and connectivity." });
+  }
+});
+
+// ─── Signals ──────────────────────────────────────────────────────────────
+//
+// A "signal" is emitted when:
+//   1. A ticker+expiry has ≥ 2 distinct contracts (sweeps) in the SAME direction
+//   2. Expiration is within 30 calendar days
+//   3. The dominant direction's total premium is ≥ 2× the opposing direction's premium
+//
+// Quality filters applied before grouping:
+//   - dte > 0 (skip expiry-day settlement noise)
+//   - openInterest ≥ 10 (skip thin/noise contracts)
+//   - otmPct ≥ -35 (skip deep-ITM contracts whose premium is mostly intrinsic)
+
+interface FlowSignal {
+  symbol: string;
+  expiry: string;
+  dte: number;
+  direction: "call" | "put";
+  sweepCount: number;
+  dominantPremium: number;
+  opposingPremium: number;
+  premiumRatio: number;         // dominantPremium / opposingPremium, capped at 99
+  underlyingPrice: number;
+  contracts: FlowEntry[];       // dominant-direction contracts, sorted by premium desc
+  avgIv: number | null;
+}
+
+function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
+  // Step 1 — quality filter
+  const candidates = allFlows.filter(
+    (f) =>
+      f.dte > 0 &&
+      f.dte <= 30 &&
+      f.openInterest >= 10 &&
+      (f.otmPct === null || f.otmPct >= -35)
+  );
+
+  // Step 2 — group by (symbol, expiry, contractType)
+  const groups = new Map<string, FlowEntry[]>();
+  for (const f of candidates) {
+    const key = `${f.symbol}|${f.expiry}|${f.contractType}`;
+    const g = groups.get(key) ?? [];
+    g.push(f);
+    groups.set(key, g);
+  }
+
+  // Step 3 — aggregate by (symbol, expiry), keeping only groups with ≥ 2 sweeps
+  interface ExpiryAgg {
+    calls: FlowEntry[];
+    puts: FlowEntry[];
+    callPremium: number;
+    putPremium: number;
+    underlyingPrice: number;
+    dte: number;
+  }
+  const byExpiry = new Map<string, ExpiryAgg>();
+
+  for (const [key, entries] of groups) {
+    if (entries.length < 2) continue;   // must be multiple sweeps
+    const parts = key.split("|");
+    const symbol = parts[0];
+    const expiry  = parts[1];
+    const contractType = parts[2] as "call" | "put";
+    const expiryKey = `${symbol}|${expiry}`;
+
+    const existing = byExpiry.get(expiryKey) ?? {
+      calls: [], puts: [], callPremium: 0, putPremium: 0,
+      underlyingPrice: entries[0]?.underlyingPrice ?? 0,
+      dte: entries[0]?.dte ?? 0,
+    };
+    const premium = entries.reduce((s, f) => s + f.approxPremium, 0);
+    if (contractType === "call") {
+      existing.calls.push(...entries);
+      existing.callPremium += premium;
+    } else {
+      existing.puts.push(...entries);
+      existing.putPremium += premium;
+    }
+    byExpiry.set(expiryKey, existing);
+  }
+
+  // Step 4 — emit signals where dominant side is ≥ 2:1 premium
+  const signals: FlowSignal[] = [];
+
+  for (const [expiryKey, data] of byExpiry) {
+    const parts   = expiryKey.split("|");
+    const symbol  = parts[0];
+    const expiry  = parts[1];
+    const { calls, puts, callPremium, putPremium, underlyingPrice, dte } = data;
+
+    let direction: "call" | "put" | null = null;
+    let dominantPremium = 0;
+    let opposingPremium = 0;
+    let dominantContracts: FlowEntry[] = [];
+
+    if (calls.length >= 2 && callPremium >= putPremium * 2) {
+      direction = "call";
+      dominantPremium = callPremium;
+      opposingPremium = putPremium;
+      dominantContracts = calls;
+    } else if (puts.length >= 2 && putPremium >= callPremium * 2) {
+      direction = "put";
+      dominantPremium = putPremium;
+      opposingPremium = callPremium;
+      dominantContracts = puts;
+    }
+
+    if (!direction) continue;
+
+    const ivValues = dominantContracts
+      .map((f) => f.iv)
+      .filter((v): v is number => v !== null);
+    const avgIv =
+      ivValues.length > 0
+        ? ivValues.reduce((s, v) => s + v, 0) / ivValues.length
+        : null;
+
+    signals.push({
+      symbol,
+      expiry,
+      dte,
+      direction,
+      sweepCount: dominantContracts.length,
+      dominantPremium,
+      opposingPremium,
+      premiumRatio:
+        opposingPremium > 0
+          ? Math.min(dominantPremium / opposingPremium, 99)
+          : 99,
+      underlyingPrice,
+      contracts: [...dominantContracts].sort(
+        (a, b) => b.approxPremium - a.approxPremium
+      ),
+      avgIv,
+    });
+  }
+
+  // Sort by total dominant premium descending (highest conviction first)
+  return signals.sort((a, b) => b.dominantPremium - a.dominantPremium);
+}
+
+// ─── GET /discount-options/signals ────────────────────────────────────────
+
+router.get("/discount-options/signals", async (req, res): Promise<void> => {
+  try {
+    const scan = await getFlowScan({ forceRefresh: false });
+    const signals = computeSignals(scan.flows);
+    res.json({ signals, scannedAt: scan.scannedAt, count: signals.length });
+  } catch (err) {
+    req.log?.error({ err }, "signals computation failed");
+    res.status(500).json({ error: "Failed to compute signals." });
   }
 });
 
