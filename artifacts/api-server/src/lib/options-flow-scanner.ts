@@ -220,15 +220,22 @@ async function scanOneTicker(
     for (const r of json.results) {
       const dayVol = r.day?.volume ?? 0;
       const oi = r.open_interest ?? 0;
-      const lastPrice = r.day?.close ?? r.day?.vwap ?? 0;
+
+      // VWAP is the session average price — far more reliable than day.close
+      // which can be a single stale print from hours ago. Fall back to close.
+      const vwap     = r.day?.vwap   ?? 0;
+      const close    = r.day?.close  ?? 0;
+      const refPrice = vwap > 0 ? vwap : close;   // used for premium calc
+      const lastPrice = close > 0 ? close : vwap; // still report last trade
+
       const underlying = r.underlying_asset?.price ?? 0;
 
-      // Need day volume traded, a real option price, and a live underlying price.
-      // OI can legitimately be 0 (new position today or expiring contract) — we
-      // still show those with a capped spike ratio of 999 (infinite in practice).
-      if (dayVol <= 0 || lastPrice <= 0.01 || underlying <= 0) continue;
+      // Hard quality floors — these are noise, not signal:
+      //   • No volume today → nothing to detect
+      //   • No tradeable price → can't compute premium
+      //   • No underlying price → can't compute OTM%
+      if (dayVol <= 0 || refPrice <= 0.01 || lastPrice <= 0.01 || underlying <= 0) continue;
 
-      const spikeRatio = dayVol / oi;
       const strike = r.details.strike_price;
       const expiry = r.details.expiration_date;
       const contractType = r.details.contract_type === "put" ? "put" : "call";
@@ -237,7 +244,13 @@ async function scanOneTicker(
       const expiryMs = new Date(expiry + "T00:00:00Z").getTime();
       const dte = Math.max(0, Math.round((expiryMs - today.getTime()) / 86_400_000));
 
-      // OTM%: positive = OTM (farther from money), negative = ITM
+      // Skip today's expiry — those are settlement/exercise transactions, not
+      // new institutional positioning. Their OI is 0 by close-of-day and they
+      // inflate both spike counts and premium totals with intrinsic-value noise.
+      if (dte === 0) continue;
+
+      // OTM%: positive = OTM (option needs to move further to be in-the-money),
+      //        negative = ITM (already in the money).
       let otmPct: number | null = null;
       if (underlying > 0) {
         if (contractType === "call") {
@@ -247,7 +260,9 @@ async function scanOneTicker(
         }
       }
 
-      const approxPremium = Math.round(dayVol * lastPrice * 100);
+      // approxPremium uses VWAP (session average) so a single end-of-day print at
+      // an extreme price doesn't distort the total. vol × vwap × 100 = notional.
+      const approxPremium = Math.round(dayVol * refPrice * 100);
 
       entries.push({
         symbol: symbol.toUpperCase(),
@@ -260,7 +275,9 @@ async function scanOneTicker(
         underlyingPrice: parseFloat(underlying.toFixed(2)),
         dayVolume: dayVol,
         openInterest: oi,
-        // OI=0 means a brand-new position today; cap spike at 999 to avoid Infinity
+        // OI=0 = brand-new position opened today (no prior overnight OI to spike against).
+        // We cap at 999 rather than Infinity so JSON serialises cleanly.
+        // The frontend renders these as "NEW" rather than a spike ratio.
         spikeRatio: oi > 0 ? parseFloat((dayVol / oi).toFixed(2)) : 999,
         lastPrice: parseFloat(lastPrice.toFixed(2)),
         approxPremium,

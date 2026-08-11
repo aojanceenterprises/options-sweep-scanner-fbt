@@ -20,9 +20,14 @@ const router: IRouter = Router();
 const FlowQuerySchema = z.object({
   minSpike:      z.coerce.number().min(0).default(1.5),
   minPremium:    z.coerce.number().min(0).default(10_000),
+  minOI:         z.coerce.number().int().min(0).default(0),
   contractType:  z.enum(["all", "call", "put"]).default("all"),
   sortBy:        z.enum(["spike", "premium", "dte", "volume"]).default("spike"),
   maxDte:        z.coerce.number().int().min(0).max(365).default(90),
+  // maxItmPct: how deeply ITM (as % of underlying) we allow.
+  // Deep ITM options inflate premium with intrinsic value — not price-discovery signal.
+  // Default 35 keeps anything within 35% of the money. Set to 100 to disable.
+  maxItmPct:     z.coerce.number().min(0).max(100).default(35),
   limit:         z.coerce.number().int().min(1).max(1000).default(200),
   refresh:       z
     .preprocess(
@@ -55,7 +60,7 @@ router.get("/discount-options/flow", async (req, res): Promise<void> => {
     return;
   }
 
-  const { minSpike, minPremium, contractType, sortBy, maxDte, limit, refresh } = parsed.data;
+  const { minSpike, minPremium, minOI, maxItmPct, contractType, sortBy, maxDte, limit, refresh } = parsed.data;
 
   try {
     const scan = await getFlowScan({ forceRefresh: refresh, maxDteDays: maxDte });
@@ -64,8 +69,13 @@ router.get("/discount-options/flow", async (req, res): Promise<void> => {
     let flows = scan.flows.filter((f) => {
       if (f.spikeRatio < minSpike) return false;
       if (f.approxPremium < minPremium) return false;
+      if (f.openInterest < minOI) return false;
       if (contractType !== "all" && f.contractType !== contractType) return false;
       if (f.dte > maxDte) return false;
+      // Exclude deeply ITM contracts — their high option price is mostly intrinsic
+      // value and inflates premium totals without adding directional signal quality.
+      // otmPct < 0 = ITM; -35 means 35% ITM.
+      if (f.otmPct !== null && f.otmPct < -maxItmPct) return false;
       return true;
     });
 

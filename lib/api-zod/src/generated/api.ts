@@ -698,6 +698,8 @@ export const GetBacktestTradesResponse = zod.array(GetBacktestTradesResponseItem
  */
 export const getOptionsFlowQueryMinSpikeDefault = 1.5;
 export const getOptionsFlowQueryMinPremiumDefault = 10000;
+export const getOptionsFlowQueryMinOIDefault = 0;
+export const getOptionsFlowQueryMaxItmPctDefault = 35;
 export const getOptionsFlowQueryContractTypeDefault = `all`;
 export const getOptionsFlowQuerySortByDefault = `spike`;
 export const getOptionsFlowQueryMaxDteDefault = 90;
@@ -705,7 +707,9 @@ export const getOptionsFlowQueryLimitDefault = 200;
 
 export const GetOptionsFlowQueryParams = zod.object({
   "minSpike": zod.coerce.number().default(getOptionsFlowQueryMinSpikeDefault).describe('Minimum vol\/OI ratio to qualify as unusual (e.g. 1.5 = volume is 1.5× open interest)'),
-  "minPremium": zod.coerce.number().default(getOptionsFlowQueryMinPremiumDefault).describe('Minimum approximate premium in dollars (volume × lastPrice × 100)'),
+  "minPremium": zod.coerce.number().default(getOptionsFlowQueryMinPremiumDefault).describe('Minimum approximate premium in dollars (volume × vwap × 100)'),
+  "minOI": zod.coerce.number().default(getOptionsFlowQueryMinOIDefault).describe('Minimum open interest required. OI=0\/1 contracts are often noise (first-time opener vs. established open interest). Set to 10 or 50 to filter out thin contracts.\n'),
+  "maxItmPct": zod.coerce.number().default(getOptionsFlowQueryMaxItmPctDefault).describe('Maximum ITM depth allowed, as a percentage of underlying price. Contracts deeper than this (e.g. a call 40% below the stock price) are excluded — their premium is mostly intrinsic value, not directional betting signal. Default 35. Set to 100 to disable.\n'),
   "contractType": zod.enum(['all', 'call', 'put']).default(getOptionsFlowQueryContractTypeDefault),
   "sortBy": zod.enum(['spike', 'premium', 'dte', 'volume']).default(getOptionsFlowQuerySortByDefault),
   "maxDte": zod.coerce.number().default(getOptionsFlowQueryMaxDteDefault).describe('Maximum days to expiration'),

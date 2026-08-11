@@ -709,9 +709,19 @@ export type GetOptionsFlowParams = {
  */
 minSpike?: number;
 /**
- * Minimum approximate premium in dollars (volume × lastPrice × 100)
+ * Minimum approximate premium in dollars (volume × vwap × 100)
  */
 minPremium?: number;
+/**
+ * Minimum open interest required. OI=0/1 contracts are often noise (first-time opener vs. established open interest). Set to 10 or 50 to filter out thin contracts.
+
+ */
+minOI?: number;
+/**
+ * Maximum ITM depth allowed, as a percentage of underlying price. Contracts deeper than this (e.g. a call 40% below the stock price) are excluded — their premium is mostly intrinsic value, not directional betting signal. Default 35. Set to 100 to disable.
+
+ */
+maxItmPct?: number;
 contractType?: GetOptionsFlowContractType;
 sortBy?: GetOptionsFlowSortBy;
 /**

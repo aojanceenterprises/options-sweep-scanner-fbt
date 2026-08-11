@@ -333,7 +333,27 @@ paths:
           schema:
             type: number
             default: 10000
-          description: Minimum approximate premium in dollars (volume × lastPrice × 100)
+          description: Minimum approximate premium in dollars (volume × vwap × 100)
+        - name: minOI
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+          description: >
+            Minimum open interest required. OI=0/1 contracts are often noise (first-time
+            opener vs. established open interest). Set to 10 or 50 to filter out thin contracts.
+        - name: maxItmPct
+          in: query
+          required: false
+          schema:
+            type: number
+            default: 35
+          description: >
+            Maximum ITM depth allowed, as a percentage of underlying price. Contracts deeper
+            than this (e.g. a call 40% below the stock price) are excluded — their premium
+            is mostly intrinsic value, not directional betting signal. Default 35. Set to 100
+            to disable.
         - name: contractType
           in: query
           required: false

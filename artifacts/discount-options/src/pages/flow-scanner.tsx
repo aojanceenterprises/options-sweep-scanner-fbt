@@ -64,7 +64,8 @@ function formatOtmPct(pct: number | null | undefined) {
 interface SegmentedControlProps<T extends string | number> {
     options: { label: string; value: T }[];
     value: T;
-    onChange: (val: T) => void;
+    // Accept both plain callbacks and React state setters
+    onChange: (val: T) => unknown;
 }
 
 function SegmentedControl<T extends string | number>({ options, value, onChange }: SegmentedControlProps<T>) {
@@ -100,7 +101,17 @@ function StatCard({ label, value, valueClass = "text-foreground" }: { label: str
     );
 }
 
-function SpikeBadge({ ratio }: { ratio: number }) {
+function SpikeBadge({ ratio, oi }: { ratio: number; oi: number }) {
+    // OI=0 means a brand-new position — no prior open interest to compare against.
+    // Show a distinct "NEW" badge rather than the meaningless "999×" number.
+    if (oi === 0) {
+        return (
+            <div className="inline-flex items-center px-2 py-0.5 rounded-sm border font-mono text-xs bg-violet-500/15 text-violet-400 border-violet-500/25 font-semibold tracking-wider">
+                NEW
+            </div>
+        );
+    }
+
     let colorClass = "bg-zinc-500/10 text-zinc-300 border-zinc-500/20";
     if (ratio >= 10) {
         colorClass = "bg-red-500/20 text-red-400 border-red-500/30 shadow-[0_0_8px_rgba(239,68,68,0.3)] font-bold";
@@ -127,6 +138,12 @@ export default function FlowScanner() {
     const [sortBy, setSortBy] = useState<GetOptionsFlowSortBy>('spike');
     const [minPremium, setMinPremium] = useState<number>(10000);
     const [maxDte, setMaxDte] = useState<number>(90);
+    // minOI=10 default filters out the OI=0/1 noise where a single overnight
+    // position makes any volume look like a 999× spike. Use 0 to see all.
+    const [minOI, setMinOI] = useState<number>(10);
+    // maxItmPct=35 excludes deeply-ITM contracts whose "premium" is mostly
+    // intrinsic stock value, not directional option premium.
+    const [maxItmPct, setMaxItmPct] = useState<number>(35);
 
     const params = {
         minSpike,
@@ -134,6 +151,8 @@ export default function FlowScanner() {
         sortBy,
         minPremium,
         maxDte,
+        minOI,
+        maxItmPct,
         limit: 200
     };
 
@@ -214,51 +233,61 @@ export default function FlowScanner() {
                 <div className="flex flex-wrap items-center gap-x-8 gap-y-4 p-5 bg-card/30 border border-border rounded-lg mb-6">
                     <div className="flex flex-col gap-2">
                         <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest font-semibold">Min Spike</span>
-                        <SegmentedControl options={[
+                        <SegmentedControl<number> options={[
                             {label: '1.5×', value: 1.5},
                             {label: '2.0×', value: 2},
                             {label: '3.0×', value: 3},
                             {label: '5.0×', value: 5},
                             {label: '10×', value: 10}
-                        ]} value={minSpike} onChange={setMinSpike} />
+                        ]} value={minSpike} onChange={(v) => setMinSpike(v)} />
                     </div>
                     
                     <div className="flex flex-col gap-2">
                         <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest font-semibold">Contract Type</span>
-                        <SegmentedControl options={[
+                        <SegmentedControl<GetOptionsFlowContractType> options={[
                             {label: 'All', value: 'all'},
                             {label: 'Calls', value: 'call'},
                             {label: 'Puts', value: 'put'}
-                        ]} value={contractType} onChange={setContractType} />
+                        ]} value={contractType} onChange={(v) => setContractType(v)} />
                     </div>
                     
                     <div className="flex flex-col gap-2">
                         <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest font-semibold">Min Premium</span>
-                        <SegmentedControl options={[
+                        <SegmentedControl<number> options={[
                             {label: '$10K', value: 10000},
                             {label: '$50K', value: 50000},
                             {label: '$100K', value: 100000},
                             {label: '$500K', value: 500000}
-                        ]} value={minPremium} onChange={setMinPremium} />
+                        ]} value={minPremium} onChange={(v) => setMinPremium(v)} />
                     </div>
                     
                     <div className="flex flex-col gap-2">
                         <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest font-semibold">Max DTE</span>
-                        <SegmentedControl options={[
+                        <SegmentedControl<number> options={[
                             {label: '30d', value: 30},
                             {label: '60d', value: 60},
                             {label: '90d', value: 90}
-                        ]} value={maxDte} onChange={setMaxDte} />
+                        ]} value={maxDte} onChange={(v) => setMaxDte(v)} />
                     </div>
                     
                     <div className="flex flex-col gap-2">
+                        <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest font-semibold">Min OI</span>
+                        <SegmentedControl<number> options={[
+                            {label: '0', value: 0},
+                            {label: '10', value: 10},
+                            {label: '50', value: 50},
+                            {label: '100', value: 100}
+                        ]} value={minOI} onChange={(v) => setMinOI(v)} />
+                    </div>
+
+                    <div className="flex flex-col gap-2">
                         <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest font-semibold">Sort By</span>
-                        <SegmentedControl options={[
+                        <SegmentedControl<GetOptionsFlowSortBy> options={[
                             {label: 'Spike', value: 'spike'},
                             {label: 'Premium', value: 'premium'},
                             {label: 'DTE', value: 'dte'},
                             {label: 'Volume', value: 'volume'}
-                        ]} value={sortBy} onChange={setSortBy} />
+                        ]} value={sortBy} onChange={(v) => setSortBy(v)} />
                     </div>
                 </div>
 
@@ -364,7 +393,7 @@ export default function FlowScanner() {
                                                     {formatNumber(flow.openInterest)}
                                                 </TableCell>
                                                 <TableCell className="px-4 py-3 text-right">
-                                                    <SpikeBadge ratio={flow.spikeRatio} />
+                                                    <SpikeBadge ratio={flow.spikeRatio} oi={flow.openInterest} />
                                                 </TableCell>
                                                 <TableCell className="px-4 py-3 text-right font-mono text-[13px] font-medium text-amber-400/90 tracking-tight">
                                                     {formatCurrencyShort(flow.approxPremium)}
