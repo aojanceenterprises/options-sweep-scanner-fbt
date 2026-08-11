@@ -1,0 +1,242 @@
+CONVICTION SCORE — LOGIC REVIEW
+Scope: validation of core scoring structure against known options-flow principles.
+Format: confirmed-sound items first, then issues ordered by severity. Each issue
+includes the specific logic defect and the minimal fix direction.
+
+================================================================================
+PART 1 — CONFIRMED SOUND
+================================================================================
+
+These components are correct and should not be changed:
+
+1. √DTE time scaling of OTM distance. Under random-walk scaling, expected move
+   grows with √t, so dividing otmATR by √DTE is the mathematically correct way
+   to express "how aggressive is this strike given the time remaining." This is
+   the strongest original idea in the system and it is right.
+
+2. Scale as a gate multiplier, not additive. The $90-premium/99:1-skew failure
+   case is real, and multiplying by scaleMult is the correct structural fix.
+   Log-scaling premium is also correct — dollar conviction is logarithmic.
+
+3. ITM discount with continuity at the strike boundary. Penalizing intrinsic-
+   heavy premium without zeroing it, and anchoring both sides of the boundary
+   at ~1.0, is right. The rejected timeValue/price design was correctly killed
+   for the discontinuity reason stated.
+
+4. Skew cap at 10:1. Correct — information content above 10:1 is flat.
+   Counting ALL opposing premium (not just signal-qualified) is also correct.
+
+5. Upstream filters: timeValue ≥ $0.05, otmPct ≥ −10%, ≥2 distinct contracts,
+   2:1 dominance minimum, OI ≥ 10. All defensible with correct rationale.
+   DTE ≤ 30 is a legitimate scoping decision for near-term signals.
+
+6. The rejected-designs list is correct in every case. Do not resurrect any
+   of them.
+
+================================================================================
+PART 2 — ISSUES, ORDERED BY SEVERITY
+================================================================================
+
+--------------------------------------------------------------------------------
+ISSUE 1 (CRITICAL): Score saturation at the clamp destroys the top of the scale
+--------------------------------------------------------------------------------
+
+The clamp at 1.0 before ×100 means any product ≥ 1.0 scores exactly 100. The
+maximum possible product is 1.0 × 6.0 × 1.0 = 6.0, so five-sixths of the
+score's dynamic range is above the ceiling. Two consequences:
+
+a) "Extreme" is not rare. Two of the three real worked examples in the spec
+   (IBM at 1.20, SOXL at 1.13) hit exactly 100. Any signal with full base and
+   full scale hits 100 at ATM. There is no rank ordering among strong signals
+   — a 1.01 and a 6.00 are indistinguishable.
+
+b) The otmMult lets aggression compensate for weak signal quality, which
+   directly contradicts the spec's own claim that "there is no way to
+   compensate for a missing dimension." That claim is only true at zero.
+   Above zero, multiplication IS compensation. Demonstration:
+
+   skew 5:1 (0.50), breadth 5 strikes (0.25) → base = 0.375  (mediocre)
+   premium $200K → scale = 0.676                              (moderate)
+   deep OTM 1-DTE → otmMult = 4.0
+   score = 0.375 × 4.0 × 0.676 = 1.014 → 100 "Extreme"
+
+   A 5:1, 5-strike, $200K signal reaching the same score as the IBM cluster
+   ($4M, 22 strikes, 13.8:1) breaks the label semantics. The labels define
+   Extreme as "multiple strong components all firing together" — the formula
+   does not enforce that.
+
+FIX DIRECTION: Do not clamp raw product. Normalize so the score uses the full
+0–100 range, e.g. score = 100 × (base × scale) × f(otmMult) where f maps
+[0.2, 6.0] into a bounded modifier like [0.5, 1.5], or divide the raw product
+by its theoretical max before ×100 and re-tune label thresholds. The key
+requirement: full base + full scale at ATM should land in "Strong," and
+"Extreme" should require aggression ON TOP of a strong base — which restores
+the intended "all components firing" semantics and restores rank ordering
+among top signals.
+
+--------------------------------------------------------------------------------
+ISSUE 2 (CRITICAL): Direction is inferred from call-vs-put premium, not from
+aggressor side
+--------------------------------------------------------------------------------
+
+Nothing in the spec classifies whether dominant-side premium was BOUGHT (traded
+at/near ask) or SOLD (at/near bid). This matters more than any other single
+assumption in the system, because premium type alone does not encode direction:
+
+- Heavy call premium = bullish IF bought. If sold (covered-call overwriting,
+  call credit spreads), it is neutral-to-bearish.
+- Heavy put premium = bearish IF bought. If sold (cash-secured puts, put
+  credit spreads — one of the most common institutional bullish structures),
+  it is BULLISH.
+
+A day of large put-selling in a name would currently score as high-conviction
+bearish flow when it is the opposite. This is the standard, known first
+principle of sweep analysis: sweeps are meaningful precisely because they are
+aggressive liquidity-taking orders, and the side taken (ask vs bid) is the
+directional signal.
+
+FIX DIRECTION: If the data feed provides trade price vs prevailing NBBO,
+classify each sweep as buy (≥ mid, weight toward ask) or sell (≤ mid, weight
+toward bid) and count only aggressor-consistent premium toward the dominant
+direction. If the feed cannot provide this, the system's directional claim
+must be downgraded in the product language — it is measuring "activity
+concentration," not "directional conviction," and the score name overstates
+what it knows. This must be confirmed one way or the other before the score
+is trusted.
+
+--------------------------------------------------------------------------------
+ISSUE 3 (HIGH): No opening-vs-closing distinction
+--------------------------------------------------------------------------------
+
+Large premium on a strike with large existing OI is frequently an unwind, a
+roll, or profit-taking — position EXIT, not new conviction. The system filters
+OI ≥ 10 (removing illiquid noise) but never uses the volume-to-OI relationship,
+which is the standard heuristic for detecting NEW positioning: volume
+substantially exceeding existing OI implies opening trades; volume well below
+OI on a heavily-held strike is ambiguous at best. As designed, a whale closing
+a 3-week-old winning call position scores identically to a whale initiating it.
+
+FIX DIRECTION: Add a volume/OI ratio input — either as a filter (dominant-side
+cluster must have aggregate volume ≥ some fraction of aggregate OI) or as a
+modest multiplier component. Next-day OI change is the definitive confirmation
+if the pipeline can wait for it; volume/OI is the real-time proxy.
+
+--------------------------------------------------------------------------------
+ISSUE 4 (HIGH): Multi-leg structures contaminate both skew and breadth
+--------------------------------------------------------------------------------
+
+Vertical spreads are among the most common institutional option structures, and
+they break two components simultaneously:
+
+- A call debit spread prints call volume on TWO strikes. Both legs count
+  toward dominant call premium (inflating skew) and count as two distinct
+  strikes (inflating breadth) — but the sold leg's premium is not conviction,
+  it is financing. The net directional premium is the debit, which can be a
+  small fraction of the gross premium the scorer sees.
+- Combined with Issue 2: a put credit spread (bullish) prints as two strikes
+  of bearish put premium.
+
+Breadth's stated rationale — "many participants independently reaching the
+same conclusion" — is also structurally overstated: distinct strikes are not
+distinct participants. One desk sweeping the chain produces 20 strikes. The
+component still carries information (chain-wide sweeps are harder to explain
+as noise than single-strike prints), but the causal story in the spec should
+be corrected to "breadth of the position across the chain," not "many
+participants."
+
+FIX DIRECTION: If the feed timestamps at millisecond resolution, detect
+same-second multi-leg prints on the same underlying/expiry and net them
+(count net debit/credit toward the aggressor side, count the complex as ONE
+breadth unit). If leg-matching is not feasible, at minimum flag clusters where
+two adjacent strikes have near-identical volume — the signature of verticals —
+and discount them.
+
+--------------------------------------------------------------------------------
+ISSUE 5 (MEDIUM-HIGH): Monotonic OTM credit does not match how informed flow
+actually behaves
+--------------------------------------------------------------------------------
+
+The formula assumes conviction increases without limit as effectiveOtmATR
+rises (until the 6× cap). The known empirical pattern is different: informed
+traders concentrate in SLIGHTLY OTM, shorter-dated options — the leverage
+sweet spot where delta is still meaningful. Very deep OTM short-dated flow
+(effectiveOtmATR ≥ ~3) is disproportionately (a) tail hedges bought as
+insurance, (b) lottery-ticket retail flow, (c) cheap event punts — none of
+which is the "genuine directional conviction" the score claims to measure.
+A 5-effective-ATR 1-DTE strike needs a >5-sigma same-day move; premium there
+is almost never an informed directional bet, because informed traders with
+real information buy strikes their information can actually reach.
+
+FIX DIRECTION: Replace the linear ramp with a hump: credit rising to a peak
+around effectiveOtmATR ≈ 1.5–2.0, then decaying (not cliffing) beyond ~3.
+This keeps the system's core insight — short-dated OTM is more aggressive
+than long-dated OTM — while removing the assumption that unreachable = more
+conviction. This also shrinks the multiplier's range, which helps Issue 1.
+
+--------------------------------------------------------------------------------
+ISSUE 6 (MEDIUM): Per-contract IV in the ATR math creates a systematic
+directional asymmetry
+--------------------------------------------------------------------------------
+
+Using each contract's own IV is described as "mathematically honest," but it
+imports the volatility skew into the distance measure with a directional bias.
+In equities and indices, OTM puts carry higher IV than ATM (downside skew),
+so a 3% OTM put computes a LARGER daily move and therefore a SMALLER otmATR
+than a symmetric 3% OTM call. Concrete: SPY 3% OTM put at 25% strike IV →
+otmATR ≈ 1.9; the same 3% distance measured at 15% ATM IV → otmATR ≈ 3.2.
+Bearish put aggression is systematically understated relative to bullish call
+aggression — roughly 30–40% in normal index skew. The expected-move question
+("how far can the UNDERLYING realistically travel") is a property of the
+underlying, not of the strike; the standard measure is the expiry's ATM IV.
+The strike's own IV answers a different question (what the market charges for
+that tail), and using it here partially cancels the very aggression signal
+being measured.
+
+FIX DIRECTION: Use the expiry's ATM IV (or the underlying's expected-move IV)
+for dailyMove in the otmATR calculation, uniformly for all strikes on that
+expiry. Keep per-contract IV for nothing in this component. The 0.30 fallback
+is fine.
+
+--------------------------------------------------------------------------------
+ISSUE 7 (LOW): scaleMult calibration does not match its own documentation
+--------------------------------------------------------------------------------
+
+The spec states $1M is the "full conviction" threshold, but the formula fully
+opens the gate at rawScale = 0.4, i.e. log10(P) = 4.3 + 0.4 × 3.7 = 5.78 →
+P ≈ $605K. Everything from ~$605K up scores scaleMult = 1.0. Either the
+documentation or the constant is wrong. If $1M is the intended full-open
+point, the multiplier should be (log10(P) − 4.3) / 1.7 with no ×2.5 (opens
+exactly at 10^6). Also note /3.7 followed by ×2.5 is just /1.48 — collapse it
+to one constant for clarity. Behavior between $20K and $600K is otherwise
+reasonable.
+
+--------------------------------------------------------------------------------
+ISSUE 8 (LOW): Day-count consistency in the √DTE scaling
+--------------------------------------------------------------------------------
+
+dailyMove uses √252 (trading days) but the spec never defines whether DTE is
+calendar or trading days. If DTE is calendar days (typical from expiry-date
+math), √(252/DTE) mixes conventions and understates effectiveOtmATR by up to
+~20% for multi-week expiries (e.g. 14 calendar days ≈ 10 trading days).
+Define DTE as trading days remaining, or convert (DTE_trading ≈ DTE_cal ×
+252/365) before the division.
+
+================================================================================
+PART 3 — PRIORITY ORDER
+================================================================================
+
+1. Confirm or add aggressor-side classification (Issue 2). Everything the
+   score claims depends on it.
+2. Fix clamp saturation and re-normalize the scale (Issue 1). Without this,
+   labels are wrong regardless of component quality.
+3. Add opening-vs-closing input via volume/OI (Issue 3).
+4. Handle or discount multi-leg structures (Issue 4).
+5. Convert the OTM ramp to a hump (Issue 5) — do together with Issue 1 since
+   both touch otmMult's range.
+6. Switch to ATM IV for distance math (Issue 6).
+7. Fix scale constant/doc mismatch and define DTE day-count (Issues 7, 8) —
+   trivial, do in the same pass.
+
+Items 1–4 are about what the score measures. Items 5–8 are about measuring it
+accurately. The √DTE core insight, the multiplicative scale gate, and the
+filter stack are sound and should survive all of the above unchanged.
