@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useLocation } from 'wouter';
+import { Link } from 'wouter';
 import { 
   useGetOptionsFlow, 
   getOptionsFlow,
@@ -187,25 +187,23 @@ export default function FlowScanner() {
     const callPutRatio = summary?.callPutRatio;
     const cpColor = callPutRatio && callPutRatio > 1.2 ? 'text-emerald-400' : callPutRatio && callPutRatio < 0.8 ? 'text-rose-400' : 'text-foreground';
 
-    const [, navigate] = useLocation();
-
     return (
         <div className="min-h-[100dvh] bg-background text-foreground flex flex-col font-sans">
             {/* Tab nav */}
-            <div className="border-b border-border bg-card/20">
-                <div className="max-w-[1800px] mx-auto px-4 md:px-6 lg:px-8 flex items-center gap-1 h-12">
-                    <button
-                        onClick={() => navigate('/')}
-                        className="px-4 h-full text-sm font-mono font-semibold border-b-2 border-primary text-foreground transition-colors"
+            <div className="border-b border-border bg-card/30 sticky top-0 z-20">
+                <div className="max-w-[1800px] mx-auto px-4 md:px-6 lg:px-8 flex items-center h-12">
+                    <Link
+                        href="/"
+                        className="px-5 h-full flex items-center text-sm font-mono font-bold border-b-2 border-primary text-foreground"
                     >
                         Scanner
-                    </button>
-                    <button
-                        onClick={() => navigate('/signals')}
-                        className="px-4 h-full text-sm font-mono font-medium border-b-2 border-transparent text-muted-foreground hover:text-foreground transition-colors"
+                    </Link>
+                    <Link
+                        href="/signals"
+                        className="px-5 h-full flex items-center text-sm font-mono font-medium border-b-2 border-transparent text-muted-foreground hover:text-foreground hover:border-border transition-colors"
                     >
                         Signals
-                    </button>
+                    </Link>
                 </div>
             </div>
 
