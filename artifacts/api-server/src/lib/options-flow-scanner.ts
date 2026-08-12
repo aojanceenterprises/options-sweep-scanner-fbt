@@ -132,52 +132,15 @@ interface CacheEntry {
 let scanCache: CacheEntry | null = null;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
-// ---------------------------------------------------------------------------
-// Volume tracker — cross-scan detection timestamps
+// detectedAt uses Polygon's day.last_updated field — a real timestamp (nanoseconds)
+// embedded in the snapshot response representing when that contract's day data was
+// last refreshed.  This survives server restarts, differentiates contracts by the
+// actual date their last trade was recorded, and requires no in-memory tracking.
+// During live market hours most active contracts will show today; next morning
+// you can immediately see which signals are stale (yesterday vs. today).
 //
-// Each scan compares every contract's dayVolume against the last seen value.
-// When volume increases (new orders hit the exchange since the last scan),
-// we record Date.now() as `lastVolumeChangeAt`.  This gives a "time the order
-// came in" accurate to ±scan-interval (5–15 min) without any extra API calls.
-//
-// The tracker resets automatically when the calendar date changes, because
-// Polygon's dayVolume resets at midnight ET and old tickers shouldn't carry
-// stale timestamps into a new session.
-// ---------------------------------------------------------------------------
-
-interface VolumeRecord {
-  dayVolume: number;
-  firstSeenAt: number;       // ms epoch — first qualifying scan
-  lastVolumeChangeAt: number; // ms epoch — most recent scan where volume increased
-}
-
-const volumeTracker = new Map<string, VolumeRecord>();
-let trackerDate = ''; // YYYY-MM-DD — reset tracker when date rolls over
-
-function updateVolumeTracker(contractTicker: string, dayVolume: number, now: number, todayISO: string): number {
-  // Reset everything on a new trading day
-  if (todayISO !== trackerDate) {
-    volumeTracker.clear();
-    trackerDate = todayISO;
-  }
-
-  const existing = volumeTracker.get(contractTicker);
-  if (!existing) {
-    // First time we've seen this contract today
-    const record: VolumeRecord = { dayVolume, firstSeenAt: now, lastVolumeChangeAt: now };
-    volumeTracker.set(contractTicker, record);
-    return now;
-  }
-
-  if (dayVolume > existing.dayVolume) {
-    existing.dayVolume = dayVolume;
-  }
-
-  // Always return firstSeenAt — "when we first noticed unusual activity on this contract".
-  // lastVolumeChangeAt would just be the latest scan time for every liquid contract
-  // (volume ticks up a few contracts every scan), making all timestamps identical.
-  return existing.firstSeenAt;
-}
+// Polygon timestamps are in nanoseconds — divide by 1_000_000 to get ms epoch.
+// Fall back to scanNow (current scan time) if the field is absent.
 
 // ---------------------------------------------------------------------------
 // Polygon fetch helpers
@@ -226,8 +189,8 @@ interface PolygonOptionResult {
   };
   greeks?: { delta?: number; gamma?: number; theta?: number };
   implied_volatility?: number;
-  day?: { close?: number; vwap?: number; volume?: number };
-  last_trade?: { sip_timestamp?: number };  // nanoseconds since epoch
+  day?: { close?: number; vwap?: number; volume?: number; last_updated?: number }; // last_updated = nanoseconds epoch
+  last_trade?: { sip_timestamp?: number; exchange?: number };  // sip_timestamp = nanoseconds since epoch
   open_interest?: number;
   underlying_asset?: { price?: number };
 }
@@ -351,7 +314,11 @@ async function scanOneTicker(
         lastPrice: parseFloat(lastPrice.toFixed(2)),
         timeValue,
         approxPremium,
-        detectedAt: updateVolumeTracker(r.details.ticker, dayVol, scanNow, todayISO),
+        // Use Polygon's day.last_updated (nanoseconds → ms) as the "detected" date.
+        // Falls back to scanNow if the field is absent.
+        detectedAt: r.day?.last_updated
+          ? Math.round(r.day.last_updated / 1_000_000)
+          : scanNow,
         iv: r.implied_volatility != null && r.implied_volatility > 0 ? parseFloat(r.implied_volatility.toFixed(4)) : null,
         delta: r.greeks?.delta != null ? parseFloat(r.greeks.delta.toFixed(4)) : null,
         gamma: r.greeks?.gamma != null ? parseFloat(r.greeks.gamma.toFixed(6)) : null,

@@ -143,12 +143,21 @@ function formatScanTime(iso: string | undefined): string {
     });
 }
 
-function formatDetectedTime(ms: number | null | undefined): string {
+function formatDetectedDate(ms: number | null | undefined): string {
     if (!ms) return '—';
-    return new Date(ms).toLocaleTimeString('en-US', {
-        hour: 'numeric', minute: '2-digit', hour12: true,
-        timeZone: 'America/New_York',
-    }).replace(':00', '').replace(' AM', 'a').replace(' PM', 'p');
+    // Show relative date in ET — "Today", "Yesterday", or "Aug 10"
+    const etDate = new Date(ms).toLocaleDateString('en-US', {
+        timeZone: 'America/New_York', month: 'short', day: 'numeric',
+    });
+    const todayET = new Date().toLocaleDateString('en-US', {
+        timeZone: 'America/New_York', month: 'short', day: 'numeric',
+    });
+    const yesterdayET = new Date(Date.now() - 86_400_000).toLocaleDateString('en-US', {
+        timeZone: 'America/New_York', month: 'short', day: 'numeric',
+    });
+    if (etDate === todayET) return 'Today';
+    if (etDate === yesterdayET) return 'Yesterday';
+    return etDate;
 }
 
 // ─── Shared grid template (header + rows use same columns) ────────────────────
@@ -199,10 +208,10 @@ function SignalRow({ signal, accentOverride }: { signal: SignalData; accentOverr
                     </span>
                 </div>
 
-                {/* Detected time */}
+                {/* Detected date */}
                 <div className="text-right">
                     <span className="font-mono text-xs text-muted-foreground/60 tabular-nums">
-                        {formatDetectedTime(signal.latestDetectedAt)}
+                        {formatDetectedDate(signal.latestDetectedAt)}
                     </span>
                 </div>
 
@@ -258,7 +267,7 @@ function SignalRow({ signal, accentOverride }: { signal: SignalData; accentOverr
             {expanded && (
                 <div className="px-4 py-3 border-t border-border/20 bg-black/20">
                     <div className="grid grid-cols-[1fr_56px_72px_72px_72px_72px_72px_96px] gap-x-4 mb-1.5 px-1">
-                        {['Contract', 'Detected', 'Vol', 'OI', 'Spike', 'Last', 'Time Val', 'Premium'].map(h => (
+                        {['Contract', 'Date', 'Vol', 'OI', 'Spike', 'Last', 'Time Val', 'Premium'].map(h => (
                             <span key={h} className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground/50 text-right first:text-left">{h}</span>
                         ))}
                     </div>
@@ -276,7 +285,7 @@ function SignalRow({ signal, accentOverride }: { signal: SignalData; accentOverr
                                     {otm && <span className="text-muted-foreground text-[10px]">{otm}</span>}
                                 </div>
                                 <span className="font-mono text-xs text-right text-muted-foreground/70 tabular-nums">
-                                    {formatDetectedTime(c.detectedAt)}
+                                    {formatDetectedDate(c.detectedAt)}
                                 </span>
                                 <span className="font-mono text-xs text-right">{formatNumber(c.dayVolume)}</span>
                                 <span className="font-mono text-xs text-right text-muted-foreground">{formatNumber(c.openInterest)}</span>
@@ -307,7 +316,7 @@ function ColumnHeader() {
     return (
         <div className={`${GRID} gap-x-4 px-4 pb-2 text-[10px] font-mono uppercase tracking-widest text-muted-foreground/40 select-none`}>
             <span>Ticker / Expiry</span>
-            <span className="text-right">Detected</span>
+            <span className="text-right">Date</span>
             <span className="text-center">Score</span>
             <span className="text-right">Premium</span>
             <span className="text-right">C/P Ratio</span>
