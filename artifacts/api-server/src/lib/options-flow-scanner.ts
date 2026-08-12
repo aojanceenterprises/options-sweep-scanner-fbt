@@ -10,6 +10,8 @@
  */
 
 import { logger } from "./logger";
+import { db, optionContractFirstSeenTable } from "@workspace/db";
+import { inArray, ne } from "drizzle-orm";
 
 const POLYGON_BASE = "https://api.polygon.io";
 const API_KEY = process.env.POLYGON_API_KEY ?? "";
@@ -132,15 +134,14 @@ interface CacheEntry {
 let scanCache: CacheEntry | null = null;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
-// detectedAt uses Polygon's day.last_updated field — a real timestamp (nanoseconds)
-// embedded in the snapshot response representing when that contract's day data was
-// last refreshed.  This survives server restarts, differentiates contracts by the
-// actual date their last trade was recorded, and requires no in-memory tracking.
-// During live market hours most active contracts will show today; next morning
-// you can immediately see which signals are stale (yesterday vs. today).
+// detectedAt — persistent first-seen tracking via DB
 //
-// Polygon timestamps are in nanoseconds — divide by 1_000_000 to get ms epoch.
-// Fall back to scanNow (current scan time) if the field is absent.
+// Each qualifying contract gets one row inserted into option_contract_first_seen
+// with ON CONFLICT DO NOTHING.  The row is never updated, so firstSeenAt is a
+// true "when we first noticed unusual activity on this contract" timestamp that
+// survives server restarts and differentiates contracts that spiked at different
+// times within the same trading session.  Old rows are cleaned up at the start
+// of each new trading day.
 
 // ---------------------------------------------------------------------------
 // Polygon fetch helpers
@@ -314,11 +315,9 @@ async function scanOneTicker(
         lastPrice: parseFloat(lastPrice.toFixed(2)),
         timeValue,
         approxPremium,
-        // Use Polygon's day.last_updated (nanoseconds → ms) as the "detected" date.
-        // Falls back to scanNow if the field is absent.
-        detectedAt: r.day?.last_updated
-          ? Math.round(r.day.last_updated / 1_000_000)
-          : scanNow,
+        // Placeholder — will be overwritten in runFlowScan with the persistent
+        // DB first-seen timestamp after the full batch is collected.
+        detectedAt: scanNow,
         iv: r.implied_volatility != null && r.implied_volatility > 0 ? parseFloat(r.implied_volatility.toFixed(4)) : null,
         delta: r.greeks?.delta != null ? parseFloat(r.greeks.delta.toFixed(4)) : null,
         gamma: r.greeks?.gamma != null ? parseFloat(r.greeks.gamma.toFixed(6)) : null,
@@ -376,6 +375,57 @@ export async function runFlowScan(maxDteDays = 90): Promise<FlowScanResult> {
     { scannedTickers, rawContracts: allEntries.length },
     "options-flow: scan complete, building summary"
   );
+
+  // ── Persistent first-seen timestamps ──────────────────────────────────────
+  // Insert every contract we've seen today with ON CONFLICT DO NOTHING — the
+  // row is never updated, so firstSeenAt permanently records when we first
+  // noticed unusual activity on this contract.  Then read back all timestamps
+  // and stamp each entry.  Two queries total regardless of contract count.
+  if (allEntries.length > 0) {
+    try {
+      const tickers = [...new Set(allEntries.map((e) => e.contractTicker))];
+
+      // 1. Purge rows from previous trading days (dayVolume resets at midnight).
+      await db.delete(optionContractFirstSeenTable)
+        .where(ne(optionContractFirstSeenTable.tradingDate, todayISO));
+
+      // 2. Insert new contracts — existing ones are silently skipped.
+      const CHUNK = 500; // keep individual inserts well under Postgres param limit
+      for (let i = 0; i < tickers.length; i += CHUNK) {
+        await db.insert(optionContractFirstSeenTable)
+          .values(
+            tickers.slice(i, i + CHUNK).map((ct) => ({
+              contractTicker: ct,
+              tradingDate:    todayISO,
+              firstSeenAt:    new Date(scanNow),
+            }))
+          )
+          .onConflictDoNothing();
+      }
+
+      // 3. Read back the timestamps (one SELECT, chunked for safety).
+      const records: { contractTicker: string; firstSeenAt: Date }[] = [];
+      for (let i = 0; i < tickers.length; i += CHUNK) {
+        const chunk = await db.select()
+          .from(optionContractFirstSeenTable)
+          .where(inArray(optionContractFirstSeenTable.contractTicker, tickers.slice(i, i + CHUNK)));
+        records.push(...chunk);
+      }
+
+      const firstSeenMap = new Map(records.map((r) => [r.contractTicker, r.firstSeenAt.getTime()]));
+
+      // 4. Stamp each entry with the persistent first-seen time.
+      for (const entry of allEntries) {
+        entry.detectedAt = firstSeenMap.get(entry.contractTicker) ?? scanNow;
+      }
+
+      logger.info({ contracts: tickers.length }, "options-flow: first-seen timestamps applied");
+    } catch (err) {
+      logger.warn({ err }, "options-flow: first-seen DB step failed, using scanNow fallback");
+      // allEntries already have scanNow as detectedAt — safe to continue
+    }
+  }
+  // ──────────────────────────────────────────────────────────────────────────
 
   const scannedAt = now.toISOString();
   const callCount = allEntries.filter((e) => e.contractType === "call").length;

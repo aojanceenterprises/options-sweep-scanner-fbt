@@ -145,19 +145,20 @@ function formatScanTime(iso: string | undefined): string {
 
 function formatDetectedDate(ms: number | null | undefined): string {
     if (!ms) return '—';
-    // Show relative date in ET — "Today", "Yesterday", or "Aug 10"
-    const etDate = new Date(ms).toLocaleDateString('en-US', {
-        timeZone: 'America/New_York', month: 'short', day: 'numeric',
-    });
-    const todayET = new Date().toLocaleDateString('en-US', {
-        timeZone: 'America/New_York', month: 'short', day: 'numeric',
-    });
-    const yesterdayET = new Date(Date.now() - 86_400_000).toLocaleDateString('en-US', {
-        timeZone: 'America/New_York', month: 'short', day: 'numeric',
-    });
-    if (etDate === todayET) return 'Today';
-    if (etDate === yesterdayET) return 'Yesterday';
-    return etDate;
+    const d = new Date(ms);
+    const etDateStr = d.toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
+    const todayET   = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
+    const yesterdayET = new Date(Date.now() - 86_400_000).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
+
+    if (etDateStr === todayET) {
+        // Same day — show time so traders can see which spike is freshest
+        return d.toLocaleTimeString('en-US', {
+            hour: 'numeric', minute: '2-digit', hour12: true,
+            timeZone: 'America/New_York',
+        }).replace(':00', '').replace(' AM', 'a').replace(' PM', 'p');
+    }
+    if (etDateStr === yesterdayET) return 'Yesterday';
+    return etDateStr; // "Aug 10", "Aug 9", etc.
 }
 
 // ─── Shared grid template (header + rows use same columns) ────────────────────
