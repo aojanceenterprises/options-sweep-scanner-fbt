@@ -66,11 +66,11 @@ function SignalCard({ signal }: SignalCardProps) {
     // Conviction badge styling
     const score = signal.convictionScore ?? 0;
     const label = signal.convictionLabel ?? 'Low';
-    const convictionStyle =
-        score >= 80 ? { bg: 'bg-orange-500/15 border-orange-400/30', text: 'text-orange-300', dot: 'bg-orange-400' } :
-        score >= 60 ? { bg: 'bg-amber-500/15 border-amber-400/30',   text: 'text-amber-300',  dot: 'bg-amber-400'  } :
-        score >= 40 ? { bg: 'bg-sky-500/15 border-sky-400/30',        text: 'text-sky-300',    dot: 'bg-sky-400'    } :
-                      { bg: 'bg-zinc-700/40 border-zinc-600/30',      text: 'text-zinc-400',   dot: 'bg-zinc-500'   };
+    const intensityStyle =
+        score >= 80 ? { bg: 'bg-orange-500/15 border-orange-400/30', text: 'text-orange-300' } :
+        score >= 60 ? { bg: 'bg-amber-500/15 border-amber-400/30',   text: 'text-amber-300'  } :
+        score >= 40 ? { bg: 'bg-sky-500/15 border-sky-400/30',        text: 'text-sky-300'    } :
+                      { bg: 'bg-zinc-700/40 border-zinc-600/30',      text: 'text-zinc-400'   };
 
     const hasOpposing = signal.opposingPremium > 0;
 
@@ -101,9 +101,9 @@ function SignalCard({ signal }: SignalCardProps) {
                 <div className="flex items-center gap-0 shrink-0">
 
                     {/* CONVICTION — 96px */}
-                    <div className={`flex flex-col items-center justify-center w-24 px-2 py-1 rounded-md border mr-4 ${convictionStyle.bg}`}>
-                        <span className={`font-mono text-[10px] uppercase tracking-widest ${convictionStyle.text} opacity-80`}>{label}</span>
-                        <span className={`font-mono text-xl font-bold leading-tight ${convictionStyle.text}`}>{score}</span>
+                    <div className={`flex flex-col items-center justify-center w-24 px-2 py-1 rounded-md border mr-4 ${intensityStyle.bg}`}>
+                        <span className={`font-mono text-[10px] uppercase tracking-widest ${intensityStyle.text} opacity-80`}>{label}</span>
+                        <span className={`font-mono text-xl font-bold leading-tight ${intensityStyle.text}`}>{score}</span>
                     </div>
 
                     {/* PREMIUM — 88px */}
@@ -255,7 +255,7 @@ export default function Signals() {
                             Signals
                         </h1>
                         <p className="text-sm text-muted-foreground mt-1">
-                            Unusual options flow clusters sorted by conviction
+                            Unusual options flow clusters sorted by activity intensity
                         </p>
                     </div>
                     <Button

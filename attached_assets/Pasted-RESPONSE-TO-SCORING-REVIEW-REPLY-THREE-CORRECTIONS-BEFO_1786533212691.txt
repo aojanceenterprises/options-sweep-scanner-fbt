@@ -1,0 +1,114 @@
+RESPONSE TO SCORING REVIEW REPLY — THREE CORRECTIONS BEFORE SESSION A
+
+Overall: approved direction. The Signal Integrity Engine (Part 2), bi-directional
+ATM-anchored scanning, spikeRatio gate, trading-day DTE conversion, and scaleMult
+constant fix are all approved as specified. The Issue 2 priority downgrade and
+product-language rename are accepted. Three things must be corrected before
+implementation.
+
+--------------------------------------------------------------------------------
+CORRECTION 1 (BLOCKING): The proposed Gaussian hump violates its own spec and
+reintroduces the strike-boundary discontinuity
+--------------------------------------------------------------------------------
+
+Two defects in f(x) = 1.0 + 0.5·exp(−((x−1.5)²/2.88)):
+
+a) f(0) = 1.23, not 1.0. ATM gets a +23% boost, contradicting the stated
+   property "ATM: baseline, no boost, multiplier ≈ 1.0." Worse: the ITM
+   formula gives 1.0 at the boundary, so a barely-OTM contract gets 1.23×
+   while a barely-ITM contract gets ~1.0×. That is a cliff at the strike —
+   the exact defect class in the rejected-designs list (the old
+   timeValue/price discontinuity). It cannot ship.
+
+b) The function never goes below 1.0. Your own stated property says
+   ">3.0: decays toward 0.5–0.7×," but f(5.0) = 1.01. Deep-OTM lottery
+   flow retains full baseline credit forever. The decay you specified
+   does not exist in the formula you wrote.
+
+CORRECTED SHAPE — baseline-subtracted Gaussian:
+
+  g(x) = exp(−((x − μ)² / (2σ²)))     μ = 1.5, σ = 1.2
+  f(x) = 1.0 + A · (g(x) − g(0))      A = 0.92
+  ITM (x < 0): max(0.2, 1 − |x| × 0.1)   [unchanged — and note you silently
+                                          changed the floor to 0.3 in your
+                                          reply; keep 0.2 unless there is a
+                                          reason, and state it if there is]
+
+  Verify these values in tests:
+    f(0.0) = 1.00   exact — continuous with ITM side, no ATM boost
+    f(1.5) = 1.50   peak
+    f(3.0) = 1.00   back to baseline
+    f(5.0) = 0.59   decayed below baseline — lottery zone penalized
+    natural floor as x→∞ ≈ 0.58; clamp at 0.5 if desired
+
+This preserves everything you wanted (peak 1.5 at 1.5 effective ATRs, no
+saturation possible) and actually delivers the two properties your version
+only claimed.
+
+NORMALIZATION SEMANTICS CHECK (confirm in label re-tuning): with
+theoreticalMax = 1.5, a full-strength signal at ATM scores
+1.0 × 1.0 × 1.0 / 1.5 = 67 → "Strong," and only full strength PLUS
+aggression in the 1–2.5 effective-ATR zone reaches "Extreme." That is
+exactly the intended label semantics — Extreme requires all components
+firing INCLUDING aggression. Keep 80/60/40 thresholds; they now mean what
+they say. Add a regression test asserting the mediocre-signal case
+(0.375 base, 0.676 scale, any otmMult) can no longer exceed ~38.
+
+--------------------------------------------------------------------------------
+CORRECTION 2: Strike reason (b) from the Issue 2 pushback — spike ratio does
+NOT encode aggressor side
+--------------------------------------------------------------------------------
+
+The conclusion stands (rename to flow/activity language, trades-feed on
+roadmap), but reason (b) is wrong and must not be recorded as system truth:
+
+"OI = 0 → definitionally an opening trade" is correct — but opening is not
+buying. Selling to OPEN prints volume on a fresh strike exactly the same way
+buying to open does. A fund writing cash-secured puts on a new weekly strike
+produces OI = 0, spikeRatio = 999, large premium — and passes every filter
+you cited while being bullish flow that the system labels bearish. Spike
+ratio and OI distinguish opening from closing. They say nothing about buyer
+vs seller. Do not treat them as a partial aggressor-side proxy anywhere in
+code comments, flags, or product copy — that belief is how the mislabeling
+survives the rename.
+
+The put-credit-spread fingerprint in reason (c) is real and POSSIBLE_SPREAD
+covers it. That part stands.
+
+--------------------------------------------------------------------------------
+CORRECTION 3: avgIv is not an ATM-IV proxy in exactly the signals that matter
+--------------------------------------------------------------------------------
+
+The claim "premium-weighted avg IV naturally anchors near ATM" fails for
+high-scoring signals by construction: the dominant cluster in a strong signal
+IS the swept OTM strikes, so their premium dominates the weighting and avgIv
+converges to the OTM strikes' own IV — reimporting the skew bias Issue 6 was
+supposed to remove, precisely on the puts-heavy signals where it matters most.
+
+Fix: for each (symbol, expiry), use the IV of the scanned contract whose
+strike is CLOSEST to underlyingPrice (either side, call preferred on tie).
+The bi-directional ATM-anchored scan from Session B guarantees this contract
+exists in the data, so sequence the ATM-IV switch after (or with) the scan
+fix. Fall back to avgIv only if no contract within ±5% of spot was scanned —
+and when that fallback fires, it is itself a COVERAGE_GAP condition.
+
+--------------------------------------------------------------------------------
+APPROVED WITHOUT CHANGE
+--------------------------------------------------------------------------------
+
+- spikeRatio ≥ 1.0 gate in computeSignals() dominant filter
+- tradingDTE = max(1, round(calendarDTE × 252/365))
+- scaleMult = clamp((log10(P) − 4.3) / 1.7, 0, 1.0)
+- Product language rename + data-limitation footnote (do now, zero code)
+- Entire Signal Integrity Engine: all five flags, three confidence tiers,
+  scanStats with hitPageLimit, validateSignal() placement after
+  computeSignals(), UI badge + expanded flags
+- Bi-directional two-pass fetch with strike_price.gte/lte around spot
+- Session A / Session B sequencing — with one amendment: the ATM-IV source
+  (Correction 3) depends on the bi-directional scan, so move item (a) of
+  Session A to Session B, or run the scan fix first.
+
+Proceed with Session A using the corrected f(x) and the resequenced ATM-IV
+item. Report back with the regression test outputs for f(0.0), f(1.5),
+f(3.0), f(5.0), and the mediocre-signal ceiling test before touching
+Session B.

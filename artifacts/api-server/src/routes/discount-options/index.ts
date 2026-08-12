@@ -145,47 +145,82 @@ interface FlowSignal {
   convictionLabel: string;      // Low | Moderate | Strong | Extreme
 }
 
-// ─── Conviction Score ─────────────────────────────────────────────────────
+// ─── Flow Intensity Score ──────────────────────────────────────────────────
 //
-// Ranks how much genuine directional conviction a signal carries, 0–100.
+// Measures activity concentration in a directional options flow cluster, 0–100.
 //
-// MULTIPLIER — ATR-DTE aggression
-// ─────────────────────────────────────────────────────────────────────────
-// Measures how unlikely the required move is given the time remaining.
-// Uses each contract's own IV as a per-contract volatility estimate.
+// IMPORTANT SCOPE LIMITATION: This score measures premium concentration and
+// sweep breadth. It does NOT classify individual trades as buyer- or
+// seller-initiated (aggressor side). Heavy put premium could be puts bought
+// (bearish) or puts sold (bullish — cash-secured puts, put credit spreads).
+// Aggressor-side classification requires tick-level trade data and is a
+// future-state item. Until then, interpret high scores as "unusual concentrated
+// activity in this direction," not as confirmed directional conviction.
 //
-//   dailyMove    = iv / √252            (1-sigma daily move as % of underlying)
-//   otmATR       = (otmPct/100) / dailyMove
-//                = otmPct × √252 / (iv × 100)
+// ── MULTIPLIER: baseline-subtracted Gaussian hump ─────────────────────────
 //
-//   effectiveOtmATR = otmATR / √DTE    (normalises for time: 1 ATR needs √DTE days)
-//                   = otmPct × √(252/DTE) / (iv × 100)
+//   Step 1 — trading-day DTE:
+//     DTE from date subtraction is calendar days. √252 is a trading-day
+//     denominator. Mixed conventions understate effectiveOtmATR by ~15–20%
+//     at multi-week expiries.
+//       tradingDTE = max(1, round(calendarDTE × 252/365))
 //
-// Examples:
-//   1 ATR OTM, 1 DTE  → effectiveOtmATR ≈ 1.0
-//   1 ATR OTM, 4 DTE  → effectiveOtmATR ≈ 0.5
-//   2 ATR OTM, 45 DTE → effectiveOtmATR ≈ 0.30
+//   Step 2 — effectiveOtmATR per contract:
+//     dailyMove    = iv / √252
+//     otmATR       = (otmPct/100) / dailyMove
+//     effectiveOtmATR = otmATR / √tradingDTE
 //
-// Multiplier shape (Option A — continuous, 1.0 at ATM):
-//   OTM (otmPct ≥ 0): min(1 + effectiveOtmATR, 6.0)   [cap at 6×]
-//   ITM (otmPct < 0): max(0.2, 1 − |effectiveOtmATR| × 0.1)
+//     NOTE: per-contract IV is used here (not avgIv). Using avgIv would
+//     reimport the vol-skew bias because the dominant cluster in a strong
+//     signal IS the swept OTM strikes — their premium dominates the weighting,
+//     so avgIv converges to the OTM strikes' own IV. Session B will switch to
+//     per-expiry ATM IV (the contract with strike closest to underlyingPrice)
+//     once the bi-directional scan guarantees that contract is always present.
 //
-// BASE SCORE components
-// ─────────────────────────────────────────────────────────────────────────
+//   Step 3 — hump shape:
+//     g(x)  = exp(−((x − 1.5)² / 2.88))    [μ=1.5, σ=1.2]
+//     G0    = g(0) = 0.4578
+//     f(x)  = 1.0 + 0.92 × (g(x) − G0)
+//     ITM   = max(0.2, 1 − |effectiveOtmATR| × 0.1)
+//
+//     Key values (verified):
+//       f(0.0) = 1.00  ATM — continuous with ITM boundary, no boost
+//       f(1.5) = 1.50  peak — informed 1–2 ATR OTM sweep zone
+//       f(3.0) = 1.00  back to baseline
+//       f(5.0) = 0.59  lottery/tail-hedge zone — penalized below baseline
+//
+//     WHY hump: informed traders concentrate in 1–2 effective ATRs OTM where
+//     delta is meaningful and the move is reachable. Very deep OTM short-dated
+//     flow is disproportionately tail hedges, event punts, and retail lottery
+//     tickets — a linear ramp that rewards unreachable strikes inverts the signal.
+//
+// ── BASE SCORE: signal quality ─────────────────────────────────────────────
 //   skew     min(premiumRatio / 10, 1)   2:1→0.20 | 5:1→0.50 | 10:1+→1.00
 //   breadth  min(sweepCount / 20, 1)     2→0.10   | 10→0.50  | 20+→1.00
+//   baseScore = (skew + breadth) / 2
 //
-// SCALE GATE (second multiplier — prevents tiny-premium signals from scoring high)
-// ─────────────────────────────────────────────────────────────────────────
-//   scale    (log10(premium) − 4.3) / 3.7    $20K→0 | $1M→0.46 | $100M→1.00
-//   scaleMult clamp(scale × 2.5, 0, 1)        $20K→0 | $1M→1.0  | $10M+→1.0
+//   breadth measures chain-width of the position, not number of independent
+//   participants — one desk sweeping adjacent strikes counts as many breadth
+//   units. The intent is to distinguish single-strike prints from chain-wide
+//   sweeps, not to infer participant count.
 //
-//   Scale is intentionally a separate multiplier (not additive in baseScore)
-//   so that a $90 signal with 99:1 skew and 6× OTM boost still scores 0 —
-//   dollar conviction is a hard gate, not just a tie-breaker.
+// ── SCALE GATE: dollar-conviction multiplier ───────────────────────────────
+//   scaleMult = clamp((log10(P) − 4.3) / 1.7, 0, 1.0)
+//   $20K→0.00 | $200K→0.40 | $1M→1.00 (exactly) | $10M+→1.00
 //
-// baseScore = (skew + breadth) / 2
-// score     = round(clamp(baseScore × otmMult × scaleMult, 0, 1) × 100)
+//   Gate ensures tiny-premium signals can't score Extreme regardless of
+//   structural perfection. Dollar conviction is logarithmic.
+//
+// ── NORMALIZATION ──────────────────────────────────────────────────────────
+//   theoreticalMax = 1.0 × 1.50 × 1.0 = 1.50
+//   score = round(clamp(product / 1.50, 0, 1) × 100)
+//
+//   Label semantics:
+//     Extreme (80–100): full quality + full scale + aggression in 1–2.5 ATR zone
+//     Strong  (60–79):  full quality + full scale at ATM (≈ 67), or high quality
+//                       + moderate scale + some aggression
+//     Moderate (40–59): partial components, real but not conclusive
+//     Low (0–39):       noise, hedges, thin premium
 
 function computeConvictionScore(
   dominantPremium: number,
@@ -194,18 +229,18 @@ function computeConvictionScore(
   dte: number,
   contracts: FlowEntry[],
 ): { score: number; label: string } {
-  // ── ATR-DTE multiplier ─────────────────────────────────────────────────
-  const safeDte   = Math.max(dte, 1);
-  const dteFactor = Math.sqrt(252 / safeDte); // collapses otmATR × (1/√DTE)
+  // ── Trading-day DTE conversion ─────────────────────────────────────────
+  const tradingDte = Math.max(1, Math.round(dte * 252 / 365));
+  const dteFactor  = Math.sqrt(252 / tradingDte);
 
+  // ── Premium-weighted effectiveOtmATR across dominant contracts ─────────
   let totalPrem    = 0;
   let wtdEffOtmATR = 0;
 
   for (const c of contracts) {
     const w  = c.approxPremium;
-    const iv = (c.iv !== null && c.iv > 0) ? c.iv : 0.30; // fallback 30% IV
+    const iv = (c.iv !== null && c.iv > 0) ? c.iv : 0.30;
     if (c.otmPct !== null) {
-      // effectiveOtmATR = (otmPct/100) × √(252/DTE) / iv
       const effOtm = (c.otmPct / 100) * dteFactor / iv;
       wtdEffOtmATR += w * effOtm;
     }
@@ -214,22 +249,29 @@ function computeConvictionScore(
 
   const effectiveOtmATR = totalPrem > 0 ? wtdEffOtmATR / totalPrem : 0;
 
-  const multiplier =
-    effectiveOtmATR >= 0
-      ? Math.min(1 + effectiveOtmATR, 6.0)                          // OTM: cap at 6×
-      : Math.max(0.2, 1 - Math.abs(effectiveOtmATR) * 0.1);         // ITM: floor at 0.2×
+  // ── Hump multiplier ────────────────────────────────────────────────────
+  const G0 = Math.exp(-(1.5 ** 2) / 2.88); // g(0) = 0.4578 — subtract to force f(0)=1.0
+  let multiplier: number;
+  if (effectiveOtmATR >= 0) {
+    const gx  = Math.exp(-((effectiveOtmATR - 1.5) ** 2) / 2.88);
+    multiplier = 1.0 + 0.92 * (gx - G0);   // range ≈ 0.58–1.50, no hard cap needed
+  } else {
+    multiplier = Math.max(0.2, 1 - Math.abs(effectiveOtmATR) * 0.1); // ITM floor 0.2
+  }
 
-  // ── Base score: pure signal quality (no premium size — that's scaleMult) ─
-  const skew    = Math.min(premiumRatio / 10, 1);
-  const breadth = Math.min(sweepCount / 20, 1);
+  // ── Base score ─────────────────────────────────────────────────────────
+  const skew      = Math.min(premiumRatio / 10, 1);
+  const breadth   = Math.min(sweepCount / 20, 1);
   const baseScore = (skew + breadth) / 2;
 
-  // ── Scale gate: dollar-conviction multiplier ───────────────────────────
-  // Reaches 1.0 at ~$1M so tiny-premium signals can't score Extreme.
-  const rawScale  = (Math.log10(Math.max(dominantPremium, 1)) - 4.3) / 3.7;
-  const scaleMult = Math.max(0, Math.min(rawScale * 2.5, 1));
+  // ── Scale gate ─────────────────────────────────────────────────────────
+  const rawScale  = (Math.log10(Math.max(dominantPremium, 1)) - 4.3) / 1.7;
+  const scaleMult = Math.max(0, Math.min(rawScale, 1));
 
-  const score = Math.round(Math.max(0, Math.min(baseScore * multiplier * scaleMult, 1)) * 100);
+  // ── Score: normalized by theoretical max of 1.50 ──────────────────────
+  const THEORETICAL_MAX = 1.50;
+  const raw   = baseScore * multiplier * scaleMult;
+  const score = Math.round(Math.max(0, Math.min(raw / THEORETICAL_MAX, 1)) * 100);
 
   const label =
     score >= 80 ? "Extreme"  :
@@ -312,9 +354,13 @@ function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
   // ── Step 3: Emit signals ───────────────────────────────────────────────────
   //
   // Signal criteria (all must hold):
-  //   1. Dominant direction has ≥ 2 distinct contracts (multiple sweeps)
-  //   2. Dominant side premium ≥ 2× opposing side premium
-  //      Opposing side is ALL contracts in its bucket, not just ≥2-sweep ones.
+  //   1. Dominant direction has ≥ 2 distinct contracts with spikeRatio ≥ 1.0
+  //      spikeRatio < 1.0 means today's volume is LESS than existing OI —
+  //      the contract is quieter than normal, the opposite of unusual activity.
+  //      These are closing/rolling trades and must not count as "sweeps."
+  //   2. Dominant side premium (from spike-qualified contracts) ≥ 2× ALL
+  //      opposing premium. Opposing side counts everything regardless of spike —
+  //      any opposing activity (including closes) reduces dominant conviction.
   const signals: FlowSignal[] = [];
   for (const [expiryKey, data] of byExpiry) {
     const parts  = expiryKey.split("|");
@@ -322,21 +368,30 @@ function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
     const expiry = parts[1];
     const { calls, puts, underlyingPrice, dte } = data;
 
+    // Apply spikeRatio ≥ 1.0 gate to both sides for dominant qualification.
+    // OI=0 contracts have spikeRatio=999 and always pass — they are new strikes
+    // by definition, though note opening a new strike does not indicate direction
+    // (a fund writing puts on a new strike also shows OI=0, spikeRatio=999).
+    const callsQ = calls.contracts.filter(c => c.spikeRatio >= 1.0);
+    const putsQ  = puts.contracts.filter(c => c.spikeRatio >= 1.0);
+    const callsQPremium = callsQ.reduce((s, c) => s + c.approxPremium, 0);
+    const putsQPremium  = putsQ.reduce((s, c) => s + c.approxPremium, 0);
+
     let direction: "call" | "put" | null = null;
     let dominantPremium = 0;
     let opposingPremium = 0;
     let dominantContracts: FlowEntry[] = [];
 
-    if (calls.contracts.length >= 2 && calls.premium >= puts.premium * 2) {
-      direction       = "call";
-      dominantPremium = calls.premium;
-      opposingPremium = puts.premium;
-      dominantContracts = calls.contracts;
-    } else if (puts.contracts.length >= 2 && puts.premium >= calls.premium * 2) {
-      direction       = "put";
-      dominantPremium = puts.premium;
-      opposingPremium = calls.premium;
-      dominantContracts = puts.contracts;
+    if (callsQ.length >= 2 && callsQPremium >= puts.premium * 2) {
+      direction         = "call";
+      dominantPremium   = callsQPremium;
+      opposingPremium   = puts.premium;   // ALL puts, regardless of spike
+      dominantContracts = callsQ;
+    } else if (putsQ.length >= 2 && putsQPremium >= calls.premium * 2) {
+      direction         = "put";
+      dominantPremium   = putsQPremium;
+      opposingPremium   = calls.premium;  // ALL calls, regardless of spike
+      dominantContracts = putsQ;
     }
     if (!direction) continue;
 
