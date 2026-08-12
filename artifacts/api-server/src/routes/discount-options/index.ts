@@ -301,12 +301,39 @@ function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
   // where the entire option price IS the directional premium.
   const MAX_ITM_PCT = 10;
 
+  // ── Pre-filter: detect reverse-split contamination ────────────────────────
+  //
+  // After a reverse split, old contracts carry the pre-split underlying price
+  // while new contracts carry the post-split price. If an (symbol, expiry)
+  // bucket contains contracts priced in two different units, the premium totals
+  // are incommensurable — a 99:1 ratio between pre-split puts and post-split
+  // calls means nothing. Identify contaminated expiries from ALL raw flows
+  // (before the OI gate removes new-strike contracts and makes the split
+  // invisible) and exclude them from signal computation entirely.
+  const splitContaminated = new Set<string>();
+  {
+    const pricesByExpiry = new Map<string, number[]>();
+    for (const f of allFlows) {
+      if (f.dte <= 0 || f.dte > 30 || f.underlyingPrice <= 0) continue;
+      const key = `${f.symbol}|${f.expiry}`;
+      const arr = pricesByExpiry.get(key) ?? [];
+      arr.push(f.underlyingPrice);
+      pricesByExpiry.set(key, arr);
+    }
+    for (const [key, prices] of pricesByExpiry) {
+      const pMin = Math.min(...prices);
+      const pMax = Math.max(...prices);
+      if (pMax / pMin > 1.20) splitContaminated.add(key);
+    }
+  }
+
   const candidates = allFlows.filter(
     (f) =>
       f.dte > 0 &&
       f.dte <= 30 &&
       f.openInterest >= 10 &&
-      (f.otmPct === null || f.otmPct >= -MAX_ITM_PCT)
+      (f.otmPct === null || f.otmPct >= -MAX_ITM_PCT) &&
+      !splitContaminated.has(`${f.symbol}|${f.expiry}`)
   );
 
   // ── Step 1: Bucket ALL candidates by (symbol, expiry, contractType) ───────
@@ -394,6 +421,24 @@ function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
       dominantContracts = putsQ;
     }
     if (!direction) continue;
+
+    // ── Underlying-price consistency guard ────────────────────────────────
+    // When a ticker has undergone a reverse split, old contracts carry the
+    // pre-split underlying price while new contracts carry the post-split
+    // price. A (symbol, expiry) bucket that mixes both will show nonsensical
+    // ratios (pre-split puts vs. post-split calls can never compete fairly)
+    // and the resulting signal is misleading. Suppress any expiry where the
+    // underlying prices across all contracts span more than 20%.
+    {
+      const allPrices = [...calls.contracts, ...puts.contracts]
+        .map(c => c.underlyingPrice)
+        .filter(p => p > 0);
+      if (allPrices.length > 0) {
+        const pMin = Math.min(...allPrices);
+        const pMax = Math.max(...allPrices);
+        if (pMax / pMin > 1.20) continue; // split-contaminated — skip
+      }
+    }
 
     const ivValues = dominantContracts
       .map((f) => f.iv)
