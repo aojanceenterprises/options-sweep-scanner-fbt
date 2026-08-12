@@ -143,6 +143,7 @@ interface FlowSignal {
   avgIv: number | null;
   convictionScore: number;      // 0–100
   convictionLabel: string;      // Low | Moderate | Strong | Extreme
+  latestTradeTime: number | null; // ms epoch of most recent trade across dominant contracts
 }
 
 // ─── Flow Intensity Score ──────────────────────────────────────────────────
@@ -463,6 +464,11 @@ function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
       sortedContracts,
     );
 
+    const latestTradeTime = dominantContracts.reduce<number | null>(
+      (best, c) => (c.lastTradeTime != null && (best === null || c.lastTradeTime > best) ? c.lastTradeTime : best),
+      null
+    );
+
     signals.push({
       symbol,
       expiry,
@@ -477,6 +483,7 @@ function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
       avgIv,
       convictionScore: score,
       convictionLabel: label,
+      latestTradeTime,
     });
   }
 

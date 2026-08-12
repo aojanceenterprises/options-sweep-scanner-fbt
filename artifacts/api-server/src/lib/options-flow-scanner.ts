@@ -96,6 +96,7 @@ export interface FlowEntry {
   lastPrice: number;          // day.close (~15-min delayed)
   timeValue: number;          // lastPrice − intrinsic value (per share). The actual directional bet.
   approxPremium: number;      // dayVolume × lastPrice × 100
+  lastTradeTime: number | null; // ms since epoch (from sip_timestamp ÷ 1e6); null if unavailable
   iv: number | null;
   delta: number | null;
   gamma: number | null;
@@ -179,6 +180,7 @@ interface PolygonOptionResult {
   greeks?: { delta?: number; gamma?: number; theta?: number };
   implied_volatility?: number;
   day?: { close?: number; vwap?: number; volume?: number };
+  last_trade?: { sip_timestamp?: number };  // nanoseconds since epoch
   open_interest?: number;
   underlying_asset?: { price?: number };
 }
@@ -301,6 +303,9 @@ async function scanOneTicker(
         lastPrice: parseFloat(lastPrice.toFixed(2)),
         timeValue,
         approxPremium,
+        lastTradeTime: r.last_trade?.sip_timestamp
+          ? Math.round(r.last_trade.sip_timestamp / 1_000_000)
+          : null,
         iv: r.implied_volatility != null && r.implied_volatility > 0 ? parseFloat(r.implied_volatility.toFixed(4)) : null,
         delta: r.greeks?.delta != null ? parseFloat(r.greeks.delta.toFixed(4)) : null,
         gamma: r.greeks?.gamma != null ? parseFloat(r.greeks.gamma.toFixed(6)) : null,

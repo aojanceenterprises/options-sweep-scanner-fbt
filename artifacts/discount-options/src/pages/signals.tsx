@@ -37,6 +37,7 @@ interface SignalData {
     avgIv?: number | null;
     convictionScore?: number | null;
     convictionLabel?: string | null;
+    latestTradeTime?: number | null;
     contracts: Array<{
         contractTicker: string;
         strike: number;
@@ -131,7 +132,18 @@ const CATEGORIES: CategoryDef[] = [
     },
 ];
 
+// ─── Time formatter (ET) ──────────────────────────────────────────────────────
+function formatScanTime(iso: string | undefined): string {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return d.toLocaleTimeString('en-US', {
+        hour: 'numeric', minute: '2-digit',
+        hour12: true, timeZone: 'America/New_York',
+    });
+}
+
 // ─── Shared grid template (header + rows use same columns) ────────────────────
+// Columns: identity | score | premium | c/p ratio | vs other | stock | avg iv | expand
 const GRID = 'grid grid-cols-[1fr_88px_100px_88px_88px_96px_72px_40px] items-center';
 
 // ─── Signal Row ───────────────────────────────────────────────────────────────
@@ -478,7 +490,7 @@ export default function Signals() {
                         Scanner
                     </Link>
                     <Link href="/signals" className="px-5 h-full flex items-center text-sm font-mono font-bold border-b-2 border-primary text-foreground">
-                        Order Flow
+                        Signals
                     </Link>
                 </div>
             </div>
@@ -489,19 +501,23 @@ export default function Signals() {
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 mb-7">
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight text-foreground">High Conviction Order Flow</h1>
-                        <p className="text-sm text-muted-foreground mt-1">
-                            Unusual options sweeps — clustered, filtered, and ranked by what matters
-                        </p>
                     </div>
-                    <Button
-                        onClick={() => refetch()}
-                        disabled={isFetching || isLoading}
-                        variant="outline"
-                        className="bg-card border-border hover:bg-card/80 hover:text-foreground h-9 px-4 text-sm"
-                    >
-                        <RefreshCw className={`w-3.5 h-3.5 mr-2 ${isFetching ? 'animate-spin text-primary' : 'text-muted-foreground'}`} />
-                        {isFetching ? 'Refreshing…' : 'Refresh'}
-                    </Button>
+                    <div className="flex flex-col items-end gap-1">
+                        <Button
+                            onClick={() => refetch()}
+                            disabled={isFetching || isLoading}
+                            variant="outline"
+                            className="bg-card border-border hover:bg-card/80 hover:text-foreground h-9 px-4 text-sm"
+                        >
+                            <RefreshCw className={`w-3.5 h-3.5 mr-2 ${isFetching ? 'animate-spin text-primary' : 'text-muted-foreground'}`} />
+                            {isFetching ? 'Refreshing…' : 'Refresh'}
+                        </Button>
+                        {data?.scannedAt && !isFetching && (
+                            <span className="text-[11px] font-mono text-muted-foreground/50">
+                                as of {formatScanTime(data.scannedAt)} ET
+                            </span>
+                        )}
+                    </div>
                 </div>
 
                 {/* ── Category cards ── */}
