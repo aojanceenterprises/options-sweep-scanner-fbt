@@ -150,13 +150,8 @@ function formatDetectedDate(ms: number | null | undefined): string {
     const todayET   = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
     const yesterdayET = new Date(Date.now() - 86_400_000).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
 
-    if (etDateStr === todayET) {
-        // Same day — show time so traders can see which spike is freshest
-        return d.toLocaleTimeString('en-US', {
-            hour: 'numeric', minute: '2-digit', hour12: true,
-            timeZone: 'America/New_York',
-        }).replace(':00', '').replace(' AM', 'a').replace(' PM', 'p');
-    }
+    // Daily agg bars have day-level resolution only — never show a time
+    if (etDateStr === todayET) return 'Today';
     if (etDateStr === yesterdayET) return 'Yesterday';
     return etDateStr; // "Aug 10", "Aug 9", etc.
 }
