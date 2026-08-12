@@ -96,7 +96,7 @@ export interface FlowEntry {
   lastPrice: number;          // day.close (~15-min delayed)
   timeValue: number;          // lastPrice − intrinsic value (per share). The actual directional bet.
   approxPremium: number;      // dayVolume × lastPrice × 100
-  lastTradeTime: number | null; // ms since epoch (from sip_timestamp ÷ 1e6); null if unavailable
+  detectedAt: number;         // ms epoch when we first saw or last saw new volume on this contract
   iv: number | null;
   delta: number | null;
   gamma: number | null;
@@ -131,6 +131,52 @@ interface CacheEntry {
 
 let scanCache: CacheEntry | null = null;
 const CACHE_TTL_MS = 5 * 60 * 1000;
+
+// ---------------------------------------------------------------------------
+// Volume tracker — cross-scan detection timestamps
+//
+// Each scan compares every contract's dayVolume against the last seen value.
+// When volume increases (new orders hit the exchange since the last scan),
+// we record Date.now() as `lastVolumeChangeAt`.  This gives a "time the order
+// came in" accurate to ±scan-interval (5–15 min) without any extra API calls.
+//
+// The tracker resets automatically when the calendar date changes, because
+// Polygon's dayVolume resets at midnight ET and old tickers shouldn't carry
+// stale timestamps into a new session.
+// ---------------------------------------------------------------------------
+
+interface VolumeRecord {
+  dayVolume: number;
+  firstSeenAt: number;       // ms epoch — first qualifying scan
+  lastVolumeChangeAt: number; // ms epoch — most recent scan where volume increased
+}
+
+const volumeTracker = new Map<string, VolumeRecord>();
+let trackerDate = ''; // YYYY-MM-DD — reset tracker when date rolls over
+
+function updateVolumeTracker(contractTicker: string, dayVolume: number, now: number, todayISO: string): number {
+  // Reset everything on a new trading day
+  if (todayISO !== trackerDate) {
+    volumeTracker.clear();
+    trackerDate = todayISO;
+  }
+
+  const existing = volumeTracker.get(contractTicker);
+  if (!existing) {
+    // First time we've seen this contract today
+    const record: VolumeRecord = { dayVolume, firstSeenAt: now, lastVolumeChangeAt: now };
+    volumeTracker.set(contractTicker, record);
+    return now;
+  }
+
+  if (dayVolume > existing.dayVolume) {
+    // Volume grew — new orders came in since last scan
+    existing.lastVolumeChangeAt = now;
+    existing.dayVolume = dayVolume;
+  }
+
+  return existing.lastVolumeChangeAt;
+}
 
 // ---------------------------------------------------------------------------
 // Polygon fetch helpers
@@ -193,7 +239,8 @@ const MAX_PAGES_PER_TICKER = 3;
 async function scanOneTicker(
   symbol: string,
   todayISO: string,
-  maxDteISO: string
+  maxDteISO: string,
+  scanNow: number,
 ): Promise<FlowEntry[]> {
   // Polygon v3/snapshot/options supports sort=strike_price and sort=expiration_date only.
   // We fetch pages ordered by strike ascending, then filter for dayVol > 0 ourselves.
@@ -303,9 +350,7 @@ async function scanOneTicker(
         lastPrice: parseFloat(lastPrice.toFixed(2)),
         timeValue,
         approxPremium,
-        lastTradeTime: r.last_trade?.sip_timestamp
-          ? Math.round(r.last_trade.sip_timestamp / 1_000_000)
-          : null,
+        detectedAt: updateVolumeTracker(r.details.ticker, dayVol, scanNow, todayISO),
         iv: r.implied_volatility != null && r.implied_volatility > 0 ? parseFloat(r.implied_volatility.toFixed(4)) : null,
         delta: r.greeks?.delta != null ? parseFloat(r.greeks.delta.toFixed(4)) : null,
         gamma: r.greeks?.gamma != null ? parseFloat(r.greeks.gamma.toFixed(6)) : null,
@@ -330,6 +375,7 @@ const BATCH_DELAY_MS = 150;
 
 export async function runFlowScan(maxDteDays = 90): Promise<FlowScanResult> {
   const now = new Date();
+  const scanNow = now.getTime();
   const todayISO = now.toISOString().slice(0, 10);
   const maxDate = new Date(now.getTime() + maxDteDays * 86_400_000);
   const maxDteISO = maxDate.toISOString().slice(0, 10);
@@ -345,7 +391,7 @@ export async function runFlowScan(maxDteDays = 90): Promise<FlowScanResult> {
   for (let i = 0; i < FLOW_UNIVERSE.length; i += BATCH_SIZE) {
     const batch = FLOW_UNIVERSE.slice(i, i + BATCH_SIZE);
     const results = await Promise.allSettled(
-      batch.map((sym) => scanOneTicker(sym, todayISO, maxDteISO))
+      batch.map((sym) => scanOneTicker(sym, todayISO, maxDteISO, scanNow))
     );
     for (const r of results) {
       if (r.status === "fulfilled") {

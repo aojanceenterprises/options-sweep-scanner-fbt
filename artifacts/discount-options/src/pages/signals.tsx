@@ -37,7 +37,7 @@ interface SignalData {
     avgIv?: number | null;
     convictionScore?: number | null;
     convictionLabel?: string | null;
-    latestTradeTime?: number | null;
+    latestDetectedAt?: number | null;
     contracts: Array<{
         contractTicker: string;
         strike: number;
@@ -142,9 +142,17 @@ function formatScanTime(iso: string | undefined): string {
     });
 }
 
+function formatDetectedTime(ms: number | null | undefined): string {
+    if (!ms) return '—';
+    return new Date(ms).toLocaleTimeString('en-US', {
+        hour: 'numeric', minute: '2-digit', hour12: true,
+        timeZone: 'America/New_York',
+    }).replace(':00', '').replace(' AM', 'a').replace(' PM', 'p');
+}
+
 // ─── Shared grid template (header + rows use same columns) ────────────────────
-// Columns: identity | score | premium | c/p ratio | vs other | stock | avg iv | expand
-const GRID = 'grid grid-cols-[1fr_88px_100px_88px_88px_96px_72px_40px] items-center';
+// Columns: identity | detected | score | premium | c/p ratio | vs other | stock | avg iv | expand
+const GRID = 'grid grid-cols-[1fr_72px_88px_100px_88px_88px_96px_72px_40px] items-center';
 
 // ─── Signal Row ───────────────────────────────────────────────────────────────
 
@@ -187,6 +195,13 @@ function SignalRow({ signal, accentOverride }: { signal: SignalData; accentOverr
                     </span>
                     <span className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 font-mono text-[10px] font-semibold">
                         <Zap className="w-2.5 h-2.5" />{signal.sweepCount}
+                    </span>
+                </div>
+
+                {/* Detected time */}
+                <div className="text-right">
+                    <span className="font-mono text-xs text-muted-foreground/60 tabular-nums">
+                        {formatDetectedTime(signal.latestDetectedAt)}
                     </span>
                 </div>
 
@@ -288,6 +303,7 @@ function ColumnHeader() {
     return (
         <div className={`${GRID} gap-x-4 px-4 pb-2 text-[10px] font-mono uppercase tracking-widest text-muted-foreground/40 select-none`}>
             <span>Ticker / Expiry</span>
+            <span className="text-right">Detected</span>
             <span className="text-center">Score</span>
             <span className="text-right">Premium</span>
             <span className="text-right">C/P Ratio</span>
