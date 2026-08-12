@@ -315,9 +315,13 @@ async function scanOneTicker(
         lastPrice: parseFloat(lastPrice.toFixed(2)),
         timeValue,
         approxPremium,
-        // Placeholder — will be overwritten in runFlowScan with the persistent
-        // DB first-seen timestamp after the full batch is collected.
-        detectedAt: scanNow,
+        // day.last_updated (nanoseconds) = timestamp of the last actual trade on this
+        // contract in its most recent session.  This is a genuine trade timestamp, not
+        // a data-refresh ticker — a contract that last traded yesterday correctly shows
+        // yesterday.  Fall back to DB first-seen (stamped below in runFlowScan) if absent.
+        detectedAt: r.day?.last_updated
+          ? Math.round(r.day.last_updated / 1_000_000)
+          : scanNow,
         iv: r.implied_volatility != null && r.implied_volatility > 0 ? parseFloat(r.implied_volatility.toFixed(4)) : null,
         delta: r.greeks?.delta != null ? parseFloat(r.greeks.delta.toFixed(4)) : null,
         gamma: r.greeks?.gamma != null ? parseFloat(r.greeks.gamma.toFixed(6)) : null,
