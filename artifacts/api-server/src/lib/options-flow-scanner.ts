@@ -10,8 +10,6 @@
  */
 
 import { logger } from "./logger";
-import { db, optionContractFirstSeenTable } from "@workspace/db";
-import { inArray, ne } from "drizzle-orm";
 
 const POLYGON_BASE = "https://api.polygon.io";
 const API_KEY = process.env.POLYGON_API_KEY ?? "";
@@ -133,15 +131,6 @@ interface CacheEntry {
 
 let scanCache: CacheEntry | null = null;
 const CACHE_TTL_MS = 5 * 60 * 1000;
-
-// detectedAt — persistent first-seen tracking via DB
-//
-// Each qualifying contract gets one row inserted into option_contract_first_seen
-// with ON CONFLICT DO NOTHING.  The row is never updated, so firstSeenAt is a
-// true "when we first noticed unusual activity on this contract" timestamp that
-// survives server restarts and differentiates contracts that spiked at different
-// times within the same trading session.  Old rows are cleaned up at the start
-// of each new trading day.
 
 // ---------------------------------------------------------------------------
 // Polygon fetch helpers
@@ -380,57 +369,6 @@ export async function runFlowScan(maxDteDays = 90): Promise<FlowScanResult> {
     "options-flow: scan complete, building summary"
   );
 
-  // ── Persistent first-seen timestamps ──────────────────────────────────────
-  // Insert every contract we've seen today with ON CONFLICT DO NOTHING — the
-  // row is never updated, so firstSeenAt permanently records when we first
-  // noticed unusual activity on this contract.  Then read back all timestamps
-  // and stamp each entry.  Two queries total regardless of contract count.
-  if (allEntries.length > 0) {
-    try {
-      const tickers = [...new Set(allEntries.map((e) => e.contractTicker))];
-
-      // 1. Purge rows from previous trading days (dayVolume resets at midnight).
-      await db.delete(optionContractFirstSeenTable)
-        .where(ne(optionContractFirstSeenTable.tradingDate, todayISO));
-
-      // 2. Insert new contracts — existing ones are silently skipped.
-      const CHUNK = 500; // keep individual inserts well under Postgres param limit
-      for (let i = 0; i < tickers.length; i += CHUNK) {
-        await db.insert(optionContractFirstSeenTable)
-          .values(
-            tickers.slice(i, i + CHUNK).map((ct) => ({
-              contractTicker: ct,
-              tradingDate:    todayISO,
-              firstSeenAt:    new Date(scanNow),
-            }))
-          )
-          .onConflictDoNothing();
-      }
-
-      // 3. Read back the timestamps (one SELECT, chunked for safety).
-      const records: { contractTicker: string; firstSeenAt: Date }[] = [];
-      for (let i = 0; i < tickers.length; i += CHUNK) {
-        const chunk = await db.select()
-          .from(optionContractFirstSeenTable)
-          .where(inArray(optionContractFirstSeenTable.contractTicker, tickers.slice(i, i + CHUNK)));
-        records.push(...chunk);
-      }
-
-      const firstSeenMap = new Map(records.map((r) => [r.contractTicker, r.firstSeenAt.getTime()]));
-
-      // 4. Stamp each entry with the persistent first-seen time.
-      for (const entry of allEntries) {
-        entry.detectedAt = firstSeenMap.get(entry.contractTicker) ?? scanNow;
-      }
-
-      logger.info({ contracts: tickers.length }, "options-flow: first-seen timestamps applied");
-    } catch (err) {
-      logger.warn({ err }, "options-flow: first-seen DB step failed, using scanNow fallback");
-      // allEntries already have scanNow as detectedAt — safe to continue
-    }
-  }
-  // ──────────────────────────────────────────────────────────────────────────
-
   const scannedAt = now.toISOString();
   const callCount = allEntries.filter((e) => e.contractType === "call").length;
   const putCount = allEntries.filter((e) => e.contractType === "put").length;
@@ -488,4 +426,94 @@ export async function getFlowScan(
 
 export function getCacheAge(): number | null {
   return scanCache ? Date.now() - scanCache.at : null;
+}
+
+// ---------------------------------------------------------------------------
+// First-spike date enrichment
+//
+// For each dominant contract in the signals view, queries Polygon's daily
+// aggregate bars (free on Starter plan) to find the first day the contract had
+// meaningful volume — the day the institutional position was originally built.
+//
+// "Meaningful" = vol ≥ 100 contracts.  This filters single-lot retail prints
+// and correctly identifies the session when accumulation started.
+//
+// Results are cached in-memory keyed by contractTicker for the current trading
+// day, so repeated calls (multiple page loads within a scan window) are
+// instant — no extra Polygon calls.
+// ---------------------------------------------------------------------------
+
+interface FirstSpikeCache {
+  date: string;
+  map: Map<string, number>; // contractTicker → first-spike bar open time (ms)
+}
+
+let _firstSpikeCache: FirstSpikeCache = { date: "", map: new Map() };
+
+const FIRST_SPIKE_MIN_VOL = 100;   // minimum contracts on a day to count as a spike
+const FIRST_SPIKE_LOOKBACK = 60;   // days of daily bars to fetch
+const ENRICH_CONCURRENCY  = 25;    // parallel Polygon calls per batch
+const ENRICH_BATCH_DELAY  = 100;   // ms between batches
+
+/**
+ * Mutates `detectedAt` on each supplied FlowEntry to the first calendar day
+ * that contract had ≥ FIRST_SPIKE_MIN_VOL volume over the past
+ * FIRST_SPIKE_LOOKBACK days.  Falls back to `day.last_updated` (already set
+ * on the entry) if no qualifying bar exists or the fetch fails.
+ *
+ * Designed to be called with ONLY the dominant contracts from computed
+ * signals (~100–300 entries) — not the full 49K raw scan output.
+ */
+export async function enrichWithFirstSpikeDate(
+  entries: FlowEntry[],
+  todayISO: string,
+): Promise<void> {
+  // Reset cache on a new trading day
+  if (todayISO !== _firstSpikeCache.date) {
+    _firstSpikeCache = { date: todayISO, map: new Map() };
+  }
+  const cache = _firstSpikeCache.map;
+
+  // Only fetch tickers not already resolved this session
+  const uniqueTickers = [...new Set(entries.map((e) => e.contractTicker))];
+  const toFetch = uniqueTickers.filter((ct) => !cache.has(ct));
+
+  if (toFetch.length > 0) {
+    const fromISO = new Date(new Date(todayISO).getTime() - FIRST_SPIKE_LOOKBACK * 86_400_000)
+      .toISOString().slice(0, 10);
+
+    logger.info({ count: toFetch.length }, "options-flow: fetching first-spike dates from daily aggs");
+
+    for (let i = 0; i < toFetch.length; i += ENRICH_CONCURRENCY) {
+      await Promise.allSettled(
+        toFetch.slice(i, i + ENRICH_CONCURRENCY).map(async (ct) => {
+          try {
+            const path =
+              `/v2/aggs/ticker/${encodeURIComponent(ct)}/range/1/day/${fromISO}/${todayISO}` +
+              `?adjusted=true&limit=${FIRST_SPIKE_LOOKBACK}&sort=asc`;
+            const json = (await polygonGet(path)) as {
+              results?: { t: number; v: number }[];
+              status?: string;
+            };
+
+            const firstSpike = (json.results ?? []).find((bar) => bar.v >= FIRST_SPIKE_MIN_VOL);
+            // Store result (or sentinel 0 meaning "no qualifying bar found")
+            cache.set(ct, firstSpike ? firstSpike.t : 0);
+          } catch {
+            cache.set(ct, 0); // treat failed fetch same as no-data
+          }
+        })
+      );
+
+      if (i + ENRICH_CONCURRENCY < toFetch.length) await sleep(ENRICH_BATCH_DELAY);
+    }
+
+    logger.info({ fetched: toFetch.length }, "options-flow: first-spike enrichment complete");
+  }
+
+  // Stamp entries — 0 means "keep the existing day.last_updated value"
+  for (const entry of entries) {
+    const firstSpikeMs = cache.get(entry.contractTicker);
+    if (firstSpikeMs) entry.detectedAt = firstSpikeMs;
+  }
 }

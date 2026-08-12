@@ -162,7 +162,7 @@ function formatDetectedDate(ms: number | null | undefined): string {
 }
 
 // ─── Shared grid template (header + rows use same columns) ────────────────────
-// Columns: identity | detected | score | premium | c/p ratio | vs other | stock | avg iv | expand
+// Columns: identity | since | score | premium | c/p ratio | vs other | stock | avg iv | expand
 const GRID = 'grid grid-cols-[1fr_72px_88px_100px_88px_88px_96px_72px_40px] items-center';
 
 // ─── Signal Row ───────────────────────────────────────────────────────────────
@@ -317,7 +317,7 @@ function ColumnHeader() {
     return (
         <div className={`${GRID} gap-x-4 px-4 pb-2 text-[10px] font-mono uppercase tracking-widest text-muted-foreground/40 select-none`}>
             <span>Ticker / Expiry</span>
-            <span className="text-right">Date</span>
+            <span className="text-right">Since</span>
             <span className="text-center">Score</span>
             <span className="text-right">Premium</span>
             <span className="text-right">C/P Ratio</span>

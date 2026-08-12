@@ -11,6 +11,7 @@ import { z } from "zod";
 import {
   getFlowScan,
   getCacheAge,
+  enrichWithFirstSpikeDate,
   type FlowEntry,
 } from "../../lib/options-flow-scanner";
 
@@ -143,7 +144,7 @@ interface FlowSignal {
   avgIv: number | null;
   convictionScore: number;      // 0–100
   convictionLabel: string;      // Low | Moderate | Strong | Extreme
-  latestDetectedAt: number;     // ms epoch — most recent scan where new volume appeared on dominant contracts
+  latestDetectedAt: number;     // ms epoch — earliest first-spike date among dominant contracts (when position was originally built)
 }
 
 // ─── Flow Intensity Score ──────────────────────────────────────────────────
@@ -495,8 +496,31 @@ function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
 
 router.get("/discount-options/signals", async (req, res): Promise<void> => {
   try {
-    const scan = await getFlowScan({ forceRefresh: false });
+    const scan  = await getFlowScan({ forceRefresh: false });
     const signals = computeSignals(scan.flows);
+
+    // ── Enrich dominant contracts with first-spike date ───────────────────
+    // Collect all dominant contract entries across every signal (deduplicated
+    // by object identity — each FlowEntry is a single object in scan.flows).
+    // enrichWithFirstSpikeDate mutates entry.detectedAt in place; the
+    // firstSpikeCache is keyed by contractTicker so repeated calls within the
+    // same trading day are instant.
+    const todayISO = new Date().toISOString().slice(0, 10);
+    const dominantEntries = signals.flatMap((s) => s.contracts);
+    await enrichWithFirstSpikeDate(dominantEntries, todayISO);
+
+    // Recompute latestDetectedAt as the EARLIEST first-spike date among
+    // dominant contracts — "when was this position originally built?"
+    for (const signal of signals) {
+      signal.latestDetectedAt = signal.contracts.reduce(
+        (earliest, c) => (c.detectedAt > 0 && (earliest === 0 || c.detectedAt < earliest)
+          ? c.detectedAt
+          : earliest),
+        0
+      );
+    }
+    // ─────────────────────────────────────────────────────────────────────
+
     res.json({ signals, scannedAt: scan.scannedAt, count: signals.length });
   } catch (err) {
     req.log?.error({ err }, "signals computation failed");

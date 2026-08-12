@@ -31,3 +31,4 @@
 - [Flush Discounts page gating](flush-discounts-page.md) — /flush shows curated SPY/QQQ scanner setups only; user rejected an always-on raw option-chain board ("no flush, no deals").
 - [Flush channel intraday pulse](flush-channel-intraday.md) — two-tier signal (confirmed 2% daily vs 1.25% intraday trigger); server & chart MUST share the 39-bar rolling-high window; Polygon 30m aggs need next_url pagination.
 - [Dynamic ticker watchlist sync](dynamic-ticker-watchlist-sync.md) — every "all tickers" read path must use getFullWatchlist()/getFullTickerConfig(), not the raw hardcoded WATCHLIST constant, or admin-added tickers silently vanish/get orphan-deleted.
+- [Options flow first-spike enrichment](first-spike-enrichment.md) — "Since" date = first day with ≥100 vol from Polygon daily aggs; last_trade.sip_timestamp is NOT_AUTHORIZED on Starter plan.
