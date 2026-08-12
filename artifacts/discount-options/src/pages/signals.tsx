@@ -49,6 +49,7 @@ interface SignalData {
         lastPrice: number;
         timeValue?: number | null;
         otmPct?: number | null;
+        detectedAt?: number | null;
     }>;
 }
 
@@ -256,8 +257,8 @@ function SignalRow({ signal, accentOverride }: { signal: SignalData; accentOverr
             {/* Expanded contract detail */}
             {expanded && (
                 <div className="px-4 py-3 border-t border-border/20 bg-black/20">
-                    <div className="grid grid-cols-[1fr_72px_72px_72px_72px_72px_96px] gap-x-4 mb-1.5 px-1">
-                        {['Contract', 'Vol', 'OI', 'Spike', 'Last', 'Time Val', 'Premium'].map(h => (
+                    <div className="grid grid-cols-[1fr_56px_72px_72px_72px_72px_72px_96px] gap-x-4 mb-1.5 px-1">
+                        {['Contract', 'Detected', 'Vol', 'OI', 'Spike', 'Last', 'Time Val', 'Premium'].map(h => (
                             <span key={h} className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground/50 text-right first:text-left">{h}</span>
                         ))}
                     </div>
@@ -269,11 +270,14 @@ function SignalRow({ signal, accentOverride }: { signal: SignalData; accentOverr
                         const tv = c.timeValue ?? null;
                         const tvColor = tv === null ? 'text-muted-foreground' : tv >= 0.50 ? 'text-emerald-400' : tv >= 0.15 ? 'text-amber-400' : 'text-rose-400';
                         return (
-                            <div key={c.contractTicker} className="grid grid-cols-[1fr_72px_72px_72px_72px_72px_96px] gap-x-4 items-center py-1.5 border-t border-border/10 px-1">
+                            <div key={c.contractTicker} className="grid grid-cols-[1fr_56px_72px_72px_72px_72px_72px_96px] gap-x-4 items-center py-1.5 border-t border-border/10 px-1">
                                 <div className="font-mono text-xs text-foreground/80 flex gap-2 items-baseline">
                                     <span className="font-semibold">${c.strike}</span>
                                     {otm && <span className="text-muted-foreground text-[10px]">{otm}</span>}
                                 </div>
+                                <span className="font-mono text-xs text-right text-muted-foreground/70 tabular-nums">
+                                    {formatDetectedTime(c.detectedAt)}
+                                </span>
                                 <span className="font-mono text-xs text-right">{formatNumber(c.dayVolume)}</span>
                                 <span className="font-mono text-xs text-right text-muted-foreground">{formatNumber(c.openInterest)}</span>
                                 <span className="font-mono text-xs text-right">
