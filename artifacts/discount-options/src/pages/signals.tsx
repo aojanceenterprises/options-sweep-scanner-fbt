@@ -70,7 +70,7 @@ function SignalCard({ signal }: SignalCardProps) {
         score >= 80 ? { bg: 'bg-orange-500/15 border-orange-400/30', text: 'text-orange-300' } :
         score >= 60 ? { bg: 'bg-amber-500/15 border-amber-400/30',   text: 'text-amber-300'  } :
         score >= 40 ? { bg: 'bg-sky-500/15 border-sky-400/30',        text: 'text-sky-300'    } :
-                      { bg: 'bg-zinc-700/40 border-zinc-600/30',      text: 'text-zinc-400'   };
+                      { bg: 'bg-zinc-700/30 border-zinc-500/40',      text: 'text-zinc-300'   };
 
     const hasOpposing = signal.opposingPremium > 0;
 
