@@ -106,39 +106,32 @@ function SignalCard({ signal }: SignalCardProps) {
                         <span className={`font-mono text-xl font-bold leading-tight ${intensityStyle.text}`}>{score}</span>
                     </div>
 
-                    {/* PREMIUM — 88px */}
-                    <div className="flex flex-col items-end justify-center w-22 mr-5">
-                        <span className="text-[9px] font-mono uppercase tracking-widest text-muted-foreground">Premium</span>
+                    {/* PREMIUM */}
+                    <div className="flex items-center justify-end w-22 mr-5">
                         <span className={`text-lg font-bold font-mono ${dirColor}`}>{formatCurrencyShort(signal.dominantPremium)}</span>
                     </div>
 
-                    {/* RATIO — 72px */}
-                    <div className="flex flex-col items-end justify-center w-18 mr-5">
-                        <span className="text-[9px] font-mono uppercase tracking-widest text-muted-foreground">C/P Ratio</span>
+                    {/* RATIO */}
+                    <div className="flex items-center justify-end w-18 mr-5">
                         <span className={`font-mono text-sm font-bold ${dirColor}`}>
                             {signal.premiumRatio >= 99 ? '—' : `${signal.premiumRatio.toFixed(1)}:1`}
                         </span>
                     </div>
 
-                    {/* VS OPPOSING — 72px, always present, empty when no opposing */}
-                    <div className="flex flex-col items-end justify-center w-18 mr-5">
-                        <span className="text-[9px] font-mono uppercase tracking-widest text-muted-foreground">
-                            vs {isCall ? 'Puts' : 'Calls'}
-                        </span>
+                    {/* VS OPPOSING */}
+                    <div className="flex items-center justify-end w-18 mr-5">
                         <span className={`font-mono text-sm font-medium ${hasOpposing ? strikethroughClass : 'text-muted-foreground/40'}`}>
                             {hasOpposing ? formatCurrencyShort(signal.opposingPremium) : 'none'}
                         </span>
                     </div>
 
-                    {/* STOCK — 72px */}
-                    <div className="flex flex-col items-end justify-center w-18 mr-5">
-                        <span className="text-[9px] font-mono uppercase tracking-widest text-muted-foreground">Stock</span>
+                    {/* STOCK */}
+                    <div className="flex items-center justify-end w-18 mr-5">
                         <span className="font-mono text-sm text-foreground">${signal.underlyingPrice.toFixed(2)}</span>
                     </div>
 
-                    {/* IV — 56px */}
-                    <div className="flex flex-col items-end justify-center w-14 mr-4">
-                        <span className="text-[9px] font-mono uppercase tracking-widest text-muted-foreground">Avg IV</span>
+                    {/* IV */}
+                    <div className="flex items-center justify-end w-14 mr-4">
                         <span className="font-mono text-sm text-foreground">
                             {signal.avgIv != null ? `${(signal.avgIv * 100).toFixed(1)}%` : '—'}
                         </span>
