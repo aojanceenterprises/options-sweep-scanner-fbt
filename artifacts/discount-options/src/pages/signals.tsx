@@ -315,6 +315,21 @@ export default function Signals() {
                     </div>
                 ) : (
                     <div className="flex flex-col gap-3">
+                        {/* Column header row — widths mirror the fixed columns in SignalCard */}
+                        <div className="flex items-center px-5 pb-1 gap-4 text-[10px] font-mono uppercase tracking-widest text-muted-foreground/60 select-none">
+                            {/* LEFT: identity — grows same as card */}
+                            <div className="flex-1 min-w-0">Ticker / Expiry</div>
+                            {/* RIGHT: fixed-width columns, exact match to card layout */}
+                            <div className="flex items-center gap-0 shrink-0">
+                                <div className="w-24 mr-4 text-center">Score</div>
+                                <div className="w-22 mr-5 text-right">Premium</div>
+                                <div className="w-18 mr-5 text-right">C/P Ratio</div>
+                                <div className="w-18 mr-5 text-right">Vs Other</div>
+                                <div className="w-18 mr-5 text-right">Stock</div>
+                                <div className="w-14 mr-4 text-right">Avg IV</div>
+                                <div className="w-10" />
+                            </div>
+                        </div>
                         {signals.map(s => (
                             <SignalCard key={`${s.symbol}-${s.expiry}-${s.direction}`} signal={s} />
                         ))}
