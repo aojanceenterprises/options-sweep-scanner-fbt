@@ -496,9 +496,14 @@ export async function enrichWithFirstSpikeDate(
               status?: string;
             };
 
-            const firstSpike = (json.results ?? []).find((bar) => bar.v >= FIRST_SPIKE_MIN_VOL);
+            // Find the bar with the highest single-day volume = when the big order hit
+            const bars = (json.results ?? []).filter((bar) => bar.v >= FIRST_SPIKE_MIN_VOL);
+            const spikeBar = bars.reduce<{ t: number; v: number } | null>(
+              (best, bar) => (!best || bar.v > best.v ? bar : best),
+              null
+            );
             // Store result (or sentinel 0 meaning "no qualifying bar found")
-            cache.set(ct, firstSpike ? firstSpike.t : 0);
+            cache.set(ct, spikeBar ? spikeBar.t : 0);
           } catch {
             cache.set(ct, 0); // treat failed fetch same as no-data
           }

@@ -6,9 +6,9 @@ description: How the "Since" date column on the High Conviction Order Flow page 
 # Options flow first-spike enrichment
 
 ## The rule
-`detectedAt` on each `FlowEntry` = the first calendar day (from a 60-day lookback) where that contract had ≥ 100 volume. This represents "when the institutional position was originally built," not when it last traded.
+`detectedAt` on each `FlowEntry` = the calendar day with the **highest single-day volume** (from a 60-day lookback, min 100 contracts). This represents "when the big order hit" — the peak accumulation day, not the first small print and not the most recent trade.
 
-**Why:** `day.last_updated` in the snapshot = last-trade timestamp. For actively traded contracts this just shows today. `last_trade.sip_timestamp` is NOT_AUTHORIZED on the current Polygon Starter plan. Daily aggs (`/v2/aggs/.../range/1/day`) DO work on Starter plan and give the full volume-per-day history.
+**Why:** `day.last_updated` in the snapshot = last-trade timestamp (shows today for anything still active). First-bar approach shows when accumulation started (not what the user wants — they want the spike day). Max-volume bar = the day the institutional block landed. `last_trade.sip_timestamp` is NOT_AUTHORIZED on the current Polygon Starter plan. Daily aggs (`/v2/aggs/.../range/1/day`) DO work on Starter plan and give the full volume-per-day history.
 
 ## How to apply
 - `enrichWithFirstSpikeDate(entries, todayISO)` in `options-flow-scanner.ts` — call with ONLY dominant contract entries from computed signals (~200–600 entries). NOT all 49K raw scan entries.
