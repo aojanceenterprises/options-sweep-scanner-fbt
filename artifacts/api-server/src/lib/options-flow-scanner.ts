@@ -456,13 +456,19 @@ const ENRICH_CONCURRENCY  = 25;    // parallel Polygon calls per batch
 const ENRICH_BATCH_DELAY  = 100;   // ms between batches
 
 /**
- * Mutates `detectedAt` on each supplied FlowEntry to the first calendar day
- * that contract had ≥ FIRST_SPIKE_MIN_VOL volume over the past
- * FIRST_SPIKE_LOOKBACK days.  Falls back to `day.last_updated` (already set
- * on the entry) if no qualifying bar exists or the fetch fails.
+ * Mutates `detectedAt` on each supplied FlowEntry to the exact minute the
+ * largest single-day volume spike hit on that contract (using a 2-pass lookup):
  *
- * Designed to be called with ONLY the dominant contracts from computed
- * signals (~100–300 entries) — not the full 49K raw scan output.
+ *   Pass 1 — daily bars (60-day lookback): find the day with peak volume.
+ *   Pass 2 — 1-minute bars for that day: find the minute with peak volume.
+ *
+ * The resulting timestamp has intraday precision (e.g. Aug 11 at 2:47 PM ET).
+ * Falls back to `day.last_updated` (already on the entry) if no qualifying
+ * bar is found or a fetch fails.
+ *
+ * Call with ONLY the dominant contracts from computed signals (~200–600
+ * entries), never the full 49K raw scan universe.  Results are cached in
+ * memory for the current trading day so repeated calls are instant.
  */
 export async function enrichWithFirstSpikeDate(
   entries: FlowEntry[],
@@ -474,51 +480,95 @@ export async function enrichWithFirstSpikeDate(
   }
   const cache = _firstSpikeCache.map;
 
-  // Only fetch tickers not already resolved this session
   const uniqueTickers = [...new Set(entries.map((e) => e.contractTicker))];
   const toFetch = uniqueTickers.filter((ct) => !cache.has(ct));
 
-  if (toFetch.length > 0) {
-    const fromISO = new Date(new Date(todayISO).getTime() - FIRST_SPIKE_LOOKBACK * 86_400_000)
-      .toISOString().slice(0, 10);
-
-    logger.info({ count: toFetch.length }, "options-flow: fetching first-spike dates from daily aggs");
-
-    for (let i = 0; i < toFetch.length; i += ENRICH_CONCURRENCY) {
-      await Promise.allSettled(
-        toFetch.slice(i, i + ENRICH_CONCURRENCY).map(async (ct) => {
-          try {
-            const path =
-              `/v2/aggs/ticker/${encodeURIComponent(ct)}/range/1/day/${fromISO}/${todayISO}` +
-              `?adjusted=true&limit=${FIRST_SPIKE_LOOKBACK}&sort=asc`;
-            const json = (await polygonGet(path)) as {
-              results?: { t: number; v: number }[];
-              status?: string;
-            };
-
-            // Find the bar with the highest single-day volume = when the big order hit
-            const bars = (json.results ?? []).filter((bar) => bar.v >= FIRST_SPIKE_MIN_VOL);
-            const spikeBar = bars.reduce<{ t: number; v: number } | null>(
-              (best, bar) => (!best || bar.v > best.v ? bar : best),
-              null
-            );
-            // Store result (or sentinel 0 meaning "no qualifying bar found")
-            cache.set(ct, spikeBar ? spikeBar.t : 0);
-          } catch {
-            cache.set(ct, 0); // treat failed fetch same as no-data
-          }
-        })
-      );
-
-      if (i + ENRICH_CONCURRENCY < toFetch.length) await sleep(ENRICH_BATCH_DELAY);
+  if (toFetch.length === 0) {
+    for (const entry of entries) {
+      const ms = cache.get(entry.contractTicker);
+      if (ms) entry.detectedAt = ms;
     }
-
-    logger.info({ fetched: toFetch.length }, "options-flow: first-spike enrichment complete");
+    return;
   }
 
-  // Stamp entries — 0 means "keep the existing day.last_updated value"
+  // ── Pass 1: daily bars → peak volume day per contract ────────────────────
+  const fromISO = new Date(new Date(todayISO).getTime() - FIRST_SPIKE_LOOKBACK * 86_400_000)
+    .toISOString().slice(0, 10);
+
+  logger.info({ count: toFetch.length }, "options-flow: pass 1 — daily bars for peak day");
+
+  // peakDayMap: contractTicker → { dayISO, vol }
+  const peakDayMap = new Map<string, { dayISO: string; vol: number }>();
+
+  for (let i = 0; i < toFetch.length; i += ENRICH_CONCURRENCY) {
+    await Promise.allSettled(
+      toFetch.slice(i, i + ENRICH_CONCURRENCY).map(async (ct) => {
+        try {
+          const path =
+            `/v2/aggs/ticker/${encodeURIComponent(ct)}/range/1/day/${fromISO}/${todayISO}` +
+            `?adjusted=true&limit=${FIRST_SPIKE_LOOKBACK}&sort=asc`;
+          const json = (await polygonGet(path)) as {
+            results?: { t: number; v: number }[];
+          };
+
+          const bars = (json.results ?? []).filter((b) => b.v >= FIRST_SPIKE_MIN_VOL);
+          const peak = bars.reduce<{ t: number; v: number } | null>(
+            (best, b) => (!best || b.v > best.v ? b : best),
+            null
+          );
+
+          if (peak) {
+            peakDayMap.set(ct, {
+              dayISO: new Date(peak.t).toISOString().slice(0, 10),
+              vol: peak.v,
+            });
+          } else {
+            cache.set(ct, 0); // no qualifying day — keep day.last_updated
+          }
+        } catch {
+          cache.set(ct, 0);
+        }
+      })
+    );
+    if (i + ENRICH_CONCURRENCY < toFetch.length) await sleep(ENRICH_BATCH_DELAY);
+  }
+
+  // ── Pass 2: 1-minute bars for each contract's peak day → exact spike minute
+  const toEnrichMinute = [...peakDayMap.entries()]; // [ct, { dayISO, vol }]
+
+  logger.info({ count: toEnrichMinute.length }, "options-flow: pass 2 — minute bars for spike time");
+
+  for (let i = 0; i < toEnrichMinute.length; i += ENRICH_CONCURRENCY) {
+    await Promise.allSettled(
+      toEnrichMinute.slice(i, i + ENRICH_CONCURRENCY).map(async ([ct, { dayISO }]) => {
+        try {
+          const path =
+            `/v2/aggs/ticker/${encodeURIComponent(ct)}/range/1/minute/${dayISO}/${dayISO}` +
+            `?adjusted=true&limit=500&sort=asc`;
+          const json = (await polygonGet(path)) as {
+            results?: { t: number; v: number }[];
+          };
+
+          const minBars = (json.results ?? []).filter((b) => b.v > 0);
+          const peakMin = minBars.reduce<{ t: number; v: number } | null>(
+            (best, b) => (!best || b.v > best.v ? b : best),
+            null
+          );
+
+          cache.set(ct, peakMin ? peakMin.t : 0);
+        } catch {
+          cache.set(ct, 0);
+        }
+      })
+    );
+    if (i + ENRICH_CONCURRENCY < toEnrichMinute.length) await sleep(ENRICH_BATCH_DELAY);
+  }
+
+  logger.info({ resolved: cache.size }, "options-flow: enrichment complete");
+
+  // Stamp entries — 0 means keep the existing day.last_updated fallback
   for (const entry of entries) {
-    const firstSpikeMs = cache.get(entry.contractTicker);
-    if (firstSpikeMs) entry.detectedAt = firstSpikeMs;
+    const ms = cache.get(entry.contractTicker);
+    if (ms) entry.detectedAt = ms;
   }
 }

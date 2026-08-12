@@ -146,14 +146,25 @@ function formatScanTime(iso: string | undefined): string {
 function formatDetectedDate(ms: number | null | undefined): string {
     if (!ms) return '—';
     const d = new Date(ms);
-    const etDateStr = d.toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
-    const todayET   = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
+
+    // Check if timestamp has intraday precision (not midnight UTC = daily bar fallback)
+    const minuteOfDay = d.getUTCHours() * 60 + d.getUTCMinutes();
+    const hasTime = minuteOfDay !== 0;
+
+    const etDateStr   = d.toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
+    const todayET     = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
     const yesterdayET = new Date(Date.now() - 86_400_000).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
 
-    // Daily agg bars have day-level resolution only — never show a time
-    if (etDateStr === todayET) return 'Today';
-    if (etDateStr === yesterdayET) return 'Yesterday';
-    return etDateStr; // "Aug 10", "Aug 9", etc.
+    const timeStr = hasTime
+        ? d.toLocaleTimeString('en-US', {
+            hour: 'numeric', minute: '2-digit', hour12: true,
+            timeZone: 'America/New_York',
+          }).replace(':00', '').replace(' AM', 'a').replace(' PM', 'p')
+        : null;
+
+    if (etDateStr === todayET) return timeStr ?? 'Today';
+    if (etDateStr === yesterdayET) return timeStr ? `Yest ${timeStr}` : 'Yesterday';
+    return timeStr ? `${etDateStr} ${timeStr}` : etDateStr;
 }
 
 // ─── Shared grid template (header + rows use same columns) ────────────────────
