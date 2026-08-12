@@ -170,12 +170,13 @@ function updateVolumeTracker(contractTicker: string, dayVolume: number, now: num
   }
 
   if (dayVolume > existing.dayVolume) {
-    // Volume grew — new orders came in since last scan
-    existing.lastVolumeChangeAt = now;
     existing.dayVolume = dayVolume;
   }
 
-  return existing.lastVolumeChangeAt;
+  // Always return firstSeenAt — "when we first noticed unusual activity on this contract".
+  // lastVolumeChangeAt would just be the latest scan time for every liquid contract
+  // (volume ticks up a few contracts every scan), making all timestamps identical.
+  return existing.firstSeenAt;
 }
 
 // ---------------------------------------------------------------------------
