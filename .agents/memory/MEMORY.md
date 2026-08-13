@@ -34,3 +34,4 @@
 - [Options flow first-spike enrichment](first-spike-enrichment.md) — "Since" date = first day with ≥100 vol from Polygon daily aggs; last_trade.sip_timestamp is NOT_AUTHORIZED on Starter plan.
 - [ET trading date](et-date.md) — always use getEtDate() for Polygon calls, NEVER raw UTC date; at 11PM ET the UTC date has rolled to "tomorrow" which has no trades.
 - [Options flow audit fixes](options-flow-audit-fixes.md) — full audit fix log: ET date bug, two-concern trades split, blockPct clamp, latestDetectedAt rename, premium-weighted RETAIL rollup, v2 spec.
+- [Bi-directional ATM scan](bidirectional-scan.md) — Session B; split at underlyingPrice (above+below parallel); fixes SPY/QQQ ATM gap; chainTruncated propagated to signals; perTickerCoverage in scan result.

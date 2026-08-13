@@ -16,6 +16,7 @@ import {
   type FlowEntry,
   type BurstSummary,
   type PrintStats,
+  type TickerCoverage,
 } from "../../lib/options-flow-scanner";
 import { getConditionTelemetry } from "../../lib/condition-telemetry";
 import { getEtDate } from "../../lib/et-date";
@@ -163,6 +164,8 @@ interface FlowSignal {
    *  or exceed 100%. Clamped at display; no precision is lost in stored values. */
   blockPct: number;
   originDayISO: string | null;  // earliest peak-volume day across dominant contracts (position built date)
+  /** true = ≥1 dominant contract's ticker hit the chain page cap; chainOpenValue untrustworthy for v2 relSize. */
+  chainTruncated: boolean;
 }
 
 // ─── Flow Intensity Score ──────────────────────────────────────────────────
@@ -505,6 +508,7 @@ function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
       blockVolumeDollars: 0,
       blockPct: 0,
       originDayISO: null,
+      chainTruncated: false,
     });
   }
 
@@ -592,10 +596,22 @@ router.get("/discount-options/signals", async (req, res): Promise<void> => {
         .filter((d): d is string => !!d)
         .sort();
       signal.originDayISO = originDates[0] ?? null;
+
+      // chainTruncated = true if ANY dominant contract came from a ticker that
+      // hit the page cap on ≥1 scan side. Signals the v2 relSize component
+      // (chainOpenValue) is incomplete for this signal.
+      signal.chainTruncated = contracts.some((c) => c.chainTruncated === true);
     }
     // ─────────────────────────────────────────────────────────────────────
 
-    res.json({ signals, scannedAt: scan.scannedAt, count: signals.length });
+    // Include per-ticker chain coverage for the acceptance test and for v2
+    // relSize calibration. Callers can inspect hitPageLimit for any ticker.
+    res.json({
+      signals,
+      scannedAt: scan.scannedAt,
+      count: signals.length,
+      coverage: scan.perTickerCoverage,
+    });
   } catch (err) {
     req.log?.error({ err }, "signals computation failed");
     res.status(500).json({ error: "Failed to compute signals." });

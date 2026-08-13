@@ -118,6 +118,9 @@ export interface FlowEntry {
   blockPrintDollars?: number;      // dollar value of single largest print (lots × price × 100)
   blockVolumeDollars?: number;     // sum of dollar value of ALL prints ≥ 100 lots on this contract
   originDayISO?: string;           // date of peak-volume day from 60-day lookback (when position was built)
+  /** true = this contract's ticker hit the page cap on ≥1 scan side;
+   *  chainOpenValue for this ticker is incomplete and must not be used for v2 relSize. */
+  chainTruncated?: boolean;
 }
 
 export interface FlowSummary {
@@ -131,10 +134,22 @@ export interface FlowSummary {
   totalPremium: number;
 }
 
+/** Per-ticker chain coverage stats produced by the bi-directional ATM-anchored scan. */
+export interface TickerCoverage {
+  scannedCount: number;        // distinct contracts in the merged bi-directional set
+  hitPageLimit: boolean;       // true = ≥1 side hit MAX_PAGES_PER_SIDE; chain view incomplete
+  hitPageLimitAbove: boolean;  // hit cap on the above-ATM (ASC) pass
+  hitPageLimitBelow: boolean;  // hit cap on the below-ATM (DESC) pass
+  underlyingPrice: number;     // ATM anchor price used for the split
+}
+
 export interface FlowScanResult {
   flows: FlowEntry[];
   summary: FlowSummary;
   scannedAt: string;
+  /** Bi-directional coverage stats per scanned ticker.
+   *  Use to verify ATM-region coverage before trusting chainOpenValue in v2. */
+  perTickerCoverage: Record<string, TickerCoverage>;
 }
 
 // ---------------------------------------------------------------------------
@@ -202,148 +217,312 @@ interface PolygonOptionResult {
   underlying_asset?: { price?: number };
 }
 
-// Max pages to fetch per ticker — prevents one illiquid name from hanging the batch.
-// At 250 contracts/page this covers 750 contracts per ticker, which is sufficient
-// for all but the deepest option chains (SPY/QQQ which can have 2000+ strikes).
-const MAX_PAGES_PER_TICKER = 3;
+// Max pages per SIDE in the bi-directional ATM-anchored scan.
+// At 250 contracts/page × 3 pages × 2 sides = 1500 contracts max per ticker.
+// Fetching both sides in parallel so wall-time is still ~3 pages worth.
+const MAX_PAGES_PER_SIDE = 3;
 
-async function scanOneTicker(
+// ---------------------------------------------------------------------------
+// Pre-fetch underlying prices for ATM anchoring (one batch call, not per-ticker)
+// ---------------------------------------------------------------------------
+
+interface StockSnapshot {
+  ticker: string;
+  day?: { c?: number };
+  lastTrade?: { p?: number };
+  prevDay?: { c?: number };
+}
+
+/**
+ * Fetches current stock prices for a list of symbols in one Polygon call.
+ * Uses the v2 multi-ticker snapshot endpoint — orders of magnitude cheaper
+ * than one call per ticker.  Returns a Map<UPPER_SYMBOL, price>.
+ */
+async function fetchUnderlyingPrices(
+  symbols: string[],
+): Promise<Map<string, number>> {
+  const priceMap = new Map<string, number>();
+  const CHUNK = 100; // Polygon tickers param limit
+
+  for (let i = 0; i < symbols.length; i += CHUNK) {
+    const chunk = symbols.slice(i, i + CHUNK);
+    try {
+      const path =
+        `/v2/snapshot/locale/us/markets/stocks/tickers` +
+        `?tickers=${chunk.map(encodeURIComponent).join(",")}`;
+      const json = (await polygonGet(path)) as { tickers?: StockSnapshot[] };
+      for (const t of json.tickers ?? []) {
+        // Best available: last trade > today's close > previous close
+        const price = t.lastTrade?.p || t.day?.c || t.prevDay?.c;
+        if (price && price > 0) priceMap.set(t.ticker.toUpperCase(), price);
+      }
+    } catch (err) {
+      logger.warn({ err }, "options-flow: stock price pre-fetch chunk failed — affected tickers get unidirectional fallback");
+    }
+    if (i + CHUNK < symbols.length) await sleep(BATCH_DELAY_MS);
+  }
+
+  return priceMap;
+}
+
+// ---------------------------------------------------------------------------
+// Directional options page fetch — one side of the ATM-anchored split
+// ---------------------------------------------------------------------------
+
+async function fetchDirectionPages(
   symbol: string,
   todayISO: string,
   maxDteISO: string,
-  scanNow: number,
-): Promise<FlowEntry[]> {
-  // Polygon v3/snapshot/options supports sort=strike_price and sort=expiration_date only.
-  // We fetch pages ordered by strike ascending, then filter for dayVol > 0 ourselves.
+  strikeAnchor: number,
+  direction: "above" | "below",
+): Promise<{ results: PolygonOptionResult[]; hitPageLimit: boolean }> {
+  const strikeParam =
+    direction === "above"
+      ? `strike_price.gte=${strikeAnchor}`
+      : `strike_price.lte=${strikeAnchor}`;
+  const order = direction === "above" ? "asc" : "desc";
+
   const firstPath =
     `/v3/snapshot/options/${encodeURIComponent(symbol)}` +
     `?expiration_date.gte=${todayISO}&expiration_date.lte=${maxDteISO}` +
-    `&limit=250&order=asc&sort=strike_price`;
+    `&${strikeParam}&limit=250&order=${order}&sort=strike_price`;
+
+  const results: PolygonOptionResult[] = [];
+  let nextUrl: string | undefined = firstPath;
+  let page = 0;
+
+  while (nextUrl && page < MAX_PAGES_PER_SIDE) {
+    const json = (await polygonGet(nextUrl)) as {
+      results?: PolygonOptionResult[];
+      next_url?: string;
+    };
+    page++;
+    nextUrl = json.next_url;
+    if (json.results?.length) results.push(...json.results);
+    else break;
+  }
+
+  return { results, hitPageLimit: !!nextUrl && page >= MAX_PAGES_PER_SIDE };
+}
+
+// ---------------------------------------------------------------------------
+// Contract result → FlowEntry (shared by both scan directions)
+// ---------------------------------------------------------------------------
+
+function resultToEntry(
+  r: PolygonOptionResult,
+  symbol: string,
+  today: Date,
+  scanNow: number,
+  chainTruncated: boolean,
+): FlowEntry | null {
+  const dayVol = r.day?.volume ?? 0;
+  const oi = r.open_interest ?? 0;
+
+  // VWAP is the session average price — far more reliable than day.close
+  // which can be a single stale print from hours ago. Fall back to close.
+  const vwap      = r.day?.vwap  ?? 0;
+  const close     = r.day?.close ?? 0;
+  const refPrice  = vwap > 0 ? vwap : close;   // used for premium calc
+  const lastPrice = close > 0 ? close : vwap;  // still report last trade
+
+  const underlying = r.underlying_asset?.price ?? 0;
+
+  // Hard quality floors — these are noise, not signal:
+  //   • No volume today → nothing to detect
+  //   • No tradeable price → can't compute premium
+  //   • No underlying price → can't compute OTM%
+  if (dayVol <= 0 || refPrice <= 0.01 || lastPrice <= 0.01 || underlying <= 0) return null;
+
+  const strike = r.details.strike_price;
+  const expiry = r.details.expiration_date;
+  const contractType = r.details.contract_type === "put" ? "put" : "call";
+
+  // DTE
+  const expiryMs = new Date(expiry + "T00:00:00Z").getTime();
+  const dte = Math.max(0, Math.round((expiryMs - today.getTime()) / 86_400_000));
+
+  // Skip today's expiry — those are settlement/exercise transactions, not
+  // new institutional positioning. Their OI is 0 by close-of-day and they
+  // inflate both spike counts and premium totals with intrinsic-value noise.
+  if (dte === 0) return null;
+
+  // OTM%: positive = OTM (option needs to move further to be in-the-money),
+  //        negative = ITM (already in the money).
+  let otmPct: number | null = null;
+  if (underlying > 0) {
+    otmPct =
+      contractType === "call"
+        ? parseFloat((((strike - underlying) / underlying) * 100).toFixed(1))
+        : parseFloat((((underlying - strike) / underlying) * 100).toFixed(1));
+  }
+
+  // Time value = option price − intrinsic value.
+  // Intrinsic: for calls = max(0, underlying − strike); for puts = max(0, strike − underlying).
+  // Time value is the actual directional premium the buyer paid.
+  // A contract trading at or near intrinsic has near-zero time value — it is
+  // exercise/roll activity, not a new directional bet, so we skip it entirely.
+  // NOTE: use refPrice (vwap-preferred), NOT lastPrice (day.close).
+  // day.close can be a single stale print from hours earlier. The $0.05
+  // drop gate is a hard keep/drop decision that must use the most reliable
+  // price — the same vwap-preferred price used for premium calculation.
+  const intrinsic =
+    contractType === "call"
+      ? Math.max(0, underlying - strike)
+      : Math.max(0, strike - underlying);
+  const timeValue = parseFloat(Math.max(0, refPrice - intrinsic).toFixed(2));
+
+  // Skip contracts where the entire option price is intrinsic value.
+  // These are deep ITM positions being closed, rolled, or exercised —
+  // they carry no directional signal and inflate premium totals with
+  // stock-equivalent notional. $0.05 floor gives a small buffer for
+  // bid/ask spread noise at intrinsic.
+  if (timeValue < 0.05) return null;
+
+  // approxPremium uses VWAP (session average) so a single end-of-day print at
+  // an extreme price doesn't distort the total. vol × vwap × 100 = notional.
+  const approxPremium = Math.round(dayVol * refPrice * 100);
+
+  return {
+    symbol: symbol.toUpperCase(),
+    contractTicker: r.details.ticker,
+    contractType,
+    strike,
+    expiry,
+    dte,
+    otmPct,
+    underlyingPrice: parseFloat(underlying.toFixed(2)),
+    dayVolume: dayVol,
+    openInterest: oi,
+    // OI=0 = brand-new position opened today (no prior overnight OI to spike against).
+    // We cap at 999 rather than Infinity so JSON serialises cleanly.
+    // The frontend renders these as "NEW" rather than a spike ratio.
+    spikeRatio: oi > 0 ? parseFloat((dayVol / oi).toFixed(2)) : 999,
+    lastPrice: parseFloat(lastPrice.toFixed(2)),
+    timeValue,
+    approxPremium,
+    // day.last_updated (nanoseconds) = timestamp of the last actual trade on this
+    // contract in its most recent session.  This is a genuine trade timestamp, not
+    // a data-refresh ticker — a contract that last traded yesterday correctly shows
+    // yesterday.  Fall back to scan time (stamped in runFlowScan) if absent.
+    detectedAt: r.day?.last_updated
+      ? Math.round(r.day.last_updated / 1_000_000)
+      : scanNow,
+    iv:    r.implied_volatility != null && r.implied_volatility > 0 ? parseFloat(r.implied_volatility.toFixed(4)) : null,
+    delta: r.greeks?.delta != null ? parseFloat(r.greeks.delta.toFixed(4))  : null,
+    gamma: r.greeks?.gamma != null ? parseFloat(r.greeks.gamma.toFixed(6))  : null,
+    theta: r.greeks?.theta != null ? parseFloat(r.greeks.theta.toFixed(4))  : null,
+    chainTruncated: chainTruncated || undefined, // omit when false to keep JSON lean
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Per-ticker scan — bi-directional ATM-anchored
+// ---------------------------------------------------------------------------
+
+/**
+ * Scans one ticker's option chain using a bi-directional ATM-anchored fetch.
+ *
+ * Strategy:
+ *   - "above" pass: strike_price.gte=underlyingPrice, order=asc  (OTM calls, ITM puts going up)
+ *   - "below" pass: strike_price.lte=underlyingPrice, order=desc (OTM puts, ITM calls going down)
+ *   Both sides run in parallel; results are merged and deduplicated on contractTicker.
+ *
+ * Why this fixes the coverage gap:
+ *   The old single ASC pass fetched 750 contracts from the LOWEST strike up.
+ *   For wide chains (SPY ~2 000 strikes) this filled all 3 pages with deep
+ *   OTM puts / deep ITM calls and never reached the ATM region where real
+ *   institutional flow concentrates. The bi-directional pass anchors at spot
+ *   price and guarantees coverage of the active near-ATM region on both sides.
+ *
+ * Falls back to a single unidirectional ASC scan when underlyingPrice = 0
+ * (stock price fetch failed for this ticker), preserving old behaviour.
+ */
+async function scanOneTicker(
+  symbol: string,
+  underlyingPrice: number,
+  todayISO: string,
+  maxDteISO: string,
+  scanNow: number,
+): Promise<{ entries: FlowEntry[]; coverage: TickerCoverage }> {
+  const emptyCoverage: TickerCoverage = {
+    scannedCount: 0,
+    hitPageLimit: false,
+    hitPageLimitAbove: false,
+    hitPageLimitBelow: false,
+    underlyingPrice,
+  };
 
   try {
     const today = new Date(todayISO + "T00:00:00Z");
-    const entries: FlowEntry[] = [];
 
-    // Paginate — follow next_url up to MAX_PAGES_PER_TICKER pages
-    let nextUrl: string | undefined = firstPath;
-    let page = 0;
+    let rawResults: PolygonOptionResult[];
+    let hitPageLimitAbove = false;
+    let hitPageLimitBelow = false;
 
-    while (nextUrl && page < MAX_PAGES_PER_TICKER) {
-      const json = (await polygonGet(nextUrl)) as {
-        results?: PolygonOptionResult[];
-        next_url?: string;
-      };
-      page++;
-      nextUrl = json.next_url;
+    if (underlyingPrice > 0) {
+      // ── Bi-directional ATM-anchored scan ───────────────────────────────
+      const [above, below] = await Promise.all([
+        fetchDirectionPages(symbol, todayISO, maxDteISO, underlyingPrice, "above"),
+        fetchDirectionPages(symbol, todayISO, maxDteISO, underlyingPrice, "below"),
+      ]);
+      hitPageLimitAbove = above.hitPageLimit;
+      hitPageLimitBelow = below.hitPageLimit;
 
-      if (!json.results?.length) break;
-
-    for (const r of json.results) {
-      const dayVol = r.day?.volume ?? 0;
-      const oi = r.open_interest ?? 0;
-
-      // VWAP is the session average price — far more reliable than day.close
-      // which can be a single stale print from hours ago. Fall back to close.
-      const vwap     = r.day?.vwap   ?? 0;
-      const close    = r.day?.close  ?? 0;
-      const refPrice = vwap > 0 ? vwap : close;   // used for premium calc
-      const lastPrice = close > 0 ? close : vwap; // still report last trade
-
-      const underlying = r.underlying_asset?.price ?? 0;
-
-      // Hard quality floors — these are noise, not signal:
-      //   • No volume today → nothing to detect
-      //   • No tradeable price → can't compute premium
-      //   • No underlying price → can't compute OTM%
-      if (dayVol <= 0 || refPrice <= 0.01 || lastPrice <= 0.01 || underlying <= 0) continue;
-
-      const strike = r.details.strike_price;
-      const expiry = r.details.expiration_date;
-      const contractType = r.details.contract_type === "put" ? "put" : "call";
-
-      // DTE
-      const expiryMs = new Date(expiry + "T00:00:00Z").getTime();
-      const dte = Math.max(0, Math.round((expiryMs - today.getTime()) / 86_400_000));
-
-      // Skip today's expiry — those are settlement/exercise transactions, not
-      // new institutional positioning. Their OI is 0 by close-of-day and they
-      // inflate both spike counts and premium totals with intrinsic-value noise.
-      if (dte === 0) continue;
-
-      // OTM%: positive = OTM (option needs to move further to be in-the-money),
-      //        negative = ITM (already in the money).
-      let otmPct: number | null = null;
-      if (underlying > 0) {
-        if (contractType === "call") {
-          otmPct = parseFloat((((strike - underlying) / underlying) * 100).toFixed(1));
-        } else {
-          otmPct = parseFloat((((underlying - strike) / underlying) * 100).toFixed(1));
+      // Merge and deduplicate — ATM strike itself may appear in both sides
+      const seen = new Set<string>();
+      rawResults = [];
+      for (const r of [...above.results, ...below.results]) {
+        const ct = r.details?.ticker;
+        if (ct && !seen.has(ct)) {
+          seen.add(ct);
+          rawResults.push(r);
         }
       }
+    } else {
+      // ── Fallback: single ASC pass (no stock price available) ────────────
+      // Preserves old behaviour for any ticker whose price fetch failed.
+      const firstPath =
+        `/v3/snapshot/options/${encodeURIComponent(symbol)}` +
+        `?expiration_date.gte=${todayISO}&expiration_date.lte=${maxDteISO}` +
+        `&limit=250&order=asc&sort=strike_price`;
 
-      // Time value = option price − intrinsic value.
-      // Intrinsic: for calls = max(0, underlying − strike); for puts = max(0, strike − underlying).
-      // Time value is the actual directional premium the buyer paid.
-      // A contract trading at or near intrinsic has near-zero time value — it is
-      // exercise/roll activity, not a new directional bet, so we skip it entirely.
-      // NOTE: use refPrice (vwap-preferred), NOT lastPrice (day.close).
-      // day.close can be a single stale print from hours earlier. The $0.05
-      // drop gate is a hard keep/drop decision that must use the most reliable
-      // price — the same vwap-preferred price used for premium calculation.
-      const intrinsic =
-        contractType === "call"
-          ? Math.max(0, underlying - strike)
-          : Math.max(0, strike - underlying);
-      const timeValue = parseFloat(Math.max(0, refPrice - intrinsic).toFixed(2));
-
-      // Skip contracts where the entire option price is intrinsic value.
-      // These are deep ITM positions being closed, rolled, or exercised —
-      // they carry no directional signal and inflate premium totals with
-      // stock-equivalent notional. $0.05 floor gives a small buffer for
-      // bid/ask spread noise at intrinsic.
-      if (timeValue < 0.05) continue;
-
-      // approxPremium uses VWAP (session average) so a single end-of-day print at
-      // an extreme price doesn't distort the total. vol × vwap × 100 = notional.
-      const approxPremium = Math.round(dayVol * refPrice * 100);
-
-      entries.push({
-        symbol: symbol.toUpperCase(),
-        contractTicker: r.details.ticker,
-        contractType,
-        strike,
-        expiry,
-        dte,
-        otmPct,
-        underlyingPrice: parseFloat(underlying.toFixed(2)),
-        dayVolume: dayVol,
-        openInterest: oi,
-        // OI=0 = brand-new position opened today (no prior overnight OI to spike against).
-        // We cap at 999 rather than Infinity so JSON serialises cleanly.
-        // The frontend renders these as "NEW" rather than a spike ratio.
-        spikeRatio: oi > 0 ? parseFloat((dayVol / oi).toFixed(2)) : 999,
-        lastPrice: parseFloat(lastPrice.toFixed(2)),
-        timeValue,
-        approxPremium,
-        // day.last_updated (nanoseconds) = timestamp of the last actual trade on this
-        // contract in its most recent session.  This is a genuine trade timestamp, not
-        // a data-refresh ticker — a contract that last traded yesterday correctly shows
-        // yesterday.  Fall back to DB first-seen (stamped below in runFlowScan) if absent.
-        detectedAt: r.day?.last_updated
-          ? Math.round(r.day.last_updated / 1_000_000)
-          : scanNow,
-        iv: r.implied_volatility != null && r.implied_volatility > 0 ? parseFloat(r.implied_volatility.toFixed(4)) : null,
-        delta: r.greeks?.delta != null ? parseFloat(r.greeks.delta.toFixed(4)) : null,
-        gamma: r.greeks?.gamma != null ? parseFloat(r.greeks.gamma.toFixed(6)) : null,
-        theta: r.greeks?.theta != null ? parseFloat(r.greeks.theta.toFixed(4)) : null,
-      });
+      rawResults = [];
+      let nextUrl: string | undefined = firstPath;
+      let page = 0;
+      while (nextUrl && page < MAX_PAGES_PER_SIDE * 2) { // allow same total as bi-dir
+        const json = (await polygonGet(nextUrl)) as {
+          results?: PolygonOptionResult[];
+          next_url?: string;
+        };
+        page++;
+        nextUrl = json.next_url;
+        if (json.results?.length) rawResults.push(...json.results);
+        else break;
+      }
+      hitPageLimitAbove = !!nextUrl && page >= MAX_PAGES_PER_SIDE * 2;
     }
-    } // end while pagination loop
 
-    return entries;
+    const hitPageLimit = hitPageLimitAbove || hitPageLimitBelow;
+    const coverage: TickerCoverage = {
+      scannedCount: rawResults.length,
+      hitPageLimit,
+      hitPageLimitAbove,
+      hitPageLimitBelow,
+      underlyingPrice,
+    };
+
+    // Convert raw Polygon results to FlowEntry objects
+    const entries: FlowEntry[] = [];
+    for (const r of rawResults) {
+      const entry = resultToEntry(r, symbol, today, scanNow, hitPageLimit);
+      if (entry) entries.push(entry);
+    }
+
+    return { entries, coverage };
   } catch (err) {
     logger.warn({ err, symbol }, "options-flow: ticker scan failed, skipping");
-    return [];
+    return { entries: [], coverage: emptyCoverage };
   }
 }
 
@@ -360,25 +539,43 @@ export async function runFlowScan(maxDteDays = 90): Promise<FlowScanResult> {
   // Use ET trading date — NOT the UTC date. At e.g. 11 PM UTC the UTC date has
   // rolled to tomorrow, but the US trading day is still today in ET.
   const todayISO = getEtDate();
-  const maxDate = new Date(now.getTime() + maxDteDays * 86_400_000);
-  const maxDteISO = new Date(maxDate.getTime() - 4 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  // maxDteISO: ET-formatted date 90 days from now (DST-aware via Intl).
+  const maxDteISO = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" })
+    .format(new Date(Date.now() + maxDteDays * 86_400_000));
 
   logger.info(
     { tickers: FLOW_UNIVERSE.length, maxDteDays },
     "options-flow: starting full scan"
   );
 
+  // ── Step 1: Pre-fetch underlying prices for ATM anchoring (one batch call) ──
+  // The bi-directional scan splits the chain at spot price. We fetch all prices
+  // upfront so scanOneTicker can run both sides in parallel without a seed call.
+  const stockPrices = await fetchUnderlyingPrices(FLOW_UNIVERSE);
+  logger.info(
+    { resolved: stockPrices.size, of: FLOW_UNIVERSE.length },
+    "options-flow: underlying prices pre-fetched for ATM anchoring"
+  );
+
+  // ── Step 2: Scan all tickers in batches ───────────────────────────────────
   const allEntries: FlowEntry[] = [];
+  const perTickerCoverage: Record<string, TickerCoverage> = {};
   let scannedTickers = 0;
 
   for (let i = 0; i < FLOW_UNIVERSE.length; i += BATCH_SIZE) {
     const batch = FLOW_UNIVERSE.slice(i, i + BATCH_SIZE);
     const results = await Promise.allSettled(
-      batch.map((sym) => scanOneTicker(sym, todayISO, maxDteISO, scanNow))
+      batch.map((sym) => {
+        const underlyingPrice = stockPrices.get(sym.toUpperCase()) ?? 0;
+        return scanOneTicker(sym, underlyingPrice, todayISO, maxDteISO, scanNow);
+      })
     );
-    for (const r of results) {
+    for (let j = 0; j < results.length; j++) {
+      const r = results[j];
+      const sym = batch[j];
       if (r.status === "fulfilled") {
-        allEntries.push(...r.value);
+        allEntries.push(...r.value.entries);
+        perTickerCoverage[sym] = r.value.coverage;
         scannedTickers++;
       }
     }
@@ -386,6 +583,21 @@ export async function runFlowScan(maxDteDays = 90): Promise<FlowScanResult> {
       await sleep(BATCH_DELAY_MS);
     }
   }
+
+  // Log coverage summary for the acceptance-test tickers
+  const watchTickers = ["SPY", "QQQ", "TLT", "NVDA"];
+  const coverageSummary = Object.fromEntries(
+    watchTickers
+      .filter((t) => perTickerCoverage[t])
+      .map((t) => [t, {
+        scanned: perTickerCoverage[t].scannedCount,
+        hitLimit: perTickerCoverage[t].hitPageLimit,
+        hitAbove: perTickerCoverage[t].hitPageLimitAbove,
+        hitBelow: perTickerCoverage[t].hitPageLimitBelow,
+        atm: perTickerCoverage[t].underlyingPrice,
+      }])
+  );
+  logger.info({ coverage: coverageSummary }, "options-flow: ATM-anchor coverage — key tickers");
 
   logger.info(
     { scannedTickers, rawContracts: allEntries.length },
@@ -399,9 +611,7 @@ export async function runFlowScan(maxDteDays = 90): Promise<FlowScanResult> {
   const avgSpikeRatio =
     allEntries.length > 0
       ? parseFloat(
-          (
-            allEntries.reduce((s, e) => s + e.spikeRatio, 0) / allEntries.length
-          ).toFixed(2)
+          (allEntries.reduce((s, e) => s + e.spikeRatio, 0) / allEntries.length).toFixed(2)
         )
       : 0;
 
@@ -421,6 +631,7 @@ export async function runFlowScan(maxDteDays = 90): Promise<FlowScanResult> {
     flows: allEntries,
     summary,
     scannedAt,
+    perTickerCoverage,
   };
 
   scanCache = { result, at: Date.now() };
