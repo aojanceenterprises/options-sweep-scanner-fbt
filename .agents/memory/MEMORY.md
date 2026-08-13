@@ -36,3 +36,4 @@
 - [Options flow audit fixes](options-flow-audit-fixes.md) — full audit fix log: ET date bug, two-concern trades split, blockPct clamp, latestDetectedAt rename, premium-weighted RETAIL rollup, v2 spec.
 - [Bi-directional ATM scan](bidirectional-scan.md) — Session B; split at underlyingPrice (above+below parallel); fixes SPY/QQQ ATM gap; chainTruncated propagated to signals; perTickerCoverage in scan result.
 - [Institutional Flow Score v2](v2-flow-score.md) — $100K print gate replaces spikeRatio; formula, handler order, live r distribution, performance notes, calibration recommendations.
+- [Spread Detection & OPRA conditions](spread-detection.md) — 15 observed codes mapped; Method A/B detection; effectiveBlockVolumeDollars netting; cancel-correction fix; flow_r_distribution TRUNCATED 2026-08-13.

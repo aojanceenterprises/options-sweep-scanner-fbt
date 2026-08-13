@@ -1,0 +1,107 @@
+SESSION — SPREAD DETECTION + CONDITION CODE MAPPING
+
+CONTEXT — READ BEFORE BUILDING
+
+The v2 institutional-print pipeline is live: $100K+ verified prints are the
+scan primitive, signals score on skew × concentration × relSize × otmMult,
+front page shows top 5. One audit finding from the original scoring review
+was never addressed and is now cheap to solve because we have tick-level
+print data: MULTI-LEG SPREAD CONTAMINATION.
+
+The problem: a vertical spread (e.g. a call debit spread) prints large
+volume on TWO strikes of the same expiry. Both legs currently count as
+institutional prints. But the sold leg is financing, not conviction — the
+real directional commitment is the NET debit, which can be a small
+fraction of the gross premium we're currently counting. Today a $2M/$1.8M
+two-leg spread shows as $3.8M of institutional premium when the actual bet
+is $200K. This inflates instDominantPremium (and therefore r and relSize),
+inflates concentration incorrectly, and can push spread structures onto
+the front page above genuine outright blocks.
+
+We also have 15 distinct OPRA condition codes sitting in the telemetry
+table (codes 209, 227, 233, 232, 219, 236, 240, 231, 237, 229, 228, 235,
+241, 234, 239) that were collected but never mapped. Some of these codes
+directly identify multi-leg/spread executions and intermarket sweeps —
+mapping them upgrades our spread detection from timing-inference to
+exchange-confirmed, and upgrades "institutional print" from size-inferred
+to sweep-confirmed.
+
+SEQUENCING NOTE (why this session comes before the calibration checkpoint):
+Netting spreads changes instDominantPremium, which changes r. The
+flow_r_distribution table currently pooling data for the FLOOR/CAP
+re-derivation would be contaminated by mixing pre-fix and post-fix values.
+At the end of this session: TRUNCATE flow_r_distribution and restart the
+5-session pooling clock on clean post-spread-netting data.
+
+PART 1 — CONDITION CODE MAPPING
+
+1. Map all 15 observed codes against Polygon/Massive's official options
+   conditions reference (GET /v3/reference/conditions?asset_class=options
+   — verify this endpoint works on our plan; if not, fetch the reference
+   list from their docs). Store the mapping as a static table in code:
+   { code, name, category } where category is one of:
+   REGULAR | SWEEP | MULTI_LEG | CANCEL_CORRECTION | OTHER.
+2. Persist the category onto each print at fetch time.
+3. Report back the full 15-code mapping table with names and categories
+   BEFORE using it in any logic — I want to see what our observed codes
+   actually are. Some may be mundane (late reports, corrections) and some
+   may be exactly the ISO sweep / spread-leg identifiers we want.
+
+PART 2 — SPREAD DETECTION (two methods, layered)
+
+Method A — exchange-confirmed (primary, when codes support it):
+   Any print whose condition category is MULTI_LEG is a spread leg by
+   the exchange's own declaration. No inference needed.
+
+Method B — timing-inference (fallback + cross-check):
+   Prints on DIFFERENT strikes of the same (symbol, expiry) whose
+   sip_timestamps fall within 100ms of each other and whose sizes are
+   within 10% of each other are presumed legs of one structure. Tune
+   thresholds if live data shows the window is wrong — log candidate
+   pairs with their actual gap and size ratio so we can inspect.
+
+Matched legs get grouped into a Structure { legs[], netPremium,
+grossPremium, structureType: "vertical" | "unknown-multi-leg" }.
+netPremium = |sum of signed leg premiums| where the bought leg is positive
+and sold leg negative — since we lack aggressor side, use the convention:
+the leg closer to ATM in a same-direction pair is presumed bought in a
+debit spread. Where presumption is ambiguous, netPremium = grossPremium ×
+0.25 as a conservative haircut, structureType "unknown-multi-leg", and
+flag it. Do not overclaim precision we don't have — the goal is to stop
+counting $3.8M when the bet is $200K, not to perfectly reconstruct every
+structure.
+
+PART 3 — SCORING INTEGRATION
+
+1. instDominantPremium: spread structures contribute netPremium, not
+   gross. Outright (unmatched) prints contribute full notional as today.
+2. concentration: a structure counts as ONE order (its netPremium as a
+   single print) — two matched legs must not read as two separate
+   institutional statements.
+3. The $100K institutional floor applies to the structure's netPremium —
+   a spread with $95K net no longer qualifies as institutional even if
+   each leg grossed $1M.
+4. Signal display: show a "SPREAD" tag on structures in drill-downs, with
+   net vs gross visible ("$200K net of $3.8M spread").
+5. SWEEP-category prints (exchange-confirmed intermarket sweeps): add a
+   sweepConfirmed boolean to prints and roll up to the signal ("N
+   exchange-confirmed sweeps"). Display only for now — no score change.
+
+PART 4 — RESET AND VERIFY
+
+1. TRUNCATE flow_r_distribution; pooling restarts on post-fix data.
+   The 5-session FLOOR/CAP re-derivation counts from tomorrow.
+2. Acceptance test, visual, then STOP:
+   - The 15-code mapping table with names/categories
+   - Today's signals re-scored: side-by-side old vs new
+     instDominantPremium, r, and score for every signal where spread
+     netting changed anything
+   - At least one concrete detected structure shown end to end (legs,
+     timestamps, gross, net, method A or B)
+   - Confirmation that any signal that DROPPED below the $100K
+     institutional floor after netting was removed from signals entirely
+   - New front-page top 5 vs yesterday's — did any spread structure fall
+     out?
+
+Do not touch the otmMult, FLOOR/CAP constants, front page layout, or
+universe list in this session.

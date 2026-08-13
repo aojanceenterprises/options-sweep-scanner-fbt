@@ -150,11 +150,24 @@ export interface FlowEntry {
   printsTruncated?: boolean;       // true = today's prints hit page cap; stats are incomplete
   isRetailDistributed?: boolean;   // RETAIL_DISTRIBUTED — only set when prints are complete
   blockPrintDollars?: number;      // dollar value of single largest print (lots × price × 100)
-  blockVolumeDollars?: number;     // sum of dollar value of ALL prints ≥ 100 lots on this contract
+  blockVolumeDollars?: number;     // sum of dollar value of ALL ≥100-lot prints on this contract (excl. cancel/corrections)
   originDayISO?: string;           // date of peak-volume day from 60-day lookback (when position was built)
   /** true = this contract's ticker hit the page cap on ≥1 scan side;
    *  chainOpenValue for this ticker is incomplete and must not be used for v2 relSize. */
   chainTruncated?: boolean;
+  // ── Spread-detection fields (set by runSpreadNetting) ─────────────────
+  /** blockVolumeDollars adjusted for spread netting. Long leg: unmatched + netPremium.
+   *  Short leg: unmatched only. Undefined when no spread detected. */
+  effectiveBlockVolumeDollars?: number;
+  /** blockPrintDollars adjusted for spread netting (for the $100K institutional gate).
+   *  Long leg: max(unmatchedMax, netPremium). Short leg: unmatchedMax only. */
+  effectiveBlockPrintDollars?: number;
+  /** True = this contract is the financing (sold) leg of a detected spread. */
+  isSpreadShortLeg?: boolean;
+  /** Spread structure info when this contract is part of a detected multi-leg structure. */
+  spreadInfo?: import("./spread-detector").ContractSpreadInfo;
+  /** True when ≥1 non-canceled print carries an exchange-confirmed ISO/SWEEP code. */
+  sweepConfirmed?: boolean;
 }
 
 export interface FlowSummary {
@@ -826,10 +839,21 @@ interface TradesCacheEntry {
   todayResult: SweepAnalysisResult | null; // today's ET-date prints — composition + timing
   originDayISO: string | null;             // peak-volume day — "built [date]" label in UI
   truncated: boolean;                      // today's prints hit page cap — stats are incomplete
+  /** Raw prints stored for spread detection (cross-contract timing match). */
+  rawPrints: import("./trades-client").PrintRecord[];
 }
 type SweepAnalysisResult = NonNullable<ReturnType<typeof sweepAnalysis>>;
 interface TradesCache { date: string; map: Map<string, TradesCacheEntry> }
 let _tradesCache: TradesCache = { date: "", map: new Map() };
+
+/**
+ * Return today's raw prints for a contract ticker.
+ * Used by runSpreadNetting (spread-detector.ts) for cross-contract timing matching.
+ * Returns [] when the contract was not enriched or had no trades today.
+ */
+export function getContractRawPrints(contractTicker: string): import("./trades-client").PrintRecord[] {
+  return _tradesCache.map.get(contractTicker)?.rawPrints ?? [];
+}
 
 // Raised from 10 → 25 to match ENRICH_CONCURRENCY. Polygon Developer plan has
 // no hard per-minute rate limit; the lower default was conservative.
@@ -930,12 +954,12 @@ export async function enrichWithTrades(
           try {
             const { prints, truncated } = await fetchTrades(ct, todayISO);
             const todayResult = sweepAnalysis(prints);
-            cache.set(ct, { todayResult, originDayISO, truncated });
+            cache.set(ct, { todayResult, originDayISO, truncated, rawPrints: prints });
             if (todayResult && todayResult.conditionCodes.length > 0) {
               recordConditionCodes(todayResult.conditionCodes, ct, todayISO);
             }
           } catch {
-            cache.set(ct, { todayResult: null, originDayISO, truncated: false });
+            cache.set(ct, { todayResult: null, originDayISO, truncated: false, rawPrints: [] });
           }
         })
       );

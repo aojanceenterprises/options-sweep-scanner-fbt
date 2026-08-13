@@ -45,6 +45,17 @@ interface PrintStats {
     pctVolumeFrom5Minus: number;
 }
 
+interface SpreadInfoData {
+    method: 'A' | 'B';
+    structureType: 'vertical' | 'unknown-multi-leg';
+    grossPremium: number;
+    netPremium: number;
+    isLong: boolean;
+    partnerStrike: number;
+    partnerContractTicker: string;
+    ambiguous: boolean;
+}
+
 interface ContractData {
     contractTicker: string;
     strike: number;
@@ -64,8 +75,13 @@ interface ContractData {
     isRetailDistributed?: boolean;
     blockPrintDollars?: number;
     blockVolumeDollars?: number;
+    effectiveBlockVolumeDollars?: number;
     printsTruncated?: boolean;
     originDayISO?: string | null;
+    // ── Spread detection ──────────────────────────────────────────────────
+    spreadInfo?: SpreadInfoData | null;
+    isSpreadShortLeg?: boolean;
+    sweepConfirmed?: boolean;
 }
 
 interface SignalData {
@@ -90,6 +106,7 @@ interface SignalData {
     blockVolumeDollars?: number;
     blockPct?: number;
     originDayISO?: string | null;
+    sweepConfirmedCount?: number;
     contracts: ContractData[];
 }
 
@@ -336,12 +353,41 @@ function ContractDrillDown({ signal }: { signal: SignalData }) {
                             key={c.contractTicker}
                             className={`grid grid-cols-[1fr_100px_72px_72px_72px_72px_72px_96px] gap-x-4 items-start py-1.5 border-t border-border/10 px-1 ${isSub ? 'opacity-60' : ''}`}
                         >
-                            <div className="font-mono text-xs text-foreground/80 flex gap-2 items-baseline">
-                                <span className="font-semibold">${c.strike}</span>
-                                {otm && <span className="text-muted-foreground text-[10px]">{otm}</span>}
-                                {c.isRetailDistributed && <span className="text-amber-400 text-[9px]">RETAIL</span>}
-                                {c.blockVolumeDollars != null && c.blockVolumeDollars > 0 && (
-                                    <span className="text-emerald-400 text-[9px]">{formatCurrencyShort(c.blockVolumeDollars)}</span>
+                            <div className="font-mono text-xs text-foreground/80 flex flex-col gap-0.5">
+                                <div className="flex gap-2 items-baseline">
+                                    <span className="font-semibold">${c.strike}</span>
+                                    {otm && <span className="text-muted-foreground text-[10px]">{otm}</span>}
+                                    {c.isRetailDistributed && <span className="text-amber-400 text-[9px]">RETAIL</span>}
+                                    {c.sweepConfirmed && (
+                                        <span className="text-blue-400 text-[9px]" title="Exchange-confirmed ISO sweep">ISO✓</span>
+                                    )}
+                                    {/* Effective institutional volume — spread-netted or gross */}
+                                    {(() => {
+                                        const vol = c.effectiveBlockVolumeDollars ?? c.blockVolumeDollars;
+                                        return vol != null && vol > 0 ? (
+                                            <span className="text-emerald-400 text-[9px]">{formatCurrencyShort(vol)}</span>
+                                        ) : null;
+                                    })()}
+                                </div>
+                                {/* Spread tag — shown when this contract is a leg of a detected structure */}
+                                {c.spreadInfo && (
+                                    <div className={`flex gap-1.5 items-center text-[9px] ${c.isSpreadShortLeg ? 'text-rose-400/70' : 'text-violet-400'}`}>
+                                        <span className="px-1 py-px rounded-sm border border-current font-semibold tracking-wide uppercase">
+                                            {c.spreadInfo.structureType === 'vertical' ? 'SPREAD' : 'MULTI-LEG'}
+                                        </span>
+                                        <span className="text-muted-foreground">
+                                            {c.isSpreadShortLeg
+                                                ? `sold vs $${c.spreadInfo.partnerStrike} · gross ${formatCurrencyShort(c.spreadInfo.grossPremium)}`
+                                                : `net ${formatCurrencyShort(c.spreadInfo.netPremium)} of ${formatCurrencyShort(c.spreadInfo.grossPremium)} spread`
+                                            }
+                                        </span>
+                                        {c.spreadInfo.ambiguous && (
+                                            <span className="text-zinc-500" title="Net direction ambiguous — 25% haircut applied">?</span>
+                                        )}
+                                        <span className="text-zinc-600 text-[8px]">
+                                            {c.spreadInfo.method === 'A' ? 'exch-confirmed' : 'timing-inferred'}
+                                        </span>
+                                    </div>
                                 )}
                             </div>
                             <div className="text-right">

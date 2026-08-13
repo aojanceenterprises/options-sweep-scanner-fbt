@@ -17,6 +17,7 @@
  */
 
 import type { PrintRecord } from "./trades-client";
+import { isCancelCorrection, isSweepConfirmed, isMultiLeg } from "./opra-conditions";
 
 // Thresholds in nanoseconds
 const BURST_GAP_NS           = 2_000_000_000; // 2s  — max intra-burst gap
@@ -51,7 +52,11 @@ export interface SweepAnalysisResult {
   dominantBurst: BurstSummary;
   allBursts: BurstSummary[];
   printStats: PrintStats;
-  conditionCodes: number[];  // all distinct OPRA codes seen — semantics TBD
+  conditionCodes: number[];  // all distinct OPRA codes seen
+  /** True when ≥1 non-canceled print carries an exchange-confirmed ISO/SWEEP code. */
+  sweepConfirmed: boolean;
+  /** True when ≥1 non-canceled print carries a MULTI_LEG condition code. */
+  multiLegSeen: boolean;
 }
 
 function nsToMs(ns: number): number {
@@ -153,24 +158,40 @@ export function sweepAnalysis(prints: PrintRecord[]): SweepAnalysisResult | null
   let totalSize          = 0;
   let maxPrintSize       = 0;
   let maxPrintDollars    = 0; // dollar value of the HIGHEST-NOTIONAL single print (lots × price × 100)
-  let blockVolumeDollars = 0; // sum of dollar value of ALL prints ≥ 100 lots
+  let blockVolumeDollars = 0; // sum of dollar value of ALL prints ≥ 100 lots (excluding cancel/corrections)
   let sizeFrom100Plus    = 0;
   let sizeFrom5Minus     = 0;
   const conditionSet = new Set<number>();
+  let sweepConfirmed = false;
+  let multiLegSeen   = false;
 
   for (const p of sorted) {
     const printDollars = p.size * p.price * 100;
+    const conditions   = p.conditions ?? [];
+    const isCancel     = isCancelCorrection(conditions);
+
+    // Always count volume for size statistics (cancels/corrections are still on the tape)
     totalSize += p.size;
     if (p.size > maxPrintSize) maxPrintSize = p.size;
-    // Track max by DOLLARS (not by size) — v2 institutional gate is $100K notional.
-    // A 10-lot print at $100/share ($100K) IS institutional; a 500-lot at $0.01 is not.
-    if (printDollars > maxPrintDollars) maxPrintDollars = Math.round(printDollars);
-    if (p.size >= 100) {
-      sizeFrom100Plus    += p.size;
-      blockVolumeDollars += printDollars; // count every institutional print, not just the biggest
-    }
     if (p.size <= 5) sizeFrom5Minus += p.size;
-    for (const c of p.conditions ?? []) conditionSet.add(c);
+    for (const c of conditions) conditionSet.add(c);
+
+    // Category flags (skip canceled/late prints)
+    if (!isCancel) {
+      if (isSweepConfirmed(conditions)) sweepConfirmed = true;
+      if (isMultiLeg(conditions))       multiLegSeen   = true;
+    }
+
+    // Dollar metrics: exclude CANCEL_CORRECTION prints — they represent trades that
+    // were canceled or are late/out-of-sequence. Their notional should not be counted
+    // as institutional premium. Max-print tracks dollars, not size.
+    if (!isCancel) {
+      if (printDollars > maxPrintDollars) maxPrintDollars = Math.round(printDollars);
+      if (p.size >= 100) {
+        sizeFrom100Plus    += p.size;
+        blockVolumeDollars += printDollars; // count every institutional print, not just the biggest
+      }
+    }
   }
 
   const printStats: PrintStats = {
@@ -190,5 +211,7 @@ export function sweepAnalysis(prints: PrintRecord[]): SweepAnalysisResult | null
     allBursts,
     printStats,
     conditionCodes: [...conditionSet].sort((a, b) => a - b),
+    sweepConfirmed,
+    multiLegSeen,
   };
 }

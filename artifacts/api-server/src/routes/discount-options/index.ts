@@ -13,11 +13,13 @@ import {
   getCacheAge,
   enrichWithFirstSpikeDate,
   enrichWithTrades,
+  getContractRawPrints,
   type FlowEntry,
   type BurstSummary,
   type PrintStats,
   type TickerCoverage,
 } from "../../lib/options-flow-scanner";
+import { runSpreadNetting } from "../../lib/spread-detector";
 import { getConditionTelemetry } from "../../lib/condition-telemetry";
 import { getEtDate } from "../../lib/et-date";
 import { db, flowRDistributionTable } from "@workspace/db";
@@ -168,6 +170,9 @@ interface FlowSignal {
   originDayISO: string | null;  // earliest peak-volume day across dominant contracts (position built date)
   /** true = ≥1 dominant contract's ticker hit the chain page cap; chainOpenValue untrustworthy for v2 relSize. */
   chainTruncated: boolean;
+  /** Number of dominant contracts with at least one exchange-confirmed ISO sweep print.
+   *  Display-only — no score impact. 0 when no print data or no ISO codes seen. */
+  sweepConfirmedCount: number;
 }
 
 // ─── Institutional Flow Score v2 ──────────────────────────────────────────
@@ -428,16 +433,25 @@ function computeSignalsV2(
     const expiry = parts[1];
     const { calls, puts, underlyingPrice, dte } = data;
 
-    // Institutional gate: blockPrintDollars ≥ $100K (requires enrichWithTrades)
-    const isInst = (f: FlowEntry) => (f.blockPrintDollars ?? 0) >= INST_NOTIONAL_FLOOR;
+    // Institutional gate: effectiveBlockPrintDollars ≥ $100K.
+    // effectiveBlockPrintDollars is set by runSpreadNetting:
+    //   • Long spread leg: max(unmatchedMaxPrint, structureNetPremium)
+    //   • Short spread leg: unmatchedMaxPrint only (spread financing leg excluded)
+    //   • Unmatched outright: original blockPrintDollars
+    // Falls back to blockPrintDollars when spread netting was not applicable.
+    const isInst = (f: FlowEntry) =>
+      (f.effectiveBlockPrintDollars ?? f.blockPrintDollars ?? 0) >= INST_NOTIONAL_FLOOR;
     const instCalls = calls.contracts.filter(isInst);
     const instPuts  = puts.contracts.filter(isInst);
 
-    // instDomPremium = sum(blockVolumeDollars) for institutional dominant contracts.
-    // blockVolumeDollars = all ≥100-lot print dollars on that contract — the best
-    // available proxy for "how much institutional money actually traded."
-    const instCallsPremium = instCalls.reduce((s, c) => s + (c.blockVolumeDollars ?? 0), 0);
-    const instPutsPremium  = instPuts.reduce((s, c) => s + (c.blockVolumeDollars ?? 0), 0);
+    // instDomPremium = sum of effective institutional premium across dominant contracts.
+    // effectiveBlockVolumeDollars incorporates spread netting:
+    //   • Long leg: unmatched_blockVolume + structureNetPremium (net replaces gross)
+    //   • Short leg: unmatched_blockVolume only (financing leg contributes 0)
+    //   • Outright: blockVolumeDollars unchanged
+    const effVol = (c: FlowEntry) => c.effectiveBlockVolumeDollars ?? c.blockVolumeDollars ?? 0;
+    const instCallsPremium = instCalls.reduce((s, c) => s + effVol(c), 0);
+    const instPutsPremium  = instPuts.reduce((s, c) => s + effVol(c), 0);
 
     // Signal criteria:
     //   1. At least one institutional contract on the dominant side
@@ -473,9 +487,12 @@ function computeSignalsV2(
       }
     }
 
-    // Largest single institutional print across dominant contracts
+    // Largest single "institutional order" across dominant contracts.
+    // For spread structures: the structure's netPremium is substituted for the gross
+    // single-print — the whole structure counts as ONE order per brief §3.2.
+    // effectiveBlockPrintDollars captures this on the long leg; falls back to gross.
     const largestSinglePrintDollars = instDomContracts.reduce(
-      (max, c) => Math.max(max, c.blockPrintDollars ?? 0), 0
+      (max, c) => Math.max(max, c.effectiveBlockPrintDollars ?? c.blockPrintDollars ?? 0), 0
     );
 
     // chainOpenValue and truncation flags from coverage
@@ -484,9 +501,9 @@ function computeSignalsV2(
     const chainTruncated   = instDomContracts.some(c => c.chainTruncated === true);
     const printsTruncated  = instDomContracts.some(c => c.printsTruncated === true);
 
-    // Sort by blockVolumeDollars descending (highest institutional premium first)
+    // Sort by effective institutional premium descending (spread-netted)
     const sortedContracts = [...instDomContracts].sort(
-      (a, b) => (b.blockVolumeDollars ?? 0) - (a.blockVolumeDollars ?? 0)
+      (a, b) => effVol(b) - effVol(a)
     );
 
     const ivValues = sortedContracts.map(f => f.iv).filter((v): v is number => v !== null);
@@ -515,7 +532,7 @@ function computeSignalsV2(
       dte,
       direction,
       sweepCount: instDomContracts.length,
-      dominantPremium: instDomPremium,    // institutional premium only
+      dominantPremium: instDomPremium,    // institutional premium (spread-netted where applicable)
       opposingPremium: instOppPremium,    // institutional premium only
       premiumRatio,
       underlyingPrice,
@@ -535,6 +552,7 @@ function computeSignalsV2(
         : 0,
       originDayISO: null,
       chainTruncated,
+      sweepConfirmedCount: instDomContracts.filter(c => c.sweepConfirmed).length,
     });
   }
 
@@ -581,6 +599,17 @@ router.get("/discount-options/signals", async (req, res): Promise<void> => {
     // 60-day daily-bar lookback) is expensive and not needed until we know which
     // contracts are dominant. It is fetched in the post-formation step below.
     await enrichWithTrades(enrichCandidates, todayISO, { skipOriginDay: true });
+
+    // ── Step 1.5: Spread detection and premium netting ────────────────────
+    // Must run AFTER enrichWithTrades (raw prints now in cache) and BEFORE
+    // computeSignalsV2 (which reads effectiveBlockVolumeDollars / effectiveBlockPrintDollars).
+    //
+    // runSpreadNetting stamps:
+    //   • effectiveBlockVolumeDollars: netPremium for long leg, 0 for short leg, gross for outright
+    //   • effectiveBlockPrintDollars:  used for the $100K institutional gate
+    //   • isSpreadShortLeg / spreadInfo: display tags for drill-downs
+    //   • sweepConfirmed: ISO exchange-confirmed flag (display only)
+    runSpreadNetting(enrichCandidates, getContractRawPrints);
 
     // ── Step 2: Form signals using v2 institutional detection ─────────────
     const signals = computeSignalsV2(scan.flows, scan.perTickerCoverage);
