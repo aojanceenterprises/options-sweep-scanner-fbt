@@ -1,0 +1,111 @@
+CONTEXT — READ BEFORE BUILDING
+
+We just upgraded our market data plan from Options Starter ($29) to Options
+Developer ($79) on Massive (formerly Polygon — same API, rebranded; legacy
+api.polygon.io paths may still work but confirm which base URL this app uses
+and that our key now authorizes the new endpoint before building anything).
+
+What this unlocks: GET /v3/trades/{optionsTicker} — tick-level individual
+prints, 15-minute delayed, 4 years of history. Each record contains: price,
+size, exchange ID, sip_timestamp and participant_timestamp (nanosecond UTC),
+sequence_number, and a conditions[] array of OPRA condition codes.
+Query params: timestamp (YYYY-MM-DD or nanosecond ts, supports .gte/.lte
+modifiers), order, sort, limit (default 1000, max 50000). Paginated via
+next_url — IMPORTANT: if our requests route through any proxy layer, next_url
+comes back pointing at the raw API domain and must be rewritten through our
+base URL or pagination will 401. Check how the existing snapshot calls are
+routed and match that pattern.
+
+WHY WE'RE DOING THIS
+
+The "Since" column is currently an inference: we find the peak-volume day
+from daily bars, then the peak-volume minute from minute bars, and display
+that minute as when the sweep hit. Known failure modes: opening-auction
+noise masquerading as sweep time, peak minute ≠ sweep start, and no ability
+to distinguish one 8,000-lot institutional sweep from 8,000 retail 1-lot
+trades. The trades endpoint eliminates all of this — we can now see the
+actual prints. The two-pass inference gets demoted to fallback only.
+
+This also feeds the Signal Integrity Engine we built: print-level data lets
+us detect when a "spike" is actually distributed retail flow rather than
+institutional size, which becomes a new integrity flag.
+
+INVARIANTS AND PITFALLS
+
+- Timestamps are UTC nanoseconds. Convert to America/New_York for display.
+  Divide by 1e6 for JS millisecond dates — do not lose precision by parsing
+  as float where avoidable; use BigInt or string slicing for the ns values.
+- 15-minute delay applies. The most recent ~15 min of prints won't exist yet.
+  Never interpret "no trades in the last 15 min" as no activity.
+- DO NOT fetch trades for all ~49,000 scanned contracts. Trades are fetched
+  ONLY for the dominant contracts of signals that survive computeSignals()
+  and the integrity pass — typically a few dozen contracts per scan cycle.
+  Cache per contract per day; a contract's historical prints don't change.
+- We do not yet know which OPRA condition codes appear in practice or what
+  Massive's integer→meaning mapping is. Do NOT hardcode condition semantics.
+  Collect and persist every distinct condition code seen, with counts. We
+  will map them (ISO/intermarket sweep etc.) in a follow-up session once we
+  see real data.
+- If the trades call fails or returns empty for a contract, fall back to the
+  existing peak-minute inference and mark the result source as "inferred"
+  vs "prints" so the UI can distinguish. Never silently blend the two.
+
+WHAT TO BUILD — TRADES-BASED SWEEP TIMING
+
+1. tradesClient: fetch all of today's prints for a given contract
+   (timestamp=today, sort ascending, paginate fully, respect the proxy
+   next_url rewrite). Second mode: fetch a specific historical date, used
+   when the signal's activity references a prior day.
+
+2. sweepAnalysis(prints[]) — pure function, unit-testable:
+   a. CLUSTERING: group prints into bursts. A burst = consecutive prints
+      where the gap between prints is ≤ 2 seconds. Merge bursts separated
+      by < 5 seconds.
+   b. For each burst compute: startTime (first print), endTime, totalSize,
+      printCount, maxPrintSize, distinctExchanges, vwap (size-weighted),
+      multiExchangeSimultaneous (true if prints on 3+ different exchanges
+      within any 500ms window inside the burst — the intermarket sweep
+      signature).
+   c. Identify the DOMINANT burst = largest totalSize.
+   d. sweepStart = dominant burst's first-print timestamp. This replaces
+      the old "Since" value.
+   e. Print-size distribution for the whole day: totalSize, printCount,
+      avgPrintSize, maxPrintSize, pctVolumeFromPrints>=100lots,
+      pctVolumeFromPrints<=5lots.
+
+3. New fields on the dominant-contract records and rolled up to FlowSignal:
+   sweepStart (replaces Since), sinceSource ("prints" | "inferred"),
+   dominantBurst summary, printStats, conditionCodesSeen.
+
+4. NEW INTEGRITY FLAG — RETAIL_DISTRIBUTED:
+   If a signal's dominant contracts show avgPrintSize < 5 AND no single
+   print ≥ 100 lots AND pctVolumeFromPrints>=100lots < 10%, flag it.
+   Meaning: the volume spike is real but composed of small distributed
+   trades, not institutional size. This flag feeds the existing confidence
+   tier logic (counts like any other flag).
+   Conversely add BLOCK_PRESENT as a positive annotation (not a flag) when
+   any single print ≥ 500 lots exists — surface it in the UI.
+
+5. UI changes:
+   - "Since" column now shows the prints-derived time, with a small
+     indicator when sinceSource = "inferred" (fallback path).
+   - Expanded signal detail panel: dominant burst summary line
+     ("2,400 contracts across 14 prints on 5 exchanges in 41s starting
+     10:32:17a") and the print-size distribution.
+   - RETAIL_DISTRIBUTED and BLOCK_PRESENT surfaced with the other
+     integrity flags.
+
+6. Condition code telemetry: a small persisted table
+   (code, count, firstSeen, exampleContract) accumulated across scans,
+   plus an internal route or log dump to read it.
+
+ACCEPTANCE TEST (do this before declaring done)
+
+Pick 3 current live signals. For each, show side by side: the OLD inferred
+Since time vs the NEW prints-derived sweepStart, plus the dominant burst
+summary and print distribution. Also dump the distinct condition codes seen
+so far with counts. Present all of this visually (table in the UI or a
+simple report page) — not terminal JSON. Then STOP and report results
+before making any further changes. Do not proceed to condition-code
+interpretation or aggressor-side work — those are explicitly out of scope
+for this session.

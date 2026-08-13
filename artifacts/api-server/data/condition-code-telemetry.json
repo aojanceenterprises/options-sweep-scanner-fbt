@@ -1,0 +1,92 @@
+[
+  {
+    "code": 209,
+    "count": 359,
+    "firstSeen": "2026-08-13",
+    "exampleContract": "O:SOXL260821P00107000"
+  },
+  {
+    "code": 227,
+    "count": 330,
+    "firstSeen": "2026-08-13",
+    "exampleContract": "O:SOXL260821P00107000"
+  },
+  {
+    "code": 232,
+    "count": 276,
+    "firstSeen": "2026-08-13",
+    "exampleContract": "O:SOXL260821P00107000"
+  },
+  {
+    "code": 233,
+    "count": 291,
+    "firstSeen": "2026-08-13",
+    "exampleContract": "O:SOXL260821P00107000"
+  },
+  {
+    "code": 236,
+    "count": 129,
+    "firstSeen": "2026-08-13",
+    "exampleContract": "O:SOXL260821P00107000"
+  },
+  {
+    "code": 219,
+    "count": 176,
+    "firstSeen": "2026-08-13",
+    "exampleContract": "O:SOXL260911P00097000"
+  },
+  {
+    "code": 228,
+    "count": 6,
+    "firstSeen": "2026-08-13",
+    "exampleContract": "O:SOXL260821P00105000"
+  },
+  {
+    "code": 235,
+    "count": 6,
+    "firstSeen": "2026-08-13",
+    "exampleContract": "O:SOXL260821P00105000"
+  },
+  {
+    "code": 240,
+    "count": 39,
+    "firstSeen": "2026-08-13",
+    "exampleContract": "O:MRNA260821C00064000"
+  },
+  {
+    "code": 231,
+    "count": 36,
+    "firstSeen": "2026-08-13",
+    "exampleContract": "O:CSCO260828C00140000"
+  },
+  {
+    "code": 241,
+    "count": 2,
+    "firstSeen": "2026-08-13",
+    "exampleContract": "O:MRNA260821C00073000"
+  },
+  {
+    "code": 237,
+    "count": 24,
+    "firstSeen": "2026-08-13",
+    "exampleContract": "O:SMCI260814C00039500"
+  },
+  {
+    "code": 229,
+    "count": 7,
+    "firstSeen": "2026-08-13",
+    "exampleContract": "O:SMCI260814C00037500"
+  },
+  {
+    "code": 234,
+    "count": 2,
+    "firstSeen": "2026-08-13",
+    "exampleContract": "O:CSCO260814C00125000"
+  },
+  {
+    "code": 239,
+    "count": 1,
+    "firstSeen": "2026-08-13",
+    "exampleContract": "O:SMCI260814C00037000"
+  }
+]

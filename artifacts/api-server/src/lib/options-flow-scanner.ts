@@ -10,6 +10,11 @@
  */
 
 import { logger } from "./logger";
+import { fetchTrades } from "./trades-client";
+import { sweepAnalysis, type BurstSummary, type PrintStats } from "./sweep-analysis";
+import { recordConditionCodes } from "./condition-telemetry";
+
+export type { BurstSummary, PrintStats };
 
 const POLYGON_BASE = "https://api.polygon.io";
 const API_KEY = process.env.POLYGON_API_KEY ?? "";
@@ -96,11 +101,19 @@ export interface FlowEntry {
   lastPrice: number;          // day.close (~15-min delayed)
   timeValue: number;          // lastPrice − intrinsic value (per share). The actual directional bet.
   approxPremium: number;      // dayVolume × lastPrice × 100
-  detectedAt: number;         // ms epoch when we first saw or last saw new volume on this contract
+  detectedAt: number;         // ms epoch — inferred peak-volume minute (fallback "Since" value)
   iv: number | null;
   delta: number | null;
   gamma: number | null;
   theta: number | null;
+  // ── Trades-derived fields (set by enrichWithTrades) ───────────────────
+  sweepStartMs?: number;           // ms — first print of dominant burst from v3/trades
+  sinceSource?: "prints" | "inferred"; // whether sweepStartMs came from real prints
+  dominantBurst?: BurstSummary;
+  printStats?: PrintStats;
+  conditionCodesSeen?: number[];
+  isRetailDistributed?: boolean;   // RETAIL_DISTRIBUTED integrity flag
+  hasBlock?: boolean;              // BLOCK_PRESENT — any single print ≥ 500 lots
 }
 
 export interface FlowSummary {
@@ -426,6 +439,133 @@ export async function getFlowScan(
 
 export function getCacheAge(): number | null {
   return scanCache ? Date.now() - scanCache.at : null;
+}
+
+// ---------------------------------------------------------------------------
+// Trades-based sweep enrichment (primary "Since" source)
+//
+// Two-pass lookup per contract:
+//   Pass 1 — daily bars → peak volume day (same as inference pass 1)
+//   Pass 2 — v3/trades for that day → sweepAnalysis() → exact burst start time
+//
+// Falls back to the already-set detectedAt (inferred minute-bar peak) when
+// trades return empty or fail.  Both values are preserved on the entry so the
+// UI can show them side-by-side and the acceptance test can compare.
+// ---------------------------------------------------------------------------
+
+interface TradesCacheEntry { result: ReturnType<typeof sweepAnalysis> }
+interface TradesCache { date: string; map: Map<string, TradesCacheEntry> }
+let _tradesCache: TradesCache = { date: "", map: new Map() };
+
+const TRADES_CONCURRENCY = 10; // lower than aggs — trades pages are heavier
+const TRADES_BATCH_DELAY = 150;
+
+/**
+ * Primary "Since" enrichment.  Must be called AFTER enrichWithFirstSpikeDate
+ * so detectedAt is already set as the inferred fallback.
+ *
+ * Mutates each entry to add: sweepStartMs, sinceSource, dominantBurst,
+ * printStats, conditionCodesSeen, isRetailDistributed, hasBlock.
+ */
+export async function enrichWithTrades(
+  entries: FlowEntry[],
+  todayISO: string,
+): Promise<void> {
+  if (_tradesCache.date !== todayISO) {
+    _tradesCache = { date: todayISO, map: new Map() };
+  }
+  const cache = _tradesCache.map;
+
+  const uniqueTickers = [...new Set(entries.map((e) => e.contractTicker))];
+  const toFetch = uniqueTickers.filter((ct) => !cache.has(ct));
+
+  if (toFetch.length > 0) {
+    // ── Pass 1: daily bars → peak volume day ─────────────────────────────
+    const fromISO = new Date(new Date(todayISO).getTime() - FIRST_SPIKE_LOOKBACK * 86_400_000)
+      .toISOString().slice(0, 10);
+
+    const peakDayMap = new Map<string, string>(); // ct → dayISO
+
+    logger.info({ count: toFetch.length }, "options-flow: trades pass 1 — daily bars");
+
+    for (let i = 0; i < toFetch.length; i += ENRICH_CONCURRENCY) {
+      await Promise.allSettled(
+        toFetch.slice(i, i + ENRICH_CONCURRENCY).map(async (ct) => {
+          try {
+            const path =
+              `/v2/aggs/ticker/${encodeURIComponent(ct)}/range/1/day/${fromISO}/${todayISO}` +
+              `?adjusted=true&limit=${FIRST_SPIKE_LOOKBACK}&sort=asc`;
+            const json = await polygonGet(path) as { results?: { t: number; v: number }[] };
+            const bars = (json.results ?? []).filter((b) => b.v >= FIRST_SPIKE_MIN_VOL);
+            const peak = bars.reduce<{ t: number; v: number } | null>(
+              (best, b) => (!best || b.v > best.v ? b : best), null
+            );
+            if (peak) {
+              peakDayMap.set(ct, new Date(peak.t).toISOString().slice(0, 10));
+            } else {
+              cache.set(ct, { result: null });
+            }
+          } catch {
+            cache.set(ct, { result: null });
+          }
+        })
+      );
+      if (i + ENRICH_CONCURRENCY < toFetch.length) await sleep(ENRICH_BATCH_DELAY);
+    }
+
+    // ── Pass 2: v3/trades for each contract's peak day ───────────────────
+    const toFetchTrades = [...peakDayMap.entries()];
+
+    logger.info({ count: toFetchTrades.length }, "options-flow: trades pass 2 — v3/trades");
+
+    for (let i = 0; i < toFetchTrades.length; i += TRADES_CONCURRENCY) {
+      await Promise.allSettled(
+        toFetchTrades.slice(i, i + TRADES_CONCURRENCY).map(async ([ct, dayISO]) => {
+          try {
+            const prints = await fetchTrades(ct, dayISO);
+            const result = sweepAnalysis(prints);
+            cache.set(ct, { result });
+            if (result && result.conditionCodes.length > 0) {
+              recordConditionCodes(result.conditionCodes, ct, todayISO);
+            }
+          } catch {
+            cache.set(ct, { result: null });
+          }
+        })
+      );
+      if (i + TRADES_CONCURRENCY < toFetchTrades.length) await sleep(TRADES_BATCH_DELAY);
+    }
+
+    logger.info({ resolved: cache.size }, "options-flow: trades enrichment complete");
+  }
+
+  // ── Stamp entries ─────────────────────────────────────────────────────
+  for (const entry of entries) {
+    const cached = cache.get(entry.contractTicker);
+    if (!cached) continue;
+
+    const result = cached.result;
+    if (result) {
+      entry.sweepStartMs      = result.sweepStartMs;
+      entry.sinceSource       = "prints";
+      entry.dominantBurst     = result.dominantBurst;
+      entry.printStats        = result.printStats;
+      entry.conditionCodesSeen = result.conditionCodes;
+
+      // RETAIL_DISTRIBUTED flag (spec): avg print size < 5, max < 100 lots,
+      // and < 10% of volume from prints ≥ 100 lots
+      entry.isRetailDistributed =
+        result.printStats.avgPrintSize < 5 &&
+        result.printStats.maxPrintSize < 100 &&
+        result.printStats.pctVolumeFrom100Plus < 10;
+
+      // BLOCK_PRESENT positive annotation: any single print ≥ 500 lots
+      entry.hasBlock = result.printStats.maxPrintSize >= 500;
+    } else {
+      // Trades returned nothing — detectedAt (inferred) is already set
+      entry.sinceSource = "inferred";
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------

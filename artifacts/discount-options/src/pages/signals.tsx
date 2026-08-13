@@ -24,6 +24,47 @@ function formatNumber(n: number) {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
+interface BurstSummary {
+    startTimeMs: number;
+    endTimeMs: number;
+    durationSec: number;
+    totalSize: number;
+    printCount: number;
+    maxPrintSize: number;
+    distinctExchanges: number;
+    vwap: number;
+    multiExchangeSimultaneous: boolean;
+}
+
+interface PrintStats {
+    totalSize: number;
+    printCount: number;
+    avgPrintSize: number;
+    maxPrintSize: number;
+    pctVolumeFrom100Plus: number;
+    pctVolumeFrom5Minus: number;
+}
+
+interface ContractData {
+    contractTicker: string;
+    strike: number;
+    contractType: string;
+    dayVolume: number;
+    openInterest: number;
+    spikeRatio: number;
+    approxPremium: number;
+    lastPrice: number;
+    timeValue?: number | null;
+    otmPct?: number | null;
+    detectedAt?: number | null;       // inferred (minute-bar peak) — fallback
+    sweepStartMs?: number | null;     // trades-derived sweep start — primary
+    sinceSource?: 'prints' | 'inferred' | null;
+    dominantBurst?: BurstSummary | null;
+    printStats?: PrintStats | null;
+    isRetailDistributed?: boolean;
+    hasBlock?: boolean;
+}
+
 interface SignalData {
     symbol: string;
     expiry: string;
@@ -38,19 +79,10 @@ interface SignalData {
     convictionScore?: number | null;
     convictionLabel?: string | null;
     latestDetectedAt?: number | null;
-    contracts: Array<{
-        contractTicker: string;
-        strike: number;
-        contractType: string;
-        dayVolume: number;
-        openInterest: number;
-        spikeRatio: number;
-        approxPremium: number;
-        lastPrice: number;
-        timeValue?: number | null;
-        otmPct?: number | null;
-        detectedAt?: number | null;
-    }>;
+    sinceSource?: 'prints' | 'inferred' | 'mixed' | null;
+    isRetailDistributed?: boolean;
+    hasBlock?: boolean;
+    contracts: ContractData[];
 }
 
 // ─── Category Config ──────────────────────────────────────────────────────────
@@ -215,11 +247,20 @@ function SignalRow({ signal, accentOverride }: { signal: SignalData; accentOverr
                     </span>
                 </div>
 
-                {/* Detected date */}
-                <div className="text-right">
+                {/* Since — sweep start time with source indicator */}
+                <div className="text-right flex flex-col items-end gap-0.5">
                     <span className="font-mono text-xs text-muted-foreground/60 tabular-nums">
                         {formatDetectedDate(signal.latestDetectedAt)}
                     </span>
+                    {/* dot: filled=prints, hollow=inferred, half=mixed */}
+                    <span
+                        title={signal.sinceSource === 'prints' ? 'From real trade prints' : signal.sinceSource === 'mixed' ? 'Some inferred' : 'Inferred from volume bars'}
+                        className={`w-1.5 h-1.5 rounded-full ${
+                            signal.sinceSource === 'prints'   ? 'bg-emerald-400' :
+                            signal.sinceSource === 'mixed'    ? 'bg-amber-400'   :
+                                                                'bg-zinc-600'
+                        }`}
+                    />
                 </div>
 
                 {/* Score */}
@@ -272,45 +313,113 @@ function SignalRow({ signal, accentOverride }: { signal: SignalData; accentOverr
 
             {/* Expanded contract detail */}
             {expanded && (
-                <div className="px-4 py-3 border-t border-border/20 bg-black/20">
-                    <div className="grid grid-cols-[1fr_56px_72px_72px_72px_72px_72px_96px] gap-x-4 mb-1.5 px-1">
-                        {['Contract', 'Date', 'Vol', 'OI', 'Spike', 'Last', 'Time Val', 'Premium'].map(h => (
-                            <span key={h} className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground/50 text-right first:text-left">{h}</span>
-                        ))}
-                    </div>
-                    {signal.contracts.map(c => {
-                        const otm = c.otmPct != null
-                            ? c.otmPct >  0.5 ? `+${c.otmPct.toFixed(1)}% OTM`
-                            : c.otmPct < -0.5 ? `${c.otmPct.toFixed(1)}% ITM`
-                            : 'ATM' : '';
-                        const tv = c.timeValue ?? null;
-                        const tvColor = tv === null ? 'text-muted-foreground' : tv >= 0.50 ? 'text-emerald-400' : tv >= 0.15 ? 'text-amber-400' : 'text-rose-400';
-                        return (
-                            <div key={c.contractTicker} className="grid grid-cols-[1fr_56px_72px_72px_72px_72px_72px_96px] gap-x-4 items-center py-1.5 border-t border-border/10 px-1">
-                                <div className="font-mono text-xs text-foreground/80 flex gap-2 items-baseline">
-                                    <span className="font-semibold">${c.strike}</span>
-                                    {otm && <span className="text-muted-foreground text-[10px]">{otm}</span>}
-                                </div>
-                                <span className="font-mono text-xs text-right text-muted-foreground/70 tabular-nums">
-                                    {formatDetectedDate(c.detectedAt)}
+                <div className="border-t border-border/20 bg-black/20">
+
+                    {/* ── Integrity flags ── */}
+                    {(signal.isRetailDistributed || signal.hasBlock) && (
+                        <div className="flex gap-2 px-4 pt-3 pb-0">
+                            {signal.isRetailDistributed && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-300 font-mono text-[10px] uppercase tracking-wider">
+                                    ⚠ Retail Distributed
                                 </span>
-                                <span className="font-mono text-xs text-right">{formatNumber(c.dayVolume)}</span>
-                                <span className="font-mono text-xs text-right text-muted-foreground">{formatNumber(c.openInterest)}</span>
-                                <span className="font-mono text-xs text-right">
-                                    <span className={`px-1.5 py-0.5 rounded-sm border text-[10px] ${
-                                        c.spikeRatio >= 10 ? 'bg-red-500/15 text-red-400 border-red-500/25' :
-                                        c.spikeRatio >= 5  ? 'bg-orange-500/15 text-orange-400 border-orange-500/25' :
-                                                             'bg-amber-500/15 text-amber-400 border-amber-500/25'
-                                    }`}>
-                                        {c.openInterest === 0 ? 'NEW' : `${c.spikeRatio.toFixed(1)}×`}
+                            )}
+                            {signal.hasBlock && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 font-mono text-[10px] uppercase tracking-wider">
+                                    ✦ Block Present ≥500
+                                </span>
+                            )}
+                        </div>
+                    )}
+
+                    {/* ── Contract rows ── */}
+                    <div className="px-4 py-3">
+                        <div className="grid grid-cols-[1fr_100px_72px_72px_72px_72px_72px_96px] gap-x-4 mb-1.5 px-1">
+                            {['Contract', 'Sweep / Inferred', 'Vol', 'OI', 'Spike', 'Last', 'Time Val', 'Premium'].map(h => (
+                                <span key={h} className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground/50 text-right first:text-left">{h}</span>
+                            ))}
+                        </div>
+                        {signal.contracts.map(c => {
+                            const otm = c.otmPct != null
+                                ? c.otmPct >  0.5 ? `+${c.otmPct.toFixed(1)}% OTM`
+                                : c.otmPct < -0.5 ? `${c.otmPct.toFixed(1)}% ITM`
+                                : 'ATM' : '';
+                            const tv = c.timeValue ?? null;
+                            const tvColor = tv === null ? 'text-muted-foreground' : tv >= 0.50 ? 'text-emerald-400' : tv >= 0.15 ? 'text-amber-400' : 'text-rose-400';
+                            const sweepTime    = c.sweepStartMs   ? formatDetectedDate(c.sweepStartMs)  : null;
+                            const inferredTime = c.detectedAt     ? formatDetectedDate(c.detectedAt)    : null;
+                            const hasPrints    = c.sinceSource === 'prints';
+                            return (
+                                <div key={c.contractTicker} className="grid grid-cols-[1fr_100px_72px_72px_72px_72px_72px_96px] gap-x-4 items-start py-1.5 border-t border-border/10 px-1">
+                                    <div className="font-mono text-xs text-foreground/80 flex gap-2 items-baseline">
+                                        <span className="font-semibold">${c.strike}</span>
+                                        {otm && <span className="text-muted-foreground text-[10px]">{otm}</span>}
+                                        {c.isRetailDistributed && <span className="text-amber-400 text-[9px]">RETAIL</span>}
+                                        {c.hasBlock && <span className="text-emerald-400 text-[9px]">BLOCK</span>}
+                                    </div>
+                                    {/* Side-by-side: prints-derived vs inferred — acceptance test column */}
+                                    <div className="text-right">
+                                        {hasPrints && sweepTime ? (
+                                            <div className="flex flex-col items-end gap-0.5">
+                                                <span className="font-mono text-[10px] text-emerald-400 tabular-nums">{sweepTime}</span>
+                                                {inferredTime && inferredTime !== sweepTime && (
+                                                    <span className="font-mono text-[9px] text-zinc-600 tabular-nums line-through">{inferredTime}</span>
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <span className="font-mono text-[10px] text-zinc-500 tabular-nums">{inferredTime ?? '—'}</span>
+                                        )}
+                                    </div>
+                                    <span className="font-mono text-xs text-right">{formatNumber(c.dayVolume)}</span>
+                                    <span className="font-mono text-xs text-right text-muted-foreground">{formatNumber(c.openInterest)}</span>
+                                    <span className="font-mono text-xs text-right">
+                                        <span className={`px-1.5 py-0.5 rounded-sm border text-[10px] ${
+                                            c.spikeRatio >= 10 ? 'bg-red-500/15 text-red-400 border-red-500/25' :
+                                            c.spikeRatio >= 5  ? 'bg-orange-500/15 text-orange-400 border-orange-500/25' :
+                                                                 'bg-amber-500/15 text-amber-400 border-amber-500/25'
+                                        }`}>
+                                            {c.openInterest === 0 ? 'NEW' : `${c.spikeRatio.toFixed(1)}×`}
+                                        </span>
                                     </span>
-                                </span>
-                                <span className="font-mono text-xs text-right">${c.lastPrice.toFixed(2)}</span>
-                                <span className={`font-mono text-xs text-right ${tvColor}`}>{tv !== null ? `$${tv.toFixed(2)}` : '—'}</span>
-                                <span className={`font-mono text-xs text-right font-medium ${dirColor}`}>{formatCurrencyShort(c.approxPremium)}</span>
+                                    <span className="font-mono text-xs text-right">${c.lastPrice.toFixed(2)}</span>
+                                    <span className={`font-mono text-xs text-right ${tvColor}`}>{tv !== null ? `$${tv.toFixed(2)}` : '—'}</span>
+                                    <span className={`font-mono text-xs text-right font-medium ${dirColor}`}>{formatCurrencyShort(c.approxPremium)}</span>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    {/* ── Dominant burst summary (first contract that has prints data) ── */}
+                    {(() => {
+                        const lead = signal.contracts.find(c => c.sinceSource === 'prints' && c.dominantBurst);
+                        if (!lead?.dominantBurst || !lead.printStats) return null;
+                        const b  = lead.dominantBurst;
+                        const ps = lead.printStats;
+                        const startLabel = formatDetectedDate(b.startTimeMs);
+                        return (
+                            <div className="mx-4 mb-3 p-3 rounded-lg border border-border/20 bg-zinc-900/40">
+                                <p className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground/40 mb-2">Dominant Sweep Burst</p>
+                                <p className="font-mono text-xs text-foreground/80">
+                                    <span className="text-white font-semibold">{formatNumber(b.totalSize)}</span> contracts across{' '}
+                                    <span className="text-white font-semibold">{b.printCount}</span> prints on{' '}
+                                    <span className="text-white font-semibold">{b.distinctExchanges}</span> exchange{b.distinctExchanges !== 1 ? 's' : ''}{' '}
+                                    in <span className="text-white font-semibold">{b.durationSec}s</span> starting{' '}
+                                    <span className="text-emerald-400 font-semibold">{startLabel}</span>
+                                    {b.multiExchangeSimultaneous && (
+                                        <span className="ml-2 px-1.5 py-0.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-[9px] uppercase tracking-wider">
+                                            Intermarket
+                                        </span>
+                                    )}
+                                </p>
+                                <div className="mt-2 flex gap-4 text-[10px] font-mono text-muted-foreground/60">
+                                    <span>avg print <span className="text-foreground/70">{ps.avgPrintSize.toFixed(1)}</span></span>
+                                    <span>max <span className="text-foreground/70">{formatNumber(ps.maxPrintSize)}</span></span>
+                                    <span>≥100-lot <span className={ps.pctVolumeFrom100Plus >= 50 ? 'text-emerald-400' : 'text-foreground/70'}>{ps.pctVolumeFrom100Plus.toFixed(0)}%</span></span>
+                                    <span>≤5-lot <span className={ps.pctVolumeFrom5Minus >= 60 ? 'text-amber-400' : 'text-foreground/70'}>{ps.pctVolumeFrom5Minus.toFixed(0)}%</span></span>
+                                    <span>vwap <span className="text-foreground/70">${b.vwap.toFixed(2)}</span></span>
+                                </div>
                             </div>
                         );
-                    })}
+                    })()}
                 </div>
             )}
         </div>

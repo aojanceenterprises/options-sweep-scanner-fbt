@@ -12,8 +12,12 @@ import {
   getFlowScan,
   getCacheAge,
   enrichWithFirstSpikeDate,
+  enrichWithTrades,
   type FlowEntry,
+  type BurstSummary,
+  type PrintStats,
 } from "../../lib/options-flow-scanner";
+import { getConditionTelemetry } from "../../lib/condition-telemetry";
 
 const router: IRouter = Router();
 
@@ -144,7 +148,11 @@ interface FlowSignal {
   avgIv: number | null;
   convictionScore: number;      // 0–100
   convictionLabel: string;      // Low | Moderate | Strong | Extreme
-  latestDetectedAt: number;     // ms epoch — earliest first-spike date among dominant contracts (when position was originally built)
+  latestDetectedAt: number;     // ms epoch — earliest sweep start among dominant contracts
+  // ── Trades-derived roll-ups ───────────────────────────────────────────
+  sinceSource: "prints" | "inferred" | "mixed"; // source of latestDetectedAt
+  isRetailDistributed: boolean; // any dominant contract flagged RETAIL_DISTRIBUTED
+  hasBlock: boolean;            // any dominant contract has a ≥500-lot print
 }
 
 // ─── Flow Intensity Score ──────────────────────────────────────────────────
@@ -496,28 +504,46 @@ function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
 
 router.get("/discount-options/signals", async (req, res): Promise<void> => {
   try {
-    const scan  = await getFlowScan({ forceRefresh: false });
+    const scan    = await getFlowScan({ forceRefresh: false });
     const signals = computeSignals(scan.flows);
 
-    // ── Enrich dominant contracts with first-spike date ───────────────────
-    // Collect all dominant contract entries across every signal (deduplicated
-    // by object identity — each FlowEntry is a single object in scan.flows).
-    // enrichWithFirstSpikeDate mutates entry.detectedAt in place; the
-    // firstSpikeCache is keyed by contractTicker so repeated calls within the
-    // same trading day are instant.
-    const todayISO = new Date().toISOString().slice(0, 10);
+    const todayISO       = new Date().toISOString().slice(0, 10);
     const dominantEntries = signals.flatMap((s) => s.contracts);
+
+    // ── Step 1: inferred fallback — sets detectedAt on every entry ────────
+    // Must run first so detectedAt is always populated before enrichWithTrades
+    // runs (it reads detectedAt as the comparison / fallback value).
     await enrichWithFirstSpikeDate(dominantEntries, todayISO);
 
-    // Recompute latestDetectedAt as the EARLIEST first-spike date among
-    // dominant contracts — "when was this position originally built?"
+    // ── Step 2: trades-based sweep timing — primary "Since" source ────────
+    // Mutates entries to add sweepStartMs, sinceSource, dominantBurst,
+    // printStats, isRetailDistributed, hasBlock.
+    // Falls back gracefully — sinceSource="inferred" when trades return empty.
+    await enrichWithTrades(dominantEntries, todayISO);
+
+    // ── Step 3: roll up to signal level ───────────────────────────────────
     for (const signal of signals) {
-      signal.latestDetectedAt = signal.contracts.reduce(
-        (earliest, c) => (c.detectedAt > 0 && (earliest === 0 || c.detectedAt < earliest)
-          ? c.detectedAt
-          : earliest),
-        0
-      );
+      const contracts = signal.contracts;
+
+      // latestDetectedAt = earliest sweep start across dominant contracts.
+      // Prefer sweepStartMs when source is prints; fall back to detectedAt.
+      let earliest = 0;
+      for (const c of contracts) {
+        const t = c.sweepStartMs ?? (c.sinceSource === "inferred" ? c.detectedAt : 0);
+        if (t > 0 && (earliest === 0 || t < earliest)) earliest = t;
+      }
+      signal.latestDetectedAt = earliest;
+
+      // sinceSource: "prints" if all contracts have real trade data,
+      // "inferred" if none do, "mixed" if some do and some don't.
+      const printCount    = contracts.filter((c) => c.sinceSource === "prints").length;
+      signal.sinceSource  =
+        printCount === contracts.length ? "prints" :
+        printCount === 0                ? "inferred" :
+                                          "mixed";
+
+      signal.isRetailDistributed = contracts.some((c) => c.isRetailDistributed);
+      signal.hasBlock            = contracts.some((c) => c.hasBlock);
     }
     // ─────────────────────────────────────────────────────────────────────
 
@@ -526,6 +552,14 @@ router.get("/discount-options/signals", async (req, res): Promise<void> => {
     req.log?.error({ err }, "signals computation failed");
     res.status(500).json({ error: "Failed to compute signals." });
   }
+});
+
+// ─── GET /discount-options/condition-codes ────────────────────────────────
+// Internal telemetry — all distinct OPRA condition codes seen across scans,
+// with counts.  Used to map integer codes → semantic names in a future session.
+
+router.get("/discount-options/condition-codes", (_req, res): void => {
+  res.json({ codes: getConditionTelemetry() });
 });
 
 // ─── GET /discount-options/flow/summary ───────────────────────────────────
