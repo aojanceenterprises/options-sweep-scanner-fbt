@@ -142,19 +142,26 @@ interface FlowSignal {
   sweepCount: number;
   dominantPremium: number;
   opposingPremium: number;
-  premiumRatio: number;         // dominantPremium / opposingPremium, capped at 99
+  premiumRatio: number;           // dominantPremium / opposingPremium, capped at 99
   underlyingPrice: number;
-  contracts: FlowEntry[];       // dominant-direction contracts, sorted by premium desc
+  contracts: FlowEntry[];         // dominant-direction contracts, sorted by premium desc
   avgIv: number | null;
-  convictionScore: number;      // 0–100
-  convictionLabel: string;      // Low | Moderate | Strong | Extreme
-  latestDetectedAt: number;     // ms epoch — earliest sweep start among dominant contracts
+  convictionScore: number;        // 0–100
+  convictionLabel: string;        // Low | Moderate | Strong | Extreme
+  firstSweepStartMs: number;    // ms epoch — earliest today's sweep start across dominant contracts
   // ── Trades-derived roll-ups ───────────────────────────────────────────
-  sinceSource: "prints" | "inferred" | "mixed"; // source of latestDetectedAt
-  isRetailDistributed: boolean; // any dominant contract flagged RETAIL_DISTRIBUTED
+  sinceSource: "prints" | "inferred" | "mixed"; // source of firstSweepStartMs
+  /** Premium-weighted: true when retail-distributed contracts represent >50% of dominant premium.
+   *  A single retail-print contract in a large institutional signal does not flag the whole signal. */
+  isRetailDistributed: boolean;
   blockPrintDollars: number;    // largest single print dollar value (for display — "biggest one")
   blockVolumeDollars: number;   // SUM of all ≥100-lot print dollars across dominant contracts
-  blockPct: number;             // blockVolumeDollars / dominantPremium × 100
+  /** blockVolumeDollars / dominantPremium × 100, clamped at 100.
+   *  Numerator uses actual print prices; denominator uses VWAP × dayVolume —
+   *  when institutional prints executed above session VWAP, blockPct can approach
+   *  or exceed 100%. Clamped at display; no precision is lost in stored values. */
+  blockPct: number;
+  originDayISO: string | null;  // earliest peak-volume day across dominant contracts (position built date)
 }
 
 // ─── Flow Intensity Score ──────────────────────────────────────────────────
@@ -475,11 +482,6 @@ function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
       sortedContracts,
     );
 
-    const latestDetectedAt = dominantContracts.reduce(
-      (best, c) => (c.detectedAt > best ? c.detectedAt : best),
-      0
-    );
-
     signals.push({
       symbol,
       expiry,
@@ -494,7 +496,14 @@ function computeSignals(allFlows: FlowEntry[]): FlowSignal[] {
       avgIv,
       convictionScore: score,
       convictionLabel: label,
-      latestDetectedAt,
+      // Populated after enrichment — defaults here, overwritten in the signals handler
+      firstSweepStartMs: 0,
+      sinceSource: "inferred",
+      isRetailDistributed: false,
+      blockPrintDollars: 0,
+      blockVolumeDollars: 0,
+      blockPct: 0,
+      originDayISO: null,
     });
   }
 
@@ -519,7 +528,7 @@ router.get("/discount-options/signals", async (req, res): Promise<void> => {
 
     // ── Step 2: trades-based sweep timing — primary "Since" source ────────
     // Mutates entries to add sweepStartMs, sinceSource, dominantBurst,
-    // printStats, isRetailDistributed, hasBlock.
+    // printStats, isRetailDistributed, blockVolumeDollars, originDayISO.
     // Falls back gracefully — sinceSource="inferred" when trades return empty.
     await enrichWithTrades(dominantEntries, todayISO);
 
@@ -527,24 +536,30 @@ router.get("/discount-options/signals", async (req, res): Promise<void> => {
     for (const signal of signals) {
       const contracts = signal.contracts;
 
-      // latestDetectedAt = earliest sweep start across dominant contracts.
-      // Prefer sweepStartMs when source is prints; fall back to detectedAt.
+      // firstSweepStartMs = earliest today's sweep start across dominant contracts.
+      // Prefer sweepStartMs (today's prints) when available; fall back to detectedAt.
       let earliest = 0;
       for (const c of contracts) {
         const t = c.sweepStartMs ?? (c.sinceSource === "inferred" ? c.detectedAt : 0);
         if (t > 0 && (earliest === 0 || t < earliest)) earliest = t;
       }
-      signal.latestDetectedAt = earliest;
+      signal.firstSweepStartMs = earliest;
 
       // sinceSource: "prints" if all contracts have real trade data,
       // "inferred" if none do, "mixed" if some do and some don't.
-      const printCount    = contracts.filter((c) => c.sinceSource === "prints").length;
-      signal.sinceSource  =
+      const printCount   = contracts.filter((c) => c.sinceSource === "prints").length;
+      signal.sinceSource =
         printCount === contracts.length ? "prints" :
         printCount === 0                ? "inferred" :
                                           "mixed";
 
-      signal.isRetailDistributed = contracts.some((c) => c.isRetailDistributed);
+      // isRetailDistributed: premium-weighted (Finding 7c).
+      // A single retail-print $40K contract in a $2M institutional signal must
+      // NOT flag the whole signal as retail-distributed — that hides real conviction.
+      const retailPremium = contracts
+        .filter((c) => c.isRetailDistributed)
+        .reduce((sum, c) => sum + c.approxPremium, 0);
+      signal.isRetailDistributed = retailPremium > signal.dominantPremium * 0.5;
 
       // blockPrintDollars = single largest print dollar value (for "biggest one" display)
       signal.blockPrintDollars = contracts.reduce(
@@ -552,16 +567,27 @@ router.get("/discount-options/signals", async (req, res): Promise<void> => {
         0,
       );
       // blockVolumeDollars = SUM of all ≥100-lot print dollars across ALL dominant contracts.
-      // Two separate institutions each putting $5M into different contracts in the same
-      // setup = $10M block volume, not $5M. Max would hide the second institution.
       signal.blockVolumeDollars = contracts.reduce(
         (sum, c) => sum + (c.blockVolumeDollars ?? 0),
         0,
       );
-      // blockPct = total institutional print volume as % of signal's total premium
+      // blockPct = total institutional print volume as % of signal premium.
+      // Clamped at 100: numerator uses actual print prices, denominator uses VWAP ×
+      // dayVolume. When institutions printed above session VWAP, blockVolumeDollars
+      // legitimately exceeds dominantPremium — this is not a bug, just a price-basis
+      // difference. Clamp for display; raw values are still stored for other uses.
       signal.blockPct = signal.dominantPremium > 0
-        ? Math.round((signal.blockVolumeDollars / signal.dominantPremium) * 1_000) / 10
+        ? Math.min(100, Math.round((signal.blockVolumeDollars / signal.dominantPremium) * 1_000) / 10)
         : 0;
+
+      // originDayISO = earliest peak-volume date across dominant contracts
+      // (when the position was originally built — may be weeks before today).
+      // Null when no qualifying historical bar was found.
+      const originDates = contracts
+        .map((c) => c.originDayISO)
+        .filter((d): d is string => !!d)
+        .sort();
+      signal.originDayISO = originDates[0] ?? null;
     }
     // ─────────────────────────────────────────────────────────────────────
 

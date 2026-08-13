@@ -1,0 +1,186 @@
+AUDIT — SWEEP & BLOCK DETECTION REFERENCE
+Verified items first, then findings ordered by severity.
+
+================================================================================
+VERIFIED CORRECT
+================================================================================
+
+- Conviction score math is internally consistent and matches the shipped
+  Session A spec exactly: G0 = exp(−1.5²/2.88) = 0.4578, f(0)=1.00,
+  f(1.5)=1.4988, f(3.0)=1.00, f(5.0)=0.592, ITM floor 0.2, scaleMult
+  opens at exactly $1M via ÷1.7, normalization by 1.50, tradingDTE
+  conversion. All re-derived independently. Correct.
+- Burst clustering design (2s gap / 5s merge / dominant-by-totalSize /
+  3-exchange 500ms ISO signature) is sound. The float precision note on
+  sip_timestamp (~200ns loss vs 2s thresholds) is correctly reasoned.
+- VWAP for approxPremium instead of close: correct choice, correct reason.
+- blockVolumeDollars as SUM across contracts (not MAX): correct — the
+  two-institutions-$5M-each rationale is right.
+- Dollar-based block definition replacing contract-count threshold:
+  correct, and the SOXL-$0.94 vs MSFT-$15 example is the right argument.
+- Split contamination guard (>20% underlying span): good catch, sound.
+- Spike gate at signal level (Step 4A), opposing premium counting ALL
+  contracts, 2× dominance, 10% ITM signal gate: all consistent with
+  prior locked decisions.
+- Section 13 scope boundaries are honest and correctly stated, including
+  the aggressor-side disclaimer.
+
+================================================================================
+FINDING 1 (CRITICAL) — blockPct can mix two different trading days
+================================================================================
+
+Section 7: trades enrichment runs Pass 1 (60-day daily bars → peak-volume
+day) and then fetches prints FOR THAT DAY. Section 11: blockVolumeDollars
+is computed from those prints, and blockPct = blockVolumeDollars /
+dominantPremium.
+
+dominantPremium is TODAY's premium (dayVolume × vwap from today's
+snapshot). But the peak-volume day from a 60-day lookback is not
+guaranteed to be today. A contract that had a bigger volume day three
+weeks ago — while still spiking today — gets its prints, printStats,
+blockVolumeDollars, RETAIL_DISTRIBUTED evaluation, and sweep timing all
+computed from the OLD day, then divided by TODAY's premium. blockPct
+becomes a ratio across two different days. The same mismatch silently
+poisons the retail flag and the "Since" time for that contract.
+
+This is usually masked because a spiking contract's biggest day usually
+IS today — but "usually" is exactly the condition that produces rare,
+confusing wrong outputs that nobody can explain later.
+
+FIX: split the two purposes. Signal composition (printStats,
+blockVolumeDollars, blockPct, RETAIL_DISTRIBUTED) must ALWAYS use TODAY's
+prints — the signal is about today's activity. The 60-day peak-day lookup
+may be kept ONLY for the "Since"/origin question, and when the origin day
+≠ today, display it explicitly as an origin date, never blended into
+today's composition stats.
+
+SUB-ITEM TO VERIFY: confirm the daily-bars endpoint includes today's
+in-progress (partial) bar. If it does not, Pass 1 can NEVER select today
+and enrichment systematically analyzes the wrong day for the entire
+session. Test this explicitly against a known active contract intraday.
+
+================================================================================
+FINDING 2 (CRITICAL) — Session B was never built; the coverage gap is live
+================================================================================
+
+This document describes the scan exactly as it existed BEFORE the Signal
+Integrity Engine was specified: sort=strike_price ASC, 3 pages, 750-
+contract cap. Absent from the entire document:
+
+  - Bi-directional ATM-anchored fetching (strike_price.gte/lte around spot)
+  - scanStats (hitPageLimit, totalContractsScanned, call/put counts)
+  - validateSignal(), the five integrity flags (COVERAGE_GAP,
+    THIN_OPPOSING, POSSIBLE_SPREAD, ALL_NEW_OI, LOW_SPIKE_QUALITY)
+  - Confidence tiers (VERIFIED / REVIEW / NOISY)
+
+Only RETAIL_DISTRIBUTED exists (built during the trades session). The
+consequence: the SOXL-class failure — a 99:1 "no opposing" ratio produced
+by never scanning the opposing side of a wide chain — is still fully
+possible today. On SPY/QQQ (2000+ strikes, ASC sort), near-ATM strikes
+above the 750th contract are still invisible, which corrupts premiumRatio,
+skew, and therefore the conviction score itself on exactly the most
+liquid names.
+
+Also downstream of this: Issue 6 (per-contract IV skew bias understating
+put aggression) was resequenced to Session B and Section 6 confirms it
+remains unfixed — Component 2 still uses each contract's own IV. Bearish
+signals are still systematically discounted ~20–40% in the ATR math.
+
+DECISION NEEDED: either build Session B now (the trades work has made it
+MORE valuable — same-nanosecond prints on different strikes are a far
+better POSSIBLE_SPREAD detector than the volume-matching heuristic), or
+explicitly deprioritize it and add the known limitations to Section 13.
+What is not acceptable is a reference document that presents the current
+scan as complete while the coverage defect that started this entire audit
+chain remains unflagged.
+
+================================================================================
+FINDING 3 (HIGH) — Section 12 contradicts Section 5 on dominantPremium
+================================================================================
+
+Section 12: dominantPremium = "total $ premium from dominant direction
+(≥100-lot spike contracts)". The ≥100-lot qualifier is wrong. Per Section
+5 Step 4, dominant premium comes from spike-qualified contracts
+(spikeRatio ≥ 1.0) with no lot-size requirement — 100 lots is the BLOCK
+threshold from Section 9 and has nothing to do with signal qualification.
+If any future session treats Section 12 as spec, signals get silently
+restricted to institutional-print contracts only. Correct the parenthetical
+to "(spikeRatio ≥ 1.0 qualifying contracts)".
+
+================================================================================
+FINDING 4 (MEDIUM) — timeValue computed from lastPrice, premium from VWAP
+================================================================================
+
+Section 4: timeValue = max(0, lastPrice − intrinsic), where lastPrice =
+day.close, which the document itself calls potentially "a single stale
+print from hours earlier." The $0.05 timeValue floor — a hard drop/keep
+gate — is therefore evaluated on the least reliable price in the system
+while premium correctly uses VWAP. A stale close can wrongly drop a live
+contract or wrongly keep a dead one. Compute timeValue from refPrice
+(the same vwap-preferred price) for consistency. Keep lastPrice for
+display only.
+
+================================================================================
+FINDING 5 (MEDIUM) — Trades pagination cap is a silent truncation
+================================================================================
+
+Section 7: 500/page × 50 pages = 25,000 prints max per contract. Heavy
+SPY/QQQ-class contracts can exceed that on catalyst days. Two problems:
+sort order for the trades query is unspecified (if descending, truncation
+deletes the MORNING — exactly where sweep starts live), and hitting the
+cap is not recorded. Specify sort=timestamp ascending explicitly, and
+when the cap is hit, mark the contract's printStats as truncated so
+blockPct and RETAIL_DISTRIBUTED are not presented as complete-day facts.
+
+================================================================================
+FINDING 6 (MEDIUM) — blockPct can exceed 100%
+================================================================================
+
+Numerator uses actual print prices; denominator uses VWAP × dayVolume.
+When institutional prints executed above session VWAP, blockVolumeDollars
+can exceed dominantPremium (JNJ at 99.2% is already brushing the ceiling).
+A >100% display reads as a bug to any user. Clamp displayed blockPct at
+100 and note the price-basis difference in a code comment — do not
+"fix" it by switching the numerator to VWAP, since actual print prices
+are the more truthful number.
+
+================================================================================
+FINDING 7 (LOW, batch these)
+================================================================================
+
+a) Scan window vs signal gate mismatch: scan pulls expiries out to +90
+   days but signals require DTE ≤ 30. The 31–90 day contracts consume
+   the same 750-contract pagination budget that is causing the coverage
+   gap. If the flow table doesn't specifically need 90 days, trimming to
+   ~45 directly frees budget for more strikes — a partial mitigation of
+   Finding 2 that costs one parameter change.
+
+b) latestDetectedAt holds the EARLIEST sweep start (per its own
+   description). The name will cause a bug eventually. Rename to
+   firstSweepStartMs or equivalent.
+
+c) RETAIL_DISTRIBUTED rolls up as "ANY dominant contract." A signal with
+   $2M institutional on three contracts and one retail-distributed $40K
+   contract gets flagged. Roll up premium-weighted instead: flag when
+   retail-distributed contracts represent the majority of dominant
+   premium; otherwise show per-contract only.
+
+d) Naming consistency: Section 6 is titled "Conviction Score." The locked
+   product decision is "activity intensity" in user-facing copy with the
+   direction disclaimer. The internal name is fine; confirm no UI surface
+   regressed back to "conviction."
+
+================================================================================
+PRIORITY ORDER
+================================================================================
+
+1. Finding 1 — force TODAY's prints for all composition stats; verify
+   today's partial daily bar is visible to Pass 1. This corrupts live
+   displayed numbers and must precede anything else.
+2. Finding 3 — one-line doc fix, do immediately so the spec stops lying.
+3. Finding 2 — decide: build Session B now (recommended, with the
+   improved print-based spread detection) or document the limitation.
+   If built, the Issue 6 ATM-IV switch rides along as originally
+   sequenced.
+4. Findings 4, 5, 6 — one small session together.
+5. Finding 7 — fold into whichever session touches those files next.

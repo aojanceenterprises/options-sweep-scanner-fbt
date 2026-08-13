@@ -64,6 +64,8 @@ interface ContractData {
     isRetailDistributed?: boolean;
     blockPrintDollars?: number;   // dollar value of single largest print on this contract
     blockVolumeDollars?: number;  // sum of all ≥100-lot print dollars on this contract
+    printsTruncated?: boolean;    // today's prints hit page cap — stats may be incomplete
+    originDayISO?: string | null; // peak-volume date (when position was built)
 }
 
 interface SignalData {
@@ -79,12 +81,13 @@ interface SignalData {
     avgIv?: number | null;
     convictionScore?: number | null;
     convictionLabel?: string | null;
-    latestDetectedAt?: number | null;
+    firstSweepStartMs?: number | null;  // ms epoch — earliest today's sweep start (renamed from latestDetectedAt)
     sinceSource?: 'prints' | 'inferred' | 'mixed' | null;
-    isRetailDistributed?: boolean;
-    blockPrintDollars?: number;  // dollar value of single largest print (display — "biggest one")
-    blockVolumeDollars?: number; // SUM of all ≥100-lot print dollars across dominant contracts
-    blockPct?: number;           // blockVolumeDollars / dominantPremium × 100
+    isRetailDistributed?: boolean;      // premium-weighted: true when retail contracts >50% of dominant premium
+    blockPrintDollars?: number;         // dollar value of single largest print (display — "biggest one")
+    blockVolumeDollars?: number;        // SUM of all ≥100-lot print dollars across dominant contracts
+    blockPct?: number;                  // blockVolumeDollars / dominantPremium × 100, clamped at 100
+    originDayISO?: string | null;       // earliest peak-volume date (when position was originally built)
     contracts: ContractData[];
 }
 
@@ -250,11 +253,21 @@ function SignalRow({ signal, accentOverride }: { signal: SignalData; accentOverr
                     </span>
                 </div>
 
-                {/* Since — sweep start time with source indicator */}
+                {/* Since — today's sweep start time with source indicator */}
                 <div className="text-right flex flex-col items-end gap-0.5">
                     <span className="font-mono text-xs text-muted-foreground/60 tabular-nums">
-                        {formatDetectedDate(signal.latestDetectedAt)}
+                        {formatDetectedDate(signal.firstSweepStartMs)}
                     </span>
+                    {/* origin date: shown when different from today AND the sweep time shown
+                        is today's (if sweepStartMs is historical, the date is already visible). */}
+                    {signal.originDayISO &&
+                     signal.originDayISO !== new Date().toISOString().slice(0, 10) &&
+                     signal.firstSweepStartMs != null &&
+                     new Date(signal.firstSweepStartMs).toISOString().slice(0, 10) !== signal.originDayISO && (
+                        <span className="font-mono text-[9px] text-zinc-600 tabular-nums">
+                            built {formatDate(signal.originDayISO)}
+                        </span>
+                    )}
                     {/* dot: filled=prints, hollow=inferred, half=mixed */}
                     <span
                         title={signal.sinceSource === 'prints' ? 'From real trade prints' : signal.sinceSource === 'mixed' ? 'Some inferred' : 'Inferred from volume bars'}

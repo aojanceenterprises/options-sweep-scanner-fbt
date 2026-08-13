@@ -56,15 +56,27 @@ async function doFetch(url: string): Promise<{ results?: PrintRecord[]; next_url
   }
 }
 
+export interface FetchTradesResult {
+  prints: PrintRecord[];
+  /** True when MAX_PAGES was hit and the response was cut short.
+   *  Any stats derived from these prints (blockPct, RETAIL_DISTRIBUTED) are
+   *  incomplete and must not be presented as whole-day facts. */
+  truncated: boolean;
+}
+
 /**
  * Fetch all prints for `contractTicker` on `dateISO` (YYYY-MM-DD).
- * Returns empty array if the contract has no trades that day or if the
+ * Returns empty prints array if the contract has no trades that day or the
  * request is not authorized.
+ *
+ * Sort is ascending (oldest → newest) so that if MAX_PAGES is hit, the
+ * truncation removes the END of the day, not the morning sweep. A sweep
+ * missing its tail is less harmful than a sweep missing its head.
  */
 export async function fetchTrades(
   contractTicker: string,
   dateISO: string,
-): Promise<PrintRecord[]> {
+): Promise<FetchTradesResult> {
   const all: PrintRecord[] = [];
 
   let url: string =
@@ -73,6 +85,8 @@ export async function fetchTrades(
     `&order=asc&sort=timestamp&limit=${PAGE_LIMIT}`;
 
   let pages = 0;
+  let hitCap = false;
+
   while (url && pages < MAX_PAGES) {
     try {
       const json = await doFetch(url);
@@ -85,6 +99,12 @@ export async function fetchTrades(
     }
   }
 
-  logger.debug({ contractTicker, dateISO, prints: all.length, pages }, "trades-client: complete");
-  return all;
+  // If next_url was still set when we stopped, we hit the page cap
+  if (pages >= MAX_PAGES && url) {
+    hitCap = true;
+    logger.warn({ contractTicker, dateISO, prints: all.length }, "trades-client: hit page cap — prints truncated");
+  }
+
+  logger.debug({ contractTicker, dateISO, prints: all.length, pages, truncated: hitCap }, "trades-client: complete");
+  return { prints: all, truncated: hitCap };
 }
