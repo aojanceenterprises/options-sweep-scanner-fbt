@@ -32,3 +32,5 @@
 - [Flush channel intraday pulse](flush-channel-intraday.md) — two-tier signal (confirmed 2% daily vs 1.25% intraday trigger); server & chart MUST share the 39-bar rolling-high window; Polygon 30m aggs need next_url pagination.
 - [Dynamic ticker watchlist sync](dynamic-ticker-watchlist-sync.md) — every "all tickers" read path must use getFullWatchlist()/getFullTickerConfig(), not the raw hardcoded WATCHLIST constant, or admin-added tickers silently vanish/get orphan-deleted.
 - [Options flow first-spike enrichment](first-spike-enrichment.md) — "Since" date = first day with ≥100 vol from Polygon daily aggs; last_trade.sip_timestamp is NOT_AUTHORIZED on Starter plan.
+- [ET trading date](et-date.md) — always use getEtDate() for Polygon calls, NEVER raw UTC date; at 11PM ET the UTC date has rolled to "tomorrow" which has no trades.
+- [Options flow audit fixes](options-flow-audit-fixes.md) — full audit fix log: ET date bug, two-concern trades split, blockPct clamp, latestDetectedAt rename, premium-weighted RETAIL rollup, v2 spec.

@@ -18,6 +18,7 @@ import {
   type PrintStats,
 } from "../../lib/options-flow-scanner";
 import { getConditionTelemetry } from "../../lib/condition-telemetry";
+import { getEtDate } from "../../lib/et-date";
 
 const router: IRouter = Router();
 
@@ -518,7 +519,10 @@ router.get("/discount-options/signals", async (req, res): Promise<void> => {
     const scan    = await getFlowScan({ forceRefresh: false });
     const signals = computeSignals(scan.flows);
 
-    const todayISO       = new Date().toISOString().slice(0, 10);
+    // ET trading date — must match what enrichWithTrades uses for its cache key.
+    // Do NOT use UTC date: at e.g. 11 PM UTC the server's date has rolled but
+    // the US trading session is still the same ET day.
+    const todayISO = getEtDate();
     const dominantEntries = signals.flatMap((s) => s.contracts);
 
     // ── Step 1: inferred fallback — sets detectedAt on every entry ────────

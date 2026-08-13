@@ -1,0 +1,234 @@
+═══════════════════════════════════════════════════════════════════════════════
+INSTITUTIONAL FLOW SCORE v2 — COMPLETE LOGIC SPECIFICATION
+Supersedes the conviction/activity score. Built on the institutional-print
+architecture locked Aug 12.
+═══════════════════════════════════════════════════════════════════════════════
+
+───────────────────────────────────────────────────────────────────────────────
+0. THE ARCHITECTURAL PREMISE (everything follows from this)
+───────────────────────────────────────────────────────────────────────────────
+
+The unit of detection is no longer "a contract with unusual volume."
+It is THE INSTITUTIONAL PRINT: a single trade of ≥ $100,000 notional
+(size × price × 100 on one print).
+
+Nothing below that enters the product. Aggregate metrics (total premium
+including retail, per-strike spike ratios, C/P volume) survive as DISPLAYED
+CONTEXT on what we found — they are never again how we find things.
+
+Consequence for the score: its old job was half filtering (keep retail noise
+out of the top) and half ranking. The filtering job is now done by
+construction — every scored signal is verified institutional money. The
+score's only job is RANKING QUALITY among real orders.
+
+───────────────────────────────────────────────────────────────────────────────
+1. DETECTION PIPELINE
+───────────────────────────────────────────────────────────────────────────────
+
+STEP 1 — Snapshot funnel (unchanged endpoint, new role):
+  The 15-min snapshot scan survives as a cheap funnel only. Existing hard
+  floors apply (dayVol > 0, price floors, dte > 0, timeValue ≥ $0.05).
+
+STEP 2 — Lossless institutional pre-filter:
+  Only contracts with approxPremium ≥ $100K proceed to trades fetch.
+  WHY THIS IS LOSSLESS: a contract whose entire day premium is under $100K
+  cannot mathematically contain a single $100K print. This is a proof, not
+  a heuristic. Reduces trades fetches from thousands to a few hundred per
+  cycle.
+
+STEP 3 — Print verification (v3/trades, TODAY's prints only):
+  Fetch today's prints for each candidate. Extract every print with
+  notional ≥ $100K → the contract's institutionalPrints[].
+  Contracts with zero institutional prints are DROPPED from the product
+  regardless of aggregate volume. High-volume retail piles become invisible.
+  (Prerequisite fix applies: composition always from TODAY's prints. The
+  60-day peak-day lookup survives only for origin/"Since" display.)
+
+STEP 4 — Signal formation:
+  Group by (symbol, expiry, direction). A signal requires:
+    - ≥ 1 contract with ≥ 1 institutional print   ← MULTI-STRIKE RULE IS DEAD
+    - DTE > 0 and ≤ 30                             (unchanged)
+    - otmPct ≥ −10% on dominant contracts          (unchanged)
+    - Dominant institutional premium ≥ 2× opposing institutional premium
+  A single $2M block on one strike is a valid signal. The old ≥2-contract
+  rule was a noise proxy for the aggregate-volume world; the verified print
+  now does that job.
+
+  SKEW IS LIKE-FOR-LIKE: dominant and opposing sides are both measured in
+  institutional print dollars. Retail opposing volume does not dilute an
+  institutional signal; a large opposing institutional print does. Total
+  all-order premium on both sides is retained as displayed context.
+
+───────────────────────────────────────────────────────────────────────────────
+2. THE SCORE — THREE COMPONENTS AND ONE MULTIPLIER
+───────────────────────────────────────────────────────────────────────────────
+
+  raw   = ((skew + concentration) / 2) × relSize × otmMult
+  score = round(clamp(raw / 1.50, 0, 1) × 100)
+
+  Structure mirrors the proven shape: quality average × magnitude gate ×
+  aggression multiplier, normalized by theoretical max (1.0 × 1.0 × 1.5).
+  relSize is the gate — structurally perfect signals with trivially small
+  relative money cannot score, same protection the old dollar gate gave.
+
+── COMPONENT A: SKEW (one-sidedness) — unchanged math, new inputs ────────────
+
+  skew = min(instDominantPremium / instOpposingPremium / 10, 1.0)
+  Capped at 10:1; opposing = 0 treated as cap.
+  Plain English: is institutional money all on one side, or split?
+
+── COMPONENT B: CONCENTRATION (replaces breadth — the inversion) ─────────────
+
+  concentration = largestSinglePrintDollars / signalInstitutionalPremium
+  Range 0–1 naturally. No cap needed.
+
+  WHY BREADTH DIED: breadth rewarded chain-wide volume. In an institutional-
+  print world that is an ANTI-signal — $4M spread thin across 20 strikes is
+  positioning/hedging texture; $4M in one rare block is a loud, singular
+  statement. Concentration rewards exactly what breadth punished.
+
+  Shape separation (why no double-counting):
+    skew          = shape of DIRECTION   (one side vs the other)
+    concentration = shape of the ORDER   (one statement vs many small ones)
+    relSize       = MAGNITUDE            (how big vs the ticker's world)
+  A lone $150K print scores concentration 1.0 but tiny relSize — the gate
+  handles smallness; concentration stays a pure shape measure.
+
+── COMPONENT C: RELATIVE SIZE (the gate — merges old dollar scale + %OI) ─────
+
+  chainOpenValue = Σ (openInterest × contractPrice × 100)
+                   across ALL scanned contracts on the ticker, both
+                   directions, all expiries in the scan window.
+                   (Definition note: "chain" = the scanned universe out to
+                   the scan's expiry horizon. Document this on the metric.)
+
+  r       = signalInstitutionalPremium / chainOpenValue
+  relSize = clamp( (log10(r) − log10(FLOOR)) / (log10(CAP) − log10(FLOOR)), 0, 1)
+
+  PROVISIONAL calibration: FLOOR = 0.001 (0.1%), CAP = 0.10 (10%)
+    r = 0.1% of chain  → 0.00   (institutional but routine for this name)
+    r = 1%             → 0.50   (notable)
+    r = 10%+           → 1.00   (massive relative event)
+
+  Plain English: $2M into ASTS's $7M open chain (≈28%) pins the gate open.
+  $2M into TLT's $10B chain (0.02%) scores zero — real money, routine event.
+  This single component replaces BOTH the old absolute dollar scale (whose
+  "$1M = full credit" ignored the asset) and the per-strike %OI idea — they
+  were the same question at two zoom levels. The $100K print floor already
+  guarantees an absolute minimum, so no absolute-dollar component remains.
+
+  ⚠ CALIBRATION MANDATE: FLOOR and CAP are provisional. Before the score
+  ships, compute r for every current live signal, dump the distribution,
+  and set FLOOR/CAP near its p20/p95. Do not trust the provisional numbers
+  — typical r varies wildly by ticker class and must be set from data.
+
+  ⚠ DEPENDENCY: chainOpenValue requires seeing the whole chain. The
+  bi-directional ATM-anchored scan fix is a hard prerequisite — on wide
+  chains (SPY/QQQ/TLT) the current truncated ASC scan understates the
+  denominator and inflates relSize on exactly the biggest names. Track
+  hitPageLimit per ticker; if the chain was truncated, mark chainOpenValue
+  as partial and flag the signal.
+
+── MULTIPLIER: OTM PLATEAU (replaces the hump) ───────────────────────────────
+
+  effectiveOtmATR: unchanged (per-contract IV → dailyMove, otmATR, ÷√tradingDTE,
+  premium-weighted across dominant contracts, trading-day DTE conversion).
+
+  OTM (x ≥ 0):  otmMult = 1 + 0.5 × (1 − e^(−x / 1.5))
+    x = 0.0 (ATM) → 1.000    continuous with ITM side, no boost
+    x = 1.0       → 1.243
+    x = 1.5       → 1.316
+    x = 3.0       → 1.432
+    x = 5.0       → 1.482
+    x → ∞         → 1.500    plateau (bound; saturation impossible)
+  ITM (x < 0):  max(0.2, 1 − |x| × 0.1)   — unchanged
+
+  WHY PLATEAU, NOT HUMP: decision made with eyes open. Aggressive deep-OTM
+  paired with massive relative money should be REWARDED (monotonic — never
+  a penalty for aggression), but the reward is bounded so it cannot
+  compensate for weak components (the proven saturation defect), and it
+  flattens because past ~3 effective ATRs additional distance adds no new
+  information. KNOWN TRADE-OFF, accepted: large index tail-hedge programs
+  (deep-OTM put insurance) will now rank with directional bets. relSize
+  partially suppresses this (index chains are enormous, so r is small),
+  but it is not eliminated. If hedge flow pollutes the front page in
+  practice, revisit — do not pre-emptively penalize.
+
+───────────────────────────────────────────────────────────────────────────────
+3. LABELS AND SEMANTICS (thresholds unchanged, meaning verified)
+───────────────────────────────────────────────────────────────────────────────
+
+  Full skew + full concentration + full relSize at ATM:
+    1.0 × 1.0 × 1.0 / 1.5 = 67 → "Strong"
+  Extreme (80+) requires all of that PLUS OTM aggression — all dimensions
+  firing simultaneously, which is the label's stated meaning.
+  80–100 Extreme / 60–79 Strong / 40–59 Moderate / 0–39 Low.
+
+  REGRESSION TESTS (must pass before ship):
+    - otmMult(0) = 1.000 exactly; continuity with ITM side
+    - otmMult monotonic non-decreasing for x ≥ 0; never exceeds 1.5
+    - Single-print signal forms and scores (multi-strike rule gone)
+    - A zero-institutional-print contract never appears anywhere
+    - approxPremium < $100K contracts never trigger a trades fetch
+    - Signal with r below FLOOR scores 0 regardless of other components
+
+───────────────────────────────────────────────────────────────────────────────
+4. WORKED EXAMPLES (provisional calibration — directional, not final)
+───────────────────────────────────────────────────────────────────────────────
+
+  MRNA-class: one 1,996-lot block $896K, signal institutional $1.4M,
+  assume chain open value $150M, skew maxed, 1.2 effective ATRs OTM:
+    skew 1.00 · conc 896/1400 = 0.64 · r = 0.93% → relSize 0.48 · otm 1.27
+    raw = 0.82 × 0.48 × 1.27 = 0.500 → 33 with provisional constants.
+    If calibration sets CAP at ~2% (plausible per live data), relSize ≈ 0.72
+    → score ≈ 50. THIS is why the calibration pass is mandatory.
+
+  ASTS-class: $2M single block, chain open value $7M, maxed skew:
+    skew 1.00 · conc 1.00 · r = 28% → relSize 1.00 · otm (say 1.3)
+    raw = 1.00 × 1.00 × 1.3 = 1.30 → 87 "Extreme". Correct: rare, huge
+    relative to its world, one statement, aggressive.
+
+  Retail pile (old SOXL Aug 21 case): scattered sub-$100K prints —
+    zero institutional prints → never enters the product. Score n/a.
+
+───────────────────────────────────────────────────────────────────────────────
+5. DISPLAY-ONLY (deliberately excluded from the score)
+───────────────────────────────────────────────────────────────────────────────
+
+  - Time-of-day of the dominant burst (no one-directional conviction story;
+    collect it, promote only if data shows predictive value)
+  - Per-strike spikeRatio / %-of-OI (informative texture, superseded in the
+    score by chain-level relSize)
+  - Total all-order premium and C/P including retail (context)
+  - Aggressor side: still out of scope at this data tier — score measures
+    structural quality of institutional activity, not confirmed direction.
+    Keep the disclaimer.
+
+───────────────────────────────────────────────────────────────────────────────
+6. REMOVED AND WHY (do not resurrect)
+───────────────────────────────────────────────────────────────────────────────
+
+  ✗ Breadth as a score input        — anti-signal; inverted into concentration
+  ✗ ≥2-contract signal requirement  — noise proxy made obsolete by verified prints
+  ✗ Absolute dollar scale ($1M cap) — asset-blind; replaced by relSize
+  ✗ Gaussian hump downside penalty  — replaced by bounded monotonic plateau
+                                      (deliberate trade-off, see Component C/
+                                      multiplier notes)
+  ✗ Aggregate volume as detection   — snapshot demoted to funnel; prints are
+                                      the primitive
+
+───────────────────────────────────────────────────────────────────────────────
+7. BUILD ORDER
+───────────────────────────────────────────────────────────────────────────────
+
+  1. Prerequisite: today's-prints composition fix (already specified)
+  2. Prerequisite: bi-directional ATM-anchored scan + hitPageLimit tracking
+     (required for chainOpenValue integrity)
+  3. Pipeline: $100K pre-filter → trades verification → institutional-only
+     signal formation (multi-strike rule removed, like-for-like skew)
+  4. chainOpenValue computation + partial-chain flagging
+  5. Score v2 with PROVISIONAL constants + regression tests
+  6. CALIBRATION PASS: live distribution of r across all signals → set
+     FLOOR/CAP → re-run → present before/after ranking side by side
+  7. Front page: top 5 by score, hard cap, never padded; all prior views
+     demoted behind Browse

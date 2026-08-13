@@ -5,24 +5,22 @@ description: Audit findings and fixes applied to the sweep/block detection syste
 
 # Options Flow Audit Fixes
 
-## Finding 1 (CRITICAL) — Day mismatch: partially fixed (plan-constrained)
-Polygon Developer plan: v3/trades for TODAY returns NOT_AUTHORIZED (data finalized after
-market-close processing, possibly next morning). Yesterday's date returns DELAYED.
+## Finding 1 (CRITICAL) — Day mismatch: FULLY FIXED
+**Root cause of NOT_AUTHORIZED:** Timezone bug. Server runs UTC; `new Date().toISOString()` at
+11 PM ET returns the NEXT UTC date (e.g., "2026-08-13" when ET trading day is "2026-08-12").
+Polygon rejects a date with no US market activity. A1 diagnosis confirmed Developer plan DOES
+give 15-min delayed access to today's full session — it was never a plan limitation.
 
-**Root cause confirmed:** Pass 1 (daily bars) never selects today (today's bar absent from aggs
-during live hours). Previously: fetched peak-day trades, used as composition. Bug: peak day could
-be weeks ago, combined with today's premium → garbage blockPct.
+**A1 test results (confirmed working):**
+- `timestamp.gte=2026-08-12&timestamp.lte=2026-08-12` (ET date) → `DELAYED`, results present ✓
+- Nanosecond range for session (open→close) → `OK`, results present ✓
+- `timestamp.gte=2026-08-13` (UTC date, future from ET perspective) → `NOT_AUTHORIZED` ✗
 
-**Fix applied:** 
-1. Peak-day trades still fetched (only option on Developer plan).
-2. `COMPOSITION_STALE_DAYS = 2`: if peak day > 2 calendar days before today, suppress
-   blockPct/RETAIL_DISTRIBUTED to zero (stale stats not presented as today's activity).
-3. `compositionDayISO` added to cache/FlowEntry — tracks which day the composition used.
-4. `originDayISO` surfaced in UI as "built [date]" when different from today.
-
-**Full fix (when plan allows today's trades):** Pass 2 should always fetch todayISO.
-Currently blocked by NOT_AUTHORIZED response. Re-test when plan upgraded or when
-Polygon confirms next-day processing timeline.
+**Fix:** `getEtDate()` utility in `et-date.ts` (uses UTC-4 year-round approximation).
+Two-concern split properly implemented:
+- Pass 1 (daily bars) → `originDayISO` ONLY — "built [date]" label, no trades fetch
+- Pass 2 → fetches `todayISO` (ET date) for ALL composition + sweep timing
+No staleness workaround needed — composition is always today's.
 
 ## Finding 3 (HIGH) — dominantPremium description: fixed
 dominantPremium = contracts with spikeRatio ≥ 1.0, NOT "≥100-lot spike contracts".

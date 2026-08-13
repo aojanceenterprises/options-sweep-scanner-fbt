@@ -5,7 +5,7 @@
  * endpoint and surfaces contracts where day.volume / open_interest exceeds a
  * configured threshold — the primary signal for unusual/institutional activity.
  *
- * Data level: ~15-min delayed (Polygon Starter plan).
+ * Data level: ~15-min delayed (Polygon Developer plan).
  * Scan results are cached server-side for 5 minutes.
  */
 
@@ -13,6 +13,7 @@ import { logger } from "./logger";
 import { fetchTrades, type FetchTradesResult } from "./trades-client";
 import { sweepAnalysis, type BurstSummary, type PrintStats } from "./sweep-analysis";
 import { recordConditionCodes } from "./condition-telemetry";
+import { getEtDate, getEtDateMinus } from "./et-date";
 
 export type { BurstSummary, PrintStats };
 
@@ -356,9 +357,11 @@ const BATCH_DELAY_MS = 150;
 export async function runFlowScan(maxDteDays = 90): Promise<FlowScanResult> {
   const now = new Date();
   const scanNow = now.getTime();
-  const todayISO = now.toISOString().slice(0, 10);
+  // Use ET trading date — NOT the UTC date. At e.g. 11 PM UTC the UTC date has
+  // rolled to tomorrow, but the US trading day is still today in ET.
+  const todayISO = getEtDate();
   const maxDate = new Date(now.getTime() + maxDteDays * 86_400_000);
-  const maxDteISO = maxDate.toISOString().slice(0, 10);
+  const maxDteISO = new Date(maxDate.getTime() - 4 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
   logger.info(
     { tickers: FLOW_UNIVERSE.length, maxDteDays },
@@ -460,31 +463,28 @@ export function getCacheAge(): number | null {
 // UI can show them side-by-side and the acceptance test can compare.
 // ---------------------------------------------------------------------------
 
-// ── Finding 1 fix (Plan-constrained) ─────────────────────────────────────
+// ── Finding 1 fix — PROPER IMPLEMENTATION (after A1 diagnosis) ───────────
 //
-// Polygon Developer plan gives access to v3/trades for dates up to YESTERDAY.
-// Today's intraday prints return NOT_AUTHORIZED (data not finalized until
-// after close processing, possibly next morning).
+// A1 diagnosis confirmed: Polygon Developer plan DOES give 15-min delayed
+// access to today's trades. The earlier NOT_AUTHORIZED was a timezone bug:
+// the server runs UTC so `new Date().toISOString()` at 11 PM ET returns
+// tomorrow's UTC date (e.g., "2026-08-13" when ET trading day is "2026-08-12").
+// Polygon correctly rejects a date with no US market activity.
 //
-// The day-mismatch bug the audit identified:
-//   Old: composition from peak-volume day (could be weeks ago) ÷ today's premium
-//   → blockPct and RETAIL_DISTRIBUTED evaluated against the wrong market session.
+// Fix: always pass ET trading date (getEtDate()) as todayISO.
 //
-// Fix (within API constraints):
-//   - compositionDayISO: the day whose prints we used. If it's yesterday or
-//     the peak day ≤ 2 trading days ago, composition is considered "current."
-//     If the peak day is weeks ago, the composition stats are explicitly flagged
-//     as stale and not presented as facts about today's activity.
-//   - originDayISO: same as compositionDayISO in most cases; surfaced in UI as
-//     "built [date]" when different from today.
-//   - Full separation of composition from origin is possible only when the plan
-//     supports today's intraday trades. Until then, we use the most recent
-//     available day's prints and tag the staleness.
+// Two-concern split (audit spec):
+//   Pass 1 (daily bars)  → originDayISO: when was the position originally built?
+//                          Date only — no trades fetch from that day.
+//   Pass 2 (v3/trades)   → TODAY's ET date prints → sweepAnalysis() →
+//                          sweepStartMs + ALL composition stats.
+//
+// Composition (blockPct, RETAIL_DISTRIBUTED, printStats) is ALWAYS from today's
+// prints. The 60-day peak-day lookup is ONLY for the "built [date]" origin label.
 interface TradesCacheEntry {
-  result: SweepAnalysisResult | null;
-  compositionDayISO: string | null;  // day whose prints were used for composition
-  originDayISO: string | null;       // same as compositionDayISO (peak-volume day)
-  truncated: boolean;                // prints hit page cap — stats are incomplete
+  todayResult: SweepAnalysisResult | null; // today's ET-date prints — composition + timing
+  originDayISO: string | null;             // peak-volume day — "built [date]" label in UI
+  truncated: boolean;                      // today's prints hit page cap — stats are incomplete
 }
 type SweepAnalysisResult = NonNullable<ReturnType<typeof sweepAnalysis>>;
 interface TradesCache { date: string; map: Map<string, TradesCacheEntry> }
@@ -493,25 +493,14 @@ let _tradesCache: TradesCache = { date: "", map: new Map() };
 const TRADES_CONCURRENCY = 10; // lower than aggs — trades pages are heavier
 const TRADES_BATCH_DELAY = 150;
 
-// Maximum calendar days before a composition day is considered stale.
-// Composition from the peak-volume day is "current" when that day is within
-// this window (≤ 2 days old). Beyond that, blockPct and RETAIL_DISTRIBUTED
-// should not be shown as facts about today's activity.
-const COMPOSITION_STALE_DAYS = 2;
-
 /**
  * Primary enrichment pass. Must be called AFTER enrichWithFirstSpikeDate
  * so detectedAt is already set as the inferred fallback.
  *
- * Pass 1 (daily bars)  → peak-volume day → compositionDayISO / originDayISO
- * Pass 2 (v3/trades)   → prints for the peak day → sweepAnalysis() →
- *                        sweepStartMs, printStats, blockVolumeDollars, etc.
+ * Pass 1 (daily bars)  → originDayISO only (60-day lookback → peak volume day)
+ * Pass 2 (v3/trades)   → today's ET-date prints → composition + sweep timing
  *
- * Polygon Developer plan does not expose current-session intraday trades
- * (today's v3/trades return NOT_AUTHORIZED). The most recent authorized data
- * is yesterday's (DELAYED). For composition stats, we use the peak-volume
- * day's prints (usually yesterday for active contracts) and tag compositionDayISO
- * so downstream can flag staleness when the peak day is significantly older.
+ * todayISO MUST be the ET trading date (getEtDate()), never the raw UTC date.
  */
 export async function enrichWithTrades(
   entries: FlowEntry[],
@@ -526,17 +515,16 @@ export async function enrichWithTrades(
   const toFetch = uniqueTickers.filter((ct) => !cache.has(ct));
 
   if (toFetch.length > 0) {
-    // ── Pass 1: daily bars → peak-volume day ─────────────────────────────
-    // This is the compositionDayISO: the day whose prints we will fetch.
-    // It is also the originDayISO: when the position was first (or most
-    // aggressively) built. Because Polygon daily aggs don't include today's
-    // partial bar during live hours, the peak day is always ≤ yesterday.
-    const fromISO = new Date(new Date(todayISO).getTime() - FIRST_SPIKE_LOOKBACK * 86_400_000)
-      .toISOString().slice(0, 10);
+    // ── Pass 1: daily bars → origin date (for "built [date]" display ONLY) ─
+    // NOTE: today's partial bar is not returned by Polygon daily aggs during
+    // live market hours, so the peak day here is always ≤ yesterday. That is
+    // intentional — this pass answers "when was the position originally built?"
+    // It does NOT control which day's trades we fetch in Pass 2.
+    const fromISO = getEtDateMinus(FIRST_SPIKE_LOOKBACK);
 
-    const peakDayMap = new Map<string, string>(); // ct → peakDayISO
+    const originDayMap = new Map<string, string>(); // ct → originDayISO
 
-    logger.info({ count: toFetch.length }, "options-flow: trades pass 1 — daily bars");
+    logger.info({ count: toFetch.length }, "options-flow: trades pass 1 — origin day lookup");
 
     for (let i = 0; i < toFetch.length; i += ENRICH_CONCURRENCY) {
       await Promise.allSettled(
@@ -551,95 +539,84 @@ export async function enrichWithTrades(
               (best, b) => (!best || b.v > best.v ? b : best), null
             );
             if (peak) {
-              peakDayMap.set(ct, new Date(peak.t).toISOString().slice(0, 10));
-            } else {
-              cache.set(ct, { result: null, compositionDayISO: null, originDayISO: null, truncated: false });
+              // Convert bar timestamp (ms, midnight UTC of that trading day) to date.
+              // Bars are aligned to ET midnight via Polygon's calendar, so we use
+              // getEtDate-equivalent logic on the bar timestamp.
+              const barDateISO = new Date(peak.t - 4 * 60 * 60 * 1000).toISOString().slice(0, 10);
+              originDayMap.set(ct, barDateISO);
             }
+            // If no qualifying bar, origin is unknown — still proceed to fetch today's prints
           } catch {
-            cache.set(ct, { result: null, compositionDayISO: null, originDayISO: null, truncated: false });
+            // Error fetching origin — still proceed to fetch today's prints
           }
         })
       );
       if (i + ENRICH_CONCURRENCY < toFetch.length) await sleep(ENRICH_BATCH_DELAY);
     }
 
-    // ── Pass 2: v3/trades for the peak-volume day ─────────────────────────
-    // Fetches peakDayISO (not todayISO) because today's trades are NOT_AUTHORIZED
-    // on the Developer plan. Composition stats will be tagged with compositionDayISO
-    // so the UI can show staleness warnings for positions built weeks ago.
-    const toFetchTrades = [...peakDayMap.entries()];
-    logger.info({ count: toFetchTrades.length }, "options-flow: trades pass 2 — v3/trades");
+    // ── Pass 2: TODAY's v3/trades → composition + sweep timing ────────────
+    // Always uses todayISO (ET trading date). A1 diagnosis confirmed 15-min
+    // delayed access to today's full session is available on Developer plan.
+    // Composition (blockPct, RETAIL_DISTRIBUTED) always reflects today's activity.
+    logger.info({ count: toFetch.length }, "options-flow: trades pass 2 — today's prints");
 
-    for (let i = 0; i < toFetchTrades.length; i += TRADES_CONCURRENCY) {
+    for (let i = 0; i < toFetch.length; i += TRADES_CONCURRENCY) {
       await Promise.allSettled(
-        toFetchTrades.slice(i, i + TRADES_CONCURRENCY).map(async ([ct, peakDayISO]) => {
+        toFetch.slice(i, i + TRADES_CONCURRENCY).map(async (ct) => {
+          const originDayISO = originDayMap.get(ct) ?? null;
           try {
-            const { prints, truncated } = await fetchTrades(ct, peakDayISO);
-            const result = sweepAnalysis(prints);
-            cache.set(ct, { result, compositionDayISO: peakDayISO, originDayISO: peakDayISO, truncated });
-            if (result && result.conditionCodes.length > 0) {
-              recordConditionCodes(result.conditionCodes, ct, todayISO);
+            const { prints, truncated } = await fetchTrades(ct, todayISO);
+            const todayResult = sweepAnalysis(prints);
+            cache.set(ct, { todayResult, originDayISO, truncated });
+            if (todayResult && todayResult.conditionCodes.length > 0) {
+              recordConditionCodes(todayResult.conditionCodes, ct, todayISO);
             }
           } catch {
-            cache.set(ct, { result: null, compositionDayISO: peakDayISO, originDayISO: peakDayISO, truncated: false });
+            cache.set(ct, { todayResult: null, originDayISO, truncated: false });
           }
         })
       );
-      if (i + TRADES_CONCURRENCY < toFetchTrades.length) await sleep(TRADES_BATCH_DELAY);
+      if (i + TRADES_CONCURRENCY < toFetch.length) await sleep(TRADES_BATCH_DELAY);
     }
 
     logger.info({ resolved: cache.size }, "options-flow: trades enrichment complete");
   }
-
-  // ── Staleness threshold ───────────────────────────────────────────────
-  // Composition is "current" when the peak day is ≤ COMPOSITION_STALE_DAYS ago.
-  // Older compositions may reflect a completely different market session, so we
-  // suppress blockPct and RETAIL_DISTRIBUTED rather than present stale numbers.
-  const staleThresholdISO = new Date(new Date(todayISO).getTime() - COMPOSITION_STALE_DAYS * 86_400_000)
-    .toISOString().slice(0, 10);
 
   // ── Stamp entries ─────────────────────────────────────────────────────
   for (const entry of entries) {
     const cached = cache.get(entry.contractTicker);
     if (!cached) continue;
 
-    const { result, compositionDayISO, originDayISO, truncated } = cached;
+    const { todayResult, originDayISO, truncated } = cached;
 
-    // Origin date — when the position was built. Shown in UI as "built [date]"
+    // Origin date — when position was first (or most aggressively) built.
+    // Displayed as "built [date]" in the Since column when ≠ today.
     if (originDayISO) entry.originDayISO = originDayISO;
 
     if (truncated) entry.printsTruncated = true;
 
-    if (result) {
-      entry.sweepStartMs      = result.sweepStartMs;
-      entry.sinceSource       = "prints";
-      entry.dominantBurst     = result.dominantBurst;
-      entry.printStats        = result.printStats;
-      entry.conditionCodesSeen = result.conditionCodes;
+    if (todayResult) {
+      // Sweep timing: today's dominant burst start
+      entry.sweepStartMs   = todayResult.sweepStartMs;
+      entry.sinceSource    = "prints";
+      entry.dominantBurst  = todayResult.dominantBurst;
 
-      // Composition stats are only reliable when the peak day is recent.
-      // For old positions (built weeks ago), their prints reflect a different
-      // session — combining them with today's dominantPremium is misleading.
-      const compositionIsCurrent =
-        !!compositionDayISO && compositionDayISO >= staleThresholdISO;
+      // Composition: always from today's prints (audit Finding 1 — fully implemented)
+      entry.printStats         = todayResult.printStats;
+      entry.conditionCodesSeen = todayResult.conditionCodes;
 
-      if (compositionIsCurrent) {
-        entry.blockPrintDollars  = result.printStats.maxPrintDollars;
-        entry.blockVolumeDollars = result.printStats.blockVolumeDollars;
+      // RETAIL_DISTRIBUTED: suppress when prints are truncated (may have missed
+      // block prints that were cut off at the page cap).
+      entry.isRetailDistributed =
+        !truncated &&
+        todayResult.printStats.avgPrintSize < 5 &&
+        todayResult.printStats.maxPrintSize < 100 &&
+        todayResult.printStats.pctVolumeFrom100Plus < 10;
 
-        // RETAIL_DISTRIBUTED: suppress if prints are truncated (may have missed block prints)
-        entry.isRetailDistributed =
-          !truncated &&
-          result.printStats.avgPrintSize < 5 &&
-          result.printStats.maxPrintSize < 100 &&
-          result.printStats.pctVolumeFrom100Plus < 10;
-      } else {
-        // Stale composition — zero out block stats so they don't surface in blockPct
-        entry.blockPrintDollars  = 0;
-        entry.blockVolumeDollars = 0;
-        entry.isRetailDistributed = false;
-      }
+      entry.blockPrintDollars  = todayResult.printStats.maxPrintDollars;
+      entry.blockVolumeDollars = todayResult.printStats.blockVolumeDollars;
     } else {
+      // No prints today — detectedAt (inferred) is the fallback
       entry.sinceSource = "inferred";
     }
   }

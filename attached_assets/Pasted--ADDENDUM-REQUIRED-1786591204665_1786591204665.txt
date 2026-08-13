@@ -1,0 +1,53 @@
+═══════════════════════════════════════════════════════════════════════════════
+ADDENDUM — REQUIRED CHANGES BASED ON POST-AUDIT FINDINGS
+═══════════════════════════════════════════════════════════════════════════════
+
+A1. BLOCKING VERIFICATION BEFORE ANY v2 BUILD — today's trades access
+  You reported NOT_AUTHORIZED for today's intraday trades. The plan docs
+  state Developer trades recency is "15-minute delayed" — today's prints
+  up to T-15min should be authorized. Before treating this as a plan
+  limitation, run a controlled diagnosis:
+    - Fetch a liquid contract (e.g. an active SPY or NVDA strike) with
+      timestamp=TODAY (date form, not nanosecond range) mid-session
+    - Then with an explicit nanosecond range ending ≥ 20 minutes ago
+    - Log full response bodies including the exact error payload
+  Report: which exact request forms fail, which succeed. Do not proceed
+  past this step until we know whether "today minus 15 minutes" works.
+
+A2. IF today-minus-15min WORKS (expected): v2 Step 3 stands as written,
+  with one amendment — the verification fetch must set its window to end
+  at now-minus-20min, and the last 20 minutes of the session are
+  understood as not-yet-visible. A signal's institutional stats carry an
+  asOf timestamp shown in the UI.
+
+A3. IF today is genuinely walled (docs wrong or entitlement quirk):
+  STOP and report — do not improvise an architecture. Two paths exist and
+  the choice is Nate's, not yours:
+    (a) T+0 candidate / T+1 confirmed model: snapshot funnel surfaces
+        "unconfirmed candidates" intraday; institutional verification and
+        scoring finalize next morning when prints land. Front page = 
+        confirmed signals, clearly dated.
+    (b) Plan upgrade to real-time trades tier ($199) — restores the spec
+        as written and adds quotes/aggressor-side as a bonus.
+
+A4. Truncation handling (adopt your { prints, truncated } work into v2):
+  When truncated=true on any dominant contract, concentration and relSize
+  numerators are lower bounds — mark the signal's score PARTIAL in the UI
+  and suppress the concentration component (set to signal average) rather
+  than scoring on incomplete print data.
+
+A5. Staleness gate you built (2-day suppression, originDayISO): keep the
+  field and UI, but under v2 the rule tightens — composition stats older
+  than the most recent COMPLETED trading session are never used for
+  scoring at all. "Built Aug 4" context display is fine; an Aug 4 blockPct
+  feeding today's score is not.
+
+A6. Finding 2 / Session B — DECISION: build it, and it comes FIRST. It was
+  already prerequisite #2 in the build order (chainOpenValue cannot be
+  trusted on wide chains without the bi-directional scan). Sequence:
+  Session B scan fix + hitPageLimit → A1 diagnosis → then v2 pipeline.
+  The five integrity flags and confidence tiers fold into the v2 UI work.
+
+A7. Your Finding 7c premium-weighted retail rollup: correct fix for the
+  current system; note that under v2 it becomes mostly vestigial (retail
+  contracts never form signals). Keep it for Browse mode surfaces only.
