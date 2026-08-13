@@ -1,0 +1,42 @@
+UNIVERSE CHANGE — REMOVE ALL ETFs AND INDICES, THEN PROCEED TO v2 (task #13)
+
+CONTEXT
+Locked product decision: the scanner universe is SINGLE-NAME EQUITIES ONLY.
+Every ETF (SPY, QQQ, VOO, TLT, SMH, SOXL, FXI, USO, VXX, XL-series sector
+funds, leveraged/inverse funds — all of them) and every index product
+(SPX, VIX, NDX, etc.) is removed from the scan universe completely. The
+rationale: this product surfaces institutional bets on companies. ETF and
+index flow is dominated by allocation, hedging, and structured-product
+mechanics — exactly the flow the v2 score is designed not to rank.
+
+WHAT TO DO
+1. Audit the current ~147-ticker universe list. Classify each ticker as
+   single-name equity vs ETF/ETP/index. Do this from the ticker list
+   itself with a hardcoded classification — do NOT add an API dependency
+   for asset-type lookup. Show me the removal list before deleting:
+   two columns, KEEP and REMOVE, so I can eyeball it.
+2. After my confirmation, remove them from the universe config. Single
+   source of truth — if the ticker list exists in more than one place,
+   consolidate to one exported constant first.
+3. Add a guard, not just a list edit: a small isExcludedInstrument()
+   check (known ETF/index ticker set) applied at scan time, so a future
+   ticker addition that is secretly an ETP gets rejected loudly in logs
+   rather than silently scanned.
+4. Purge any cached scan/signal data for removed tickers so they don't
+   linger in Browse mode or history views.
+
+EXPECTED SIDE EFFECTS (verify and report, don't just assert)
+- perTickerCoverage: report the new hitPageLimit count. Most of the 35
+  truncated tickers were wide-chain ETFs; the remaining truncated set
+  should shrink to a handful of mega-cap single names (NVDA/TSLA class).
+  List exactly which tickers still truncate.
+- Signal counts will drop. Report before/after totals.
+- chainTruncated / PARTIAL scoring logic stays — it still applies to the
+  remaining wide single-name chains.
+
+THEN proceed directly into task #13 (v2 pipeline) as specced: $100K
+lossless pre-filter → today's-ET-prints verification → institutional-only
+signal formation (multi-strike rule dead, like-for-like skew) →
+chainOpenValue with partial-chain flagging. Stop at the end of #13 and
+report before the calibration pass — calibration (#14) needs my review of
+the live r distribution before FLOOR/CAP get set.
