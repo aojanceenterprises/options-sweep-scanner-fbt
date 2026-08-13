@@ -94,8 +94,15 @@ interface ContractInput {
  * Detect spread structures across contracts in one (symbol, expiry, contractType) bucket.
  * Each pair of contracts is checked via Method A first, then Method B.
  */
-function detectSpreads(contracts: ContractInput[]): SpreadStructure[] {
-  if (contracts.length < 2) return [];
+interface DetectSpreadsResult {
+  structures:    SpreadStructure[];
+  /** All PrintRecord objects committed to a Method A (exchange-confirmed) structure.
+   *  Used by runSpreadNetting to identify unpaired MULTI_LEG prints for haircut. */
+  pairedMLPrints: Set<PrintRecord>;
+}
+
+function detectSpreads(contracts: ContractInput[]): DetectSpreadsResult {
+  if (contracts.length < 2) return { structures: [], pairedMLPrints: new Set() };
 
   const structures: SpreadStructure[] = [];
   // Track prints already committed to a Method-A structure so Method B doesn't double-count.
@@ -147,6 +154,7 @@ function detectSpreads(contracts: ContractInput[]): SpreadStructure[] {
       break; // pA is consumed
     }
   }
+  // Method A complete — methodAUsedPrints now holds every paired MULTI_LEG print.
 
   // ── Method B ────────────────────────────────────────────────────────────
   // For each pair of contracts: find timing-matched ≥100-lot outright prints.
@@ -211,7 +219,7 @@ function detectSpreads(contracts: ContractInput[]): SpreadStructure[] {
     }
   }
 
-  return structures;
+  return { structures, pairedMLPrints: methodAUsedPrints };
 }
 
 /**
@@ -271,21 +279,23 @@ function buildStructure(
 
 /**
  * Run spread detection across all enrichment candidates and stamp the results
- * onto each FlowEntry:
+ * onto each FlowEntry. Three sequential passes per (symbol, expiry, contractType) group:
  *
- *   entry.effectiveBlockVolumeDollars
- *     Long leg:  (blockVolumeDollars − matchedGrossOnThisLeg) + netPremium
- *     Short leg: (blockVolumeDollars − matchedGrossOnThisLeg)   [typically ≈0]
- *     Unmatched: blockVolumeDollars unchanged
+ *   Pass 1 — sweepConfirmed: stamp ISO flag on all entries with prints.
  *
- *   entry.effectiveBlockPrintDollars
- *     Long leg:  max(maxUnmatchedPrintDollars, netPremium)
- *     Short leg: maxUnmatchedPrintDollars
- *     Unmatched: blockPrintDollars unchanged
+ *   Pass 2 — spread netting: detect structures (Method A + B), stamp
+ *     effectiveBlockVolumeDollars and effectiveBlockPrintDollars on paired legs.
+ *     Long:  (blockVol − matchedGross) + netPremium
+ *     Short: (blockVol − matchedGross)
  *
- *   entry.isSpreadShortLeg   — true on the financing leg
- *   entry.spreadInfo         — { method, structureType, gross, net, isLong, partner… }
- *   entry.sweepConfirmed     — true if any non-canceled print carries an ISO/SWEEP code
+ *   Pass 3 — unpaired MULTI_LEG haircut: any MULTI_LEG-coded print that failed
+ *     to find a partner in Method A is definitionally NOT an outright bet
+ *     (the exchange declared it a structure leg). Apply 25% haircut on its
+ *     notional contribution — never count it at full gross.
+ *
+ *     haircutSavings = unpairedMLGross × 0.75
+ *     effectiveBlockVolumeDollars -= haircutSavings   (clamped ≥ 0)
+ *     effectiveBlockPrintDollars  updated proportionally
  *
  * getRawPrints: callback to retrieve today's PrintRecord[] for a contract ticker.
  */
@@ -293,7 +303,8 @@ export function runSpreadNetting(
   entries: FlowEntry[],
   getRawPrints: (contractTicker: string) => PrintRecord[],
 ): void {
-  // ── Stamp sweepConfirmed on every entry that has prints ──────────────────
+
+  // ── Pass 1: sweepConfirmed ───────────────────────────────────────────────
   for (const e of entries) {
     const prints = getRawPrints(e.contractTicker);
     if (prints.length > 0) {
@@ -303,7 +314,7 @@ export function runSpreadNetting(
     }
   }
 
-  // ── Build (symbol, expiry, contractType) groups for spread detection ─────
+  // ── Build (symbol, expiry, contractType) groups ──────────────────────────
   const groups = new Map<string, FlowEntry[]>();
   for (const e of entries) {
     const key = `${e.symbol}|${e.expiry}|${e.contractType}`;
@@ -315,48 +326,37 @@ export function runSpreadNetting(
   for (const [, groupEntries] of groups) {
     if (groupEntries.length < 2) continue;
 
-    // Build ContractInput for detection
     const inputs: ContractInput[] = groupEntries.map(e => ({
-      contractTicker: e.contractTicker,
-      strike:         e.strike,
-      contractType:   e.contractType,
+      contractTicker:  e.contractTicker,
+      strike:          e.strike,
+      contractType:    e.contractType,
       underlyingPrice: e.underlyingPrice,
-      prints:         getRawPrints(e.contractTicker),
+      prints:          getRawPrints(e.contractTicker),
     }));
 
-    // Skip groups where no contract has any prints (no enrichment happened)
     if (inputs.every(c => c.prints.length === 0)) continue;
 
-    const structures = detectSpreads(inputs);
-    if (structures.length === 0) continue;
+    const { structures, pairedMLPrints } = detectSpreads(inputs);
 
-    // Build lookup: contractTicker → FlowEntry
+    // Build lookup once for this group
     const entryByTicker = new Map(groupEntries.map(e => [e.contractTicker, e]));
 
+    // ── Pass 2: stamp paired spread structures ───────────────────────────
     for (const struct of structures) {
       const [longLeg, shortLeg] = struct.legs;
       const longEntry  = entryByTicker.get(longLeg.contractTicker);
       const shortEntry = entryByTicker.get(shortLeg.contractTicker);
 
-      // ── Stamp long leg ──────────────────────────────────────────────────
       if (longEntry) {
-        const prints = getRawPrints(longEntry.contractTicker);
-
-        // Compute unmatched max print dollars (prints NOT in the matched gross bucket).
-        // We approximate: subtract matched gross from blockVolumeDollars, and derive
-        // an effective max-print from the remaining unmatched volume.
-        // Precise tracking of individual matched prints is not needed at this granularity.
         const grossBlockV = longEntry.blockVolumeDollars ?? 0;
         const matched     = longLeg.matchedGrossDollars;
         const unmatched   = Math.max(0, grossBlockV - matched);
-
-        // Largest unmatched print: approx as original blockPrintDollars capped at unmatched volume.
-        const maxUnmatchedPrint = Math.min(longEntry.blockPrintDollars ?? 0, unmatched > 0 ? longEntry.blockPrintDollars ?? 0 : 0);
+        const maxUnmatchedPrint = unmatched > 0 ? (longEntry.blockPrintDollars ?? 0) : 0;
 
         longEntry.effectiveBlockVolumeDollars = unmatched + struct.netPremium;
         longEntry.effectiveBlockPrintDollars  = Math.max(maxUnmatchedPrint, struct.netPremium);
-
-        const spreadInfo: ContractSpreadInfo = {
+        longEntry.isSpreadShortLeg = false;
+        longEntry.spreadInfo = {
           method:                struct.method,
           structureType:         struct.structureType,
           grossPremium:          struct.grossPremium,
@@ -366,27 +366,21 @@ export function runSpreadNetting(
           partnerContractTicker: shortLeg.contractTicker,
           ambiguous:             struct.ambiguous,
         };
-        longEntry.spreadInfo = spreadInfo;
-        longEntry.isSpreadShortLeg = false;
-
         logger.info(
           { ct: longEntry.contractTicker, isLong: true, grossBlock: Math.round(grossBlockV), matched: Math.round(matched), netPremium: Math.round(struct.netPremium), effectiveBlock: Math.round(longEntry.effectiveBlockVolumeDollars) },
           'spread-detector: stamped long leg'
         );
       }
 
-      // ── Stamp short leg ─────────────────────────────────────────────────
       if (shortEntry) {
         const grossBlockV = shortEntry.blockVolumeDollars ?? 0;
         const matched     = shortLeg.matchedGrossDollars;
         const unmatched   = Math.max(0, grossBlockV - matched);
-        const maxUnmatchedPrint = unmatched > 0 ? Math.min(shortEntry.blockPrintDollars ?? 0, unmatched) : 0;
 
         shortEntry.effectiveBlockVolumeDollars = unmatched;
-        shortEntry.effectiveBlockPrintDollars  = maxUnmatchedPrint;
-        shortEntry.isSpreadShortLeg            = true;
-
-        const spreadInfo: ContractSpreadInfo = {
+        shortEntry.effectiveBlockPrintDollars  = unmatched > 0 ? Math.min(shortEntry.blockPrintDollars ?? 0, unmatched) : 0;
+        shortEntry.isSpreadShortLeg = true;
+        shortEntry.spreadInfo = {
           method:                struct.method,
           structureType:         struct.structureType,
           grossPremium:          struct.grossPremium,
@@ -396,13 +390,55 @@ export function runSpreadNetting(
           partnerContractTicker: longLeg.contractTicker,
           ambiguous:             struct.ambiguous,
         };
-        shortEntry.spreadInfo = spreadInfo;
-
         logger.info(
           { ct: shortEntry.contractTicker, isLong: false, grossBlock: Math.round(grossBlockV), matched: Math.round(matched), unmatched: Math.round(unmatched), effectiveBlock: Math.round(shortEntry.effectiveBlockVolumeDollars) },
           'spread-detector: stamped short leg'
         );
       }
+    }
+
+    // ── Pass 3: unpaired MULTI_LEG haircut ───────────────────────────────
+    // Any MULTI_LEG-coded print that failed Method A pairing is an exchange-declared
+    // structure leg without a visible partner (e.g. straddle, calendar, ratio where
+    // the sibling was in a different contractType or expiry and fell outside our
+    // same-bucket grouping). Counting it at full gross as "outright conviction" is
+    // backwards. Apply a conservative 25% haircut — 75% of its notional is removed.
+    for (const input of inputs) {
+      const entry = entryByTicker.get(input.contractTicker);
+      if (!entry) continue;
+
+      // Sum gross dollars of non-cancel MULTI_LEG ≥100-lot prints that were NOT paired.
+      const unpairedMLGross = input.prints
+        .filter(p =>
+          !isCancelCorrection(p.conditions) &&
+          isMultiLeg(p.conditions) &&
+          p.size >= MIN_INST_SIZE &&
+          !pairedMLPrints.has(p)
+        )
+        .reduce((sum, p) => sum + p.size * p.price * 100, 0);
+
+      if (unpairedMLGross <= 0) continue;
+
+      const haircutSavings = unpairedMLGross * 0.75; // 75% removed, 25% kept
+      const baseVol   = entry.effectiveBlockVolumeDollars ?? entry.blockVolumeDollars ?? 0;
+      const blockVol  = entry.blockVolumeDollars ?? 0;
+
+      entry.effectiveBlockVolumeDollars = Math.max(0, baseVol - haircutSavings);
+
+      // Adjust effectiveBlockPrintDollars proportionally.
+      // mlFrac = fraction of total block volume that is unpaired MULTI_LEG.
+      // The max-print estimate is reduced by the same haircut fraction.
+      const mlFrac = blockVol > 0 ? Math.min(1, unpairedMLGross / blockVol) : 0;
+      const basePrint = entry.effectiveBlockPrintDollars ?? entry.blockPrintDollars ?? 0;
+      entry.effectiveBlockPrintDollars = Math.max(
+        entry.spreadInfo?.netPremium ?? 0,
+        Math.round(basePrint * (1 - mlFrac * 0.75))
+      );
+
+      logger.info(
+        { ct: entry.contractTicker, unpairedMLGross: Math.round(unpairedMLGross), haircutSavings: Math.round(haircutSavings), baseVol: Math.round(baseVol), effectiveVol: Math.round(entry.effectiveBlockVolumeDollars) },
+        'spread-detector: unpaired MULTI_LEG haircut applied'
+      );
     }
   }
 }

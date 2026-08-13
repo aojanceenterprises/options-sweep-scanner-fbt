@@ -17,7 +17,7 @@
  */
 
 import type { PrintRecord } from "./trades-client";
-import { isCancelCorrection, isSweepConfirmed, isMultiLeg } from "./opra-conditions";
+import { isCancelCorrection, isSweepConfirmed, isMultiLeg, isStockOptionCombo } from "./opra-conditions";
 
 // Thresholds in nanoseconds
 const BURST_GAP_NS           = 2_000_000_000; // 2s  — max intra-burst gap
@@ -182,10 +182,19 @@ export function sweepAnalysis(prints: PrintRecord[]): SweepAnalysisResult | null
       if (isMultiLeg(conditions))       multiLegSeen   = true;
     }
 
-    // Dollar metrics: exclude CANCEL_CORRECTION prints — they represent trades that
-    // were canceled or are late/out-of-sequence. Their notional should not be counted
-    // as institutional premium. Max-print tracks dollars, not size.
-    if (!isCancel) {
+    // Dollar metrics — two categories are excluded:
+    //
+    //   1. CANCEL_CORRECTION (codes 201–208): trades that were later canceled or
+    //      are late/out-of-sequence. Their notional was never a completed commitment.
+    //
+    //   2. Stock-option combos (codes 237–245): the option leg of covered calls,
+    //      buy-writes, and collars. The option hedges/finances an equity position —
+    //      it is NOT directional conviction. Including it inflates institutional premium.
+    //
+    // Remaining MULTI_LEG prints ARE counted here; their haircut (unpaired → 25%)
+    // is applied later by runSpreadNetting after cross-contract pairing.
+    const isCombo = isStockOptionCombo(conditions);
+    if (!isCancel && !isCombo) {
       if (printDollars > maxPrintDollars) maxPrintDollars = Math.round(printDollars);
       if (p.size >= 100) {
         sizeFrom100Plus    += p.size;

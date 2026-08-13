@@ -1,103 +1,103 @@
 [
   {
     "code": 209,
-    "count": 20926,
+    "count": 23822,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:SOXL260821P00107000"
   },
   {
     "code": 227,
-    "count": 19707,
+    "count": 22464,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:SOXL260821P00107000"
   },
   {
     "code": 232,
-    "count": 20014,
+    "count": 22869,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:SOXL260821P00107000"
   },
   {
     "code": 233,
-    "count": 18995,
+    "count": 21719,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:SOXL260821P00107000"
   },
   {
     "code": 236,
-    "count": 9572,
+    "count": 11078,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:SOXL260821P00107000"
   },
   {
     "code": 219,
-    "count": 14522,
+    "count": 16633,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:SOXL260911P00097000"
   },
   {
     "code": 228,
-    "count": 619,
+    "count": 708,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:SOXL260821P00105000"
   },
   {
     "code": 235,
-    "count": 275,
+    "count": 348,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:SOXL260821P00105000"
   },
   {
     "code": 240,
-    "count": 2297,
+    "count": 2665,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:MRNA260821C00064000"
   },
   {
     "code": 231,
-    "count": 2644,
+    "count": 3175,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:CSCO260828C00140000"
   },
   {
     "code": 241,
-    "count": 17,
+    "count": 19,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:MRNA260821C00073000"
   },
   {
     "code": 237,
-    "count": 1069,
+    "count": 1246,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:SMCI260814C00039500"
   },
   {
     "code": 229,
-    "count": 369,
+    "count": 412,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:SMCI260814C00037500"
   },
   {
     "code": 234,
-    "count": 66,
+    "count": 78,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:CSCO260814C00125000"
   },
   {
     "code": 239,
-    "count": 20,
+    "count": 22,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:SMCI260814C00037000"
   },
   {
     "code": 238,
-    "count": 23,
+    "count": 29,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:BAC260814P00063000"
   },
   {
     "code": 201,
-    "count": 13,
+    "count": 18,
     "firstSeen": "2026-08-12",
     "exampleContract": "O:ORCL260814C00160000"
   },
@@ -109,13 +109,13 @@
   },
   {
     "code": 242,
-    "count": 48,
+    "count": 57,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:AAPL261016P00300000"
   },
   {
     "code": 202,
-    "count": 4,
+    "count": 5,
     "firstSeen": "2026-08-13",
     "exampleContract": "O:MU260821C01010000"
   }

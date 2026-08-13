@@ -1,0 +1,49 @@
+SPREAD SESSION — TWO CORRECTIONS BEFORE THE ORDER TABLE BUILD
+
+CORRECTION 1 (LOGIC GAP) — Unmatched MULTI_LEG prints are being counted
+as outright conviction
+
+Method A only pairs MULTI_LEG prints against a partner on a DIFFERENT
+STRIKE of the SAME (symbol, expiry, contractType). But codes 232–239 fire
+on ALL multi-leg executions — including straddles/strangles (call+put),
+calendars (different expiry), and ratio structures. Any MULTI_LEG print
+whose partner leg is a different contractType, different expiry, or was
+filtered out upstream will FAIL to pair — and then falls through as an
+outright print with FULL gross counted toward institutional conviction.
+That's backwards: an exchange-declared structure leg is definitionally
+NOT an outright bet, whether or not we found its sibling.
+
+Fix: any MULTI_LEG-coded print that fails pairing gets the conservative
+treatment — 25% haircut on its notional toward institutional premium,
+tagged "unpaired multi-leg." Never full gross.
+
+Same reasoning, stronger, for the OTHER stock-option combo codes
+(237/240/241): a stock+option combo print is very frequently a buy-write
+(covered call) or collar — the option leg is financing/hedging against
+stock, not directional conviction. These currently count as outright.
+Fix: stock-option combo prints are EXCLUDED from institutional conviction
+premium entirely (they remain visible in print detail with their tag).
+If live data later shows we're discarding something real, we revisit —
+but counting covered-call legs as conviction is a known wrong.
+
+CORRECTION 2 (VERIFY — numbers don't reconcile) — AAPL $335/$330 net
+attribution
+
+Two things to check and show me:
+
+a) Leg assignment: the convention is "leg closer to ATM presumed bought."
+   Show AAPL spot at detection time and confirm which leg the code
+   actually presumed bought. If both strikes were OTM ($330 closer to
+   ATM), the long leg should be $330 — the report labels $335 long, which
+   would mean the convention is implemented inverted. If spot was between
+   or above the strikes, show that and the assignment stands.
+
+b) Dollar reconciliation: for a call vertical, the LOWER strike is always
+   the pricier contract. With matched sizes within 10%, matched dollars
+   on $330 must be ≥ roughly 0.9× matched dollars on $335. The report
+   implies matched ≈ $8.0M on the $335 leg (32.5 − 26.2 removed, + $1.6M
+   net added back) vs ≈ $6.3M on the $330 leg (14.8 − 8.5). The cheaper
+   leg carrying MORE matched dollars is impossible for pairwise matching
+   — unless $335 also matched partners on other strikes across multiple
+   structures. Show the actual structure list for these two contracts
+   (each structure: legs, sizes, prices,
