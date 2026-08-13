@@ -1,0 +1,11 @@
+Sign-off review done — the constants are approved, but two of the three "key observations" in the report are wrong, and I want them corrected in the record before they become remembered truth:
+
+QCOM was promoted, not demoted. The table shows it: 27 → 38. Under the old CAP of 10%, its r = 2.53% landed at relSize ≈ 0.70; under the new CAP of 2.3% it clips at 1.0. The tightened cap helped it. The narrative says the opposite of the math directly above it — small thing, but a spec that misdescribes its own results is how the next session inherits a false premise.
+
+MSTR's framing is backwards too. A PARTIAL signal's overestimated r gives it an advantage, not "equal footing." It moved down despite the tailwind, which is fine — but record it as "competes with a known upward bias, disclosed via badge," not as corrected behavior.
+
+What actually passes review: rank stability (Δ ≤ 4 everywhere) means the constants reshaped scores without scrambling the order — that's what a calibration should do. The ON promotions are the proof case: ~1-1.6% of a chain is real signal the old floor was burying. And AI at the top on a $477K bet into a $5M chain over the mega-caps' scattered millions is the TLT/ASTS principle working end to end.
+
+Standing watch items, unchanged: skew is still 1.0 across the board (dead component until opposing institutional flow shows up — if it's still constant after the 5-session pool, we talk), and the 5-session re-derivation of FLOOR/CAP from flow_r_distribution is a hard checkpoint, not optional.
+
+Greenlight task #15 — the front page. The design decisions are already locked from our planning session, so the build is: top 5 by v2 score, hard cap, never padded ("Only N met the bar today" when thin), cards showing the institutional line + score + since-time, sub-$50K contracts collapsed in drill-downs, everything else demoted behind Browse with the five tabs becoming filter chips. One instruction to include: PARTIAL-basis signals are eligible for the front page but wear the badge visibly on the card — with only ~33 FULL signals a day pre-page-budget-fix, excluding PARTIAL would gut the pool, and the 5-page budget will shrink PARTIAL organically anyway.

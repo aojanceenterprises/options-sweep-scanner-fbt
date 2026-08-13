@@ -666,9 +666,10 @@ router.get("/discount-options/signals", async (req, res): Promise<void> => {
       }).filter((row) => row.r > 0);
 
       if (rows.length > 0) {
+        const log = req.log;
         db.insert(flowRDistributionTable).values(rows)
-          .then(() => logger.info({ count: rows.length }, "signals: r distribution logged"))
-          .catch((err: unknown) => logger.warn({ err }, "signals: r distribution log failed (non-fatal)"));
+          .then(() => log.info({ count: rows.length }, "signals: r distribution logged"))
+          .catch((err: unknown) => log.warn({ err }, "signals: r distribution log failed (non-fatal)"));
       }
     }
   } catch (err) {

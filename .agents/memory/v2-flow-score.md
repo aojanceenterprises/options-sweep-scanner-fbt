@@ -60,5 +60,16 @@ Multi-strike and spikeRatio gates removed. Signal = ≥1 institutional contract 
 ## Score Labels
 0–39 Low | 40–59 Moderate | 60–79 Strong | 80–100 Extreme
 
+## Calibration Review — Corrected Observations (2026-08-13)
+Engineer signed off; two narratives in the original session report were wrong and corrected:
+
+**QCOM was promoted, not demoted.** r=2.53% under new CAP=2.3% clips at relSize=1.0 (was ≈0.70 under old CAP=10%). Tightened CAP helped it. Score 27→38.
+
+**MSTR PARTIAL framing:** overestimated r gives PARTIAL signals a known upward bias vs FULL — not "equal footing." It moved down one spot DESPITE that tailwind. Record as "competes with upward bias disclosed via badge."
+
+**What the sign-off actually confirms:** rank stability (Δ ≤ 4 everywhere) = constants reshape scores without scrambling order. ON promotions (Low→Moderate, ~1-1.6% of chain) are the proof case: old FLOOR was burying real signal. AI #1 on $477K into $5M chain over mega-caps' scattered millions is the relSize principle working end-to-end.
+
+**Standing watch items:** skew=1.0 across the board (dead component until opposing institutional flow appears; if constant after 5-session pool, re-examine). 5-session FLOOR/CAP re-derivation is a hard checkpoint.
+
 ## Live Distribution Summary (2026-08-13 n=33 FULL)
 r p20=0.000494, p50=0.001039, p80=0.005586, p95=0.022982, max=0.103764
