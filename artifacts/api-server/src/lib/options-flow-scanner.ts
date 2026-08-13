@@ -114,6 +114,7 @@ export interface FlowEntry {
   conditionCodesSeen?: number[];
   isRetailDistributed?: boolean;   // RETAIL_DISTRIBUTED integrity flag
   blockPrintDollars?: number;      // dollar value of single largest print (lots × price × 100)
+  blockVolumeDollars?: number;     // sum of dollar value of ALL prints ≥ 100 lots on this contract
 }
 
 export interface FlowSummary {
@@ -559,12 +560,12 @@ export async function enrichWithTrades(
         result.printStats.maxPrintSize < 100 &&
         result.printStats.pctVolumeFrom100Plus < 10;
 
-      // blockPrintDollars: dollar value of the single largest print on the day
-      // (lots × price × 100 multiplier). Scale-invariant alternative to raw
-      // contract count — a 50-lot MSFT print at $15 is $75K; a 1,000-lot SOXL
-      // print at $0.50 is $50K. The route divides this by signal total premium
-      // to produce blockPct for display.
+      // blockPrintDollars: dollar value of the single largest print (for display).
       entry.blockPrintDollars = result.printStats.maxPrintDollars;
+      // blockVolumeDollars: total dollars from ALL institutional prints (≥100 lots).
+      // Summed across contracts at the signal level so two separate institutions
+      // each doing a large print are counted together, not just the bigger one.
+      entry.blockVolumeDollars = result.printStats.blockVolumeDollars;
     } else {
       // Trades returned nothing — detectedAt (inferred) is already set
       entry.sinceSource = "inferred";

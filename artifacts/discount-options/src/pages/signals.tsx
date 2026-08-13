@@ -62,7 +62,8 @@ interface ContractData {
     dominantBurst?: BurstSummary | null;
     printStats?: PrintStats | null;
     isRetailDistributed?: boolean;
-    blockPrintDollars?: number;  // dollar value of single largest print
+    blockPrintDollars?: number;   // dollar value of single largest print on this contract
+    blockVolumeDollars?: number;  // sum of all ≥100-lot print dollars on this contract
 }
 
 interface SignalData {
@@ -81,8 +82,9 @@ interface SignalData {
     latestDetectedAt?: number | null;
     sinceSource?: 'prints' | 'inferred' | 'mixed' | null;
     isRetailDistributed?: boolean;
-    blockPrintDollars?: number;  // dollar value of single largest print across dominant contracts
-    blockPct?: number;           // blockPrintDollars / dominantPremium × 100
+    blockPrintDollars?: number;  // dollar value of single largest print (display — "biggest one")
+    blockVolumeDollars?: number; // SUM of all ≥100-lot print dollars across dominant contracts
+    blockPct?: number;           // blockVolumeDollars / dominantPremium × 100
     contracts: ContractData[];
 }
 
@@ -324,9 +326,12 @@ function SignalRow({ signal, accentOverride }: { signal: SignalData; accentOverr
                                     ⚠ Retail Distributed
                                 </span>
                             )}
-                            {signal.blockPct != null && signal.blockPct >= 5 && signal.blockPrintDollars != null && (
+                            {signal.blockPct != null && signal.blockPct >= 5 && signal.blockVolumeDollars != null && (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 font-mono text-[10px] uppercase tracking-wider">
-                                    ✦ Block {formatCurrencyShort(signal.blockPrintDollars)} ({signal.blockPct.toFixed(0)}% of premium)
+                                    ✦ {formatCurrencyShort(signal.blockVolumeDollars)} institutional ({signal.blockPct.toFixed(0)}% of premium)
+                                    {signal.blockPrintDollars != null && signal.blockVolumeDollars - signal.blockPrintDollars > signal.blockPrintDollars * 0.1 && (
+                                        <span className="text-emerald-400/60 ml-1">· largest {formatCurrencyShort(signal.blockPrintDollars)}</span>
+                                    )}
                                 </span>
                             )}
                         </div>
@@ -355,8 +360,8 @@ function SignalRow({ signal, accentOverride }: { signal: SignalData; accentOverr
                                         <span className="font-semibold">${c.strike}</span>
                                         {otm && <span className="text-muted-foreground text-[10px]">{otm}</span>}
                                         {c.isRetailDistributed && <span className="text-amber-400 text-[9px]">RETAIL</span>}
-                                        {c.blockPrintDollars != null && c.blockPrintDollars > 0 && (
-                                            <span className="text-emerald-400 text-[9px]">{formatCurrencyShort(c.blockPrintDollars)}</span>
+                                        {c.blockVolumeDollars != null && c.blockVolumeDollars > 0 && (
+                                            <span className="text-emerald-400 text-[9px]">{formatCurrencyShort(c.blockVolumeDollars)}</span>
                                         )}
                                     </div>
                                     {/* Side-by-side: prints-derived vs inferred — acceptance test column */}

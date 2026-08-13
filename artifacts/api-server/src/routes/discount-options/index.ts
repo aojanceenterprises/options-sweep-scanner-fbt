@@ -152,8 +152,9 @@ interface FlowSignal {
   // ── Trades-derived roll-ups ───────────────────────────────────────────
   sinceSource: "prints" | "inferred" | "mixed"; // source of latestDetectedAt
   isRetailDistributed: boolean; // any dominant contract flagged RETAIL_DISTRIBUTED
-  blockPrintDollars: number;    // largest single print dollar value across dominant contracts
-  blockPct: number;             // blockPrintDollars / dominantPremium × 100
+  blockPrintDollars: number;    // largest single print dollar value (for display — "biggest one")
+  blockVolumeDollars: number;   // SUM of all ≥100-lot print dollars across dominant contracts
+  blockPct: number;             // blockVolumeDollars / dominantPremium × 100
 }
 
 // ─── Flow Intensity Score ──────────────────────────────────────────────────
@@ -545,14 +546,21 @@ router.get("/discount-options/signals", async (req, res): Promise<void> => {
 
       signal.isRetailDistributed = contracts.some((c) => c.isRetailDistributed);
 
-      // blockPrintDollars = largest single-print dollar value across dominant contracts
+      // blockPrintDollars = single largest print dollar value (for "biggest one" display)
       signal.blockPrintDollars = contracts.reduce(
         (max, c) => Math.max(max, c.blockPrintDollars ?? 0),
         0,
       );
-      // blockPct = that print as % of total signal premium committed
+      // blockVolumeDollars = SUM of all ≥100-lot print dollars across ALL dominant contracts.
+      // Two separate institutions each putting $5M into different contracts in the same
+      // setup = $10M block volume, not $5M. Max would hide the second institution.
+      signal.blockVolumeDollars = contracts.reduce(
+        (sum, c) => sum + (c.blockVolumeDollars ?? 0),
+        0,
+      );
+      // blockPct = total institutional print volume as % of signal's total premium
       signal.blockPct = signal.dominantPremium > 0
-        ? Math.round((signal.blockPrintDollars / signal.dominantPremium) * 1_000) / 10
+        ? Math.round((signal.blockVolumeDollars / signal.dominantPremium) * 1_000) / 10
         : 0;
     }
     // ─────────────────────────────────────────────────────────────────────
