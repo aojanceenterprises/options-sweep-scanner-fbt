@@ -113,7 +113,7 @@ export interface FlowEntry {
   printStats?: PrintStats;
   conditionCodesSeen?: number[];
   isRetailDistributed?: boolean;   // RETAIL_DISTRIBUTED integrity flag
-  hasBlock?: boolean;              // BLOCK_PRESENT — any single print ≥ 500 lots
+  blockPrintDollars?: number;      // dollar value of single largest print (lots × price × 100)
 }
 
 export interface FlowSummary {
@@ -465,7 +465,7 @@ const TRADES_BATCH_DELAY = 150;
  * so detectedAt is already set as the inferred fallback.
  *
  * Mutates each entry to add: sweepStartMs, sinceSource, dominantBurst,
- * printStats, conditionCodesSeen, isRetailDistributed, hasBlock.
+ * printStats, conditionCodesSeen, isRetailDistributed, blockPrintDollars.
  */
 export async function enrichWithTrades(
   entries: FlowEntry[],
@@ -559,8 +559,12 @@ export async function enrichWithTrades(
         result.printStats.maxPrintSize < 100 &&
         result.printStats.pctVolumeFrom100Plus < 10;
 
-      // BLOCK_PRESENT positive annotation: any single print ≥ 500 lots
-      entry.hasBlock = result.printStats.maxPrintSize >= 500;
+      // blockPrintDollars: dollar value of the single largest print on the day
+      // (lots × price × 100 multiplier). Scale-invariant alternative to raw
+      // contract count — a 50-lot MSFT print at $15 is $75K; a 1,000-lot SOXL
+      // print at $0.50 is $50K. The route divides this by signal total premium
+      // to produce blockPct for display.
+      entry.blockPrintDollars = result.printStats.maxPrintDollars;
     } else {
       // Trades returned nothing — detectedAt (inferred) is already set
       entry.sinceSource = "inferred";

@@ -62,7 +62,7 @@ interface ContractData {
     dominantBurst?: BurstSummary | null;
     printStats?: PrintStats | null;
     isRetailDistributed?: boolean;
-    hasBlock?: boolean;
+    blockPrintDollars?: number;  // dollar value of single largest print
 }
 
 interface SignalData {
@@ -81,7 +81,8 @@ interface SignalData {
     latestDetectedAt?: number | null;
     sinceSource?: 'prints' | 'inferred' | 'mixed' | null;
     isRetailDistributed?: boolean;
-    hasBlock?: boolean;
+    blockPrintDollars?: number;  // dollar value of single largest print across dominant contracts
+    blockPct?: number;           // blockPrintDollars / dominantPremium × 100
     contracts: ContractData[];
 }
 
@@ -316,16 +317,16 @@ function SignalRow({ signal, accentOverride }: { signal: SignalData; accentOverr
                 <div className="border-t border-border/20 bg-black/20">
 
                     {/* ── Integrity flags ── */}
-                    {(signal.isRetailDistributed || signal.hasBlock) && (
+                    {(signal.isRetailDistributed || (signal.blockPct != null && signal.blockPct >= 5)) && (
                         <div className="flex gap-2 px-4 pt-3 pb-0">
                             {signal.isRetailDistributed && (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-300 font-mono text-[10px] uppercase tracking-wider">
                                     ⚠ Retail Distributed
                                 </span>
                             )}
-                            {signal.hasBlock && (
+                            {signal.blockPct != null && signal.blockPct >= 5 && signal.blockPrintDollars != null && (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 font-mono text-[10px] uppercase tracking-wider">
-                                    ✦ Block Present ≥500
+                                    ✦ Block {formatCurrencyShort(signal.blockPrintDollars)} ({signal.blockPct.toFixed(0)}% of premium)
                                 </span>
                             )}
                         </div>
@@ -354,7 +355,9 @@ function SignalRow({ signal, accentOverride }: { signal: SignalData; accentOverr
                                         <span className="font-semibold">${c.strike}</span>
                                         {otm && <span className="text-muted-foreground text-[10px]">{otm}</span>}
                                         {c.isRetailDistributed && <span className="text-amber-400 text-[9px]">RETAIL</span>}
-                                        {c.hasBlock && <span className="text-emerald-400 text-[9px]">BLOCK</span>}
+                                        {c.blockPrintDollars != null && c.blockPrintDollars > 0 && (
+                                            <span className="text-emerald-400 text-[9px]">{formatCurrencyShort(c.blockPrintDollars)}</span>
+                                        )}
                                     </div>
                                     {/* Side-by-side: prints-derived vs inferred — acceptance test column */}
                                     <div className="text-right">

@@ -152,7 +152,8 @@ interface FlowSignal {
   // ── Trades-derived roll-ups ───────────────────────────────────────────
   sinceSource: "prints" | "inferred" | "mixed"; // source of latestDetectedAt
   isRetailDistributed: boolean; // any dominant contract flagged RETAIL_DISTRIBUTED
-  hasBlock: boolean;            // any dominant contract has a ≥500-lot print
+  blockPrintDollars: number;    // largest single print dollar value across dominant contracts
+  blockPct: number;             // blockPrintDollars / dominantPremium × 100
 }
 
 // ─── Flow Intensity Score ──────────────────────────────────────────────────
@@ -543,7 +544,16 @@ router.get("/discount-options/signals", async (req, res): Promise<void> => {
                                           "mixed";
 
       signal.isRetailDistributed = contracts.some((c) => c.isRetailDistributed);
-      signal.hasBlock            = contracts.some((c) => c.hasBlock);
+
+      // blockPrintDollars = largest single-print dollar value across dominant contracts
+      signal.blockPrintDollars = contracts.reduce(
+        (max, c) => Math.max(max, c.blockPrintDollars ?? 0),
+        0,
+      );
+      // blockPct = that print as % of total signal premium committed
+      signal.blockPct = signal.dominantPremium > 0
+        ? Math.round((signal.blockPrintDollars / signal.dominantPremium) * 1_000) / 10
+        : 0;
     }
     // ─────────────────────────────────────────────────────────────────────
 

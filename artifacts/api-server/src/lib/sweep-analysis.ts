@@ -40,6 +40,7 @@ export interface PrintStats {
   printCount: number;
   avgPrintSize: number;
   maxPrintSize: number;
+  maxPrintDollars: number;      // largest single print dollar value (lots × price × 100)
   pctVolumeFrom100Plus: number; // % of day volume from prints ≥ 100 lots
   pctVolumeFrom5Minus: number;  // % of day volume from prints ≤ 5 lots
 }
@@ -148,15 +149,19 @@ export function sweepAnalysis(prints: PrintRecord[]): SweepAnalysisResult | null
   );
 
   // ── Step 4: whole-day print statistics ──────────────────────────────────
-  let totalSize      = 0;
-  let maxPrintSize   = 0;
+  let totalSize       = 0;
+  let maxPrintSize    = 0;
+  let maxPrintDollars = 0; // dollar value of the largest single print (lots × price × 100)
   let sizeFrom100Plus = 0;
   let sizeFrom5Minus  = 0;
   const conditionSet = new Set<number>();
 
   for (const p of sorted) {
     totalSize += p.size;
-    if (p.size > maxPrintSize) maxPrintSize = p.size;
+    if (p.size > maxPrintSize) {
+      maxPrintSize    = p.size;
+      maxPrintDollars = Math.round(p.size * p.price * 100);
+    }
     if (p.size >= 100) sizeFrom100Plus += p.size;
     if (p.size <= 5)   sizeFrom5Minus  += p.size;
     for (const c of p.conditions ?? []) conditionSet.add(c);
@@ -167,6 +172,7 @@ export function sweepAnalysis(prints: PrintRecord[]): SweepAnalysisResult | null
     printCount: sorted.length,
     avgPrintSize: Math.round((totalSize / sorted.length) * 10) / 10,
     maxPrintSize,
+    maxPrintDollars,
     pctVolumeFrom100Plus: totalSize > 0 ? Math.round((sizeFrom100Plus / totalSize) * 1_000) / 10 : 0,
     pctVolumeFrom5Minus:  totalSize > 0 ? Math.round((sizeFrom5Minus  / totalSize) * 1_000) / 10 : 0,
   };
