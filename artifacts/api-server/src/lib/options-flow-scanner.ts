@@ -254,10 +254,22 @@ interface PolygonOptionResult {
   underlying_asset?: { price?: number };
 }
 
-// Max pages per SIDE in the bi-directional ATM-anchored scan.
+// Base max pages per SIDE in the bi-directional ATM-anchored scan.
 // At 250 contracts/page × 3 pages × 2 sides = 1500 contracts max per ticker.
 // Fetching both sides in parallel so wall-time is still ~3 pages worth.
 const MAX_PAGES_PER_SIDE = 3;
+
+// Adaptive page budget: tickers that hit the page limit on the PRIOR scan get
+// a wider budget next scan. This ensures wide-chain names (NVDA, TSLA, AAPL…)
+// get better chainOpenValue coverage without inflating cost for the ~86 narrow
+// tickers that never hit the cap.
+const WIDE_TICKER_MAX_PAGES = 5;
+
+// Tracks which tickers hit the page limit on the most recent completed scan.
+// Populated at the END of runFlowScan so the NEXT call benefits.
+// Module-level: persists across getFlowScan cache hits (only updated when a
+// fresh scan actually runs).
+let _wideTickerSet = new Set<string>();
 
 // ---------------------------------------------------------------------------
 // Pre-fetch underlying prices for ATM anchoring (one batch call, not per-ticker)
@@ -274,6 +286,11 @@ interface StockSnapshot {
  * Fetches current stock prices for a list of symbols in one Polygon call.
  * Uses the v2 multi-ticker snapshot endpoint — orders of magnitude cheaper
  * than one call per ticker.  Returns a Map<UPPER_SYMBOL, price>.
+ *
+ * Retry policy: after the batch pass, any symbol that returned no price gets
+ * one individual retry with a short backoff. If it still fails the symbol is
+ * excluded from this scan cycle (logged). Using a stale price for ATM anchoring
+ * would silently skew the bi-directional split — exclusion is safer.
  */
 async function fetchUnderlyingPrices(
   symbols: string[],
@@ -299,6 +316,34 @@ async function fetchUnderlyingPrices(
     if (i + CHUNK < symbols.length) await sleep(BATCH_DELAY_MS);
   }
 
+  // ── Single retry for any symbol that returned no price ─────────────────
+  // Transient failures (e.g. SQ on 2026-08-13) can leave a ticker with price=0,
+  // which forces the unidirectional fallback and may produce chainOpenValue=0.
+  // One individual retry with 500 ms backoff resolves most transient misses.
+  const missing = symbols.filter((s) => !priceMap.has(s.toUpperCase()));
+  if (missing.length > 0) {
+    logger.info({ missing }, "options-flow: retrying price fetch for missing tickers");
+    await sleep(500);
+    for (const sym of missing) {
+      try {
+        const path =
+          `/v2/snapshot/locale/us/markets/stocks/tickers` +
+          `?tickers=${encodeURIComponent(sym)}`;
+        const json = (await polygonGet(path)) as { tickers?: StockSnapshot[] };
+        const t = (json.tickers ?? [])[0];
+        const price = t?.lastTrade?.p || t?.day?.c || t?.prevDay?.c;
+        if (price && price > 0) {
+          priceMap.set(sym.toUpperCase(), price);
+          logger.info({ sym, price }, "options-flow: retry price fetch succeeded");
+        } else {
+          logger.warn({ sym }, "options-flow: retry price fetch returned no price — ticker excluded this cycle (no stale anchor)");
+        }
+      } catch (err) {
+        logger.warn({ err, sym }, "options-flow: retry price fetch failed — ticker excluded this cycle");
+      }
+    }
+  }
+
   return priceMap;
 }
 
@@ -312,6 +357,7 @@ async function fetchDirectionPages(
   maxDteISO: string,
   strikeAnchor: number,
   direction: "above" | "below",
+  maxPages: number = MAX_PAGES_PER_SIDE,
 ): Promise<{ results: PolygonOptionResult[]; hitPageLimit: boolean }> {
   const strikeParam =
     direction === "above"
@@ -328,7 +374,7 @@ async function fetchDirectionPages(
   let nextUrl: string | undefined = firstPath;
   let page = 0;
 
-  while (nextUrl && page < MAX_PAGES_PER_SIDE) {
+  while (nextUrl && page < maxPages) {
     const json = (await polygonGet(nextUrl)) as {
       results?: PolygonOptionResult[];
       next_url?: string;
@@ -339,7 +385,7 @@ async function fetchDirectionPages(
     else break;
   }
 
-  return { results, hitPageLimit: !!nextUrl && page >= MAX_PAGES_PER_SIDE };
+  return { results, hitPageLimit: !!nextUrl && page >= maxPages };
 }
 
 // ---------------------------------------------------------------------------
@@ -481,6 +527,7 @@ async function scanOneTicker(
   todayISO: string,
   maxDteISO: string,
   scanNow: number,
+  maxPages: number = MAX_PAGES_PER_SIDE,
 ): Promise<{ entries: FlowEntry[]; coverage: TickerCoverage }> {
   const emptyCoverage: TickerCoverage = {
     scannedCount: 0,
@@ -501,8 +548,8 @@ async function scanOneTicker(
     if (underlyingPrice > 0) {
       // ── Bi-directional ATM-anchored scan ───────────────────────────────
       const [above, below] = await Promise.all([
-        fetchDirectionPages(symbol, todayISO, maxDteISO, underlyingPrice, "above"),
-        fetchDirectionPages(symbol, todayISO, maxDteISO, underlyingPrice, "below"),
+        fetchDirectionPages(symbol, todayISO, maxDteISO, underlyingPrice, "above", maxPages),
+        fetchDirectionPages(symbol, todayISO, maxDteISO, underlyingPrice, "below", maxPages),
       ]);
       hitPageLimitAbove = above.hitPageLimit;
       hitPageLimitBelow = below.hitPageLimit;
@@ -528,7 +575,7 @@ async function scanOneTicker(
       rawResults = [];
       let nextUrl: string | undefined = firstPath;
       let page = 0;
-      while (nextUrl && page < MAX_PAGES_PER_SIDE * 2) { // allow same total as bi-dir
+      while (nextUrl && page < maxPages * 2) { // allow same total as bi-dir
         const json = (await polygonGet(nextUrl)) as {
           results?: PolygonOptionResult[];
           next_url?: string;
@@ -538,7 +585,7 @@ async function scanOneTicker(
         if (json.results?.length) rawResults.push(...json.results);
         else break;
       }
-      hitPageLimitAbove = !!nextUrl && page >= MAX_PAGES_PER_SIDE * 2;
+      hitPageLimitAbove = !!nextUrl && page >= maxPages * 2;
     }
 
     const hitPageLimit = hitPageLimitAbove || hitPageLimitBelow;
@@ -618,16 +665,22 @@ export async function runFlowScan(maxDteDays = 90): Promise<FlowScanResult> {
   );
 
   // ── Step 2: Scan all tickers in batches ───────────────────────────────────
+  // Adaptive page budget: tickers in _wideTickerSet (hit page limit last scan)
+  // get WIDE_TICKER_MAX_PAGES pages per side; others get MAX_PAGES_PER_SIDE.
   const allEntries: FlowEntry[] = [];
   const perTickerCoverage: Record<string, TickerCoverage> = {};
   let scannedTickers = 0;
+  let wideTickerCount = 0;
 
   for (let i = 0; i < universe.length; i += BATCH_SIZE) {
     const batch = universe.slice(i, i + BATCH_SIZE);
     const results = await Promise.allSettled(
       batch.map((sym) => {
         const underlyingPrice = stockPrices.get(sym.toUpperCase()) ?? 0;
-        return scanOneTicker(sym, underlyingPrice, todayISO, maxDteISO, scanNow);
+        const maxPages = _wideTickerSet.has(sym.toUpperCase())
+          ? WIDE_TICKER_MAX_PAGES
+          : MAX_PAGES_PER_SIDE;
+        return scanOneTicker(sym, underlyingPrice, todayISO, maxDteISO, scanNow, maxPages);
       })
     );
     for (let j = 0; j < results.length; j++) {
@@ -637,12 +690,29 @@ export async function runFlowScan(maxDteDays = 90): Promise<FlowScanResult> {
         allEntries.push(...r.value.entries);
         perTickerCoverage[sym] = r.value.coverage;
         scannedTickers++;
+        if (_wideTickerSet.has(sym.toUpperCase())) wideTickerCount++;
       }
     }
     if (i + BATCH_SIZE < universe.length) {
       await sleep(BATCH_DELAY_MS);
     }
   }
+
+  // ── Update wide-ticker set for the NEXT scan ───────────────────────────────
+  // Any ticker that hit the page limit this scan gets the wider budget next run.
+  // This replaces (not accumulates) the prior set — tickers that no longer hit
+  // the cap revert to the default budget automatically.
+  _wideTickerSet = new Set(
+    Object.entries(perTickerCoverage)
+      .filter(([, cov]) => cov.hitPageLimit)
+      .map(([sym]) => sym.toUpperCase())
+  );
+
+  const newWideTruncatedCount = _wideTickerSet.size;
+  logger.info(
+    { wideTickerCount, newWideTruncatedCount, wideTickerMaxPages: WIDE_TICKER_MAX_PAGES },
+    "options-flow: adaptive page budget — wide tickers this scan / still truncated next scan"
+  );
 
   // Log coverage summary for wide-chain single-name equities (post-ETF-purge)
   const watchTickers = ["NVDA", "TSLA", "AAPL", "META"];

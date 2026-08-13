@@ -20,6 +20,7 @@ import {
 } from "../../lib/options-flow-scanner";
 import { getConditionTelemetry } from "../../lib/condition-telemetry";
 import { getEtDate } from "../../lib/et-date";
+import { db, flowRDistributionTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -188,30 +189,50 @@ interface FlowSignal {
 //                  → PARTIAL override: 0.5 when prints truncated
 //
 //   relSize      = log-scale(instDomPremium / chainOpenValue)
-//                  FLOOR=0.1%, CAP=10% (PROVISIONAL — calibrated in task #14)
-//                  → PARTIAL override: 0.25 fixed when chain truncated
+//                  FLOOR=0.05%, CAP=2.3% — set at p20/p95 of live r
+//                  distribution (n=33 FULL-basis signals, 2026-08-13,
+//                  PROVISIONAL — re-derive from pooled DB after 5 sessions).
+//
+//                  PARTIAL (chainTruncated): chainOpenValue is an underestimate
+//                  (capped scan) → r is a MODEST OVERESTIMATE. Use the actual
+//                  truncated chainOpenValue anyway; never substitute a constant.
+//                  The PARTIAL badge discloses the uncertainty to the UI.
 //
 //   otmMult      = monotonic plateau 1.0→1.5 for OTM (v2 not hump):
 //                  1 + 0.5 × (1 − e^(−effectiveOtmATR/1.5))
 //                  floor 0.2 for ITM (same as v1)
 //
 // ── PARTIAL BASIS ─────────────────────────────────────────────────────────
-//   chainTruncated:  chainOpenValue understated → relSize overstated.
-//                    Substitute relSize=0.25 (conservative floor).
+//   chainTruncated:  chainOpenValue understated → r (relSize) is an overestimate.
+//                    Use actual truncated value; disclose via PARTIAL badge.
+//                    Never substitute a constant — that fabricates a score component.
 //   printsTruncated: pageMax hit on trades → largest print may be unseen.
 //                    Substitute concentration=0.5 (neutral midpoint).
 //
 // ── LABELS ────────────────────────────────────────────────────────────────
 //   0–39   Low      40–59  Moderate
 //   60–79  Strong   80–100 Extreme
-//
-// NOTE: FLOOR/CAP constants are provisional until task #14 calibration pass
-// computes the live r distribution and sets them at p20/p95.
 
-// Provisional relSize constants — to be replaced after calibration (task #14)
-const V2_REL_SIZE_FLOOR = 0.001; // 0.1%
-const V2_REL_SIZE_CAP   = 0.10;  // 10%
+// ── PROVISIONAL relSize constants (2026-08-13, n=33 FULL-basis signals) ──
+// Set at p20/p95 of the live r distribution from the initial calibration run.
+// Re-derive from pooled flow_r_distribution table after 5 trading sessions.
+//   r p20 ≈ 0.000494 (0.049%) → FLOOR rounded to 0.0005
+//   r p95 ≈ 0.022982 (2.30%)  → CAP  rounded to 0.023
+const V2_REL_SIZE_FLOOR  = 0.0005; // PROVISIONAL 2026-08-13 n=33 p20≈0.0005
+const V2_REL_SIZE_CAP    = 0.023;  // PROVISIONAL 2026-08-13 n=33 p95≈0.023
 const V2_THEORETICAL_MAX = 1.50;
+
+interface FlowScoreResult {
+  score: number;
+  label: string;
+  basis: "FULL" | "PARTIAL";
+  // Decomposition — exposed for calibration review and r-distribution logging.
+  r: number;             // instDomPremium / chainOpenValue (or 0 when no chain)
+  skew: number;
+  concentration: number;
+  otmMult: number;
+  relSize: number;
+}
 
 function computeFlowScoreV2(
   instDomPremium: number,
@@ -222,7 +243,10 @@ function computeFlowScoreV2(
   printsTruncated: boolean,
   dte: number,
   dominantContracts: FlowEntry[],
-): { score: number; label: string; basis: "FULL" | "PARTIAL" } {
+  opts: { floor?: number; cap?: number } = {},
+): FlowScoreResult {
+  const floor = opts.floor ?? V2_REL_SIZE_FLOOR;
+  const cap   = opts.cap   ?? V2_REL_SIZE_CAP;
   const isPartial = chainTruncated || printsTruncated;
 
   // ── Skew: institutional premium ratio ──────────────────────────────────
@@ -241,23 +265,29 @@ function computeFlowScoreV2(
     concentration = Math.min(largestSinglePrintDollars / instDomPremium, 1.0);
   }
 
-  // ── relSize: log-scaled signal premium vs full chain open value ─────────
-  // PARTIAL override when chainTruncated — chainOpenValue is understated,
-  // inflating relSize. Use a conservative fixed constant instead.
+  // ── relSize: log-scaled signal premium vs chain open value ─────────────
+  // When chainTruncated: chainOpenValue is an UNDERESTIMATE (scan hit the page
+  // cap before the full chain was read). This makes r = instDomPremium /
+  // chainOpenValue a MODEST OVERESTIMATE — a bounded error, not fabrication.
+  // We use the actual truncated value and disclose via the PARTIAL badge.
+  //
+  // The old approach (relSize=0.25 fixed constant) fabricated a score component:
+  // it had no empirical relationship to the real r of those signals and produced
+  // the same relSize for a $5K-chain signal as for a $5B-chain signal.
+  //
+  // When chainOpenValue=0 (price fetch failed for this ticker — excluded from
+  // this cycle via the new retry logic; should be very rare), relSize=0.
+  const r = chainOpenValue > 0 ? instDomPremium / chainOpenValue : 0;
   let relSize: number;
-  if (chainTruncated || chainOpenValue <= 0) {
-    relSize = 0.25; // conservative floor for wide chains with incomplete coverage
+  if (r <= 0) {
+    relSize = 0; // no chain value available — price fetch failed this cycle
+  } else if (r <= floor) {
+    relSize = 0;
+  } else if (r >= cap) {
+    relSize = 1.0;
   } else {
-    const ratio = instDomPremium / chainOpenValue;
-    if (ratio <= V2_REL_SIZE_FLOOR) {
-      relSize = 0;
-    } else if (ratio >= V2_REL_SIZE_CAP) {
-      relSize = 1.0;
-    } else {
-      // log10 scale: log10(ratio/FLOOR) / log10(CAP/FLOOR)
-      relSize = Math.log10(ratio / V2_REL_SIZE_FLOOR) /
-                Math.log10(V2_REL_SIZE_CAP / V2_REL_SIZE_FLOOR);
-    }
+    // log10 scale: log10(r/FLOOR) / log10(CAP/FLOOR)
+    relSize = Math.log10(r / floor) / Math.log10(cap / floor);
   }
 
   // ── otmMult: monotonic plateau OTM boost, floor for ITM ────────────────
@@ -299,7 +329,7 @@ function computeFlowScoreV2(
     score >= 40 ? "Moderate" :
                   "Low";
 
-  return { score, label, basis: isPartial ? "PARTIAL" : "FULL" };
+  return { score, label, basis: isPartial ? "PARTIAL" : "FULL", r, skew, concentration, otmMult, relSize };
 }
 
 /**
@@ -611,9 +641,158 @@ router.get("/discount-options/signals", async (req, res): Promise<void> => {
       count: signals.length,
       coverage: scan.perTickerCoverage,
     });
+
+    // ── Step 5: Persist r distribution for FULL-basis signals (fire-and-forget) ─
+    // PARTIAL signals excluded — their truncated chainOpenValue makes r an overestimate.
+    // Used to re-derive p20/p95 after 5 trading sessions to finalise FLOOR/CAP constants.
+    const todayISOForLog = getEtDate();
+    const fullBasisSignals = signals.filter((s) => s.scoreBasis === "FULL");
+    if (fullBasisSignals.length > 0) {
+      const coverage = scan.perTickerCoverage;
+      const rows = fullBasisSignals.map((s) => {
+        const cov = coverage[s.symbol];
+        const chainOpenValue = cov?.chainOpenValue ?? 0;
+        const r = chainOpenValue > 0 ? s.dominantPremium / chainOpenValue : 0;
+        return {
+          symbol:          s.symbol,
+          expiry:          s.expiry,
+          direction:       s.direction,
+          tradingDate:     todayISOForLog,
+          r,
+          instDomPremium:  s.dominantPremium,
+          chainOpenValue,
+          convictionScore: s.convictionScore,
+        };
+      }).filter((row) => row.r > 0);
+
+      if (rows.length > 0) {
+        db.insert(flowRDistributionTable).values(rows)
+          .then(() => logger.info({ count: rows.length }, "signals: r distribution logged"))
+          .catch((err: unknown) => logger.warn({ err }, "signals: r distribution log failed (non-fatal)"));
+      }
+    }
   } catch (err) {
     req.log?.error({ err }, "signals computation failed");
     res.status(500).json({ error: "Failed to compute signals." });
+  }
+});
+
+// ─── GET /discount-options/calibration ────────────────────────────────────
+//
+// Engineer-only calibration review: top-15 signals ranked by v2 score with the
+// NEW constants (FLOOR=0.0005, CAP=0.023) side-by-side with what the PRIOR
+// provisional constants (FLOOR=0.001, CAP=0.10) would have produced.
+//
+// Returns full score decomposition (r, skew, concentration, otmMult, basis)
+// for each signal so the engineer can verify the empirical distribution before
+// signing off on the constants.
+
+router.get("/discount-options/calibration", async (req, res): Promise<void> => {
+  try {
+    const scan     = await getFlowScan({ forceRefresh: false });
+    const todayISO = getEtDate();
+
+    const INST_NOTIONAL_FLOOR = 100_000;
+    const MAX_ITM_FOR_ENRICH  = 10;
+    const enrichCandidates = scan.flows.filter(
+      (f) =>
+        f.dte > 0 &&
+        f.dte <= 30 &&
+        f.approxPremium >= INST_NOTIONAL_FLOOR &&
+        (f.otmPct === null || f.otmPct >= -MAX_ITM_FOR_ENRICH)
+    );
+    await enrichWithTrades(enrichCandidates, todayISO, { skipOriginDay: true });
+
+    const signals = computeSignalsV2(scan.flows, scan.perTickerCoverage);
+    const dominantEntries = signals.flatMap((s) => s.contracts);
+    await enrichWithTrades(dominantEntries, todayISO);
+    await enrichWithFirstSpikeDate(dominantEntries, todayISO);
+
+    const coverage = scan.perTickerCoverage;
+
+    // OLD provisional constants — what was running before task #14 calibration
+    const OLD_FLOOR = 0.001;
+    const OLD_CAP   = 0.10;
+
+    const calibrationRows = signals.slice(0, 15).map((s, idx) => {
+      const cov          = coverage[s.symbol];
+      const chainOpenValue = cov?.chainOpenValue ?? 0;
+      const chainTruncated = s.chainTruncated;
+      const printsTruncated = s.contracts.some((c) => c.printsTruncated);
+      const largestPrint = s.blockPrintDollars;
+
+      const newScore = computeFlowScoreV2(
+        s.dominantPremium, s.opposingPremium, largestPrint,
+        chainOpenValue, chainTruncated, printsTruncated, s.dte, s.contracts,
+      );
+      const oldScore = computeFlowScoreV2(
+        s.dominantPremium, s.opposingPremium, largestPrint,
+        chainOpenValue, chainTruncated, printsTruncated, s.dte, s.contracts,
+        { floor: OLD_FLOOR, cap: OLD_CAP },
+      );
+
+      return {
+        rankNew:       idx + 1,
+        symbol:        s.symbol,
+        expiry:        s.expiry,
+        dte:           s.dte,
+        direction:     s.direction,
+        basis:         newScore.basis,
+        r:             parseFloat(newScore.r.toFixed(6)),
+        skew:          parseFloat(newScore.skew.toFixed(4)),
+        concentration: parseFloat(newScore.concentration.toFixed(4)),
+        otmMult:       parseFloat(newScore.otmMult.toFixed(4)),
+        relSizeNew:    parseFloat(newScore.relSize.toFixed(4)),
+        relSizeOld:    parseFloat(oldScore.relSize.toFixed(4)),
+        scoreNew:      newScore.score,
+        labelNew:      newScore.label,
+        scoreOld:      oldScore.score,
+        labelOld:      oldScore.label,
+        instDomPremium: s.dominantPremium,
+        chainOpenValue,
+        sweepCount:    s.sweepCount,
+      };
+    });
+
+    // Compute old-constant ranking to show rank deltas
+    const oldRanking = [...signals]
+      .map((s) => {
+        const cov = coverage[s.symbol];
+        const chainOpenValue = cov?.chainOpenValue ?? 0;
+        const chainTruncated = s.chainTruncated;
+        const printsTruncated = s.contracts.some((c) => c.printsTruncated);
+        const oldScore = computeFlowScoreV2(
+          s.dominantPremium, s.opposingPremium, s.blockPrintDollars,
+          chainOpenValue, chainTruncated, printsTruncated, s.dte, s.contracts,
+          { floor: OLD_FLOOR, cap: OLD_CAP },
+        );
+        return { symbol: s.symbol, expiry: s.expiry, direction: s.direction, score: oldScore.score };
+      })
+      .sort((a, b) => b.score - a.score);
+
+    // Stamp old rank onto each row
+    for (const row of calibrationRows) {
+      const oldIdx = oldRanking.findIndex(
+        (o) => o.symbol === row.symbol && o.expiry === row.expiry && o.direction === row.direction
+      );
+      (row as Record<string, unknown>).rankOld = oldIdx >= 0 ? oldIdx + 1 : null;
+    }
+
+    res.json({
+      constants: {
+        new: { floor: V2_REL_SIZE_FLOOR, cap: V2_REL_SIZE_CAP },
+        old: { floor: OLD_FLOOR, cap: OLD_CAP },
+        note: "PROVISIONAL 2026-08-13 n=33 — re-derive from flow_r_distribution after 5 sessions",
+      },
+      totalSignals: signals.length,
+      fullBasisCount: signals.filter((s) => s.scoreBasis === "FULL").length,
+      partialBasisCount: signals.filter((s) => s.scoreBasis === "PARTIAL").length,
+      top15: calibrationRows,
+      scannedAt: scan.scannedAt,
+    });
+  } catch (err) {
+    req.log?.error({ err }, "calibration report failed");
+    res.status(500).json({ error: "Failed to generate calibration report." });
   }
 });
 
