@@ -19,10 +19,18 @@ import {
   type PrintStats,
   type TickerCoverage,
 } from "../../lib/options-flow-scanner";
+import { getBursts } from "../../lib/sweep-analysis";
 import { runSpreadNetting } from "../../lib/spread-detector";
+import {
+  isCancelCorrection,
+  isSweepConfirmed,
+  isStockOptionCombo,
+  getConditionCategory,
+} from "../../lib/opra-conditions";
 import { getConditionTelemetry } from "../../lib/condition-telemetry";
 import { getEtDate } from "../../lib/et-date";
-import { db, flowRDistributionTable } from "@workspace/db";
+import { db, flowRDistributionTable, flowOrdersTable } from "@workspace/db";
+import { eq, and, ne, inArray, desc } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -846,6 +854,339 @@ router.get("/discount-options/flow/summary", async (req, res): Promise<void> => 
   } catch (err) {
     req.log?.error({ err }, "options flow summary failed");
     res.status(500).json({ error: "Failed to retrieve flow summary." });
+  }
+});
+
+// ─── GET /discount-options/orders ─────────────────────────────────────────
+//
+// Returns reconstructed institutional orders — one row per qualifying burst or
+// spread structure. Unit of display: one order (not one contract-day).
+//
+// Qualification:
+//   • Burst:     ≥ 1 non-cancel, non-combo print ≥ $100K notional in the burst
+//   • Structure: netPremium ≥ $100K (gross does NOT qualify)
+//
+// Also stores order snapshots for T+1 OI confirmation and reconciles any
+// prior-day 'awaiting' rows against the current scan's fresh OI data.
+
+const MIN_ORDER_NOTIONAL = 100_000; // $100K floor — locked criteria per brief
+
+interface PrintDetail {
+  timeMs:             number;
+  size:               number;
+  price:              number;
+  notionalDollars:    number;
+  exchangeId:         number;
+  conditionCategory:  string;
+  conditions:         number[];
+  isCancelCorrection: boolean;
+}
+
+interface OrderRow {
+  orderKey:          string;
+  kind:              "burst" | "structure";
+  burstStartMs:      number;
+  symbol:            string;
+  contractTicker:    string;  // long leg for structures
+  contractType:      "call" | "put";
+  strike:            number;
+  expiry:            string;
+  dte:               number;
+  otmPct:            number | null;
+  underlyingPrice:   number;
+  orderSize:         number;
+  /** Net premium for structures; burst VWAP × size × 100 for bursts. */
+  orderDollars:      number;
+  grossDollars?:     number;  // structures only
+  partnerStrike?:    number;  // structures only
+  printCount:        number;
+  distinctExchanges: number;
+  tags:              string[];
+  priorOI:           number;
+  dayVolume:         number;
+  tPlus1Status:      "awaiting" | "opened" | "churned";
+  tPlus1OiDelta:     number | null;
+  prints:            PrintDetail[];
+  tradingDate:       string;
+}
+
+function buildPrintDetails(
+  prints: import("../../lib/trades-client").PrintRecord[],
+): PrintDetail[] {
+  return prints.map((p) => ({
+    timeMs:             Math.floor(p.sip_timestamp / 1_000_000),
+    size:               p.size,
+    price:              p.price,
+    notionalDollars:    Math.round(p.size * p.price * 100),
+    exchangeId:         p.exchange,
+    conditionCategory:  (p.conditions ?? [])
+      .map((c) => getConditionCategory(c))
+      .find((cat) => cat !== "UNKNOWN") ?? "UNKNOWN",
+    conditions:         p.conditions ?? [],
+    isCancelCorrection: isCancelCorrection(p.conditions ?? []),
+  }));
+}
+
+/** Persist today's order snapshots (deduped) and reconcile prior-day awaiting rows. */
+async function storeAndReconcileOrders(
+  orderRows: OrderRow[],
+  etDate: string,
+  allFlows: FlowEntry[],
+): Promise<void> {
+  try {
+    // ── T+1 reconciliation: resolve prior-day awaiting rows ───────────────
+    // Compare stored priorOI vs current scan's OI for each contract.
+    // OI rose ≥ 50% of order size → OPENED ✓; otherwise CHURNED.
+    // Not in today's scan → CHURNED (expired/closed/gone quiet — conservative).
+    const oiByTicker = new Map(allFlows.map((f) => [f.contractTicker, f.openInterest]));
+
+    const awaiting = await db
+      .select()
+      .from(flowOrdersTable)
+      .where(and(eq(flowOrdersTable.tPlus1Status, "awaiting"), ne(flowOrdersTable.tradingDate, etDate)));
+
+    for (const row of awaiting) {
+      const currentOI = oiByTicker.get(row.contractTicker);
+      if (currentOI == null) {
+        await db
+          .update(flowOrdersTable)
+          .set({ tPlus1Status: "churned", tPlus1OiDelta: 0, reconciledAt: new Date() })
+          .where(eq(flowOrdersTable.id, row.id));
+      } else {
+        const delta     = currentOI - row.priorOI;
+        const threshold = row.orderSize * 0.5;
+        const status    = delta >= threshold ? "opened" : "churned";
+        await db
+          .update(flowOrdersTable)
+          .set({ tPlus1Status: status, tPlus1OiDelta: delta, reconciledAt: new Date() })
+          .where(eq(flowOrdersTable.id, row.id));
+      }
+    }
+
+    // ── Store today's orders (skip if orderKey already exists) ────────────
+    if (orderRows.length === 0) return;
+
+    const values = orderRows.map((row) => ({
+      orderKey:          row.orderKey,
+      kind:              row.kind,
+      tradingDate:       etDate,
+      burstStartMs:      row.burstStartMs,
+      contractTicker:    row.contractTicker,
+      symbol:            row.symbol,
+      contractType:      row.contractType,
+      strike:            row.strike,
+      expiry:            row.expiry,
+      dte:               row.dte,
+      otmPct:            row.otmPct !== null ? row.otmPct : undefined,
+      underlyingPrice:   row.underlyingPrice,
+      orderSize:         row.orderSize,
+      orderDollars:      row.orderDollars,
+      grossDollars:      row.grossDollars,
+      partnerStrike:     row.partnerStrike,
+      priorOI:           row.priorOI,
+      dayVolume:         row.dayVolume,
+      printCount:        row.printCount,
+      distinctExchanges: row.distinctExchanges,
+      tags:              row.tags.join(","),
+    }));
+
+    for (let i = 0; i < values.length; i += 100) {
+      await db
+        .insert(flowOrdersTable)
+        .values(values.slice(i, i + 100))
+        .onConflictDoNothing();
+    }
+  } catch (err) {
+    console.error("storeAndReconcileOrders: non-fatal error", err);
+  }
+}
+
+router.get("/discount-options/orders", async (req, res): Promise<void> => {
+  try {
+    const etDate = getEtDate();
+    const scan   = await getFlowScan({ forceRefresh: false });
+
+    // ── Enrich candidates (DTE 1–30, approxPremium ≥ $100K) ─────────────
+    // Contracts already enriched by a prior signals call are cache hits —
+    // no additional Polygon calls. DTE >30 contracts skip enrichment (speed).
+    const enrichCandidates = scan.flows.filter(
+      (f) => f.dte > 0 && f.dte <= 30 && f.approxPremium >= MIN_ORDER_NOTIONAL
+    );
+
+    if (enrichCandidates.length > 0) {
+      await enrichWithTrades(enrichCandidates, etDate, { skipOriginDay: true });
+    }
+
+    // Spread netting stamps effectiveBlock* and spreadInfo on candidates.
+    // Idempotent if signals endpoint already ran this on the same objects.
+    runSpreadNetting(enrichCandidates, getContractRawPrints);
+
+    // Identify spread legs — suppress individual burst rows for these
+    const spreadLongLegs  = new Set<string>();
+    const spreadShortLegs = new Set<string>();
+    for (const e of enrichCandidates) {
+      if (e.isSpreadShortLeg)  spreadShortLegs.add(e.contractTicker);
+      else if (e.spreadInfo)   spreadLongLegs.add(e.contractTicker);
+    }
+
+    const orderRows: OrderRow[] = [];
+
+    // ── Pass 1: spread structure rows ─────────────────────────────────────
+    // One row per structure (long leg only). netPremium must meet $100K bar.
+    for (const entry of enrichCandidates) {
+      if (!entry.spreadInfo || entry.isSpreadShortLeg) continue;
+
+      const netPremium = entry.spreadInfo.netPremium;
+      if (netPremium < MIN_ORDER_NOTIONAL) continue;
+
+      const rawPrints = getContractRawPrints(entry.contractTicker);
+      const bursts    = getBursts(rawPrints);
+      const domBurst  = bursts.length > 0
+        ? bursts.reduce((best, b) => b.summary.totalSize > best.summary.totalSize ? b : best, bursts[0])
+        : null;
+
+      const burstStartMs = domBurst?.summary.startTimeMs ?? entry.detectedAt;
+      const tags: string[] = ["SPREAD"];
+      if (entry.sweepConfirmed)     tags.push("SWEEP");
+      if (entry.openInterest === 0) tags.push("NEW-STRIKE");
+
+      const prints = buildPrintDetails(domBurst?.prints ?? rawPrints.slice(0, 50));
+
+      orderRows.push({
+        orderKey:          `spread:${entry.contractTicker}:${burstStartMs}`,
+        kind:              "structure",
+        burstStartMs,
+        symbol:            entry.symbol,
+        contractTicker:    entry.contractTicker,
+        contractType:      entry.contractType,
+        strike:            entry.strike,
+        expiry:            entry.expiry,
+        dte:               entry.dte,
+        otmPct:            entry.otmPct,
+        underlyingPrice:   entry.underlyingPrice,
+        orderSize:         domBurst?.summary.totalSize ?? 0,
+        orderDollars:      Math.round(netPremium),
+        grossDollars:      Math.round(entry.spreadInfo.grossPremium),
+        partnerStrike:     entry.spreadInfo.partnerStrike,
+        printCount:        prints.length,
+        distinctExchanges: domBurst?.summary.distinctExchanges ?? 0,
+        tags,
+        priorOI:           entry.openInterest,
+        dayVolume:         entry.dayVolume,
+        tPlus1Status:      "awaiting",
+        tPlus1OiDelta:     null,
+        prints,
+        tradingDate:       etDate,
+      });
+    }
+
+    // ── Pass 2: burst rows for non-spread entries ─────────────────────────
+    for (const entry of enrichCandidates) {
+      if (spreadLongLegs.has(entry.contractTicker) || spreadShortLegs.has(entry.contractTicker)) continue;
+
+      const rawPrints = getContractRawPrints(entry.contractTicker);
+      if (rawPrints.length === 0) continue;
+
+      for (const burst of getBursts(rawPrints)) {
+        // Qualify: ≥ 1 non-cancel, non-combo print with ≥ $100K notional
+        const qualifies = burst.prints.some((p) => {
+          const conds = p.conditions ?? [];
+          return (
+            !isCancelCorrection(conds) &&
+            !isStockOptionCombo(conds) &&
+            p.size * p.price * 100 >= MIN_ORDER_NOTIONAL
+          );
+        });
+        if (!qualifies) continue;
+
+        const tags: string[] = [];
+        if (burst.prints.some((p) =>
+          !isCancelCorrection(p.conditions ?? []) && isSweepConfirmed(p.conditions ?? [])
+        )) tags.push("SWEEP");
+        if (entry.openInterest === 0) tags.push("NEW-STRIKE");
+
+        const prints       = buildPrintDetails(burst.prints);
+        const orderDollars = Math.round(burst.summary.vwap * burst.summary.totalSize * 100);
+
+        orderRows.push({
+          orderKey:          `${entry.contractTicker}:${burst.summary.startTimeMs}`,
+          kind:              "burst",
+          burstStartMs:      burst.summary.startTimeMs,
+          symbol:            entry.symbol,
+          contractTicker:    entry.contractTicker,
+          contractType:      entry.contractType,
+          strike:            entry.strike,
+          expiry:            entry.expiry,
+          dte:               entry.dte,
+          otmPct:            entry.otmPct,
+          underlyingPrice:   entry.underlyingPrice,
+          orderSize:         burst.summary.totalSize,
+          orderDollars,
+          grossDollars:      undefined,
+          partnerStrike:     undefined,
+          printCount:        prints.length,
+          distinctExchanges: burst.summary.distinctExchanges,
+          tags,
+          priorOI:           entry.openInterest,
+          dayVolume:         entry.dayVolume,
+          tPlus1Status:      "awaiting",
+          tPlus1OiDelta:     null,
+          prints,
+          tradingDate:       etDate,
+        });
+      }
+    }
+
+    // Newest first (default sort)
+    orderRows.sort((a, b) => b.burstStartMs - a.burstStartMs);
+
+    // ── Persist + reconcile T+1 (awaited — T-1 query reads reconciled data) ─
+    await storeAndReconcileOrders(orderRows, etDate, scan.flows);
+
+    // ── T-1 orders from DB ─────────────────────────────────────────────────
+    const t1DbRows = await db
+      .select()
+      .from(flowOrdersTable)
+      .where(ne(flowOrdersTable.tradingDate, etDate))
+      .orderBy(desc(flowOrdersTable.burstStartMs))
+      .limit(500);
+
+    const t1Rows: OrderRow[] = t1DbRows.map((r) => ({
+      orderKey:          r.orderKey,
+      kind:              r.kind as "burst" | "structure",
+      burstStartMs:      r.burstStartMs,
+      symbol:            r.symbol,
+      contractTicker:    r.contractTicker,
+      contractType:      r.contractType as "call" | "put",
+      strike:            r.strike,
+      expiry:            r.expiry,
+      dte:               r.dte,
+      otmPct:            r.otmPct ?? null,
+      underlyingPrice:   r.underlyingPrice,
+      orderSize:         r.orderSize,
+      orderDollars:      r.orderDollars,
+      grossDollars:      r.grossDollars ?? undefined,
+      partnerStrike:     r.partnerStrike ?? undefined,
+      printCount:        r.printCount,
+      distinctExchanges: r.distinctExchanges,
+      tags:              r.tags ? r.tags.split(",").filter(Boolean) : [],
+      priorOI:           r.priorOI,
+      dayVolume:         r.dayVolume,
+      tPlus1Status:      r.tPlus1Status as "awaiting" | "opened" | "churned",
+      tPlus1OiDelta:     r.tPlus1OiDelta ?? null,
+      prints:            [], // not stored — prior-day rows have no print drill-down
+      tradingDate:       r.tradingDate,
+    }));
+
+    res.json({
+      orders:    [...orderRows, ...t1Rows],
+      scannedAt: scan.scannedAt,
+      count:     orderRows.length,
+      etDate,
+    });
+  } catch (err) {
+    req.log?.error({ err }, "orders endpoint failed");
+    res.status(500).json({ error: "Failed to build order table." });
   }
 });
 

@@ -743,7 +743,7 @@ export default function Signals() {
             <div className="border-b border-border bg-card/50 sticky top-0 z-10">
                 <div className="flex h-12 items-center gap-0 px-6 max-w-[1400px] mx-auto w-full">
                     <Link href="/" className="px-5 h-full flex items-center text-sm font-mono text-muted-foreground hover:text-foreground transition-colors">
-                        Scanner
+                        Orders
                     </Link>
                     <Link href="/signals" className="px-5 h-full flex items-center text-sm font-mono font-bold border-b-2 border-primary text-foreground">
                         Signals

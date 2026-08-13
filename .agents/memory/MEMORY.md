@@ -37,3 +37,4 @@
 - [Bi-directional ATM scan](bidirectional-scan.md) — Session B; split at underlyingPrice (above+below parallel); fixes SPY/QQQ ATM gap; chainTruncated propagated to signals; perTickerCoverage in scan result.
 - [Institutional Flow Score v2](v2-flow-score.md) — $100K print gate replaces spikeRatio; formula, handler order, live r distribution, performance notes, calibration recommendations.
 - [Spread Detection & OPRA conditions](spread-detection.md) — 15 observed codes mapped; Method A/B detection; effectiveBlockVolumeDollars netting; cancel-correction fix; flow_r_distribution TRUNCATED 2026-08-13.
+- [Order Table](order-table.md) — scanner UI retired; one row per burst or spread structure; $100K notional floor; T+1 OI reconciliation; |otmPct|>60% guard for adjusted strikes; no directional language.

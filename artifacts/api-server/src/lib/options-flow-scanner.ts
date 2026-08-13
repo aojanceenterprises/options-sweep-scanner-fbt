@@ -453,6 +453,39 @@ function resultToEntry(
         : parseFloat((((underlying - strike) / underlying) * 100).toFixed(1));
   }
 
+  // ── Funnel-level moneyness guard ────────────────────────────────────────
+  // |otmPct| > 60% is physically impossible for a valid near-term option in
+  // our universe and signals a split-adjusted or non-standard contract.
+  // Example: MU strike $957.5 while spot ~$155 = 518% OTM.
+  // Exclude at this stage (before timeValue and premium) and log for audit.
+  if (otmPct !== null && Math.abs(otmPct) > 60) {
+    logger.warn(
+      { symbol, contractTicker: r.details.ticker, strike, underlying, otmPct: otmPct.toFixed(1) },
+      "options-flow: |otmPct|>60% excluded — likely split-adjusted or non-standard contract"
+    );
+    return null;
+  }
+
+  // ── Non-standard OCC ticker suffix guard ────────────────────────────────
+  // Polygon uses tickers like O:MU1261219C00957500 (digit appended to symbol)
+  // for adjusted/mini contracts. Standard OCC format after O:{SYMBOL} is
+  // exactly 6-digit YYMMDD + C|P + 8-digit strike = 15 chars total.
+  // Anything that deviates (extra chars, letters before the date) is excluded.
+  {
+    const ct = r.details.ticker;
+    const expectedPrefix = `O:${symbol.toUpperCase()}`;
+    if (ct.startsWith(expectedPrefix)) {
+      const rest = ct.slice(expectedPrefix.length);
+      if (!/^\d{6}[CP]\d{8}$/.test(rest)) {
+        logger.warn(
+          { symbol, contractTicker: ct, rest },
+          "options-flow: non-standard ticker suffix excluded — likely adjusted contract"
+        );
+        return null;
+      }
+    }
+  }
+
   // Time value = option price − intrinsic value.
   // Intrinsic: for calls = max(0, underlying − strike); for puts = max(0, strike − underlying).
   // Time value is the actual directional premium the buyer paid.

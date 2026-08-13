@@ -224,3 +224,53 @@ export function sweepAnalysis(prints: PrintRecord[]): SweepAnalysisResult | null
     multiLegSeen,
   };
 }
+
+// ── Order-table burst reconstruction ─────────────────────────────────────────
+
+export interface BurstDetail {
+  summary: BurstSummary;
+  /** Prints belonging to this burst, in ascending sip_timestamp order. */
+  prints: PrintRecord[];
+}
+
+/**
+ * Cluster a contract's prints into merged burst groups and return each burst
+ * with its constituent prints.
+ *
+ * Uses the same 2 s gap / 5 s merge algorithm as sweepAnalysis so that the
+ * burst boundaries in the Orders table match those in the signal drill-down.
+ * Returns [] when prints is empty.
+ */
+export function getBursts(prints: PrintRecord[]): BurstDetail[] {
+  if (prints.length === 0) return [];
+
+  const sorted = [...prints].sort((a, b) => a.sip_timestamp - b.sip_timestamp);
+
+  // ── Step 1: initial burst grouping (2 s gap) ─────────────────────────────
+  const rawBursts: PrintRecord[][] = [[sorted[0]]];
+  for (let i = 1; i < sorted.length; i++) {
+    const gap = sorted[i].sip_timestamp - sorted[i - 1].sip_timestamp;
+    if (gap <= BURST_GAP_NS) {
+      rawBursts[rawBursts.length - 1].push(sorted[i]);
+    } else {
+      rawBursts.push([sorted[i]]);
+    }
+  }
+
+  // ── Step 2: merge bursts separated by < 5 s ──────────────────────────────
+  const mergedBursts: PrintRecord[][] = [[...rawBursts[0]]];
+  for (let i = 1; i < rawBursts.length; i++) {
+    const prev       = mergedBursts[mergedBursts.length - 1];
+    const gapToNext  = rawBursts[i][0].sip_timestamp - prev[prev.length - 1].sip_timestamp;
+    if (gapToNext < BURST_MERGE_NS) {
+      prev.push(...rawBursts[i]);
+    } else {
+      mergedBursts.push([...rawBursts[i]]);
+    }
+  }
+
+  return mergedBursts.map(bPrints => ({
+    summary: buildBurstSummary(bPrints),
+    prints:  bPrints,
+  }));
+}

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
-import FlowScanner from '@/pages/flow-scanner';
+import Orders from '@/pages/orders';
 import Signals from '@/pages/signals';
 import Calibration from '@/pages/calibration';
 import { Route, Switch, Router as WouterRouter } from 'wouter';
@@ -19,7 +19,7 @@ const queryClient = new QueryClient({
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={FlowScanner} />
+      <Route path="/" component={Orders} />
       <Route path="/signals" component={Signals} />
       <Route path="/calibration" component={Calibration} />
       <Route component={NotFound} />

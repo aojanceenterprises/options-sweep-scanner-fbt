@@ -1,0 +1,96 @@
+SESSION — REPLACE SCANNER WITH THE ORDER TABLE
+
+CONTEXT — READ BEFORE BUILDING
+
+Locked product decision: the main scanner (contract-level day aggregates —
+day volume, spike ratio, aggregate premium) is retired as a user-facing
+surface. It was built on the pre-v2 architecture and surfaces turnover,
+not orders. A row like "4,179 day vol, 298x spike, $6.1M premium" cannot
+distinguish one desk placing one bet from 4,000 retail traders churning —
+it implies "someone bet $6.1M" and the data behind it cannot support that
+sentence. The snapshot scan SURVIVES as the internal funnel that decides
+which contracts get trades-fetched. Only the UI layer dies.
+
+Its replacement: THE ORDER TABLE. Unit of display = one reconstructed
+order, not one contract-day. We already have every primitive:
+  print  = one verified execution (v3/trades)
+  burst  = prints on one contract clustered in time (existing burst
+           clustering: 2s gap / 5s merge) = ONE reconstructed order
+  structure = matched spread legs from the spread-detection session,
+           netted to one order with netPremium
+Every row in the order table is a burst or a structure. Nothing else
+renders. No day-aggregate rows, ever.
+
+QUALIFICATION (what counts as an order we care about — locked criteria)
+  - Burst: contains ≥ 1 print of ≥ $100K notional
+  - Structure: netPremium ≥ $100K (gross does NOT qualify a spread)
+  - Universe: the 114 single-name equities (guard already in place)
+  - Everything below these bars simply does not appear. No "show more."
+
+ROW CONTENTS (each row = one order)
+  - Time: burst start, ET, with date when not today
+  - Ticker, contract (strike / expiry / C or P), DTE
+  - Order size: total contracts in the burst
+  - Order dollars: burst notional (size-weighted across its prints);
+    for structures show NET with gross in context ("$200K net · $3.8M gross")
+  - Execution texture: print count + distinct exchanges ("14 prints · 5 exch")
+  - Tags: SWEEP (condition-confirmed intermarket sweep), SPREAD
+    (structure), NEW-STRIKE (prior OI = 0)
+  - Context (small, de-emphasized): prior OI, day vol on that contract
+  - NO directional language anywhere. The C/P badge states contract type
+    only. Never render words like "bought", "bet", "bullish", "bearish",
+    or "net new" on this surface. Add one info tooltip on the table
+    header explaining: put volume is not put buying; direction of
+    initiation is not in this data.
+
+T+1 CONFIRMATION COLUMN (the honest upgrade)
+  We snapshot OI every cycle. For each order row, on the next trading
+  day compare the contract's new OI vs prior OI:
+    OI rose by ≥ 50% of the order's size → badge "OPENED ✓" (positions
+      confirmed net new)
+    OI roughly flat/down → badge "CHURNED" (the day's volume did not
+      become net new positions)
+    Pending until tomorrow's snapshot → "awaiting confirm"
+  This column converts the table from executions into confirmed
+  positioning over time, using data we already store. Implement as a
+  small daily reconciliation job after the first scan of each session.
+
+TABLE BEHAVIOR
+  - Default sort: recency (newest burst first). Toggle: order dollars.
+  - Filters: ticker search, C/P, min order dollars ($100K/$250K/$1M),
+    DTE bucket, tags (SWEEP / SPREAD / NEW-STRIKE), today vs T-1.
+  - Clicking a row expands the print-level detail: each print's time,
+    size, price, exchange, condition category.
+  - Live-ish: refreshes with the scan cycle; rows carry the 15-min delay
+    disclosure already used elsewhere.
+
+NAVIGATION / DEMOLITION
+  - "Scanner" nav item becomes "Orders" and renders this table.
+  - The old scanner table component, its filter bar (min spike / contract
+    type / min premium / max DTE / min OI / sort-by), and its route are
+    REMOVED from the UI. Keep the underlying scan endpoint (it feeds the
+    funnel and coverage stats) but no user surface renders raw FlowEntry
+    aggregates anymore.
+  - Signals tab and front page are untouched this session.
+
+DATA-INTEGRITY ITEM (fold in — it was exposed by this same screen)
+  Investigate the MU rows showing strike $957.5–$965 as "ATM" while MU
+  trades ~$155-160: almost certainly adjusted/non-standard contracts or a
+  wrong underlying price. Determine the cause from the raw snapshot for
+  those contractTickers. Then extend the existing split-contamination
+  guard to the funnel level: any contract whose implied moneyness is
+  nonsensical vs the fetched underlying price (|otmPct| > 60%) OR whose
+  contractTicker carries a non-standard adjustment suffix gets excluded
+  and logged. Report what the MU contracts actually were.
+
+ACCEPTANCE TEST (visual, then stop)
+  1. The Orders table live with today's data — every row a burst or
+     structure meeting the $100K bar
+  2. The same MU contracts from today's screenshot: show what they
+     resolved to (excluded as non-standard / corrected) and why
+  3. One expanded row showing print-level detail
+  4. At least one SPREAD row showing net-of-gross
+  5. Tomorrow after first scan: screenshot of T+1 confirmation badges
+     populating on yesterday's orders
+  Report all of this and stop. Do not modify scoring, signals, front
+  page, or universe in this session.
