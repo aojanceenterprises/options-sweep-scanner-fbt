@@ -25,20 +25,14 @@ const API_KEY = process.env.POLYGON_API_KEY ?? "";
 // Covers the vast majority of real US options volume.
 // ---------------------------------------------------------------------------
 
+// Single-name equities only. ETFs, ETPs, index products, and leveraged/inverse
+// funds are permanently excluded — see EXCLUDED_INSTRUMENTS below for the guard.
+// Locked product decision: this scanner surfaces institutional bets on companies.
+// ETF/index flow is dominated by allocation, hedging, and structured-product
+// mechanics — exactly the flow the v2 score is designed not to rank.
 export const FLOW_UNIVERSE: string[] = [
-  // ── Index & Volatility ETFs ────────────────────────────────────────────
-  "SPY", "QQQ", "IWM", "DIA",
-  "VXX", "UVXY",
-  "TQQQ", "SQQQ", "SPXS", "SPXU",
-  "SOXL", "SOXS",
-
-  // ── Sector ETFs ───────────────────────────────────────────────────────
-  "XLF", "XLK", "XLE", "XLV", "XLI", "XLY", "XLB", "XLC", "XLU", "XLP",
-  "GLD", "SLV", "USO", "TLT", "HYG",
-  "EEM", "FXI", "KWEB", "ARKK", "ARKG",
-
   // ── Mega-cap Tech ─────────────────────────────────────────────────────
-  "AAPL", "MSFT", "GOOG", "GOOGL", "META", "AMZN", "NVDA", "TSLA",
+  "AAPL", "MSFT", "GOOGL", "META", "AMZN", "NVDA", "TSLA",
   "NFLX", "ADBE", "CRM", "ORCL", "IBM",
 
   // ── Semiconductors ────────────────────────────────────────────────────
@@ -82,6 +76,46 @@ export const FLOW_UNIVERSE: string[] = [
   "CAT", "DE", "GE", "BA", "RTX", "LMT",
   "SPOT", "APP",
 ];
+
+// ---------------------------------------------------------------------------
+// Excluded instruments guard
+// ---------------------------------------------------------------------------
+//
+// Known ETF/ETP/index tickers that must never enter the scan universe.
+// Applied at scan time so a future accidental addition fails loudly in logs
+// rather than silently scanning ETF flow that the v2 score can't rank correctly.
+
+const EXCLUDED_INSTRUMENTS = new Set<string>([
+  // Broad index ETFs
+  "SPY", "QQQ", "IWM", "DIA",
+  // VIX / volatility ETPs
+  "VXX", "UVXY",
+  // Leveraged / inverse ETFs
+  "TQQQ", "SQQQ", "SPXS", "SPXU", "SOXL", "SOXS",
+  // SPDR sector ETFs (XL-series)
+  "XLF", "XLK", "XLE", "XLV", "XLI", "XLY", "XLB", "XLC", "XLU", "XLP",
+  // Commodity ETFs
+  "GLD", "SLV", "USO",
+  // Bond / credit ETFs
+  "TLT", "HYG",
+  // Global / thematic ETFs
+  "EEM", "FXI", "KWEB", "ARKK", "ARKG",
+  // Alphabet duplicate — GOOGL is the keep (more liquid options chain)
+  "GOOG",
+]);
+
+/**
+ * Returns true when a ticker is a known ETF, ETP, or index product excluded
+ * from the scan universe. Logs a warning so accidental additions are caught
+ * immediately rather than silently producing junk signals.
+ */
+export function isExcludedInstrument(symbol: string): boolean {
+  const excluded = EXCLUDED_INSTRUMENTS.has(symbol.toUpperCase());
+  if (excluded) {
+    logger.warn({ symbol }, "options-flow: excluded instrument attempted — remove from FLOW_UNIVERSE");
+  }
+  return excluded;
+}
 
 // ---------------------------------------------------------------------------
 // Types
@@ -141,6 +175,9 @@ export interface TickerCoverage {
   hitPageLimitAbove: boolean;  // hit cap on the above-ATM (ASC) pass
   hitPageLimitBelow: boolean;  // hit cap on the below-ATM (DESC) pass
   underlyingPrice: number;     // ATM anchor price used for the split
+  /** Σ(OI × contractPrice × 100) across all scanned contracts for this ticker.
+   *  Used as the denominator for v2 relSize. Incomplete when hitPageLimit=true. */
+  chainOpenValue: number;
 }
 
 export interface FlowScanResult {
@@ -451,6 +488,7 @@ async function scanOneTicker(
     hitPageLimitAbove: false,
     hitPageLimitBelow: false,
     underlyingPrice,
+    chainOpenValue: 0,
   };
 
   try {
@@ -504,15 +542,33 @@ async function scanOneTicker(
     }
 
     const hitPageLimit = hitPageLimitAbove || hitPageLimitBelow;
+
+    // ── chainOpenValue: Σ(OI × contractPrice × 100) across ALL scanned contracts ──
+    // Includes zero-volume contracts (OI > 0 but no trades today) — they hold
+    // open interest that anchors the denominator for v2 relSize.
+    // Uses VWAP-preferred price (same as FlowEntry); falls back to day.close.
+    // Contracts with no price data contribute 0.
+    let chainOpenValue = 0;
+    for (const r of rawResults) {
+      const oi = r.open_interest ?? 0;
+      if (oi <= 0) continue;
+      const vwap  = r.day?.vwap  ?? 0;
+      const close = r.day?.close ?? 0;
+      const price = vwap > 0 ? vwap : close;
+      if (price > 0) chainOpenValue += oi * price * 100;
+    }
+    chainOpenValue = Math.round(chainOpenValue);
+
     const coverage: TickerCoverage = {
       scannedCount: rawResults.length,
       hitPageLimit,
       hitPageLimitAbove,
       hitPageLimitBelow,
       underlyingPrice,
+      chainOpenValue,
     };
 
-    // Convert raw Polygon results to FlowEntry objects
+    // Convert raw Polygon results to FlowEntry objects (quality-filtered)
     const entries: FlowEntry[] = [];
     for (const r of rawResults) {
       const entry = resultToEntry(r, symbol, today, scanNow, hitPageLimit);
@@ -543,17 +599,21 @@ export async function runFlowScan(maxDteDays = 90): Promise<FlowScanResult> {
   const maxDteISO = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" })
     .format(new Date(Date.now() + maxDteDays * 86_400_000));
 
+  // Guard: reject any excluded instruments (ETF/ETP/index) that may have been
+  // accidentally added to FLOW_UNIVERSE. Logs a warning per offender.
+  const universe = FLOW_UNIVERSE.filter((sym) => !isExcludedInstrument(sym));
+
   logger.info(
-    { tickers: FLOW_UNIVERSE.length, maxDteDays },
+    { tickers: universe.length, maxDteDays },
     "options-flow: starting full scan"
   );
 
   // ── Step 1: Pre-fetch underlying prices for ATM anchoring (one batch call) ──
   // The bi-directional scan splits the chain at spot price. We fetch all prices
   // upfront so scanOneTicker can run both sides in parallel without a seed call.
-  const stockPrices = await fetchUnderlyingPrices(FLOW_UNIVERSE);
+  const stockPrices = await fetchUnderlyingPrices(universe);
   logger.info(
-    { resolved: stockPrices.size, of: FLOW_UNIVERSE.length },
+    { resolved: stockPrices.size, of: universe.length },
     "options-flow: underlying prices pre-fetched for ATM anchoring"
   );
 
@@ -562,8 +622,8 @@ export async function runFlowScan(maxDteDays = 90): Promise<FlowScanResult> {
   const perTickerCoverage: Record<string, TickerCoverage> = {};
   let scannedTickers = 0;
 
-  for (let i = 0; i < FLOW_UNIVERSE.length; i += BATCH_SIZE) {
-    const batch = FLOW_UNIVERSE.slice(i, i + BATCH_SIZE);
+  for (let i = 0; i < universe.length; i += BATCH_SIZE) {
+    const batch = universe.slice(i, i + BATCH_SIZE);
     const results = await Promise.allSettled(
       batch.map((sym) => {
         const underlyingPrice = stockPrices.get(sym.toUpperCase()) ?? 0;
@@ -579,13 +639,13 @@ export async function runFlowScan(maxDteDays = 90): Promise<FlowScanResult> {
         scannedTickers++;
       }
     }
-    if (i + BATCH_SIZE < FLOW_UNIVERSE.length) {
+    if (i + BATCH_SIZE < universe.length) {
       await sleep(BATCH_DELAY_MS);
     }
   }
 
-  // Log coverage summary for the acceptance-test tickers
-  const watchTickers = ["SPY", "QQQ", "TLT", "NVDA"];
+  // Log coverage summary for wide-chain single-name equities (post-ETF-purge)
+  const watchTickers = ["NVDA", "TSLA", "AAPL", "META"];
   const coverageSummary = Object.fromEntries(
     watchTickers
       .filter((t) => perTickerCoverage[t])
@@ -701,8 +761,18 @@ type SweepAnalysisResult = NonNullable<ReturnType<typeof sweepAnalysis>>;
 interface TradesCache { date: string; map: Map<string, TradesCacheEntry> }
 let _tradesCache: TradesCache = { date: "", map: new Map() };
 
-const TRADES_CONCURRENCY = 10; // lower than aggs — trades pages are heavier
+// Raised from 10 → 25 to match ENRICH_CONCURRENCY. Polygon Developer plan has
+// no hard per-minute rate limit; the lower default was conservative.
+const TRADES_CONCURRENCY = 25;
 const TRADES_BATCH_DELAY = 150;
+
+export interface EnrichWithTradesOpts {
+  /** When true, skip pass 1 (60-day daily bars for origin date). Use this for
+   *  pre-formation enrichment where only blockPrintDollars is needed for the
+   *  institutional gate. Origin date can be fetched post-formation for the
+   *  much smaller dominant-contract pool. Default: false (run both passes). */
+  skipOriginDay?: boolean;
+}
 
 /**
  * Primary enrichment pass. Must be called AFTER enrichWithFirstSpikeDate
@@ -712,11 +782,17 @@ const TRADES_BATCH_DELAY = 150;
  * Pass 2 (v3/trades)   → today's ET-date prints → composition + sweep timing
  *
  * todayISO MUST be the ET trading date (getEtDate()), never the raw UTC date.
+ *
+ * opts.skipOriginDay=true → skip pass 1 (origin date only); use for
+ * pre-formation enrichment where only print composition matters.
  */
 export async function enrichWithTrades(
   entries: FlowEntry[],
   todayISO: string,
+  opts: EnrichWithTradesOpts = {},
 ): Promise<void> {
+  const { skipOriginDay = false } = opts;
+
   if (_tradesCache.date !== todayISO) {
     _tradesCache = { date: todayISO, map: new Map() };
   }
@@ -731,44 +807,50 @@ export async function enrichWithTrades(
     // live market hours, so the peak day here is always ≤ yesterday. That is
     // intentional — this pass answers "when was the position originally built?"
     // It does NOT control which day's trades we fetch in Pass 2.
-    const fromISO = getEtDateMinus(FIRST_SPIKE_LOOKBACK);
-
     const originDayMap = new Map<string, string>(); // ct → originDayISO
 
-    logger.info({ count: toFetch.length }, "options-flow: trades pass 1 — origin day lookup");
+    if (!skipOriginDay) {
+      // ── Pass 1: daily bars → origin date (for "built [date]" display ONLY) ─
+      // Skipped when skipOriginDay=true (pre-formation enrichment — only print
+      // composition is needed for the $100K institutional gate).
+      const fromISO = getEtDateMinus(FIRST_SPIKE_LOOKBACK);
+      logger.info({ count: toFetch.length }, "options-flow: trades pass 1 — origin day lookup");
 
-    for (let i = 0; i < toFetch.length; i += ENRICH_CONCURRENCY) {
-      await Promise.allSettled(
-        toFetch.slice(i, i + ENRICH_CONCURRENCY).map(async (ct) => {
-          try {
-            const path =
-              `/v2/aggs/ticker/${encodeURIComponent(ct)}/range/1/day/${fromISO}/${todayISO}` +
-              `?adjusted=true&limit=${FIRST_SPIKE_LOOKBACK}&sort=asc`;
-            const json = await polygonGet(path) as { results?: { t: number; v: number }[] };
-            const bars = (json.results ?? []).filter((b) => b.v >= FIRST_SPIKE_MIN_VOL);
-            const peak = bars.reduce<{ t: number; v: number } | null>(
-              (best, b) => (!best || b.v > best.v ? b : best), null
-            );
-            if (peak) {
-              // Convert bar timestamp (ms, midnight UTC of that trading day) to date.
-              // Bars are aligned to ET midnight via Polygon's calendar, so we use
-              // getEtDate-equivalent logic on the bar timestamp.
-              const barDateISO = new Date(peak.t - 4 * 60 * 60 * 1000).toISOString().slice(0, 10);
-              originDayMap.set(ct, barDateISO);
+      for (let i = 0; i < toFetch.length; i += ENRICH_CONCURRENCY) {
+        await Promise.allSettled(
+          toFetch.slice(i, i + ENRICH_CONCURRENCY).map(async (ct) => {
+            try {
+              const path =
+                `/v2/aggs/ticker/${encodeURIComponent(ct)}/range/1/day/${fromISO}/${todayISO}` +
+                `?adjusted=true&limit=${FIRST_SPIKE_LOOKBACK}&sort=asc`;
+              const json = await polygonGet(path) as { results?: { t: number; v: number }[] };
+              const bars = (json.results ?? []).filter((b) => b.v >= FIRST_SPIKE_MIN_VOL);
+              const peak = bars.reduce<{ t: number; v: number } | null>(
+                (best, b) => (!best || b.v > best.v ? b : best), null
+              );
+              if (peak) {
+                // Convert bar timestamp (ms, midnight UTC of that trading day) to date.
+                // Bars are aligned to ET midnight via Polygon's calendar.
+                const barDateISO = new Date(peak.t - 4 * 60 * 60 * 1000).toISOString().slice(0, 10);
+                originDayMap.set(ct, barDateISO);
+              }
+            } catch {
+              // Error fetching origin — still proceed to fetch today's prints
             }
-            // If no qualifying bar, origin is unknown — still proceed to fetch today's prints
-          } catch {
-            // Error fetching origin — still proceed to fetch today's prints
-          }
-        })
-      );
-      if (i + ENRICH_CONCURRENCY < toFetch.length) await sleep(ENRICH_BATCH_DELAY);
+          })
+        );
+        if (i + ENRICH_CONCURRENCY < toFetch.length) await sleep(ENRICH_BATCH_DELAY);
+      }
+    } else {
+      logger.info({ count: toFetch.length }, "options-flow: trades pass 1 — skipped (skipOriginDay)");
     }
 
     // ── Pass 2: TODAY's v3/trades → composition + sweep timing ────────────
     // Always uses todayISO (ET trading date). A1 diagnosis confirmed 15-min
     // delayed access to today's full session is available on Developer plan.
     // Composition (blockPct, RETAIL_DISTRIBUTED) always reflects today's activity.
+    // When skipOriginDay=true, originDayMap is empty — originDayISO will be null
+    // in the cache entry; the post-formation full pass will backfill it.
     logger.info({ count: toFetch.length }, "options-flow: trades pass 2 — today's prints");
 
     for (let i = 0; i < toFetch.length; i += TRADES_CONCURRENCY) {
@@ -790,7 +872,7 @@ export async function enrichWithTrades(
       if (i + TRADES_CONCURRENCY < toFetch.length) await sleep(TRADES_BATCH_DELAY);
     }
 
-    logger.info({ resolved: cache.size }, "options-flow: trades enrichment complete");
+    logger.info({ skipOriginDay, resolved: cache.size }, "options-flow: trades enrichment complete");
   }
 
   // ── Stamp entries ─────────────────────────────────────────────────────

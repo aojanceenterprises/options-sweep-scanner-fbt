@@ -152,7 +152,7 @@ export function sweepAnalysis(prints: PrintRecord[]): SweepAnalysisResult | null
   // ── Step 4: whole-day print statistics ──────────────────────────────────
   let totalSize          = 0;
   let maxPrintSize       = 0;
-  let maxPrintDollars    = 0; // dollar value of the single largest print (lots × price × 100)
+  let maxPrintDollars    = 0; // dollar value of the HIGHEST-NOTIONAL single print (lots × price × 100)
   let blockVolumeDollars = 0; // sum of dollar value of ALL prints ≥ 100 lots
   let sizeFrom100Plus    = 0;
   let sizeFrom5Minus     = 0;
@@ -161,10 +161,10 @@ export function sweepAnalysis(prints: PrintRecord[]): SweepAnalysisResult | null
   for (const p of sorted) {
     const printDollars = p.size * p.price * 100;
     totalSize += p.size;
-    if (p.size > maxPrintSize) {
-      maxPrintSize    = p.size;
-      maxPrintDollars = Math.round(printDollars);
-    }
+    if (p.size > maxPrintSize) maxPrintSize = p.size;
+    // Track max by DOLLARS (not by size) — v2 institutional gate is $100K notional.
+    // A 10-lot print at $100/share ($100K) IS institutional; a 500-lot at $0.01 is not.
+    if (printDollars > maxPrintDollars) maxPrintDollars = Math.round(printDollars);
     if (p.size >= 100) {
       sizeFrom100Plus    += p.size;
       blockVolumeDollars += printDollars; // count every institutional print, not just the biggest
