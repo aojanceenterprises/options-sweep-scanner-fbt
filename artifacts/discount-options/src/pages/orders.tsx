@@ -178,19 +178,21 @@ const CP_TOOLTIP =
     'Options volume includes hedgers, collars, covered writers, and outright buyers. ' +
     'Direction of initiation is not determinable from tape data alone.';
 
-// ─── Spread label ─────────────────────────────────────────────────────────────
-// Uses debit-spread convention: the stored `strike` is the long (debit) leg.
-// Calls: long lower strike = bull call spread; long higher strike = bear call spread.
-// Puts:  long higher strike = bear put spread; long lower strike = bull put spread.
-function spreadStructureLabel(
+// ─── Spread leg attribution ───────────────────────────────────────────────────
+// Uses debit-spread convention INTERNALLY to identify which leg carries net
+// premium (stored as the `strike` row; `partnerStrike` is the financing leg).
+//
+// ⚠  DO NOT emit directional names (bull/bear, debit/credit, long/short) to
+//    any UI surface.  "Bull call spread" and "bear call spread" are aggressor-
+//    side claims — identical prints are produced by the debit buyer AND the
+//    credit seller; we cannot distinguish them without aggressor-side data that
+//    Polygon Starter does not provide.  Use neutral structural names only.
+function pricierLegContractType(
     contractType: 'call' | 'put',
-    longStrike: number,
-    shortStrike: number,
 ): string {
-    if (contractType === 'call') {
-        return longStrike < shortStrike ? 'Bull call spread' : 'Bear call spread';
-    }
-    return longStrike > shortStrike ? 'Bear put spread' : 'Bull put spread';
+    // Returns the contract type string for the pricier (net-premium) leg —
+    // used only for internal attribution, not for directional UI labels.
+    return contractType;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -473,9 +475,7 @@ export default function Orders() {
                                     {Math.max(row.strike, row.partnerStrike) % 1 === 0
                                         ? Math.max(row.strike, row.partnerStrike)
                                         : Math.max(row.strike, row.partnerStrike).toFixed(2)}
-                                    <span className="text-muted-foreground font-normal text-[10px] ml-1">
-                                        {spreadStructureLabel(row.contractType as 'call' | 'put', row.strike, row.partnerStrike)}
-                                    </span>
+                                    <span className="text-muted-foreground font-normal text-[10px] ml-1">{row.contractType} vertical</span>
                                 </span>
                             ) : (
                                 <span className="font-mono text-[13px] font-semibold tracking-tight">{fmtStrike(row.strike)}</span>
@@ -522,9 +522,7 @@ export default function Orders() {
                             <div className="border-l-4 border-primary/20 ml-8 my-2 mr-4 rounded-md bg-card/30 border border-border/40 overflow-hidden">
                                 <div className="flex items-center justify-between px-3 py-2 border-b border-border/30">
                                     <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
-                                        {row.contractTicker} · {isSpread && row.partnerStrike != null
-                                            ? spreadStructureLabel(row.contractType as 'call' | 'put', row.strike, row.partnerStrike) + ' · debit leg prints'
-                                            : 'burst prints'}
+                                        {row.contractTicker} · {isSpread ? `${row.contractType} vertical · pricier-leg prints` : 'burst prints'}
                                     </span>
                                     {isPriorDay && <span className="text-[10px] font-mono text-muted-foreground/50 italic">Prior-day · print detail not stored</span>}
                                 </div>

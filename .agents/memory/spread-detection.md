@@ -49,11 +49,12 @@ Method A has NO minimum lot-size filter (unlike Method B's 100-lot floor). 1-lot
 - `flow_r_distribution` TRUNCATED on 2026-08-13 — 5-session pooling clock restarts from this date.
 
 ## Correction 2 — CLOSED (2026-08-14)
-Decision: debit-spread convention is final. No LONG/SHORT language in UI.
-- Internal: `strike` field = debit (long) leg. Calls: long lower strike. Puts: long higher strike.
-- UI: `spreadStructureLabel()` in orders.tsx maps to "Bull call spread" / "Bear call spread" / "Bear put spread" / "Bull put spread".
-- Expanded drill-down header reads "Bear put spread · debit leg prints" (not "long leg").
-- ITM puts: higher strike (e.g. $335 vs $330) remains long leg by debit-spread convention. ATM-proximity alternative was considered and rejected.
+Decision: debit-spread convention is final for internal net attribution. UI is neutral-only.
+- Internal: `strike` field = pricier (net-premium) leg. Calls: lower strike. Puts: higher strike.
+- UI strike cell: "$430/$490 call vertical" / "$330/$335 put vertical" — no bull/bear/debit/credit/long/short.
+- UI expanded header: "call vertical · pricier-leg prints" / "put vertical · pricier-leg prints".
+- `pricierLegContractType()` in orders.tsx holds the convention with a comment barring directional names from UI (aggressor-side data not available on Polygon Starter).
+- Directional spread names (bull/bear) are permanently barred from UI until aggressor-side data is available.
 
 ## sweep-analysis.ts Changes
 Added `sweepConfirmed: boolean` and `multiLegSeen: boolean` to `SweepAnalysisResult`. The cancel-correction fix moved all dollar-metric accumulation inside `if (!isCancel)` guards.
