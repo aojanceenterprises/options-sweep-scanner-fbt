@@ -14,6 +14,8 @@ import { fetchTrades, type FetchTradesResult } from "./trades-client";
 import { sweepAnalysis, type BurstSummary, type PrintStats } from "./sweep-analysis";
 import { recordConditionCodes } from "./condition-telemetry";
 import { getEtDate, getEtDateMinus } from "./et-date";
+import { db, tickerPricesTable, tickerPriceSuspectEventsTable } from "@workspace/db";
+import { inArray, sql } from "drizzle-orm";
 
 export type { BurstSummary, PrintStats };
 
@@ -305,11 +307,46 @@ interface StockSnapshot {
  * excluded from this scan cycle (logged). Using a stale price for ATM anchoring
  * would silently skew the bi-directional split — exclusion is safer.
  */
-async function fetchUnderlyingPrices(
+// ── LKG validation constants ───────────────────────────────────────────────
+/** 4 calendar days — covers long weekends. LKG older than this is ignored. */
+const LKG_WINDOW_MS       = 4 * 24 * 60 * 60 * 1000;
+/** Fractional deviation threshold that triggers a priceSuspect check. */
+const PRICE_SUSPECT_DELTA = 0.15;
+
+/** Which Polygon field supplied the price — tracks fallback tier for observability. */
+type PriceTier = "lastTrade" | "dayClose" | "prevDayClose";
+
+interface PriceFetch {
+  price:    number;
+  tier:     PriceTier;
+  /** true when sourced from prevDay.c — lowest-confidence fallback. */
+  degraded: boolean;
+}
+
+/**
+ * Resolves tier + price from a single StockSnapshot.
+ * Explicit null when no usable price is present.
+ */
+function resolvePriceFetch(t: StockSnapshot): PriceFetch | null {
+  if (t.lastTrade?.p && t.lastTrade.p > 0)
+    return { price: t.lastTrade.p, tier: "lastTrade",    degraded: false };
+  if (t.day?.c && t.day.c > 0)
+    return { price: t.day.c,       tier: "dayClose",     degraded: false };
+  if (t.prevDay?.c && t.prevDay.c > 0)
+    return { price: t.prevDay.c,   tier: "prevDayClose", degraded: true  };
+  return null;
+}
+
+/**
+ * Raw price fetch — resolves each symbol's price and records which tier
+ * supplied it. Includes the existing missing-ticker retry pass.
+ * Does NOT validate against LKG — see fetchUnderlyingPrices for that.
+ */
+async function fetchRawUnderlyingPrices(
   symbols: string[],
-): Promise<Map<string, number>> {
-  const priceMap = new Map<string, number>();
-  const CHUNK = 100; // Polygon tickers param limit
+): Promise<Map<string, PriceFetch>> {
+  const priceMap = new Map<string, PriceFetch>();
+  const CHUNK = 100;
 
   for (let i = 0; i < symbols.length; i += CHUNK) {
     const chunk = symbols.slice(i, i + CHUNK);
@@ -319,9 +356,8 @@ async function fetchUnderlyingPrices(
         `?tickers=${chunk.map(encodeURIComponent).join(",")}`;
       const json = (await polygonGet(path)) as { tickers?: StockSnapshot[] };
       for (const t of json.tickers ?? []) {
-        // Best available: last trade > today's close > previous close
-        const price = t.lastTrade?.p || t.day?.c || t.prevDay?.c;
-        if (price && price > 0) priceMap.set(t.ticker.toUpperCase(), price);
+        const pf = resolvePriceFetch(t);
+        if (pf) priceMap.set(t.ticker.toUpperCase(), pf);
       }
     } catch (err) {
       logger.warn({ err }, "options-flow: stock price pre-fetch chunk failed — affected tickers get unidirectional fallback");
@@ -329,10 +365,7 @@ async function fetchUnderlyingPrices(
     if (i + CHUNK < symbols.length) await sleep(BATCH_DELAY_MS);
   }
 
-  // ── Single retry for any symbol that returned no price ─────────────────
-  // Transient failures (e.g. SQ on 2026-08-13) can leave a ticker with price=0,
-  // which forces the unidirectional fallback and may produce chainOpenValue=0.
-  // One individual retry with 500 ms backoff resolves most transient misses.
+  // Single retry for any symbol that returned no price
   const missing = symbols.filter((s) => !priceMap.has(s.toUpperCase()));
   if (missing.length > 0) {
     logger.info({ missing }, "options-flow: retrying price fetch for missing tickers");
@@ -343,11 +376,11 @@ async function fetchUnderlyingPrices(
           `/v2/snapshot/locale/us/markets/stocks/tickers` +
           `?tickers=${encodeURIComponent(sym)}`;
         const json = (await polygonGet(path)) as { tickers?: StockSnapshot[] };
-        const t = (json.tickers ?? [])[0];
-        const price = t?.lastTrade?.p || t?.day?.c || t?.prevDay?.c;
-        if (price && price > 0) {
-          priceMap.set(sym.toUpperCase(), price);
-          logger.info({ sym, price }, "options-flow: retry price fetch succeeded");
+        const t   = (json.tickers ?? [])[0];
+        const pf  = t ? resolvePriceFetch(t) : null;
+        if (pf) {
+          priceMap.set(sym.toUpperCase(), pf);
+          logger.info({ sym, price: pf.price, tier: pf.tier }, "options-flow: retry price fetch succeeded");
         } else {
           logger.warn({ sym }, "options-flow: retry price fetch returned no price — ticker excluded this cycle (no stale anchor)");
         }
@@ -358,6 +391,179 @@ async function fetchUnderlyingPrices(
   }
 
   return priceMap;
+}
+
+/**
+ * Single-ticker Polygon fetch used for the LKG suspect retry.
+ * Short backoff + 300 ms sleep to avoid double-hammering on the same cycle.
+ */
+async function fetchSingleTickerRetry(sym: string): Promise<PriceFetch | null> {
+  try {
+    await sleep(300);
+    const path = `/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${encodeURIComponent(sym)}`;
+    const json = (await polygonGet(path)) as { tickers?: StockSnapshot[] };
+    const t    = (json.tickers ?? [])[0];
+    return t ? resolvePriceFetch(t) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Append a priceSuspect event to the DB (fire-and-forget; failures are silent). */
+async function recordPriceSuspectEvent(
+  symbol:       string,
+  fetchedPrice: number,
+  lkgPrice:     number,
+  deviation:    number,  // fractional, e.g. 0.23 for 23 %
+  tier:         PriceTier,
+  retryPrice:   number | null,
+  outcome:      "excluded" | "retry_accepted",
+): Promise<void> {
+  await db.insert(tickerPriceSuspectEventsTable).values({
+    symbol,
+    fetchedPrice,
+    lkgPrice,
+    deviationPct: Math.round(deviation * 100),
+    tier,
+    retryPrice:   retryPrice ?? undefined,
+    outcome,
+  });
+}
+
+/**
+ * Full price resolution with last-known-good (LKG) validation.
+ *
+ * Steps:
+ *  1. Raw fetch — resolves price + tier for each symbol.
+ *  2. Load LKG from DB for all symbols in one query.
+ *  3. For each symbol where LKG is < LKG_WINDOW_MS old:
+ *       • Deviation > PRICE_SUSPECT_DELTA  →  priceSuspect.
+ *       • Retry once (fetchSingleTickerRetry).
+ *       • If retry resolves (≤ threshold): accept retry price.
+ *       • If still deviant after retry: EXCLUDE ticker this cycle,
+ *         log WARN with both prices, record event in DB.
+ *  4. Degrade log — prevDay.c-sourced prices are always warned regardless of LKG.
+ *  5. Upsert LKG for every accepted ticker (excluded tickers are NOT updated,
+ *     so the stale LKG persists to catch the same bad price if it recurs).
+ */
+async function fetchUnderlyingPrices(
+  symbols: string[],
+): Promise<Map<string, number>> {
+  // ── Step 1: raw fetch ────────────────────────────────────────────────────
+  const rawPrices = await fetchRawUnderlyingPrices(symbols);
+
+  // ── Step 2: load LKG for all symbols in one query ────────────────────────
+  const upperSymbols = symbols.map((s) => s.toUpperCase());
+  let lkgRows: (typeof tickerPricesTable.$inferSelect)[] = [];
+  try {
+    lkgRows = await db
+      .select()
+      .from(tickerPricesTable)
+      .where(inArray(tickerPricesTable.symbol, upperSymbols));
+  } catch (err) {
+    logger.warn({ err }, "options-flow: LKG load failed — proceeding without LKG validation this cycle");
+  }
+  const lkgMap = new Map(lkgRows.map((r) => [r.symbol, r]));
+
+  const now = Date.now();
+  const validatedPrices = new Map<string, number>();
+  const lkgUpserts: (typeof tickerPricesTable.$inferInsert)[] = [];
+
+  // ── Step 3 + 4: validate each fetched price ───────────────────────────────
+  for (const [sym, { price, tier, degraded }] of rawPrices) {
+    // Step 4 — always log degraded fetches so recurrence is visible
+    if (degraded) {
+      logger.warn(
+        { sym, price, tier: "prevDayClose" },
+        "options-flow: underlying price sourced from prevDay.c — degraded fallback; monitor for recurrence"
+      );
+    }
+
+    const lkg    = lkgMap.get(sym);
+    const lkgAge = lkg ? now - new Date(lkg.recordedAt).getTime() : Infinity;
+
+    // Step 3 — LKG deviation check (only when LKG is fresh enough)
+    if (lkg && lkgAge < LKG_WINDOW_MS) {
+      const deviation = Math.abs(price - lkg.price) / lkg.price;
+
+      if (deviation > PRICE_SUSPECT_DELTA) {
+        logger.warn(
+          {
+            sym, fetchedPrice: price, lkgPrice: lkg.price,
+            deviationPct: Math.round(deviation * 100),
+            tier, lkgAgeHours: Math.round(lkgAge / 3_600_000),
+          },
+          "options-flow: LKG check — price suspect, retrying before accepting"
+        );
+
+        const retry          = await fetchSingleTickerRetry(sym);
+        const retryDeviation = retry
+          ? Math.abs(retry.price - lkg.price) / lkg.price
+          : Infinity;
+
+        if (retry && retryDeviation <= PRICE_SUSPECT_DELTA) {
+          // Retry resolved the discrepancy — accept retry price
+          logger.info(
+            { sym, originalPrice: price, retryPrice: retry.price, lkgPrice: lkg.price },
+            "options-flow: LKG check — retry resolved suspect price, accepting"
+          );
+          validatedPrices.set(sym, retry.price);
+          lkgUpserts.push({ symbol: sym, price: retry.price, tier: retry.tier, degraded: retry.degraded });
+          recordPriceSuspectEvent(sym, price, lkg.price, deviation, tier, retry.price, "retry_accepted").catch(() => undefined);
+        } else {
+          // Still deviant — exclude this ticker for the cycle
+          logger.warn(
+            {
+              sym, fetchedPrice: price, retryPrice: retry?.price ?? null,
+              lkgPrice: lkg.price, deviationPct: Math.round(deviation * 100),
+            },
+            "options-flow: LKG check — price still suspect after retry, EXCLUDING ticker this cycle"
+          );
+          // Do NOT add to validatedPrices or lkgUpserts — stale LKG persists
+          recordPriceSuspectEvent(sym, price, lkg.price, deviation, tier, retry?.price ?? null, "excluded").catch(() => undefined);
+        }
+        continue;
+      }
+    }
+
+    // Price passes — accept and queue LKG upsert
+    validatedPrices.set(sym, price);
+    lkgUpserts.push({ symbol: sym, price, tier, degraded });
+  }
+
+  // ── Step 5: batch-upsert LKG for all accepted tickers ────────────────────
+  if (lkgUpserts.length > 0) {
+    try {
+      for (let i = 0; i < lkgUpserts.length; i += 100) {
+        await db
+          .insert(tickerPricesTable)
+          .values(lkgUpserts.slice(i, i + 100))
+          .onConflictDoUpdate({
+            target: tickerPricesTable.symbol,
+            set: {
+              price:      sql`excluded.price`,
+              tier:       sql`excluded.tier`,
+              degraded:   sql`excluded.degraded`,
+              recordedAt: sql`now()`,
+            },
+          });
+      }
+    } catch (err) {
+      logger.warn({ err }, "options-flow: LKG upsert failed — prices accepted but LKG not persisted this cycle");
+    }
+  }
+
+  logger.info(
+    {
+      fetched:   rawPrices.size,
+      validated: validatedPrices.size,
+      excluded:  rawPrices.size - validatedPrices.size,
+      degraded:  [...rawPrices.values()].filter((f) => f.degraded).length,
+    },
+    "options-flow: LKG price validation complete"
+  );
+
+  return validatedPrices;
 }
 
 // ---------------------------------------------------------------------------

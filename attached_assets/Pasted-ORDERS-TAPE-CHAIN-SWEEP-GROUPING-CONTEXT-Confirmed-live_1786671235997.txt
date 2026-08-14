@@ -1,0 +1,51 @@
+ORDERS TAPE — CHAIN-SWEEP GROUPING
+
+CONTEXT
+Confirmed live pattern: one institutional participant sweeping many
+contracts of the same ticker in under a minute (LLY: 28 contracts, one
+46-second window, identical inter-print gap fingerprints across strikes).
+Each contract correctly forms its own burst/order — but 60 rows from one
+economic decision buries the rest of the tape. Locked product decision:
+these collapse into ONE expandable chain-sweep row. Display-level only.
+
+GROUPING RULE (applies to rows already in the order table — never pulls
+in sub-$100K activity that didn't qualify):
+  A chain-sweep group = ≥ 5 qualifying order rows on the SAME symbol
+  whose burst start times all fall within a rolling 90-second window.
+  Same expiry NOT required (a chain sweep can span expiries); same
+  contractType NOT required (record mixed-type groups but tag them).
+  Rows not meeting the ≥5/90s rule stay individual. A row belongs to at
+  most one group (greedy by time, earliest first).
+
+GROUP ROW CONTENTS
+  - "CHAIN SWEEP" tag + symbol
+  - Contract count, strike range, expiry (or "multi-expiry"), C/P (or
+    "mixed")
+  - Total notional (sum of member orders), largest single member
+  - Window: start time + duration ("10:32:17a · 46s")
+  - Tags rolled up: ISO count across members, any SPREAD members
+  - T+1 badge rollup: OPENED if ≥70% of member notional confirmed
+    opened; CHURNED if ≥70% churned; else MIXED; "awaiting" until
+    reconciled
+  - Expand → the member order rows exactly as they render today,
+    including their own print-level expansion
+
+BEHAVIOR
+  - Sorting: groups sort by their total notional or window start,
+    interleaved with individual orders (a $40M chain sweep outranks a
+    $2M single order on the dollars sort)
+  - Filters: min-$ filter applies to group TOTAL for the group row;
+    ticker/tag/DTE filters match if ANY member matches (group renders
+    with matching members highlighted)
+  - Counts in the header ("N orders today") count a group as 1 order,
+    with "(N orders · M in chain sweeps)" as the subtitle so totals
+    remain auditable
+  - No scoring changes anywhere. Signals, concentration math, and the
+    front page are untouched — this is presentation of the tape only.
+
+ACCEPTANCE
+  Re-render today's tape: the LLY event must collapse to one row
+  (~28 members), total row count should drop from ~468 to roughly
+  400-something. Show the LLY group row, its expansion, and one
+  borderline case (4 contracts in-window that correctly did NOT group).
+  Then stop.
