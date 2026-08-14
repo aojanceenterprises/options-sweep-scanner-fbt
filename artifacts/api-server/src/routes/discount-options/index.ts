@@ -29,6 +29,7 @@ import {
 } from "../../lib/opra-conditions";
 import { getConditionTelemetry } from "../../lib/condition-telemetry";
 import { getEtDate } from "../../lib/et-date";
+import { fetchContractOI } from "../../lib/polygon";
 import { db, flowRDistributionTable, flowOrdersTable, tickerPriceSuspectEventsTable, pool } from "@workspace/db";
 import { eq, and, ne, inArray, desc, sql } from "drizzle-orm";
 
@@ -931,35 +932,73 @@ function buildPrintDetails(
 async function storeAndReconcileOrders(
   orderRows: OrderRow[],
   etDate: string,
-  allFlows: FlowEntry[],
 ): Promise<void> {
   try {
     // ── T+1 reconciliation: resolve prior-day awaiting rows ───────────────
-    // Compare stored priorOI vs current scan's OI for each contract.
-    // OI rose ≥ 50% of order size → OPENED ✓; otherwise CHURNED.
-    // Not in today's scan → CHURNED (expired/closed/gone quiet — conservative).
-    const oiByTicker = new Map(allFlows.map((f) => [f.contractTicker, f.openInterest]));
-
+    // Fetch OI directly from Polygon — never piggyback the spike funnel.
+    // The scan's flow list only contains contracts with unusual activity TODAY;
+    // a contract that is quiet (normal for an already-opened position) would
+    // silently miss and get a sentinel CHURNED verdict from the null path.
+    //
+    // Verdicts:
+    //   opened       — measured delta ≥ 50 % of order size
+    //   churned      — measured delta < threshold
+    //   unmeasurable — Polygon returned no record (delisted/bad ticker)
+    //
+    // tPlus1Source is always set: 'measured' or 'unmeasurable'. A delta of 0
+    // always means a real measured zero, never a sentinel.
     const awaiting = await db
       .select()
       .from(flowOrdersTable)
       .where(and(eq(flowOrdersTable.tPlus1Status, "awaiting"), ne(flowOrdersTable.tradingDate, etDate)));
 
-    for (const row of awaiting) {
-      const currentOI = oiByTicker.get(row.contractTicker);
-      if (currentOI == null) {
-        await db
-          .update(flowOrdersTable)
-          .set({ tPlus1Status: "churned", tPlus1OiDelta: 0, reconciledAt: new Date() })
-          .where(eq(flowOrdersTable.id, row.id));
-      } else {
-        const delta     = currentOI - row.priorOI;
-        const threshold = row.orderSize * 0.5;
-        const status    = delta >= threshold ? "opened" : "churned";
-        await db
-          .update(flowOrdersTable)
-          .set({ tPlus1Status: status, tPlus1OiDelta: delta, reconciledAt: new Date() })
-          .where(eq(flowOrdersTable.id, row.id));
+    if (awaiting.length > 0) {
+      // Group by underlying symbol → one Polygon chain call per symbol
+      const bySymbol = new Map<string, string[]>();
+      for (const row of awaiting) {
+        const tickers = bySymbol.get(row.symbol) ?? [];
+        tickers.push(row.contractTicker);
+        bySymbol.set(row.symbol, tickers);
+      }
+
+      // Fetch OI for all contracts, symbol by symbol
+      const oiByTicker = new Map<string, number | null>();
+      for (const [symbol, tickers] of bySymbol) {
+        const symbolOI = await fetchContractOI(symbol, tickers);
+        for (const [ticker, oi] of symbolOI) {
+          oiByTicker.set(ticker, oi);
+        }
+      }
+
+      // Resolve each awaiting row with a definitive verdict
+      for (const row of awaiting) {
+        const currentOI = oiByTicker.get(row.contractTicker);
+        if (currentOI == null) {
+          // Polygon has no record — genuinely unmeasurable
+          await db
+            .update(flowOrdersTable)
+            .set({
+              tPlus1Status:  "unmeasurable",
+              tPlus1OiDelta: null,
+              tPlus1Source:  "unmeasurable",
+              reconciledAt:  new Date(),
+            })
+            .where(eq(flowOrdersTable.id, row.id));
+        } else {
+          // Measured — delta is always real (may be 0, negative, or positive)
+          const delta     = currentOI - row.priorOI;
+          const threshold = row.orderSize * 0.5;
+          const status    = delta >= threshold ? "opened" : "churned";
+          await db
+            .update(flowOrdersTable)
+            .set({
+              tPlus1Status:  status,
+              tPlus1OiDelta: delta,
+              tPlus1Source:  "measured",
+              reconciledAt:  new Date(),
+            })
+            .where(eq(flowOrdersTable.id, row.id));
+        }
       }
     }
 
@@ -1141,7 +1180,7 @@ router.get("/discount-options/orders", async (req, res): Promise<void> => {
     orderRows.sort((a, b) => b.burstStartMs - a.burstStartMs);
 
     // ── Persist + reconcile T+1 (awaited — T-1 query reads reconciled data) ─
-    await storeAndReconcileOrders(orderRows, etDate, scan.flows);
+    await storeAndReconcileOrders(orderRows, etDate);
 
     // ── T-1 orders from DB ─────────────────────────────────────────────────
     const t1DbRows = await db
@@ -1172,7 +1211,7 @@ router.get("/discount-options/orders", async (req, res): Promise<void> => {
       tags:              r.tags ? r.tags.split(",").filter(Boolean) : [],
       priorOI:           r.priorOI,
       dayVolume:         r.dayVolume,
-      tPlus1Status:      r.tPlus1Status as "awaiting" | "opened" | "churned",
+      tPlus1Status:      r.tPlus1Status as "awaiting" | "opened" | "churned" | "unmeasurable",
       tPlus1OiDelta:     r.tPlus1OiDelta ?? null,
       prints:            [], // not stored — prior-day rows have no print drill-down
       tradingDate:       r.tradingDate,
@@ -1187,6 +1226,142 @@ router.get("/discount-options/orders", async (req, res): Promise<void> => {
   } catch (err) {
     req.log?.error({ err }, "orders endpoint failed");
     res.status(500).json({ error: "Failed to build order table." });
+  }
+});
+
+// ─── T+1 Reconciliation Re-run (admin) ───────────────────────────────────────
+// Resets ALL prior-date orders to awaiting, fetches fresh OI from Polygon for
+// every contract, and returns a full before/after comparison.
+
+router.post("/discount-options/reconciliation/rerun", async (req, res): Promise<void> => {
+  try {
+    const etDate = getEtDate();
+
+    // ── Snapshot old verdicts before overwrite ────────────────────────────
+    const oldStatus = await pool.query<{
+      t_plus1_status: string; n: string; dollars: string; null_delta_n: string;
+    }>(`
+      SELECT t_plus1_status,
+             COUNT(*)                                                     AS n,
+             SUM(order_dollars)                                           AS dollars,
+             COUNT(*) FILTER (WHERE t_plus1_oi_delta = 0
+                                AND t_plus1_status = 'churned')          AS null_delta_n
+      FROM flow_orders
+      WHERE trading_date <> $1
+      GROUP BY t_plus1_status
+    `, [etDate]);
+
+    // Cohort splits (old)
+    const oldCohorts = await pool.query<{
+      label: string; cohort: string;
+      t_plus1_status: string; n: string; dollars: string;
+    }>(`
+      SELECT
+        CASE
+          WHEN tags LIKE '%SWEEP%'      THEN 'sweep'
+          WHEN tags LIKE '%NEW-STRIKE%' THEN 'new_strike'
+          WHEN kind = 'structure'       THEN 'spread'
+          ELSE 'single'
+        END                            AS label,
+        CASE
+          WHEN (SELECT COUNT(*) FROM flow_orders f2
+                WHERE f2.symbol = fo.symbol
+                  AND f2.burst_start_ms = fo.burst_start_ms
+                  AND f2.trading_date   = fo.trading_date) >= 5
+          THEN 'chain'
+          ELSE 'standalone'
+        END                            AS cohort,
+        t_plus1_status,
+        COUNT(*)                       AS n,
+        SUM(order_dollars)             AS dollars
+      FROM flow_orders fo
+      WHERE trading_date <> $1
+      GROUP BY label, cohort, t_plus1_status
+    `, [etDate]);
+
+    // ── Reset ALL prior-date orders to awaiting ───────────────────────────
+    await pool.query(
+      `UPDATE flow_orders
+       SET t_plus1_status = 'awaiting',
+           t_plus1_oi_delta = NULL,
+           t_plus1_source   = NULL,
+           reconciled_at    = NULL
+       WHERE trading_date <> $1`,
+      [etDate],
+    );
+
+    // ── Run fresh reconciliation with direct Polygon OI lookups ──────────
+    await storeAndReconcileOrders([], etDate);
+
+    // ── Snapshot new verdicts ─────────────────────────────────────────────
+    const newStatus = await pool.query<{
+      t_plus1_status: string; t_plus1_source: string;
+      n: string; dollars: string;
+    }>(`
+      SELECT t_plus1_status,
+             COALESCE(t_plus1_source, 'awaiting') AS t_plus1_source,
+             COUNT(*)                              AS n,
+             SUM(order_dollars)                    AS dollars
+      FROM flow_orders
+      WHERE trading_date <> $1
+      GROUP BY t_plus1_status, t_plus1_source
+      ORDER BY t_plus1_status, t_plus1_source
+    `, [etDate]);
+
+    // How many rows changed verdict?
+    const changed = await pool.query<{ n: string }>(`
+      SELECT COUNT(*) AS n
+      FROM flow_orders
+      WHERE trading_date <> $1
+        AND t_plus1_source = 'measured'
+    `, [etDate]);
+
+    // New cohort splits
+    const newCohorts = await pool.query<{
+      label: string; cohort: string;
+      t_plus1_status: string; n: string; dollars: string;
+    }>(`
+      SELECT
+        CASE
+          WHEN tags LIKE '%SWEEP%'      THEN 'sweep'
+          WHEN tags LIKE '%NEW-STRIKE%' THEN 'new_strike'
+          WHEN kind = 'structure'       THEN 'spread'
+          ELSE 'single'
+        END                            AS label,
+        CASE
+          WHEN (SELECT COUNT(*) FROM flow_orders f2
+                WHERE f2.symbol = fo.symbol
+                  AND f2.burst_start_ms = fo.burst_start_ms
+                  AND f2.trading_date   = fo.trading_date) >= 5
+          THEN 'chain'
+          ELSE 'standalone'
+        END                            AS cohort,
+        t_plus1_status,
+        COUNT(*)                       AS n,
+        SUM(order_dollars)             AS dollars
+      FROM flow_orders fo
+      WHERE trading_date <> $1
+      GROUP BY label, cohort, t_plus1_status
+    `, [etDate]);
+
+    res.json({
+      etDate,
+      priorDate: (await pool.query<{ d: string }>(
+        `SELECT MAX(trading_date) AS d FROM flow_orders WHERE trading_date <> $1`, [etDate]
+      )).rows[0]?.d ?? null,
+      old: {
+        statusRows:  oldStatus.rows,
+        cohortRows:  oldCohorts.rows,
+      },
+      new: {
+        statusRows:  newStatus.rows,
+        cohortRows:  newCohorts.rows,
+      },
+      measuredCount: parseInt(changed.rows[0]?.n ?? "0"),
+    });
+  } catch (err) {
+    req.log?.error({ err }, "reconciliation rerun failed");
+    res.status(500).json({ error: String(err) });
   }
 });
 

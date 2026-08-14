@@ -53,10 +53,17 @@ export const flowOrdersTable = pgTable("flow_orders", {
   tags:              text("tags").notNull().default(""),
 
   // ── T+1 OI confirmation ─────────────────────────────────────────────────
-  /** 'awaiting' | 'opened' | 'churned' */
+  /** 'awaiting' | 'opened' | 'churned' | 'unmeasurable' */
   tPlus1Status:      text("t_plus1_status").notNull().default("awaiting"),
-  /** OI change: new_OI − priorOI. Null until reconciled. */
+  /** OI change: new_OI − priorOI. Null until reconciled OR when unmeasurable. */
   tPlus1OiDelta:     real("t_plus1_oi_delta"),
+  /**
+   * How the verdict was reached:
+   *   'measured'     — Polygon returned an OI value (even 0) for this contract.
+   *   'unmeasurable' — Polygon has no record (delisted / bad ticker / never listed).
+   *   null           — awaiting (not yet reconciled).
+   */
+  tPlus1Source:      text("t_plus1_source"),
   reconciledAt:      timestamp("reconciled_at", { withTimezone: true }),
 
   createdAt:         timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

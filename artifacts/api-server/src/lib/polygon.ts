@@ -604,6 +604,82 @@ export interface LastQuote {
   hasLiveTrade: boolean; // true once the regular session has a real trade (not just a stale prevDay fallback)
 }
 
+/**
+ * Fetch current open interest for a specific set of option contracts.
+ *
+ * Strategy:
+ *   1. Batch-fetch via the chain snapshot with `ticker.any_of` (one call per symbol).
+ *   2. For any contracts not returned (expired on reconciliation day, delisted, etc.),
+ *      fall back to the single-contract snapshot endpoint.
+ *   3. If neither source returns a result the contract is unmeasurable → returns null.
+ *
+ * A returned value of 0 (number) means Polygon found the contract and OI is genuinely zero.
+ * null means Polygon has no record of the contract at all.
+ *
+ * Never throws — individual failures resolve to null (unmeasurable) so the caller
+ * can mark those orders as unmeasurable rather than crashing the reconciliation run.
+ */
+export async function fetchContractOI(
+  symbol: string,
+  contractTickers: string[],
+): Promise<Map<string, number | null>> {
+  const result = new Map<string, number | null>();
+  const unique = [...new Set(contractTickers)];
+  if (unique.length === 0) return result;
+
+  // ── 1. Chain snapshot batch (ticker.any_of limits results to exactly our contracts) ──
+  try {
+    const tickerFilter = unique.join(",");
+    const json = (await polygonGet(
+      `/v3/snapshot/options/${encodeURIComponent(symbol)}?ticker.any_of=${encodeURIComponent(tickerFilter)}&limit=250&sort=expiration_date&order=asc`,
+    )) as {
+      results?: Array<{
+        details?: { ticker?: string };
+        open_interest?: number;
+      }>;
+    };
+    for (const r of json.results ?? []) {
+      const ticker = r.details?.ticker;
+      if (ticker) result.set(ticker, r.open_interest ?? 0);
+    }
+  } catch (err) {
+    logger.warn({ err, symbol }, "fetchContractOI: chain snapshot failed");
+  }
+
+  // ── 2. Individual snapshot fallback for any not returned by the chain ──
+  // Expired contracts (e.g. on their expiration day) won't appear in the chain
+  // snapshot but ARE accessible via the individual contract endpoint.
+  const missing = unique.filter((t) => !result.has(t));
+  await Promise.all(
+    missing.map(async (ticker) => {
+      try {
+        const json = (await polygonGet(
+          `/v3/snapshot/options/${encodeURIComponent(symbol)}/${encodeURIComponent(ticker)}`,
+        )) as {
+          results?: { open_interest?: number };
+          status?: string;
+        };
+        if (json.results != null) {
+          // Contract found — record OI (may be 0)
+          result.set(ticker, json.results.open_interest ?? 0);
+        } else {
+          result.set(ticker, null);
+        }
+      } catch {
+        // 404 or other definitive error → genuinely unmeasurable
+        result.set(ticker, null);
+      }
+    }),
+  );
+
+  // ── 3. Anything still absent → unmeasurable ──
+  for (const ticker of unique) {
+    if (!result.has(ticker)) result.set(ticker, null);
+  }
+
+  return result;
+}
+
 export async function fetchLastQuote(symbol: string): Promise<LastQuote | null> {
   try {
     // Snapshot endpoint: returns lastTrade (most recent trade price) + today's OHLC + % change.

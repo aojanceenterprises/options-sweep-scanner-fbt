@@ -38,4 +38,5 @@
 - [Institutional Flow Score v2](v2-flow-score.md) — $100K print gate replaces spikeRatio; formula, handler order, live r distribution, performance notes, calibration recommendations.
 - [Spread Detection & OPRA conditions](spread-detection.md) — 15 observed codes mapped; Method A/B detection; effectiveBlockVolumeDollars netting; cancel-correction fix; flow_r_distribution TRUNCATED 2026-08-13.
 - [Order Table](order-table.md) — scanner UI retired; one row per burst or spread structure; $100K notional floor; T+1 OI reconciliation; |otmPct|>60% guard for adjusted strikes; no directional language.
+- [Reconciliation fix — direct OI lookup](reconciliation-fix.md) — never piggyback scan flows; fetchContractOI per symbol; tPlus1Source='measured'|'unmeasurable'; delta=0 is always real now.
 - [LKG price validation](lkg-price-validation.md) — 15% deviation check vs DB-persisted last-known-good; suspect → retry → exclude; prevDayClose always warned; ticker_prices + ticker_price_suspect_events tables.
