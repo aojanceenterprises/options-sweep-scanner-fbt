@@ -38,4 +38,4 @@ Orders page never uses "bought", "bullish", "bearish", "net new". Info tooltip o
 ## How to apply
 - New orders features: build onto `/discount-options/orders` endpoint + `orders.tsx`.
 - Do NOT touch: scoring, signals route/page, front page, universe list.
-- Correction 2 (ITM put leg convention) still open: current code uses debit-spread convention (higher-strike put = long). User has not decided whether to switch to ATM-proximity.
+- Correction 2 closed: debit-spread convention is final. `spreadStructureLabel()` in orders.tsx renders "Bull/Bear call/put spread" — no LONG/SHORT. See spread-detection.md.

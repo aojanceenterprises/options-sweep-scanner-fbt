@@ -48,12 +48,12 @@ Method A has NO minimum lot-size filter (unlike Method B's 100-lot floor). 1-lot
 - Top-5 unchanged: AI (58), ON×2 (50), TXN (44), AFRM (43).
 - `flow_r_distribution` TRUNCATED on 2026-08-13 — 5-session pooling clock restarts from this date.
 
-## Correction 2 — AAPL $335/$330 Investigation (2026-08-13)
-These are **ITM puts** (AAPL 2026-08-21 PUT signal). AAPL spot = $304.64.
-- $330 put: 25.4 pts ITM (closer to spot). $335 put: 30.4 pts ITM (deeper).
-- My code: "puts: higher strike = long" (debit-bear-put convention) → $335 = LONG ✓ per convention.
-- Dollar reconciliation: $335 is pricier (more intrinsic) → $335 matched gross ($7.9M) > $330 ($6.4M). Ratio 1.24 ≈ 30.4/25.4 price ratio. **Reconciles correctly for ITM puts.**
-- Open question: "ATM-proximity = bought" would give $330 as LONG (closer to $304.64). "Debit-spread = higher strike put" gives $335 as LONG. These agree for OTM puts, disagree for ITM puts. Currently using debit-spread convention. Awaiting user decision.
+## Correction 2 — CLOSED (2026-08-14)
+Decision: debit-spread convention is final. No LONG/SHORT language in UI.
+- Internal: `strike` field = debit (long) leg. Calls: long lower strike. Puts: long higher strike.
+- UI: `spreadStructureLabel()` in orders.tsx maps to "Bull call spread" / "Bear call spread" / "Bear put spread" / "Bull put spread".
+- Expanded drill-down header reads "Bear put spread · debit leg prints" (not "long leg").
+- ITM puts: higher strike (e.g. $335 vs $330) remains long leg by debit-spread convention. ATM-proximity alternative was considered and rejected.
 
 ## sweep-analysis.ts Changes
 Added `sweepConfirmed: boolean` and `multiLegSeen: boolean` to `SweepAnalysisResult`. The cancel-correction fix moved all dollar-metric accumulation inside `if (!isCancel)` guards.
