@@ -333,11 +333,11 @@ export default function Orders() {
             {/* Tab nav */}
             <div className="border-b border-border bg-card/30 sticky top-0 z-20">
                 <div className="max-w-[1800px] mx-auto px-4 md:px-6 lg:px-8 flex items-center h-12">
-                    <Link href="/" className="px-5 h-full flex items-center text-sm font-mono font-bold border-b-2 border-primary text-foreground">
-                        Orders
-                    </Link>
-                    <Link href="/signals" className="px-5 h-full flex items-center text-sm font-mono font-medium border-b-2 border-transparent text-muted-foreground hover:text-foreground hover:border-border transition-colors">
+                    <Link href="/" className="px-5 h-full flex items-center text-sm font-mono text-muted-foreground hover:text-foreground transition-colors">
                         Signals
+                    </Link>
+                    <Link href="/orders" className="px-5 h-full flex items-center text-sm font-mono font-bold border-b-2 border-primary text-foreground">
+                        Orders
                     </Link>
                 </div>
             </div>
@@ -598,12 +598,22 @@ export default function Orders() {
                                                 {/* Contract */}
                                                 <TableCell className="px-4 py-3">
                                                     <div className="flex flex-col">
-                                                        <span className="font-mono text-[13px] font-semibold tracking-tight">
-                                                            {fmtStrike(row.strike)}
-                                                            {isSpread && row.partnerStrike != null && (
-                                                                <span className="text-muted-foreground font-normal"> vs {fmtStrike(row.partnerStrike)}</span>
-                                                            )}
-                                                        </span>
+                                                        {isSpread && row.partnerStrike != null ? (
+                                                            <span className="font-mono text-[13px] font-semibold tracking-tight">
+                                                                {fmtStrike(Math.min(row.strike, row.partnerStrike))}/
+                                                                {/* second leg: no $ prefix, just the number */}
+                                                                {Math.max(row.strike, row.partnerStrike) % 1 === 0
+                                                                    ? Math.max(row.strike, row.partnerStrike)
+                                                                    : Math.max(row.strike, row.partnerStrike).toFixed(2)}
+                                                                <span className="text-muted-foreground font-normal text-[10px] ml-1">
+                                                                    {row.contractType} vertical
+                                                                </span>
+                                                            </span>
+                                                        ) : (
+                                                            <span className="font-mono text-[13px] font-semibold tracking-tight">
+                                                                {fmtStrike(row.strike)}
+                                                            </span>
+                                                        )}
                                                         <span className="font-mono text-[11px] text-muted-foreground mt-0.5">
                                                             {fmtExpiry(row.expiry)}
                                                         </span>

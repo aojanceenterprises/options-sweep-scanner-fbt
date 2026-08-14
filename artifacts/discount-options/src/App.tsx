@@ -19,8 +19,8 @@ const queryClient = new QueryClient({
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Orders} />
-      <Route path="/signals" component={Signals} />
+      <Route path="/" component={Signals} />
+      <Route path="/orders" component={Orders} />
       <Route path="/calibration" component={Calibration} />
       <Route component={NotFound} />
     </Switch>
