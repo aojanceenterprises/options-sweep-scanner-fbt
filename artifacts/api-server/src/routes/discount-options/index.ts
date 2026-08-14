@@ -29,8 +29,8 @@ import {
 } from "../../lib/opra-conditions";
 import { getConditionTelemetry } from "../../lib/condition-telemetry";
 import { getEtDate } from "../../lib/et-date";
-import { db, flowRDistributionTable, flowOrdersTable } from "@workspace/db";
-import { eq, and, ne, inArray, desc } from "drizzle-orm";
+import { db, flowRDistributionTable, flowOrdersTable, tickerPriceSuspectEventsTable, pool } from "@workspace/db";
+import { eq, and, ne, inArray, desc, sql } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -1187,6 +1187,205 @@ router.get("/discount-options/orders", async (req, res): Promise<void> => {
   } catch (err) {
     req.log?.error({ err }, "orders endpoint failed");
     res.status(500).json({ error: "Failed to build order table." });
+  }
+});
+
+// ─── T+1 Reconciliation Report ────────────────────────────────────────────────
+
+router.get("/discount-options/reconciliation", async (req, res): Promise<void> => {
+  try {
+    const etDate = getEtDate();
+
+    // ── 1. Status split across ALL prior-date orders ─────────────────────
+    const statusRows = await pool.query<{
+      t_plus1_status: string;
+      n: string;
+      dollars: string;
+    }>(`
+      SELECT t_plus1_status, COUNT(*) AS n, COALESCE(SUM(order_dollars),0) AS dollars
+      FROM flow_orders
+      WHERE trading_date <> $1
+      GROUP BY t_plus1_status
+    `, [etDate]);
+
+    // ── 2. Tag/kind cohort breakdown ─────────────────────────────────────
+    const cohortRows = await pool.query<{
+      is_sweep: boolean;
+      is_spread: boolean;
+      is_new_strike: boolean;
+      t_plus1_status: string;
+      n: string;
+      dollars: string;
+    }>(`
+      SELECT
+        tags LIKE '%SWEEP%'       AS is_sweep,
+        kind = 'structure'        AS is_spread,
+        tags LIKE '%NEW-STRIKE%'  AS is_new_strike,
+        t_plus1_status,
+        COUNT(*)                  AS n,
+        COALESCE(SUM(order_dollars), 0) AS dollars
+      FROM flow_orders
+      WHERE trading_date <> $1
+      GROUP BY 1, 2, 3, 4
+    `, [etDate]);
+
+    // ── 3. Chain-sweep member vs single ──────────────────────────────────
+    const chainRows = await pool.query<{
+      is_chain: boolean;
+      t_plus1_status: string;
+      n: string;
+      dollars: string;
+    }>(`
+      WITH burst_sizes AS (
+        SELECT symbol, burst_start_ms, COUNT(*) AS burst_n
+        FROM flow_orders
+        WHERE trading_date <> $1
+        GROUP BY symbol, burst_start_ms
+      )
+      SELECT
+        (b.burst_n >= 5)          AS is_chain,
+        o.t_plus1_status,
+        COUNT(*)                  AS n,
+        COALESCE(SUM(o.order_dollars), 0) AS dollars
+      FROM flow_orders o
+      JOIN burst_sizes b ON o.symbol = b.symbol AND o.burst_start_ms = b.burst_start_ms
+      WHERE o.trading_date <> $1
+      GROUP BY 1, 2
+    `, [etDate]);
+
+    // ── 4. Suspect price events (2-session integrity check) ──────────────
+    const suspectRows = await pool.query<{
+      symbol: string;
+      outcome: string;
+      tier: string;
+      n: string;
+      last_seen: string;
+    }>(`
+      SELECT symbol, outcome, tier, COUNT(*) AS n, MAX(recorded_at) AS last_seen
+      FROM ticker_price_suspect_events
+      GROUP BY symbol, outcome, tier
+      ORDER BY last_seen DESC
+    `);
+    const suspectTotal = suspectRows.rows.reduce((s, r) => s + parseInt(r.n), 0);
+    const suspectSymbols = new Set(suspectRows.rows.map(r => r.symbol)).size;
+
+    // ── Build cohort helper ──────────────────────────────────────────────
+    type StatusMap = Record<string, { count: number; dollars: number }>;
+
+    function toStatusMap(rows: Array<{ t_plus1_status: string; n: string; dollars: string }>): StatusMap {
+      const m: StatusMap = { opened: { count: 0, dollars: 0 }, churned: { count: 0, dollars: 0 }, awaiting: { count: 0, dollars: 0 } };
+      for (const r of rows) {
+        const s = r.t_plus1_status;
+        if (m[s]) {
+          m[s].count   += parseInt(r.n);
+          m[s].dollars += parseFloat(r.dollars);
+        }
+      }
+      return m;
+    }
+
+    function cohortStats(rows: Array<{ t_plus1_status: string; n: string; dollars: string }>) {
+      const m = toStatusMap(rows);
+      const total        = Object.values(m).reduce((s, v) => s + v.count, 0);
+      const totalDollars = Object.values(m).reduce((s, v) => s + v.dollars, 0);
+      const resolved     = m.opened.count  + m.churned.count;
+      const resolvedD    = m.opened.dollars + m.churned.dollars;
+      return {
+        total, totalDollars,
+        opened:   m.opened,
+        churned:  m.churned,
+        awaiting: m.awaiting,
+        openRate:       resolved     > 0 ? m.opened.count   / resolved     : null,
+        dollarOpenRate: resolvedD    > 0 ? m.opened.dollars / resolvedD    : null,
+      };
+    }
+
+    // ── Compute overall ──────────────────────────────────────────────────
+    const overall = cohortStats(statusRows.rows);
+    const priorDate = cohortRows.rows[0] ? undefined : undefined; // derived from orders
+
+    // determine priorDate from DB (first trading_date that isn't today)
+    const dateRow = await pool.query<{ prior_date: string }>(
+      `SELECT DISTINCT trading_date AS prior_date FROM flow_orders WHERE trading_date <> $1 ORDER BY prior_date DESC LIMIT 1`,
+      [etDate]
+    );
+    const priorDate2 = dateRow.rows[0]?.prior_date ?? null;
+
+    // reconciliation status
+    const allAwaiting = overall.opened.count === 0 && overall.churned.count === 0;
+    const status = allAwaiting ? "pending" : "complete";
+
+    // ── Comparison cohorts ───────────────────────────────────────────────
+    type CohortInput = Array<{ t_plus1_status: string; n: string; dollars: string }>;
+
+    function filterCohort(
+      rows: typeof cohortRows.rows,
+      pred: (r: typeof cohortRows.rows[0]) => boolean,
+    ): CohortInput {
+      return rows
+        .filter(pred)
+        .map(r => ({ t_plus1_status: r.t_plus1_status, n: r.n, dollars: r.dollars }));
+    }
+
+    function filterChain(isChain: boolean): CohortInput {
+      return chainRows.rows
+        .filter(r => r.is_chain === isChain)
+        .map(r => ({ t_plus1_status: r.t_plus1_status, n: r.n, dollars: r.dollars }));
+    }
+
+    const comparisons = [
+      {
+        label: "ISO / Sweep-Confirmed vs Non-Confirmed",
+        description: "Orders tagged SWEEP (ISO prints present) vs plain prints",
+        cohortA: { label: "Sweep-confirmed", ...cohortStats(filterCohort(cohortRows.rows, r => r.is_sweep)) },
+        cohortB: { label: "Non-confirmed",   ...cohortStats(filterCohort(cohortRows.rows, r => !r.is_sweep)) },
+      },
+      {
+        label: "Chain-Sweep Members vs Singles",
+        description: "Orders collapsed into a chain-sweep group (≥5 same-symbol, 90s window) vs standalone orders",
+        cohortA: { label: "Chain-sweep member", ...cohortStats(filterChain(true)) },
+        cohortB: { label: "Single order",        ...cohortStats(filterChain(false)) },
+      },
+      {
+        label: "Spread Structures vs Outright Bursts",
+        description: "Exchange-confirmed vertical spread legs vs single-contract block prints",
+        cohortA: { label: "Spread structure", ...cohortStats(filterCohort(cohortRows.rows, r => r.is_spread)) },
+        cohortB: { label: "Outright burst",   ...cohortStats(filterCohort(cohortRows.rows, r => !r.is_spread)) },
+      },
+      {
+        label: "New-Strike vs Existing-OI",
+        description: "Orders on strikes with no prior OI (NEW-STRIKE tag) vs established open interest",
+        cohortA: { label: "New strike",   ...cohortStats(filterCohort(cohortRows.rows, r => r.is_new_strike)) },
+        cohortB: { label: "Existing OI",  ...cohortStats(filterCohort(cohortRows.rows, r => !r.is_new_strike)) },
+      },
+    ];
+
+    res.json({
+      generatedAt: new Date().toISOString(),
+      priorDate: priorDate2,
+      currentDate: etDate,
+      status,
+      pendingNote: allAwaiting
+        ? "T+1 reconciliation runs on the first /orders scan after market open (9:30 AM ET). All Aug 13 orders are in awaiting state until then."
+        : null,
+      overall,
+      comparisons,
+      suspectEvents: {
+        total: suspectTotal,
+        affectedSymbols: suspectSymbols,
+        sessionWindow: 2,
+        bySymbol: suspectRows.rows.map(r => ({
+          symbol:    r.symbol,
+          count:     parseInt(r.n),
+          outcome:   r.outcome,
+          tier:      r.tier,
+          lastSeenAt: r.last_seen,
+        })),
+      },
+    });
+  } catch (err) {
+    req.log?.error({ err }, "reconciliation report failed");
+    res.status(500).json({ error: "Failed to build reconciliation report." });
   }
 });
 

@@ -3,6 +3,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
 import Orders from '@/pages/orders';
+import Reconciliation from '@/pages/reconciliation';
 import Signals from '@/pages/signals';
 import Calibration from '@/pages/calibration';
 import { Route, Switch, Router as WouterRouter } from 'wouter';
@@ -21,6 +22,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Signals} />
       <Route path="/orders" component={Orders} />
+      <Route path="/reconciliation" component={Reconciliation} />
       <Route path="/calibration" component={Calibration} />
       <Route component={NotFound} />
     </Switch>
